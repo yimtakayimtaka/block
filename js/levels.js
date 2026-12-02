@@ -131,6 +131,7 @@ window.LevelEngine = (() => {
   }
 
   function buildPresetWorld(presetName = 'frontier') {
+    if (typeof GameplayEngine?.setMapClearedFlag === 'function') GameplayEngine.setMapClearedFlag(false);
     WorldEngine.clearAllBlocks();
     clearDynamicEntities();
 
@@ -396,15 +397,45 @@ window.LevelEngine = (() => {
     for (const b of blocksMap.values()) {
       exportedBlocks.push({ x: b.x, y: b.y, z: b.z, type: b.type, facingDir: b.facingDir || null });
     }
+    const exportedCars = (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars))
+      ? driveableCars.map(c => ({
+          slot: c.slot ?? 0,
+          x: c.pos?.x ?? 0,
+          y: c.pos?.y ?? 1,
+          z: c.pos?.z ?? 0,
+          yaw: c.yaw ?? 0
+        }))
+      : [];
+    const exportedSwings = (typeof swingProps !== 'undefined' && Array.isArray(swingProps))
+      ? swingProps.map(sw => ({
+          x: sw.pos?.x ?? 0,
+          y: sw.pos?.y ?? 1,
+          z: sw.pos?.z ?? 0,
+          rotationY: sw.group?.rotation?.y ?? 0,
+          phase: sw.phase ?? 0
+        }))
+      : [];
+    const exportedSlides = (typeof slideProps !== 'undefined' && Array.isArray(slideProps))
+      ? slideProps.map(sl => ({
+          x: sl.pos?.x ?? 0,
+          y: sl.pos?.y ?? 1,
+          z: sl.pos?.z ?? 0,
+          rotationY: sl.group?.rotation?.y ?? 0
+        }))
+      : [];
     return {
-      version: 7,
+      version: 8,
       name: sanitizeLevelFileName(levelName) || 'custom_level',
       roomCode: state.roomCode,
       timestamp: Date.now(),
+      mapBounds: state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 },
       blocks: exportedBlocks,
       traps: traps.map(t => ({ type: t.type, x: t.pos.x, y: t.pos.y - 0.56, z: t.pos.z })),
       collectibles: collectibles.map(c => ({ type: c.type, x: c.pos.x, y: c.baseY - 0.45, z: c.pos.z })),
-      animals: animals.map(a => ({ kind: a.kind, waypoints: a.waypoints }))
+      animals: animals.map(a => ({ kind: a.kind, waypoints: a.waypoints })),
+      cars: exportedCars,
+      swings: exportedSwings,
+      slides: exportedSlides
     };
   }
 
@@ -423,8 +454,17 @@ window.LevelEngine = (() => {
 
   function loadWorldSnapshot(data) {
     if (!data || !Array.isArray(data.blocks)) return false;
+    if (typeof GameplayEngine?.setMapClearedFlag === 'function') GameplayEngine.setMapClearedFlag(false);
     WorldEngine.clearAllBlocks();
     clearDynamicEntities();
+    if (data.mapBounds && typeof data.mapBounds === 'object') {
+      state.mapBounds = {
+        minX: data.mapBounds.minX ?? -43,
+        maxX: data.mapBounds.maxX ?? 43,
+        minZ: data.mapBounds.minZ ?? -43,
+        maxZ: data.mapBounds.maxZ ?? 43
+      };
+    }
 
     for (const b of data.blocks) setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null);
     if (Array.isArray(data.traps)) {
@@ -435,6 +475,67 @@ window.LevelEngine = (() => {
     }
     if (Array.isArray(data.animals)) {
       for (const a of data.animals) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }]);
+    }
+    if (Array.isArray(data.cars) && typeof driveableCars !== 'undefined' && typeof createCarMesh === 'function' && scene) {
+      for (const c of driveableCars) {
+        if (c?.group) scene.remove(c.group);
+      }
+      driveableCars.length = 0;
+      for (const carData of data.cars) {
+        const isAmber = (carData.slot === 1);
+        const built = createCarMesh(isAmber ? 0xf59e0b : 0xe11d48, isAmber ? 0xa78bfa : 0x38bdf8);
+        const cx = carData.x ?? 0;
+        const cy = carData.y ?? 1;
+        const cz = carData.z ?? 0;
+        const cyaw = carData.yaw ?? 0;
+        built.group.position.set(cx, cy, cz);
+        built.group.rotation.y = cyaw;
+        scene.add(built.group);
+        driveableCars.push({
+          id: (typeof nextCarId !== 'undefined' ? nextCarId++ : driveableCars.length + 1),
+          slot: carData.slot ?? 0,
+          spawnPos: new THREE.Vector3(cx, cy, cz),
+          pos: new THREE.Vector3(cx, cy, cz),
+          yaw: cyaw,
+          speed: 0,
+          maxSpeed: 19.5,
+          accel: 14.0,
+          brakeDecel: 26.0,
+          coastDecel: 5.5,
+          driverId: null,
+          hitCooldowns: new Map(),
+          group: built.group,
+          wheels: built.wheels,
+          promptSprite: built.promptSprite
+        });
+      }
+    }
+    if (Array.isArray(data.swings) && typeof swingProps !== 'undefined' && typeof addSwingAt === 'function') {
+      for (const sw of swingProps) {
+        if (sw?.group && scene) scene.remove(sw.group);
+      }
+      swingProps.length = 0;
+      for (const swData of data.swings) {
+        const created = addSwingAt(swData.x ?? 0, swData.z ?? 0, swData.y ?? 1);
+        if (created) {
+          created.phase = swData.phase ?? 0;
+          if (created.group && typeof swData.rotationY === 'number') {
+            created.group.rotation.y = swData.rotationY;
+          }
+        }
+      }
+    }
+    if (Array.isArray(data.slides) && typeof slideProps !== 'undefined' && typeof addSlideAt === 'function') {
+      for (const sl of slideProps) {
+        if (sl?.group && scene) scene.remove(sl.group);
+      }
+      slideProps.length = 0;
+      for (const slData of data.slides) {
+        const created = addSlideAt(slData.x ?? 0, slData.z ?? 0, slData.y ?? 1);
+        if (created && created.group && typeof slData.rotationY === 'number') {
+          created.group.rotation.y = slData.rotationY;
+        }
+      }
     }
     WorldEngine.rebuildDirtyBatches();
     resetPlayers();

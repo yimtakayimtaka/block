@@ -41,12 +41,88 @@ window.WorldEngine = (() => {
   dirLight.shadow.camera.bottom = -dCam;
   scene.add(dirLight);
 
-  const hoverBox = new THREE.Mesh(
-    new THREE.BoxGeometry(1.03, 1.03, 1.03),
-    new THREE.MeshBasicMaterial({ color: 0xfef08a, wireframe: true, transparent: true, opacity: 0.75 })
-  );
+  const _hoverEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.04, 1.04, 1.04));
+  const _hoverLineMat = new THREE.LineBasicMaterial({ color: 0xfef08a, linewidth: 2, transparent: true, opacity: 0.98 });
+  const hoverBox = new THREE.LineSegments(_hoverEdgesGeo, _hoverLineMat);
+  hoverBox.renderOrder = 999;
   hoverBox.visible = false;
   scene.add(hoverBox);
+
+  const hoverFaceHighlight = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.02, 1.02),
+    new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  hoverFaceHighlight.visible = false;
+  scene.add(hoverFaceHighlight);
+
+  const _floorGridMat = new THREE.LineBasicMaterial({
+    color: 0xfacc15,
+    transparent: true,
+    opacity: 0.48
+  });
+  let _floorGridGeo = null;
+  let _floorGridKey = '';
+  const editFloorGridLines = new THREE.LineSegments(new THREE.BufferGeometry(), _floorGridMat);
+  editFloorGridLines.renderOrder = 950;
+  editFloorGridLines.visible = false;
+  scene.add(editFloorGridLines);
+
+  function getLowestBlockLevel() {
+    let minY = Infinity;
+    for (const b of blocksMap.values()) {
+      if (b && typeof b.y === 'number' && Number.isFinite(b.y)) {
+        if (b.y < minY) minY = Math.round(b.y);
+      }
+    }
+    if (!Number.isFinite(minY)) return 0;
+    return minY;
+  }
+
+  function updateEditFloorGrid(isEditMode, mb) {
+    if (!isEditMode || typeof THREE === 'undefined') {
+      editFloorGridLines.visible = false;
+      return;
+    }
+    const bounds = mb || StateStore?.state?.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 };
+    const minX = Math.max(-44, Math.min(44, Math.round(bounds.minX ?? -43)));
+    const maxX = Math.max(-44, Math.min(44, Math.round(bounds.maxX ?? 43)));
+    const minZ = Math.max(-44, Math.min(44, Math.round(bounds.minZ ?? -43)));
+    const maxZ = Math.max(-44, Math.min(44, Math.round(bounds.maxZ ?? 43)));
+    const lowestBlockY = getLowestBlockLevel();
+    // Each unit block at center y spans [y - 0.5, y + 0.5], so its base is at y - 0.5
+    const baseY = lowestBlockY - 0.5;
+    const key = `${minX},${maxX},${minZ},${maxZ}@${baseY}`;
+    if (key !== _floorGridKey) {
+      _floorGridKey = key;
+      const positions = [];
+      const y = baseY;
+      // Draw cell outline squares at the base of the lowest block level
+      for (let gx = minX; gx <= maxX; gx++) {
+        for (let gz = minZ; gz <= maxZ; gz++) {
+          const x0 = gx - 0.5, x1 = gx + 0.5;
+          const z0 = gz - 0.5, z1 = gz + 0.5;
+          positions.push(
+            x0, y, z0, x1, y, z0,
+            x1, y, z0, x1, y, z1,
+            x1, y, z1, x0, y, z1,
+            x0, y, z1, x0, y, z0
+          );
+        }
+      }
+      const nextGeo = new THREE.BufferGeometry();
+      nextGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      if (_floorGridGeo) _floorGridGeo.dispose();
+      _floorGridGeo = nextGeo;
+      editFloorGridLines.geometry = _floorGridGeo;
+    }
+    editFloorGridLines.visible = true;
+  }
 
   const blocksMap = new Map();
   const arrowTrapBlocks = [];
@@ -866,6 +942,9 @@ window.WorldEngine = (() => {
     playerCameras,
     camera,
     hoverBox,
+    hoverFaceHighlight,
+    editFloorGridLines,
+    updateEditFloorGrid,
     blocksMap,
     arrowTrapBlocks,
     movingBlocks,

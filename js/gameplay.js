@@ -1421,7 +1421,7 @@ window.GameplayEngine = (() => {
   }
 
   function ensureCarSpawned() {
-    if (!scene) return;
+    if (mapClearedFlag || !scene) return;
     const presentSlots = new Set(driveableCars.map(c => c.slot));
     for (let i = 0; i < CAR_SPAWN_CONFIGS.length; i++) {
       if (!presentSlots.has(i)) {
@@ -1433,7 +1433,7 @@ window.GameplayEngine = (() => {
 
   function findNearbyCarForPlayer(player, maxDist = 3.2) {
     if (!player || !player.pos) return null;
-    ensureCarSpawned();
+    if (!mapClearedFlag) ensureCarSpawned();
     let best = null;
     let bestDist = maxDist;
     for (const c of driveableCars) {
@@ -1782,7 +1782,7 @@ window.GameplayEngine = (() => {
   }
 
   function updateDriveableCarsSystem(dt, playersList) {
-    ensureCarSpawned();
+    if (!mapClearedFlag) ensureCarSpawned();
     const pads = (typeof window.InputEngine?.pollJoypads === 'function') ? window.InputEngine.pollJoypads(dt) : [];
     const ctrl = state.controls;
     const keysDown = window.InputEngine?.keysDown || new Set();
@@ -2067,13 +2067,13 @@ window.GameplayEngine = (() => {
   }
 
   function ensureSwingSpawned() {
-    if (swingProps.length > 0 || !scene) return;
+    if (mapClearedFlag || swingProps.length > 0 || !scene) return;
     addSwingAt(20, -8);
   }
 
   function findNearbySwingForPlayer(player, maxDist = 3.2) {
     if (!player || !player.pos) return null;
-    ensureSwingSpawned();
+    if (!mapClearedFlag) ensureSwingSpawned();
     let best = null;
     let bestDist = maxDist;
     for (const sw of swingProps) {
@@ -2089,7 +2089,7 @@ window.GameplayEngine = (() => {
   }
 
   function enterSwingForPlayer(player, targetSwing = null) {
-    ensureSwingSpawned();
+    if (!mapClearedFlag) ensureSwingSpawned();
     const sw = targetSwing || findNearbySwingForPlayer(player, 3.2);
     if (!player || !sw || sw.riderId !== null) return false;
     if (player.drivingCarId || player.zipState || player.slideState) return false;
@@ -2196,13 +2196,13 @@ window.GameplayEngine = (() => {
   }
 
   function ensureSlideSpawned() {
-    if (slideProps.length > 0 || !scene) return;
+    if (mapClearedFlag || slideProps.length > 0 || !scene) return;
     addSlideAt(20, 8);
   }
 
   function findNearbySlideLadderForPlayer(player, maxDist = 3.2) {
     if (!player || !player.pos) return null;
-    ensureSlideSpawned();
+    if (!mapClearedFlag) ensureSlideSpawned();
     let best = null;
     let bestDist = maxDist;
     for (const sl of slideProps) {
@@ -2218,8 +2218,8 @@ window.GameplayEngine = (() => {
   }
 
   function updateSwingAndSlideSystem(dt, playersList) {
-    ensureSwingSpawned();
-    ensureSlideSpawned();
+    if (!mapClearedFlag) ensureSwingSpawned();
+    if (!mapClearedFlag) ensureSlideSpawned();
 
     const pads = (typeof window.InputEngine?.pollJoypads === 'function') ? window.InputEngine.pollJoypads(dt) : [];
     const ctrl = state.controls;
@@ -2824,6 +2824,55 @@ window.GameplayEngine = (() => {
 
     bubbles.forEach(b => scene.remove(b.mesh));
     bubbles.length = 0;
+
+    if (typeof droppedMaterials !== 'undefined' && Array.isArray(droppedMaterials)) {
+      droppedMaterials.forEach(dm => { if (dm?.mesh) scene.remove(dm.mesh); });
+      droppedMaterials.length = 0;
+    }
+
+    if (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars)) {
+      driveableCars.forEach(c => {
+        if (c?.group) scene.remove(c.group);
+        if (c?.promptSprite) scene.remove(c.promptSprite);
+      });
+      driveableCars.length = 0;
+    }
+
+    if (typeof swingProps !== 'undefined' && Array.isArray(swingProps)) {
+      swingProps.forEach(sw => {
+        if (sw?.group) scene.remove(sw.group);
+        if (sw?.pivotGroup) scene.remove(sw.pivotGroup);
+        if (sw?.promptSprite) scene.remove(sw.promptSprite);
+      });
+      swingProps.length = 0;
+    }
+
+    if (typeof slideProps !== 'undefined' && Array.isArray(slideProps)) {
+      slideProps.forEach(sl => {
+        if (sl?.group) scene.remove(sl.group);
+        if (sl?.promptSprite) scene.remove(sl.promptSprite);
+      });
+      slideProps.length = 0;
+    }
+
+    if (typeof zipPreviewLines !== 'undefined' && Array.isArray(zipPreviewLines)) {
+      zipPreviewLines.forEach(ln => { if (ln) scene.remove(ln); });
+      zipPreviewLines.length = 0;
+    }
+
+    if (typeof connectedZipKeysByType !== 'undefined') {
+      connectedZipKeysByType.clear();
+    }
+
+    if (typeof players !== 'undefined' && Array.isArray(players)) {
+      players.forEach(p => {
+        if (!p) return;
+        p.drivingCarId = null;
+        p.swingId = null;
+        p.slideState = null;
+        p.zipState = null;
+      });
+    }
   }
 
   function spawnAnimal(kind, waypoints) {
@@ -3375,8 +3424,8 @@ window.GameplayEngine = (() => {
   function performPrimaryAction(player) {
     if (!player) return;
     if (state.screen !== 'edit' || state.isPreviewingEdit) {
-      ensureSwingSpawned();
-      ensureSlideSpawned();
+      if (!mapClearedFlag) ensureSwingSpawned();
+      if (!mapClearedFlag) ensureSlideSpawned();
       if (player.swingId) {
         return;
       }
@@ -3723,7 +3772,7 @@ window.GameplayEngine = (() => {
       if (state.cameraMode !== 'fps' && pos && getBlock(pos.x, pos.y, pos.z)) {
         pos = { x: pos.x, y: pos.y + 1, z: pos.z };
       }
-      const sel = state.editSelectedBlock;
+      const sel = state.editSelectedBlock || player.editBlockType || 'grass';
       if (sel === 'collect_coin' || sel === 'collect_apple') {
         spawnCollectible(sel === 'collect_coin' ? 'coin' : 'apple', pos.x, pos.y, pos.z);
         triggerWeaponAnimation(player, 'swing', 0.22);
@@ -3782,7 +3831,8 @@ window.GameplayEngine = (() => {
         }
         return;
       }
-      if (setBlock(pos.x, pos.y, pos.z, sel, true)) {
+      const targetType = (typeof sel === 'string' && sel) ? sel : 'grass';
+    if (setBlock(pos.x, pos.y, pos.z, targetType, true)) {
         if (sel && /^zip[1-8]$/.test(sel)) {
           const matchZip = findFreeMatchingZipBlock(sel, pos.x, pos.y, pos.z);
           if (matchZip) {
@@ -3989,6 +4039,7 @@ window.GameplayEngine = (() => {
     if (player && player.teleportState) {
       player.vel.set(0, 0, 0);
       if (player.rig?.root) {
+        player.rig.root.visible = (state.cameraMode !== 'mouse');
         player.rig.root.position.copy(player.pos);
       }
       return;
@@ -5480,6 +5531,414 @@ window.GameplayEngine = (() => {
       });
   }
 
+
+  let mapClearedFlag = false;
+
+  function setMapClearedFlag(val) { mapClearedFlag = !!val; }
+
+  function clearEntireMap() {
+    mapClearedFlag = true;
+    const activeScene = (typeof scene !== 'undefined' && scene) ? scene : window.WorldEngine?.scene;
+    const activeWorldGroup = window.WorldEngine?.worldGroup;
+
+    const removeObj = (obj) => {
+      if (!obj) return;
+      if (obj.parent) {
+        obj.parent.remove(obj);
+      }
+      if (activeScene) {
+        activeScene.remove(obj);
+      }
+      if (activeWorldGroup) {
+        activeWorldGroup.remove(obj);
+      }
+    };
+
+    const clearArrayEntities = (arr, pickers) => {
+      if (!Array.isArray(arr)) return;
+      for (const item of arr) {
+        if (!item) continue;
+        for (const pick of pickers) {
+          removeObj(pick(item));
+        }
+      }
+      arr.length = 0;
+    };
+
+    if (typeof WorldEngine?.clearAllBlocks === 'function') {
+      WorldEngine.clearAllBlocks();
+    }
+    if (typeof clearDynamicEntities === 'function') {
+      clearDynamicEntities();
+    }
+
+    // Clear both local arrays and WorldEngine-referenced arrays so animals, apples, coins, traps, drops, etc. are always removed
+    clearArrayEntities(typeof animals !== 'undefined' ? animals : null, [a => a?.mesh, a => a?.group]);
+    clearArrayEntities(window.WorldEngine?.animals, [a => a?.mesh, a => a?.group]);
+
+    clearArrayEntities(typeof traps !== 'undefined' ? traps : null, [t => t?.mesh, t => t?.group]);
+    clearArrayEntities(window.WorldEngine?.traps, [t => t?.mesh, t => t?.group]);
+
+    clearArrayEntities(typeof collectibles !== 'undefined' ? collectibles : null, [c => c?.mesh, c => c?.group]);
+    clearArrayEntities(window.WorldEngine?.collectibles, [c => c?.mesh, c => c?.group]);
+
+    clearArrayEntities(typeof droppedMaterials !== 'undefined' ? droppedMaterials : null, [dm => dm?.mesh, dm => dm?.group]);
+    clearArrayEntities(window.WorldEngine?.droppedItems, [di => di?.mesh, di => di?.group]);
+
+    clearArrayEntities(typeof driveableCars !== 'undefined' ? driveableCars : null, [c => c?.group, c => c?.promptSprite]);
+    clearArrayEntities(typeof swingProps !== 'undefined' ? swingProps : null, [sw => sw?.group, sw => sw?.pivotGroup, sw => sw?.promptSprite]);
+    clearArrayEntities(typeof slideProps !== 'undefined' ? slideProps : null, [sl => sl?.group, sl => sl?.promptSprite]);
+
+    clearArrayEntities(typeof zipPreviewLines !== 'undefined' ? zipPreviewLines : null, [ln => ln]);
+    if (typeof connectedZipKeysByType !== 'undefined') {
+      connectedZipKeysByType.clear();
+    }
+
+    if (typeof players !== 'undefined' && Array.isArray(players)) {
+      for (const p of players) {
+        if (!p) continue;
+        p.drivingCarId = null;
+        p.swingId = null;
+        p.slideState = null;
+        p.zipState = null;
+      }
+    }
+
+    if (typeof WorldEngine?.rebuildDirtyBatches === 'function') {
+      WorldEngine.rebuildDirtyBatches();
+    }
+  }
+
+
+  const mousePivot = new THREE.Vector3(0, 2, 0);
+  let mouseOrbitYaw = 0.65;
+  let mouseOrbitPitch = 0.58;
+  let mouseOrbitDist = 18;
+  let mousePivotMarker = null;
+
+  function ensureMousePivotMarker() {
+    if (!scene || typeof THREE === 'undefined') return null;
+    if (!mousePivotMarker) {
+      const geo = new THREE.RingGeometry(0.35, 0.55, 24);
+      geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+      mousePivotMarker = new THREE.Mesh(geo, mat);
+      scene.add(mousePivotMarker);
+    }
+    return mousePivotMarker;
+  }
+
+  function rotateMouseModeCamera(dx, dy) {
+    mouseOrbitYaw -= dx * 0.007;
+    mouseOrbitPitch = Math.max(0.15, Math.min(1.42, mouseOrbitPitch + dy * 0.006));
+  }
+
+  function panMouseModeCamera(dx, dy) {
+    const rightX = Math.cos(mouseOrbitYaw);
+    const rightZ = -Math.sin(mouseOrbitYaw);
+    const fwdX = -Math.sin(mouseOrbitYaw);
+    const fwdZ = -Math.cos(mouseOrbitYaw);
+    const scale = 0.035 * (mouseOrbitDist / 18);
+    mousePivot.x += (-rightX * dx + fwdX * dy) * scale;
+    mousePivot.z += (-rightZ * dx + fwdZ * dy) * scale;
+  }
+
+
+  function removeBlockAtCoords(player, x, y, z) {
+    if (typeof removeBlock === 'function' && removeBlock(x, y, z, true)) {
+      if (player) triggerWeaponAnimation(player, 'swing', 0.2);
+      return true;
+    }
+    return false;
+  }
+
+  function placeSelectedEditItemAt(player, pos) {
+    if (!player || !pos) return false;
+    mapClearedFlag = false;
+    const sel = state.editSelectedBlock;
+    if (sel === 'collect_coin' || sel === 'collect_apple') {
+      spawnCollectible(sel === 'collect_coin' ? 'coin' : 'apple', pos.x, pos.y, pos.z);
+      triggerWeaponAnimation(player, 'swing', 0.22);
+      return true;
+    }
+    if (sel && sel.startsWith('drop_')) {
+      spawnDroppedMaterial(sel.replace('drop_', ''), pos.x, pos.y, pos.z);
+      triggerWeaponAnimation(player, 'swing', 0.22);
+      return true;
+    }
+    if (sel && sel.startsWith('trap_')) {
+      placeTrapInWorld(sel.replace('trap_', ''), pos.x, Math.max(0, pos.y - 1), pos.z, player.id);
+      triggerWeaponAnimation(player, 'swing', 0.22);
+      return true;
+    }
+    if (sel === 'spawn_car_red' || sel === 'spawn_car_amber') {
+      if (scene) {
+        const isRed = sel === 'spawn_car_red';
+        const gy = Math.max(1, getCarGroundHeight(pos.x, pos.z, player.yaw || 0));
+        const built = createCarMesh(isRed ? 0xe11d48 : 0xf59e0b, isRed ? 0x38bdf8 : 0xa78bfa);
+        built.group.position.set(pos.x, gy, pos.z);
+        built.group.rotation.y = player.yaw || 0;
+        scene.add(built.group);
+        driveableCars.push({
+          id: nextCarId++,
+          slot: isRed ? 0 : 1,
+          spawnPos: new THREE.Vector3(pos.x, gy, pos.z),
+          pos: new THREE.Vector3(pos.x, gy, pos.z),
+          yaw: player.yaw || 0,
+          speed: 0,
+          maxSpeed: 19.5,
+          accel: 14.0,
+          brakeDecel: 26.0,
+          coastDecel: 5.5,
+          driverId: null,
+          hitCooldowns: new Map(),
+          group: built.group,
+          wheels: built.wheels,
+          promptSprite: built.promptSprite
+        });
+        triggerWeaponAnimation(player, 'swing', 0.22);
+        return true;
+      }
+      return false;
+    }
+    if (sel === 'spawn_swing') {
+      if (scene && addSwingAt(pos.x, pos.z)) {
+        triggerWeaponAnimation(player, 'swing', 0.22);
+        return true;
+      }
+      return false;
+    }
+    if (sel === 'spawn_slide') {
+      if (scene && addSlideAt(pos.x, pos.z)) {
+        triggerWeaponAnimation(player, 'swing', 0.22);
+        return true;
+      }
+      return false;
+    }
+    if (setBlock(pos.x, pos.y, pos.z, sel, true)) {
+      if (sel && /^zip[1-8]$/.test(sel)) {
+        const matchZip = findFreeMatchingZipBlock(sel, pos.x, pos.y, pos.z);
+        if (matchZip) {
+          connectAndDrawYellowZipLine(sel, pos.x, pos.y, pos.z, matchZip.x, matchZip.y, matchZip.z);
+        }
+      }
+      triggerWeaponAnimation(player, 'swing', 0.22);
+      return true;
+    }
+    return false;
+  }
+
+
+  function adjustMouseModeZoom(deltaY) {
+    mouseOrbitDist = Math.max(5, Math.min(48, mouseOrbitDist + (deltaY || 0) * 0.012));
+  }
+
+  function updateMouseModeFrame() {
+    const st = (typeof state !== 'undefined' && state) ? state : window.StateStore?.state;
+    if (!st || st.cameraMode !== 'mouse') {
+      if (mousePivotMarker) mousePivotMarker.visible = false;
+      return;
+    }
+    if (typeof players !== 'undefined' && Array.isArray(players)) {
+      for (const p of players) {
+        if (p?.rig?.root) p.rig.root.visible = false;
+      }
+    }
+    const marker = ensureMousePivotMarker();
+    if (marker) {
+      marker.visible = true;
+      marker.position.set(mousePivot.x, Math.max(0.06, mousePivot.y), mousePivot.z);
+    }
+    const cam = (typeof camera !== 'undefined' && camera) ? camera : window.WorldEngine?.camera;
+    if (cam) {
+      const horizDist = Math.cos(mouseOrbitPitch) * mouseOrbitDist;
+      const cx = mousePivot.x + Math.sin(mouseOrbitYaw) * horizDist;
+      const cy = mousePivot.y + Math.sin(mouseOrbitPitch) * mouseOrbitDist;
+      const cz = mousePivot.z + Math.cos(mouseOrbitYaw) * horizDist;
+      cam.position.set(cx, cy, cz);
+      cam.lookAt(mousePivot.x, mousePivot.y, mousePivot.z);
+    }
+  }
+
+  function performRemoveAction(player) {
+    if (!player) return;
+    const hit = (player.id === 0 && state.cameraMode === 'fps')
+      ? window.InputEngine?.getAimedBreakBlock?.()
+      : getFacingBlockPos(player, 2.2);
+    if (hit && typeof removeBlock === 'function') {
+      removeBlock(hit.x, hit.y, hit.z, true);
+      triggerWeaponAnimation(player, 'swing', 0.2);
+    }
+  }
+
+  function isOutOfMapBounds(x, z, mb) {
+    if (typeof x !== 'number' || typeof z !== 'number' || !mb) return false;
+    const rx = Math.round(x);
+    const rz = Math.round(z);
+    return rx < mb.minX || rx > mb.maxX || rz < mb.minZ || rz > mb.maxZ;
+  }
+
+  function pruneEntitiesOutsideBounds(mb) {
+    const bounds = mb || (typeof StateStore !== 'undefined' && StateStore?.state?.mapBounds) || state.mapBounds;
+    if (!bounds) return;
+
+    const activeScene = (typeof scene !== 'undefined' && scene) ? scene : window.WorldEngine?.scene;
+    const activeWorldGroup = window.WorldEngine?.worldGroup;
+
+    const removeObj = (obj) => {
+      if (!obj) return;
+      if (obj.parent) {
+        obj.parent.remove(obj);
+      }
+      if (activeScene) {
+        activeScene.remove(obj);
+      }
+      if (activeWorldGroup) {
+        activeWorldGroup.remove(obj);
+      }
+    };
+
+    const getEntityPos = (item) => {
+      if (!item) return null;
+      return (
+        item.pos ||
+        item.spawnPos ||
+        item.anchorPos ||
+        item.topPos ||
+        item.bottomPos ||
+        item.group?.position ||
+        item.pivotGroup?.position ||
+        item.mesh?.position ||
+        item.sphere?.position ||
+        item.position ||
+        null
+      );
+    };
+
+    const pruneArrayEntities = (arr, pickers, onBeforeRemove) => {
+      if (!Array.isArray(arr)) return;
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const item = arr[i];
+        if (!item) continue;
+        const pt = getEntityPos(item);
+        if (pt && isOutOfMapBounds(pt.x, pt.z, bounds)) {
+          if (typeof onBeforeRemove === 'function') onBeforeRemove(item);
+          if (Array.isArray(pickers)) {
+            for (const pick of pickers) {
+              removeObj(pick(item));
+            }
+          }
+          arr.splice(i, 1);
+        }
+      }
+    };
+
+    pruneArrayEntities(typeof animals !== 'undefined' ? animals : null, [a => a?.mesh, a => a?.group]);
+    pruneArrayEntities(window.WorldEngine?.animals, [a => a?.mesh, a => a?.group]);
+
+    pruneArrayEntities(typeof traps !== 'undefined' ? traps : null, [t => t?.mesh, t => t?.group]);
+    pruneArrayEntities(window.WorldEngine?.traps, [t => t?.mesh, t => t?.group]);
+
+    pruneArrayEntities(typeof collectibles !== 'undefined' ? collectibles : null, [c => c?.mesh, c => c?.group]);
+    pruneArrayEntities(window.WorldEngine?.collectibles, [c => c?.mesh, c => c?.group]);
+
+    pruneArrayEntities(typeof droppedMaterials !== 'undefined' ? droppedMaterials : null, [dm => dm?.mesh, dm => dm?.group]);
+    pruneArrayEntities(window.WorldEngine?.droppedItems, [di => di?.mesh, di => di?.group]);
+
+    pruneArrayEntities(
+      typeof driveableCars !== 'undefined' ? driveableCars : null,
+      [c => c?.group, c => c?.promptSprite, c => c?.mesh],
+      car => {
+        if (typeof players !== 'undefined' && Array.isArray(players)) {
+          for (const p of players) {
+            if (p && p.drivingCarId === car.id) p.drivingCarId = null;
+          }
+        }
+      }
+    );
+
+    pruneArrayEntities(
+      typeof swingProps !== 'undefined' ? swingProps : null,
+      [sw => sw?.group, sw => sw?.pivotGroup, sw => sw?.promptSprite],
+      sw => {
+        if (typeof players !== 'undefined' && Array.isArray(players)) {
+          for (const p of players) {
+            if (p && p.swingId === sw.id) p.swingId = null;
+          }
+        }
+      }
+    );
+
+    pruneArrayEntities(
+      typeof slideProps !== 'undefined' ? slideProps : null,
+      [sl => sl?.group, sl => sl?.promptSprite],
+      sl => {
+        if (typeof players !== 'undefined' && Array.isArray(players)) {
+          for (const p of players) {
+            if (p && p.slideState && p.slideState.slideId === sl.id) p.slideState = null;
+          }
+        }
+      }
+    );
+
+    pruneArrayEntities(typeof projectiles !== 'undefined' ? projectiles : null, [p => p?.mesh, p => p?.group]);
+    pruneArrayEntities(typeof activeBombs !== 'undefined' ? activeBombs : null, [b => b?.mesh, b => b?.group]);
+    pruneArrayEntities(typeof explosions !== 'undefined' ? explosions : null, [ex => ex?.sphere, ex => ex?.ring]);
+    pruneArrayEntities(typeof bubbles !== 'undefined' ? bubbles : null, [b => b?.mesh, b => b?.group]);
+    pruneArrayEntities(typeof zipPreviewLines !== 'undefined' ? zipPreviewLines : null, [ln => ln]);
+  }
+
+  function resizeMapBounds(dir, delta) {
+    const storeState = (typeof StateStore !== 'undefined' && StateStore?.state) ? StateStore.state : state;
+    const mb = { ...(storeState.mapBounds || state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 }) };
+    const d = Number.isFinite(delta) ? Math.round(delta) : 0;
+    if (dir === 'left') {
+      mb.minX = Math.max(-44, Math.min(44, mb.minX - d));
+    } else if (dir === 'right') {
+      mb.maxX = Math.max(-44, Math.min(44, mb.maxX + d));
+    } else if (dir === 'top') {
+      mb.minZ = Math.max(-44, Math.min(44, mb.minZ - d));
+    } else if (dir === 'bottom') {
+      mb.maxZ = Math.max(-44, Math.min(44, mb.maxZ + d));
+    } else if (dir === 'all') {
+      mb.minX = Math.max(-44, Math.min(44, mb.minX - d));
+      mb.maxX = Math.max(-44, Math.min(44, mb.maxX + d));
+      mb.minZ = Math.max(-44, Math.min(44, mb.minZ - d));
+      mb.maxZ = Math.max(-44, Math.min(44, mb.maxZ + d));
+    }
+    if (mb.minX > mb.maxX) {
+      const mid = Math.round((mb.minX + mb.maxX) / 2);
+      mb.minX = mid;
+      mb.maxX = mid;
+    }
+    if (mb.minZ > mb.maxZ) {
+      const mid = Math.round((mb.minZ + mb.maxZ) / 2);
+      mb.minZ = mid;
+      mb.maxZ = mid;
+    }
+    state.mapBounds = { ...mb };
+    if (typeof StateStore !== 'undefined' && StateStore.state) {
+      StateStore.state.mapBounds = { ...mb };
+    }
+
+    const activeBlocksMap = (typeof blocksMap !== 'undefined' && blocksMap) ? blocksMap : window.WorldEngine?.blocksMap;
+    const rmFn = (typeof removeBlock === 'function') ? removeBlock : window.WorldEngine?.removeBlock;
+    if (activeBlocksMap && typeof rmFn === 'function') {
+      const toDelete = [];
+      for (const [, b] of activeBlocksMap.entries()) {
+        if (isOutOfMapBounds(b.x, b.z, mb)) {
+          toDelete.push({ x: b.x, y: b.y, z: b.z });
+        }
+      }
+      for (const coord of toDelete) {
+        rmFn(coord.x, coord.y, coord.z, false);
+      }
+      WorldEngine?.rebuildDirtyBatches?.();
+    }
+
+    pruneEntitiesOutsideBounds(mb);
+  }
+
   return {
     setLatestActivePads,
     clearDynamicEntities,
@@ -5500,6 +5959,17 @@ window.GameplayEngine = (() => {
     performPickupOrDropBlock,
     performPrimaryAction,
     performPlaceAction,
+    performRemoveAction,
+    removeBlockAtCoords,
+    placeSelectedEditItemAt,
+    updateMouseModeFrame,
+    adjustMouseModeZoom,
+    rotateMouseModeCamera,
+    panMouseModeCamera,
+    resizeMapBounds,
+    pruneEntitiesOutsideBounds,
+    clearEntireMap,
+    setMapClearedFlag,
     craftRecipe,
     resetPlayers,
     triggerPlayerTeleport(player) {

@@ -103,6 +103,34 @@
       pointer-events: none;
       z-index: 22;
     }
+  
+    body.mouse-mode-active #hud-top,
+    body.mouse-mode-active #edit-palette,
+    body.mouse-mode-active #hud-bottom,
+    body.mouse-mode-active #same-screen-top-bar,
+    body.mouse-mode-active #same-screen-bottom-bar,
+    body.mouse-mode-active #key-hints-drawer {
+      pointer-events: none !important;
+    }
+    body.mouse-mode-active #hud-top button,
+    body.mouse-mode-active #hud-top input,
+    body.mouse-mode-active #hud-top select,
+    body.mouse-mode-active #hud-top textarea,
+    body.mouse-mode-active #hud-top label,
+    body.mouse-mode-active #hud-top [role="button"],
+    body.mouse-mode-active #edit-palette button,
+    body.mouse-mode-active #edit-palette input,
+    body.mouse-mode-active #edit-palette select,
+    body.mouse-mode-active #edit-palette textarea,
+    body.mouse-mode-active #edit-palette label,
+    body.mouse-mode-active #edit-palette [role="button"],
+    body.mouse-mode-active #hud-bottom button,
+    body.mouse-mode-active #hud-bottom [role="button"],
+    body.mouse-mode-active #key-hints-drawer button,
+    body.mouse-mode-active #key-hints-drawer input,
+    body.mouse-mode-active #key-hints-drawer select {
+      pointer-events: auto !important;
+    }
   </style>
 </head>
 <body>
@@ -242,8 +270,26 @@
   <div id="edit-palette" class="fixed top-14 left-1/2 -translate-x-1/2 z-30 hidden max-w-[96vw] glass-panel px-3 py-2 rounded-xl pointer-events-auto">
     <div class="flex flex-wrap items-center justify-center gap-1.5 max-h-36 overflow-y-auto pr-1" id="edit-block-buttons"></div>
     <div class="mt-1.5 pt-1.5 border-t border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
-      <span>LMB/F: Remove Block &bull; RMB/G: Place Block &bull; Press [H] for Key Guide</span>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span>LMB/F: Remove &bull; RMB/G: Place &bull; [T]: Tiles &bull; [H]: Guide</span>
+        <button id="btn-edit-resize-map" type="button" class="voxel-btn px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-200 font-semibold">↔ Resize Map</button>
+        <button id="btn-edit-clear-map" type="button" class="voxel-btn px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/60 text-rose-200 font-semibold">🗑 Clear Map</button>
+      </div>
       <span id="group-sync-indicator" class="font-mono-code text-emerald-400">Solo Edit</span>
+    </div>
+    <div id="edit-resize-panel" class="hidden mt-2 pt-2 border-t border-slate-700/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-sky-300 font-bold">Extend Bounds:</span>
+        <label class="flex items-center gap-1 text-slate-200">Delta:
+          <input id="resize-map-delta" type="number" value="4" min="-30" max="30" step="1" class="w-14 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-white font-mono-code" />
+        </label>
+        <button type="button" data-resize-dir="left" class="resize-dir-btn voxel-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">Left (-X)</button>
+        <button type="button" data-resize-dir="right" class="resize-dir-btn voxel-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">Right (+X)</button>
+        <button type="button" data-resize-dir="top" class="resize-dir-btn voxel-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">Top (-Z)</button>
+        <button type="button" data-resize-dir="bottom" class="resize-dir-btn voxel-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">Bottom (+Z)</button>
+        <button type="button" data-resize-dir="all" class="resize-dir-btn voxel-btn px-2 py-0.5 rounded bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/70 text-amber-100 font-bold">All Areas</button>
+      </div>
+      <span id="resize-bounds-readout" class="font-mono-code text-slate-300">Bounds: [-43..43]</span>
     </div>
   </div>
 
@@ -623,6 +669,7 @@
               <option value="third">3rd Person (Camera-Relative Orbit/Follow)</option>
               <option value="fps">1st Person (FPS Pointer-Lock / Q-E Rotate + Pitch)</option>
               <option value="overhead">Fixed Overhead (Boomerang Fu Multi-Player View)</option>
+              <option value="mouse">Mouse Mode (Click &amp; Drag)</option>
             </select>
           </div>
 
@@ -658,6 +705,41 @@
               Import JSON
               <input id="input-import-level" type="file" accept=".json,application/json" class="hidden" />
             </label>
+            <div class="w-full mt-2 pt-2 border-t border-slate-800 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-emerald-300">Create Map of Specific Size</span>
+                <span class="text-[11px] text-slate-400">Columns (X) &times; Rows (Z)</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <label class="flex items-center gap-1 text-slate-200">
+                  <span>Width (Cols):</span>
+                  <input id="create-map-cols" type="number" value="24" min="4" max="87" step="1" class="w-16 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white font-mono-code text-center" />
+                </label>
+                <label class="flex items-center gap-1 text-slate-200">
+                  <span>Depth (Rows):</span>
+                  <input id="create-map-rows" type="number" value="24" min="4" max="87" step="1" class="w-16 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white font-mono-code text-center" />
+                </label>
+                <button id="btn-create-sized-map" type="button" class="voxel-btn px-3 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600/45 border border-emerald-400/60 text-emerald-200 font-semibold">Create Map</button>
+              </div>
+            </div>
+            <div class="w-full mt-2 pt-2 border-t border-slate-800 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-sky-300">Resize Map Rows / Columns</span>
+                <span id="world-modal-bounds-readout" class="font-mono-code text-cyan-200">Bounds: X[-43..43] Z[-43..43]</span>
+              </div>
+              <div class="flex flex-col items-center gap-1.5 py-1 text-xs">
+                <button type="button" data-world-resize="top" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Top</button>
+                <div class="flex items-center justify-center gap-2">
+                  <button type="button" data-world-resize="left" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Left</button>
+                  <label class="flex items-center gap-1 text-slate-200">
+                    <span>Delta:</span>
+                    <input id="world-resize-delta" type="number" value="4" min="-40" max="40" step="1" class="w-16 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white font-mono-code text-center" />
+                  </label>
+                  <button type="button" data-world-resize="right" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Right</button>
+                </div>
+                <button type="button" data-world-resize="bottom" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Bottom</button>
+              </div>
+            </div>
             <button id="btn-clear-level" class="voxel-btn px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-semibold">Clear Flat</button>
           </div>
         </div>

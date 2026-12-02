@@ -46,6 +46,9 @@ window.UIEngine = (() => {
 
   const _camLookTarget = new THREE.Vector3();
   function updatePlayerCamera(cam, player, aspect) {
+    if (state.cameraMode === 'mouse') {
+      return;
+    }
     if (!player) return;
     if (player.drivingCarId && state.cameraMode === 'fps' && !player.sniperZoomActive) {
       const cabinX = player.pos.x + Math.sin(player.yaw) * 0.28;
@@ -96,7 +99,9 @@ window.UIEngine = (() => {
       cam.updateProjectionMatrix();
     }
 
-    if (state.cameraMode === 'fps' || player.sniperZoomActive) {
+    if (state.cameraMode === 'mouse') {
+      return;
+    } else if (state.cameraMode === 'fps' || player.sniperZoomActive) {
       const eyeY = player.crouching ? 0.30 : 1.52;
       cam.position.set(player.pos.x, player.pos.y + eyeY, player.pos.z);
       const cosP = Math.cos(player.pitch);
@@ -181,7 +186,7 @@ window.UIEngine = (() => {
               <div id="solo-tile-picker-scroll" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 overflow-y-auto pr-1" style="max-height:56vh;">
                 ${allTiles.map((tileItem, bIdx) => {
                   const sel = bIdx === pickerIdx;
-                  return `<div data-picker-idx="${bIdx}" class="px-2 py-1.5 rounded border truncate flex items-center gap-1.5 ${sel ? 'bg-amber-400/35 border-amber-300 text-white font-extrabold' : 'bg-slate-900/85 border-slate-700/80 text-slate-300'}"><span class="w-2.5 h-2.5 ${tileItem.isCollectible ? 'rounded-full' : 'rounded-sm'} shrink-0" style="background:${tileItem.hex}"></span><span class="truncate">${tileItem.label}</span></div>`;
+                  return `<button type="button" data-picker-idx="${bIdx}" data-tile-id="${tileItem.id}" class="tile-picker-choice px-2 py-1.5 rounded border truncate flex items-center gap-1.5 text-left cursor-pointer ${sel ? 'bg-amber-400/35 border-amber-300 text-white font-extrabold' : 'bg-slate-900/85 border-slate-700/80 text-slate-300 hover:bg-slate-800'}"><span class="w-2.5 h-2.5 ${tileItem.isCollectible ? 'rounded-full' : 'rounded-sm'} shrink-0" style="background:${tileItem.hex}"></span><span class="truncate">${tileItem.label}</span></button>`;
                 }).join('')}
               </div>
             </div>
@@ -192,6 +197,22 @@ window.UIEngine = (() => {
         if (activeTileEl && scrollBox) {
           activeTileEl.scrollIntoView({ block: 'nearest' });
         }
+        scrollBox?.querySelectorAll('.tile-picker-choice').forEach(btn => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const chosenId = btn.dataset.tileId;
+            const chosenIdx = parseInt(btn.dataset.pickerIdx || '0', 10) || 0;
+            if (chosenId && p1) {
+              p1.editBlockType = chosenId;
+              p1.blockPickerIndex = chosenIdx;
+              p1.blockPickerOpen = false;
+              state.editSelectedBlock = chosenId;
+              renderEditPalette();
+              updateHudStats();
+              showToast(`Selected Tile: ${btn.textContent?.trim() || chosenId}`);
+            }
+          });
+        });
       } else {
         overlay.innerHTML = '';
         overlay.classList.add('hidden');
@@ -435,8 +456,30 @@ window.UIEngine = (() => {
       renderer.setViewport(0, 0, w, h);
       if (players[0]) {
         updatePlayerCamera(camera, players[0], w / h);
+        const isEditActiveFrame = (state.screen === 'edit' && !state.isPreviewingEdit);
+        WorldEngine?.updateEditFloorGrid?.(isEditActiveFrame, state.mapBounds);
+        if (state.cameraMode === 'mouse') {
+          window.GameplayEngine?.updateMouseModeFrame?.();
+          if (isEditActiveFrame && window.InputEngine?.updateRaycastTarget) {
+            window.InputEngine.updateRaycastTarget();
+          }
+        }
         if (state.screen !== 'menu' && WorldEngine.hoverBox) {
-          if (state.cameraMode === 'third' || state.cameraMode === 'overhead') {
+          if (state.cameraMode === 'mouse' && window.InputEngine) {
+            const aimedBlock = window.InputEngine.getAimedBlock();
+            const placeCell = window.InputEngine.getAimedPlacePosition();
+            const targetCube = (state.screen === 'edit' && !state.isPreviewingEdit)
+              ? (aimedBlock || placeCell)
+              : (aimedBlock || placeCell);
+            if (targetCube) {
+              WorldEngine.hoverBox.position.set(targetCube.x, targetCube.y, targetCube.z);
+              if (WorldEngine.hoverBox.material?.color) WorldEngine.hoverBox.material.color.setHex(0xfef08a);
+              WorldEngine.hoverBox.visible = true;
+            } else {
+              WorldEngine.hoverBox.visible = false;
+              if (WorldEngine.hoverFaceHighlight) WorldEngine.hoverFaceHighlight.visible = false;
+            }
+          } else if (state.cameraMode === 'third' || state.cameraMode === 'overhead') {
             const yaw = (typeof players[0].yaw === 'number') ? players[0].yaw : 0;
             const tx = Math.round(players[0].pos.x + Math.sin(yaw) * 1.25);
             const ty = Math.max(1, Math.round(players[0].pos.y));
@@ -980,6 +1023,36 @@ window.UIEngine = (() => {
         modeBadge.textContent = 'EDIT MODE';
         modeBadge.className = 'glass-panel px-3 py-1.5 rounded-lg text-xs font-extrabold uppercase tracking-wider text-amber-300';
         renderEditPalette();
+    const resizeBtn = document.getElementById('btn-edit-resize-map');
+    const resizePanel = document.getElementById('edit-resize-panel');
+    const clearBtn = document.getElementById('btn-edit-clear-map');
+    const readout = document.getElementById('resize-bounds-readout');
+    const refreshBoundsLabel = () => {
+      const mb = state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 };
+      if (readout) readout.textContent = `Bounds: X[${mb.minX}..${mb.maxX}] Z[${mb.minZ}..${mb.maxZ}]`;
+    };
+    refreshBoundsLabel();
+    resizeBtn?.addEventListener('click', () => {
+      resizePanel?.classList.toggle('hidden');
+      refreshBoundsLabel();
+    });
+    document.querySelectorAll('.resize-dir-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dir = btn.dataset.resizeDir;
+        const deltaEl = document.getElementById('resize-map-delta');
+        const delta = parseInt(deltaEl?.value || '4', 10) || 0;
+        if (typeof window.GameplayEngine?.resizeMapBounds === 'function') {
+          window.GameplayEngine.resizeMapBounds(dir, delta);
+          refreshBoundsLabel();
+        }
+      });
+    });
+    clearBtn?.addEventListener('click', () => {
+      if (typeof window.GameplayEngine?.clearEntireMap === 'function') {
+        window.GameplayEngine.clearEntireMap();
+        refreshBoundsLabel();
+      }
+    });
       } else {
         editPalette.classList.add('hidden');
         previewBtn.classList.add('hidden');
@@ -998,23 +1071,61 @@ window.UIEngine = (() => {
     updateSplitScreenOverlays(true);
   }
 
+  function syncMouseModeHudPointerEvents() {
+    const isMouse = state.cameraMode === 'mouse';
+    if (document.body) {
+      document.body.classList.toggle('mouse-mode-active', isMouse);
+    }
+    const containers = [
+      'hud-top',
+      'edit-palette',
+      'hud-bottom',
+      'same-screen-top-bar',
+      'same-screen-bottom-bar',
+      'key-hints-drawer'
+    ];
+    for (const id of containers) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      if (isMouse) {
+        el.style.setProperty('pointer-events', 'none');
+        const controls = el.querySelectorAll('button, input, select, textarea, label, [role="button"]');
+        controls.forEach(ctrl => ctrl.style.setProperty('pointer-events', 'auto'));
+      } else {
+        el.style.removeProperty('pointer-events');
+        const controls = el.querySelectorAll('button, input, select, textarea, label, [role="button"]');
+        controls.forEach(ctrl => ctrl.style.removeProperty('pointer-events'));
+      }
+    }
+  }
+
+  function syncCameraModeLabel() {
+    syncMouseModeHudPointerEvents();
+    const labels = { third: '3rd Person', fps: 'FPS', overhead: 'Top View', mouse: 'MouseMode' };
+    const text = labels[state.cameraMode] || '3rd Person';
+    const hudCamLabel = document.getElementById('hud-cam-label');
+    if (hudCamLabel) hudCamLabel.textContent = text;
+    const btnToggle = document.getElementById('btn-toggle-camera');
+    if (btnToggle) btnToggle.textContent = text;
+    const settingCam = document.getElementById('setting-camera-mode');
+    if (settingCam && settingCam.value !== state.cameraMode) {
+      settingCam.value = state.cameraMode;
+    }
+  }
+
   function cycleCameraMode() {
-    const order = ['third', 'fps', 'overhead'];
-    const labels = { third: '3rd Person', fps: '1st Person (FPS)', overhead: 'Overhead' };
-    const idx = order.indexOf(state.cameraMode);
-    state.cameraMode = order[(idx + 1) % order.length];
-    document.getElementById('hud-cam-label').textContent = labels[state.cameraMode];
-    const sel = document.getElementById('setting-camera-mode');
-    if (sel) sel.value = state.cameraMode;
-    updateMenuSummary();
+    const order = ['third', 'fps', 'overhead', 'mouse'];
+    const cur = order.indexOf(state.cameraMode);
+    state.cameraMode = order[(cur + 1) % order.length];
+    syncCameraModeLabel();
     updatePointerLockHint();
-    updateSplitScreenOverlays(true);
-    if (state.cameraMode === 'fps') {
+    updateMenuSummary();
+    if (state.cameraMode === 'fps' && state.screen !== 'menu') {
       requestCanvasPointerLock();
-    } else if (isPointerLocked()) {
+    } else if (state.cameraMode !== 'fps' && document.pointerLockElement === canvas) {
       try { document.exitPointerLock(); } catch {}
     }
-    showToast(`Camera: ${labels[state.cameraMode]}`);
+    showToast(`Camera Mode: ${({ third: '3rd Person', fps: 'FPS', overhead: 'Top View', mouse: 'MouseMode' })[state.cameraMode] || state.cameraMode}`);
   }
 
   function updateMenuSummary() {
@@ -1342,6 +1453,7 @@ window.UIEngine = (() => {
   }
 
   function bindUIEvents() {
+    syncMouseModeHudPointerEvents();
     document.getElementById('menu-btn-play').addEventListener('click', () => {
       GameplayEngine.resetMatchStatsAndTimer();
       setScreenMode('play');
@@ -1502,8 +1614,11 @@ window.UIEngine = (() => {
 
     document.getElementById('setting-camera-mode').addEventListener('change', (e) => {
       state.cameraMode = e.target.value;
-      const labels = { third: '3rd Person', fps: '1st Person (FPS)', overhead: 'Overhead' };
-      document.getElementById('hud-cam-label').textContent = labels[state.cameraMode];
+      const labels = { third: '3rd Person', fps: '1st Person (FPS)', overhead: 'Overhead', mouse: 'MouseMode' };
+      document.getElementById('hud-cam-label').textContent = labels[state.cameraMode] || state.cameraMode;
+      if (state.cameraMode === 'mouse') {
+        window.GameplayEngine?.updateMouseModeFrame?.();
+      }
       updateMenuSummary();
       updatePointerLockHint();
       updateSplitScreenOverlays(true);
@@ -1562,11 +1677,83 @@ window.UIEngine = (() => {
       reader.readAsText(file);
     });
 
+    const refreshWorldModalBounds = () => {
+      const mb = state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 };
+      const el = document.getElementById('world-modal-bounds-readout');
+      if (el) el.textContent = `Bounds: X[${mb.minX}..${mb.maxX}] Z[${mb.minZ}..${mb.maxZ}]`;
+      const editEl = document.getElementById('resize-bounds-readout');
+      if (editEl) editEl.textContent = `Bounds: X[${mb.minX}..${mb.maxX}] Z[${mb.minZ}..${mb.maxZ}]`;
+    };
+    refreshWorldModalBounds();
+    const btnCreateSizedMap = document.getElementById('btn-create-sized-map');
+    btnCreateSizedMap?.addEventListener('click', () => {
+      const colsInput = document.getElementById('create-map-cols');
+      const rowsInput = document.getElementById('create-map-rows');
+      const cols = Math.max(4, Math.min(87, parseInt(colsInput?.value || '24', 10) || 24));
+      const rows = Math.max(4, Math.min(87, parseInt(rowsInput?.value || '24', 10) || 24));
+      const halfX = Math.floor(cols / 2);
+      const halfZ = Math.floor(rows / 2);
+      const minX = Math.max(-43, -halfX);
+      const maxX = Math.min(43, minX + cols - 1);
+      const minZ = Math.max(-43, -halfZ);
+      const maxZ = Math.min(43, minZ + rows - 1);
+
+      if (typeof GameplayEngine?.setMapClearedFlag === 'function') GameplayEngine.setMapClearedFlag(true);
+      WorldEngine?.clearAllBlocks?.();
+      if (typeof GameplayEngine?.clearDynamicEntities === 'function') GameplayEngine.clearDynamicEntities();
+      if (typeof GameplayEngine?.pruneEntitiesOutsideBounds === 'function') {
+        GameplayEngine.pruneEntitiesOutsideBounds({ minX, maxX, minZ, maxZ });
+      }
+
+      const nextBounds = { minX, maxX, minZ, maxZ };
+      state.mapBounds = { ...nextBounds };
+      if (typeof StateStore !== 'undefined' && StateStore.state) {
+        StateStore.state.mapBounds = { ...nextBounds };
+      }
+
+      // Lay a flat base floor of grass tiles across the requested width x depth
+      for (let gx = minX; gx <= maxX; gx++) {
+        for (let gz = minZ; gz <= maxZ; gz++) {
+          WorldEngine?.setBlock?.(gx, 0, gz, 'grass', false);
+        }
+      }
+      WorldEngine?.rebuildDirtyBatches?.();
+      WorldEngine?.updateEditFloorGrid?.(state.screen === 'edit' && !state.isPreviewingEdit, state.mapBounds);
+      refreshWorldModalBounds();
+      showToast(`Created ${maxX - minX + 1}x${maxZ - minZ + 1} map`);
+    });
+
+        document.querySelectorAll('.world-resize-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dir = btn.dataset.worldResize;
+        const deltaInput = document.getElementById('world-resize-delta');
+        const delta = parseInt(deltaInput?.value ?? '0', 10);
+        if (!Number.isFinite(delta) || delta === 0) {
+          showToast('Enter a non-zero row/column delta (negative removes)');
+          return;
+        }
+        if (typeof window.GameplayEngine?.resizeMapBounds === 'function') {
+          window.GameplayEngine.resizeMapBounds(dir, delta);
+          refreshWorldModalBounds();
+          showToast(`Resized ${dir} by ${delta > 0 ? '+' : ''}${delta}`);
+        }
+      });
+    });
+
     document.getElementById('btn-clear-level').addEventListener('click', () => {
-      WorldEngine.clearAllBlocks();
-      GameplayEngine.clearDynamicEntities();
-      for (let x = -22; x <= 22; x++) {
-        for (let z = -22; z <= 22; z++) {
+      if (typeof GameplayEngine?.clearEntireMap === 'function') {
+        GameplayEngine.clearEntireMap();
+      } else {
+        WorldEngine.clearAllBlocks();
+        GameplayEngine.clearDynamicEntities();
+      }
+      const mb = state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 };
+      const minX = Math.max(-44, Math.min(44, Math.round(mb.minX ?? -43)));
+      const maxX = Math.max(-44, Math.min(44, Math.round(mb.maxX ?? 43)));
+      const minZ = Math.max(-44, Math.min(44, Math.round(mb.minZ ?? -43)));
+      const maxZ = Math.max(-44, Math.min(44, Math.round(mb.maxZ ?? 43)));
+      for (let x = minX; x <= maxX; x++) {
+        for (let z = minZ; z <= maxZ; z++) {
           setBlock(x, 0, z, 'grass', false);
         }
       }

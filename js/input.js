@@ -101,6 +101,18 @@ window.InputEngine = (() => {
     }
 
     if (state.screen === 'menu') return;
+    if (state.cameraMode === 'mouse') {
+      if (e.code === 'KeyT' && state.screen === 'edit' && !state.isPreviewingEdit) {
+        const p1 = players[0];
+        if (p1) {
+          p1.blockPickerOpen = !p1.blockPickerOpen;
+          window.UIEngine?.updateHudStats?.();
+        }
+      } else if (e.code === 'Escape') {
+        window.UIEngine?.closeTopModal?.();
+      }
+      return;
+    }
     if (isRepeat) return;
 
     const p1 = players[0];
@@ -122,6 +134,11 @@ window.InputEngine = (() => {
     }
 
     if (p1) {
+      if (e.code === 'KeyT' && state.screen === 'edit' && !state.isPreviewingEdit) {
+        p1.blockPickerOpen = !p1.blockPickerOpen;
+        window.UIEngine?.updateHudStats?.();
+        return;
+      }
       if (e.code === state.controls.cameraMode.p1Key) {
         window.UIEngine?.cycleCameraMode();
       } else if (e.code === state.controls.climb?.p1Key) {
@@ -188,6 +205,7 @@ window.InputEngine = (() => {
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
   canvas.addEventListener('mousedown', (e) => {
+    if (state.cameraMode === 'mouse') return;
     window.SoundEngine?.unlock?.();
     if (state.screen === 'menu') return;
     canvas.focus();
@@ -203,10 +221,10 @@ window.InputEngine = (() => {
 
       updateRaycastTarget(e);
       if (e.button === 0) {
-        if (state.screen === 'edit' && !state.isPreviewingEdit) {
+        if (state.screen === 'edit' && !state.isPreviewingEdit && state.cameraMode !== 'mouse') {
           const hit = getAimedBlock();
           if (hit) removeBlock(hit.x, hit.y, hit.z, true);
-        } else {
+        } else if (state.cameraMode !== 'mouse') {
           performPrimaryAction(p1);
         }
       } else if (e.button === 2) {
@@ -228,7 +246,7 @@ window.InputEngine = (() => {
 
     updateRaycastTarget(e);
 
-    if (state.screen === 'edit' && !state.isPreviewingEdit) {
+    if (state.screen === 'edit' && !state.isPreviewingEdit && state.cameraMode !== 'mouse') {
       if (e.button === 0) {
         const hit = getAimedBlock();
         if (hit) removeBlock(hit.x, hit.y, hit.z, true);
@@ -245,6 +263,7 @@ window.InputEngine = (() => {
   });
 
   window.addEventListener('mousemove', (e) => {
+    if (state.cameraMode === 'mouse') return;
     const p1 = players[0];
     if (!p1 || state.screen === 'menu') return;
 
@@ -279,10 +298,12 @@ window.InputEngine = (() => {
   });
 
   window.addEventListener('mouseup', () => {
+    if (state.cameraMode === 'mouse') return;
     isDraggingCamera = false;
   });
 
   canvas.addEventListener('wheel', (e) => {
+    if (state.cameraMode === 'mouse') return;
     if (state.screen === 'menu' || !players[0]) return;
     const p1 = players[0];
     const item = getEquippedItemForPlayer(p1);
@@ -299,26 +320,70 @@ window.InputEngine = (() => {
   }, { passive: true });
 
   let aimedIntersection = null;
+  let lastPointerClientX = null;
+  let lastPointerClientY = null;
+
   function updateRaycastTarget(e) {
+    if (!canvas || !camera || typeof THREE === 'undefined') return;
     const rect = canvas.getBoundingClientRect();
-    const p1 = players[0];
+    if (!rect.width || !rect.height) return;
+    const p1 = (typeof players !== 'undefined' && Array.isArray(players) && players[0])
+      ? players[0]
+      : (Array.isArray(window.players) ? window.players[0] : null);
     if (state.cameraMode === 'fps' || p1?.sniperZoomActive) {
       pointerNDC.set(0, 0);
     } else if (e && typeof e.clientX === 'number') {
+      lastPointerClientX = e.clientX;
+      lastPointerClientY = e.clientY;
       pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    } else if (typeof lastPointerClientX === 'number' && typeof lastPointerClientY === 'number') {
+      pointerNDC.x = ((lastPointerClientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((lastPointerClientY - rect.top) / rect.height) * 2 + 1;
     }
+    camera.updateMatrixWorld(true);
+    camera.updateProjectionMatrix();
+
     raycaster.setFromCamera(pointerNDC, camera);
     const targets = WorldEngine.getRayCastTargets();
     const hits = raycaster.intersectObjects(targets, true);
+    if (state.cameraMode === 'mouse') {
+      console.log(
+        'Mouse Raycast',
+        'targets=', targets.length,
+        'hits=', hits.length,
+        pointerNDC.x,
+        pointerNDC.y
+      );
+    }
     aimedIntersection = hits.length > 0 ? hits[0] : null;
 
     const gp = getAimedBlock();
-    if (gp) {
+    const isEditActive = (state.screen === 'edit' && !state.isPreviewingEdit);
+    const faceMesh = WorldEngine.hoverFaceHighlight;
+    if (gp && (isEditActive || state.cameraMode === 'mouse')) {
       hoverBox.position.set(gp.x, gp.y, gp.z);
+      if (hoverBox.material?.color) hoverBox.material.color.setHex(0xfef08a);
       hoverBox.visible = true;
+      if (faceMesh && aimedIntersection?.face) {
+        const n = aimedIntersection.face.normal;
+        faceMesh.position.set(
+          gp.x + n.x * 0.515,
+          gp.y + n.y * 0.515,
+          gp.z + n.z * 0.515
+        );
+        const q = new THREE.Quaternion().setFromUnitVectors(
+          new THREE.Vector3(0, 0, 1),
+          new THREE.Vector3(n.x, n.y, n.z).normalize()
+        );
+        faceMesh.quaternion.copy(q);
+        faceMesh.visible = true;
+      } else if (faceMesh) {
+        faceMesh.visible = false;
+      }
     } else {
       hoverBox.visible = false;
+      if (faceMesh) faceMesh.visible = false;
     }
   }
 
@@ -533,6 +598,143 @@ window.InputEngine = (() => {
 
     return activePads;
   }
+
+  const mouseDragState = {
+    activeButton: null,
+    startX: 0,
+    startY: 0,
+    moved: false
+  };
+
+  function getMouseGroundOrAimedPlacePos(e) {
+    updateRaycastTarget(e);
+    const aimedPlace = getAimedPlacePosition();
+    if (aimedPlace) return aimedPlace;
+    const cam = (typeof camera !== 'undefined' && camera) ? camera : window.WorldEngine?.camera;
+    if (!cam || typeof THREE === 'undefined') return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const ndc = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(ndc, cam);
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1);
+    const hitPt = new THREE.Vector3();
+    if (rc.ray.intersectPlane(groundPlane, hitPt)) {
+      return {
+        x: Math.round(hitPt.x),
+        y: 1,
+        z: Math.round(hitPt.z)
+      };
+    }
+    return null;
+  }
+
+  canvas.addEventListener('contextmenu', e => {
+    if (state.cameraMode === 'mouse' || state.screen === 'edit') {
+      e.preventDefault();
+    }
+  }, true);
+
+  window.addEventListener('mousedown', e => {
+    console.log('mouse mode mousedown');
+    if (state.screen === 'menu' || isAnyModalOpen()) return;
+    if (state.cameraMode !== 'mouse') return;
+    const tgt = e.target;
+    if (tgt && tgt !== canvas && tgt.closest && tgt.closest('button, input, select, textarea, label, [role="button"], #edit-palette, .modal-card')) {
+      return;
+    }
+    window.SoundEngine?.unlock?.();
+    if (typeof e.clientX === 'number') {
+      lastPointerClientX = e.clientX;
+      lastPointerClientY = e.clientY;
+    }
+    if (e.button === 2) e.preventDefault();
+    e.stopImmediatePropagation();
+    canvas.focus();
+    updateRaycastTarget(e);
+    if (e.button === 0 || e.button === 2) {
+      mouseDragState.activeButton = e.button;
+      mouseDragState.startX = e.clientX;
+      mouseDragState.startY = e.clientY;
+      mouseDragState.moved = false;
+    }
+  }, true);
+
+  window.addEventListener('mousemove', e => {
+    console.log('mouse mode move');
+    if (state.cameraMode !== 'mouse') return;
+    if (mouseDragState.activeButton === null) {
+      updateRaycastTarget(e);
+      return;
+    }
+    const dx = e.clientX - mouseDragState.startX;
+    const dy = e.clientY - mouseDragState.startY;
+    if (Math.hypot(dx, dy) > 3) {
+      mouseDragState.moved = true;
+    }
+    if (!mouseDragState.moved) return;
+    mouseDragState.startX = e.clientX;
+    mouseDragState.startY = e.clientY;
+    if (mouseDragState.activeButton === 2) {
+      // Right mouse down and drag: rotate camera around pivot
+      window.GameplayEngine?.rotateMouseModeCamera?.(dx, dy);
+      window.GameplayEngine?.updateMouseModeFrame?.();
+    } else if (mouseDragState.activeButton === 0) {
+      // Left mouse down and drag: pan camera & pivot
+      window.GameplayEngine?.panMouseModeCamera?.(dx, dy);
+      window.GameplayEngine?.updateMouseModeFrame?.();
+    }
+  }, true);
+
+  window.addEventListener('mouseup', e => {
+    if (state.cameraMode !== 'mouse' || mouseDragState.activeButton !== e.button) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const wasDrag = mouseDragState.moved;
+    const btn = mouseDragState.activeButton;
+    mouseDragState.activeButton = null;
+    mouseDragState.moved = false;
+    if (wasDrag) return;
+    const p1 = (typeof players !== 'undefined' && Array.isArray(players) && players[0])
+      ? players[0]
+      : (Array.isArray(window.players) ? window.players[0] : null);
+    if (!p1) return;
+    updateRaycastTarget(e);
+    if (btn === 0) {
+      if (state.screen === 'edit' && !state.isPreviewingEdit && state.cameraMode === 'mouse') {
+        const placePos = getMouseGroundOrAimedPlacePos(e) || getAimedBlock() || {
+          x: Math.round(p1.pos?.x || 0),
+          y: 1,
+          z: Math.round(p1.pos?.z || 0)
+        };
+        if (placePos) {
+          window.GameplayEngine?.placeSelectedEditItemAt?.(p1, placePos);
+          window.WorldEngine?.rebuildDirtyBatches?.();
+        }
+      } else if (state.cameraMode === 'mouse') {
+        const placePos = getMouseGroundOrAimedPlacePos(e);
+        if (placePos) {
+          window.GameplayEngine?.placeSelectedEditItemAt?.(p1, placePos);
+          window.WorldEngine?.rebuildDirtyBatches?.();
+        }
+      }
+    } else if (btn === 2 && state.cameraMode === 'mouse') {
+      const aimedBlock = getAimedBlock();
+      if (aimedBlock) {
+        window.GameplayEngine?.removeBlockAtCoords?.(p1, aimedBlock.x, aimedBlock.y, aimedBlock.z);
+        window.WorldEngine?.rebuildDirtyBatches?.();
+      }
+    }
+  }, true);
+
+  canvas.addEventListener('wheel', e => {
+    if (state.screen === 'menu' || state.cameraMode !== 'mouse') return;
+    window.GameplayEngine?.adjustMouseModeZoom?.(e.deltaY);
+    window.GameplayEngine?.updateMouseModeFrame?.();
+  }, { passive: true });
 
   return {
     keysDown,
