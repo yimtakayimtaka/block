@@ -173,20 +173,57 @@ window.GameConfig = (() => {
     cameraMode:{ label: 'Cycle Camera View',         p1Key: 'KeyV',         p2Key: 'Enter',      padBtn: 9  }
   };
 
+  function isValidLevelDefinition(def) {
+    return !!(def && typeof def === 'object' && !Array.isArray(def) && (
+      def.label ||
+      typeof def.groundRadius === 'number' ||
+      typeof def.wideGroundX === 'number' ||
+      Array.isArray(def.blocks) ||
+      Array.isArray(def.spawns) ||
+      def.basePreset
+    ));
+  }
+
+  function normalizeLevelMap(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (isValidLevelDefinition(v)) {
+        out[k] = v;
+      }
+    }
+    return Object.keys(out).length > 0 ? out : null;
+  }
+
   async function loadExternalData() {
     try {
       const [charRes, lvlRes] = await Promise.all([
-        fetch('data/characters.json'),
-        fetch('data/levels.json')
+        fetch('data/characters.json', { cache: 'no-store' }),
+        fetch('data/levels.json', { cache: 'no-store' })
       ]);
       if (charRes.ok) {
         const cData = await charRes.json();
-        if (cData.defaultCharacter) Object.assign(DEFAULT_CHARACTER, cData.defaultCharacter);
-        if (Array.isArray(cData.playerPalettes)) PLAYER_PALETTES = cData.playerPalettes;
-        if (Array.isArray(cData.presets)) CHARACTER_PRESETS = cData.presets;
+        if (cData && typeof cData === 'object') {
+          if (cData.defaultCharacter && typeof cData.defaultCharacter === 'object') {
+            Object.assign(DEFAULT_CHARACTER, cData.defaultCharacter);
+          }
+          if (Array.isArray(cData.playerPalettes) && cData.playerPalettes.length > 0) {
+            PLAYER_PALETTES = cData.playerPalettes;
+          }
+          if (Array.isArray(cData.presets) && cData.presets.length > 0) {
+            CHARACTER_PRESETS = cData.presets;
+          }
+        }
       }
       if (lvlRes.ok) {
-        LEVEL_DATA = await lvlRes.json();
+        const lData = await lvlRes.json();
+        const normalized = normalizeLevelMap(lData);
+        if (normalized) {
+          LEVEL_DATA = normalized;
+        } else {
+          console.warn('data/levels.json failed schema validation; using built-in level builder.');
+          LEVEL_DATA = null;
+        }
       }
     } catch (err) {
       console.warn('External JSON data fallback used (serve over HTTP/local server to load data/*.json):', err);

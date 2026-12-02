@@ -51,8 +51,11 @@ window.LevelEngine = (() => {
   }
 
   function applyLevelDefinition(lvl) {
-    const r = lvl.groundRadius || 22;
-    const xBound = lvl.wideGroundX || r;
+    if (!lvl || typeof lvl !== 'object') return;
+    const rawR = Number(lvl.groundRadius);
+    const r = Number.isFinite(rawR) && rawR > 0 ? Math.min(44, Math.round(rawR)) : 22;
+    const rawX = Number(lvl.wideGroundX);
+    const xBound = Number.isFinite(rawX) && rawX > 0 ? Math.min(44, Math.round(rawX)) : r;
     const ponds = lvl.ponds || (lvl.pond ? [lvl.pond] : []);
     const iceZones = lvl.iceZones || (lvl.iceRink ? [lvl.iceRink] : []);
     const mudZones = lvl.mudZones || (lvl.mudBog ? [lvl.mudBog] : []);
@@ -479,20 +482,48 @@ window.LevelEngine = (() => {
     return `${baseName}.json`;
   }
 
-  function loadWorldSnapshot(data) {
+  function normalizeSnapshotData(data) {
+    if (!data || typeof data !== 'object') return null;
+    if (Array.isArray(data.blocks)) return data;
+    if (data.data && Array.isArray(data.data.blocks)) return data.data;
+    return null;
+  }
+
+  function loadWorldSnapshot(rawData) {
+    const data = normalizeSnapshotData(rawData);
     if (!data || !Array.isArray(data.blocks)) return false;
+    const validBlocks = data.blocks.filter(b =>
+      b && typeof b === 'object' &&
+      Number.isFinite(Number(b.x)) &&
+      Number.isFinite(Number(b.y)) &&
+      Number.isFinite(Number(b.z)) &&
+      typeof b.type === 'string' &&
+      !!GameConfig.BLOCK_DEFS[b.type]
+    );
+    if (validBlocks.length === 0) return false;
+
     WorldEngine.clearAllBlocks();
     clearDynamicEntities();
 
-    for (const b of data.blocks) setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null);
+    for (const b of validBlocks) {
+      setBlock(Number(b.x), Number(b.y), Number(b.z), b.type, false, b.facingDir || null, b.meta || null);
+    }
+    if (blocksMap.size === 0) return false;
+
     if (Array.isArray(data.traps)) {
-      for (const t of data.traps) placeTrapInWorld(t.type, t.x, t.y, t.z);
+      for (const t of data.traps) {
+        if (t && typeof t.type === 'string') placeTrapInWorld(t.type, Number(t.x) || 0, Number(t.y) || 1, Number(t.z) || 0);
+      }
     }
     if (Array.isArray(data.collectibles)) {
-      for (const c of data.collectibles) spawnCollectible(c.type, c.x, c.y, c.z);
+      for (const c of data.collectibles) {
+        if (c && typeof c.type === 'string') spawnCollectible(c.type, Number(c.x) || 0, Number(c.y) || 1, Number(c.z) || 0);
+      }
     }
     if (Array.isArray(data.animals)) {
-      for (const a of data.animals) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }]);
+      for (const a of data.animals) {
+        if (a && typeof a.kind === 'string') spawnAnimal(a.kind, Array.isArray(a.waypoints) && a.waypoints.length > 0 ? a.waypoints : [{ x: 0, z: 0 }, { x: 4, z: 4 }]);
+      }
     }
     WorldEngine.rebuildDirtyBatches();
     resetPlayers();
