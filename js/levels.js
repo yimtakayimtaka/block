@@ -52,17 +52,25 @@ window.LevelEngine = (() => {
 
   function applyLevelDefinition(lvl) {
     const r = lvl.groundRadius || 22;
+    const xBound = lvl.wideGroundX || r;
     const ponds = lvl.ponds || (lvl.pond ? [lvl.pond] : []);
     const iceZones = lvl.iceZones || (lvl.iceRink ? [lvl.iceRink] : []);
     const mudZones = lvl.mudZones || (lvl.mudBog ? [lvl.mudBog] : []);
 
-    for (let x = -r; x <= r; x++) {
+    for (let x = -xBound; x <= xBound; x++) {
       for (let z = -r; z <= r; z++) {
         setBlock(x, -1, z, 'stone', false);
-        if (inRectList(x, z, ponds)) setBlock(x, 0, z, 'water', false);
-        else if (inRectList(x, z, iceZones)) setBlock(x, 0, z, 'ice', false);
-        else if (inRectList(x, z, mudZones)) setBlock(x, 0, z, 'mud', false);
-        else setBlock(x, 0, z, 'grass', false);
+        if (Math.abs(x) > r) {
+          setBlock(x, 0, z, 'grass', false);
+        } else if (inRectList(x, z, ponds)) {
+          setBlock(x, 0, z, 'water', false);
+        } else if (inRectList(x, z, iceZones)) {
+          setBlock(x, 0, z, 'ice', false);
+        } else if (inRectList(x, z, mudZones)) {
+          setBlock(x, 0, z, 'mud', false);
+        } else {
+          setBlock(x, 0, z, 'grass', false);
+        }
       }
     }
 
@@ -103,7 +111,7 @@ window.LevelEngine = (() => {
     }
 
     if (Array.isArray(lvl.blocks)) {
-      for (const b of lvl.blocks) setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null);
+      for (const b of lvl.blocks) setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null, b.meta || null);
     }
 
     if (Array.isArray(lvl.traps)) {
