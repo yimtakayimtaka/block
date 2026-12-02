@@ -47,6 +47,26 @@ window.UIEngine = (() => {
   const _camLookTarget = new THREE.Vector3();
   function updatePlayerCamera(cam, player, aspect) {
     if (!player) return;
+    if (player.drivingCarId) {
+      const carDist = 7.2;
+      const carHeight = 3.1;
+      const backX = player.pos.x - Math.sin(player.yaw) * carDist;
+      const backZ = player.pos.z - Math.cos(player.yaw) * carDist;
+      const backY = player.pos.y + carHeight;
+      if (Math.abs(cam.fov - 64) > 0.01 || Math.abs(cam.aspect - aspect) > 0.001) {
+        cam.fov = 64;
+        cam.aspect = aspect;
+        cam.updateProjectionMatrix();
+      }
+      cam.position.set(backX, backY, backZ);
+      _camLookTarget.set(
+        player.pos.x + Math.sin(player.yaw) * 2.5,
+        player.pos.y + 0.85,
+        player.pos.z + Math.cos(player.yaw) * 2.5
+      );
+      cam.lookAt(_camLookTarget);
+      return;
+    }
     const baseFov = 62;
     const zoomPct = player.sniperZoomActive ? Math.max(5, Math.min(80, player.sniperZoomPct || 20)) : 0;
     const targetFov = baseFov * (1 - zoomPct / 100);
@@ -470,13 +490,7 @@ window.UIEngine = (() => {
       return player._actionBanner.text;
     }
     if (player.zipState) {
-      return `P${player.id + 1} ZIP WIRE (${player.zipState.zipType.toUpperCase()}): Sliding down • Press Jump to disconnect`;
-    }
-    if (player.activeZipWire) {
-      return `P${player.id + 1} near Zip Wire (${player.activeZipWire.zipType.toUpperCase()}): Press X to attach (or Fire)`;
-    }
-    if (player.zipState) {
-      return `P${player.id + 1} ZIP WIRE (${player.zipState.zipType.toUpperCase()}): Sliding down • Press Jump to disconnect`;
+      return `P${player.id + 1} ZIP WIRE (${player.zipState.zipType.toUpperCase()}): Sliding down • Jump to leap off • Circle/X to disconnect`;
     }
     if (player.activeZipWire) {
       return `P${player.id + 1} near Zip Wire (${player.activeZipWire.zipType.toUpperCase()}): Press X to attach (or Fire)`;

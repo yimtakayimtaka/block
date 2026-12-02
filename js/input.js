@@ -493,7 +493,7 @@ window.InputEngine = (() => {
         }
       }
       if (justPressed(state.controls.useAction.padBtn)) performPrimaryAction(player);
-      if (justPressed(state.controls.placeItem.padBtn)) performPlaceAction(player);
+      if (!player.drivingCarId && justPressed(state.controls.placeItem.padBtn)) performPlaceAction(player);
       if (isSniper && player.sniperZoomActive) {
         const zoomRate = 45;
         if (pad.buttons[6]?.pressed) {

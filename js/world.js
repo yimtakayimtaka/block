@@ -194,43 +194,26 @@ window.WorldEngine = (() => {
     return true;
   }
 
-  function rebuildBatchType(type) {
-    const im = instancedBatches.get(type);
-    if (!im) return;
-    let count = 0;
-    im.userData.indexToBlock.length = 0;
-
-    for (const b of blocksMap.values()) {
-      if (b.type !== type) continue;
-      if (type !== 'water' && isBlockOccluded(b.x, b.y, b.z)) continue;
-      if (count >= MAX_INSTANCES_PER_TYPE) break;
-      dummyObj.position.set(b.x, b.y, b.z);
-      dummyObj.updateMatrix();
-      im.setMatrixAt(count, dummyObj.matrix);
-      im.userData.indexToBlock[count] = b;
-      count++;
-    }
-    im.count = count;
-    im.instanceMatrix.needsUpdate = true;
-  }
-
-  function rebuildAllBatches() {
-    for (const b of blocksMap.values()) {
-      if (b && b.isBatched) {
-        getOrCreateInstancedBatch(b.type);
-      }
-    }
-    for (const type of instancedBatches.keys()) {
-      rebuildBatchType(type);
-    }
-    batchDirtySet.clear();
-    renderer.shadowMap.needsUpdate = true;
-  }
-
   function rebuildDirtyBatches() {
     if (batchDirtySet.size === 0) return;
     for (const type of batchDirtySet) {
-      rebuildBatchType(type);
+      const im = instancedBatches.get(type);
+      if (!im) continue;
+      let count = 0;
+      im.userData.indexToBlock.length = 0;
+
+      for (const b of blocksMap.values()) {
+        if (b.type !== type) continue;
+        if (type !== 'water' && isBlockOccluded(b.x, b.y, b.z)) continue;
+        if (count >= MAX_INSTANCES_PER_TYPE) break;
+        dummyObj.position.set(b.x, b.y, b.z);
+        dummyObj.updateMatrix();
+        im.setMatrixAt(count, dummyObj.matrix);
+        im.userData.indexToBlock[count] = b;
+        count++;
+      }
+      im.count = count;
+      im.instanceMatrix.needsUpdate = true;
     }
     batchDirtySet.clear();
     renderer.shadowMap.needsUpdate = true;
@@ -349,30 +332,6 @@ window.WorldEngine = (() => {
       );
       blob.position.y = 0.52;
       group.add(blob);
-      return group;
-    }
-
-    if (/^zip[1-8]$/.test(type)) {
-      const numStr = type.replace('zip', '');
-      const group = new THREE.Group();
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.34, 0.055, 8, 20),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-      );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.08;
-      group.add(ring);
-
-      const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.05, 0.05, 0.55, 8),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a })
-      );
-      post.position.y = 0.28;
-      group.add(post);
-
-      const badge = makeBadgeSprite(`Z${numStr}`, '#fef08a', '#0f172a');
-      badge.position.y = 0.72;
-      group.add(badge);
       return group;
     }
 
@@ -605,6 +564,30 @@ window.WorldEngine = (() => {
       mesh.add(nozzle, warningBand);
     }
     return mesh;
+    if (/^zip[1-8]$/.test(type)) {
+      const numStr = type.replace('zip', '');
+      const group = new THREE.Group();
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.34, 0.055, 8, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.08;
+      group.add(ring);
+
+      const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 0.55, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      post.position.y = 0.28;
+      group.add(post);
+
+      const badge = makeBadgeSprite(`Z${numStr}`, '#fef08a', '#0f172a');
+      badge.position.y = 0.72;
+      group.add(badge);
+      return group;
+    }
+
   }
 
   function blockKey(x, y, z) {
@@ -931,7 +914,6 @@ window.WorldEngine = (() => {
     removeBlock,
     clearAllBlocks,
     rebuildDirtyBatches,
-    rebuildAllBatches,
     updateRendererPixelRatio,
     updateGrassSway,
     getRayCastTargets

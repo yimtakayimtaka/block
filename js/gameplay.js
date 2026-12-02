@@ -969,7 +969,6 @@ window.GameplayEngine = (() => {
       }
     }
   }
-
   const zipLineMeshes = [];
 
   function getZipWireAnchorWorldPos(block) {
@@ -1065,16 +1064,23 @@ window.GameplayEngine = (() => {
   function attachPlayerToZipWire(player, zipInfo = null) {
     if (!player || !player.pos) return false;
     if (player.zipState) return false;
-    const info = zipInfo || player.activeZipWire || findNearbyZipWireForPlayer(player, 2.8);
+    const info = zipInfo || player.activeZipWire || findNearbyZipWireForPlayer(player, 3.6);
     if (!info) return false;
 
-    const startPos = new THREE.Vector3(player.pos.x, player.pos.y, player.pos.z);
+    const segVec = info.lowPt.clone().sub(info.highPt);
+    const segLenSq = segVec.lengthSq();
+    let startPos = new THREE.Vector3(player.pos.x, player.pos.y, player.pos.z);
+    if (segLenSq > 0.0001) {
+      const pVec = startPos.clone().sub(info.highPt);
+      const t = Math.max(0, Math.min(1, pVec.dot(segVec) / segLenSq));
+      startPos = info.highPt.clone().lerp(info.lowPt, t);
+    }
     player.zipState = {
       zipType: info.zipType,
       highPt: info.highPt.clone(),
       lowPt: info.lowPt.clone(),
       pos: startPos,
-      speed: 9.5,
+      speed: 10.5,
       cooldown: 0
     };
     player.isClimbing = false;
@@ -1090,15 +1096,21 @@ window.GameplayEngine = (() => {
     return true;
   }
 
-  function detachPlayerFromZipWire(player, reason = 'release') {
+  function detachPlayerFromZipWire(player, reason = 'release', slideDir = null) {
     if (!player || !player.zipState) return false;
     player.zipState = null;
     player.zipCooldown = 0.45;
-    player.vel.y = reason === 'jump' ? 5.5 : 0;
     player.grounded = false;
     player.peakAirY = player.pos.y;
     if (reason === 'jump') {
+      player.vel.y = 8.4;
+      if (slideDir) {
+        player.vel.x = slideDir.x * 6.5;
+        player.vel.z = slideDir.z * 6.5;
+      }
       window.SoundEngine?.playJump?.(false);
+    } else {
+      player.vel.y = 0;
     }
     return true;
   }
@@ -1108,6 +1120,10 @@ window.GameplayEngine = (() => {
       rebuildZipWireVisuals();
     }
 
+    const pads = (typeof window.InputEngine?.pollJoypads === 'function') ? window.InputEngine.pollJoypads(dt) : [];
+    const ctrl = state.controls;
+    const keysDown = window.InputEngine?.keysDown || new Set();
+
     for (const p of playersList) {
       if (!p || !p.pos) continue;
       if ((p.zipCooldown || 0) > 0) {
@@ -1115,9 +1131,32 @@ window.GameplayEngine = (() => {
       }
 
       if (!p.zipState && (p.zipCooldown || 0) <= 0) {
-        p.activeZipWire = findNearbyZipWireForPlayer(p, 2.4);
+        p.activeZipWire = findNearbyZipWireForPlayer(p, 3.4);
       } else if (p.zipState) {
         p.activeZipWire = null;
+        const zs = p.zipState;
+        const toLow = zs.lowPt.clone().sub(p.pos);
+        const horizLen = Math.hypot(toLow.x, toLow.z);
+        const slideDir = toLow.lengthSq() > 0.0001 ? toLow.clone().normalize() : new THREE.Vector3(0, -1, 0);
+        if (horizLen > 0.01) {
+          p.yaw = Math.atan2(toLow.x, toLow.z);
+        }
+
+        const pad = pads[p.id] || null;
+        const jumpBtnIdx = ctrl?.jump?.padBtn;
+        const circlePressed = !!(pad && pad.buttons && pad.buttons[1] && pad.buttons[1].pressed);
+        const jumpKeyPressed = (p.id === 0 && keysDown.has(ctrl?.jump?.p1Key)) ||
+          (p.id === 1 && keysDown.has(ctrl?.jump?.p2Key)) ||
+          (typeof jumpBtnIdx === 'number' && !!(pad && pad.buttons && pad.buttons[jumpBtnIdx] && pad.buttons[jumpBtnIdx].pressed));
+
+        if (circlePressed) {
+          detachPlayerFromZipWire(p, 'circle', slideDir);
+          continue;
+        }
+        if (jumpKeyPressed) {
+          detachPlayerFromZipWire(p, 'jump', slideDir);
+          continue;
+        }
       }
 
       if (p.zipState) {
@@ -1138,6 +1177,9 @@ window.GameplayEngine = (() => {
 
         const stepDist = Math.min(distToLow, zs.speed * dt);
         const dir = toLow.normalize();
+        if (Math.hypot(dir.x, dir.z) > 0.01) {
+          p.yaw = Math.atan2(dir.x, dir.z);
+        }
         const candX = Math.max(-43, Math.min(43, p.pos.x + dir.x * stepDist));
         const candY = p.pos.y + dir.y * stepDist;
         const candZ = Math.max(-43, Math.min(43, p.pos.z + dir.z * stepDist));
@@ -1157,15 +1199,786 @@ window.GameplayEngine = (() => {
         p.peakAirY = Math.max(p.peakAirY || p.pos.y, p.pos.y);
         if (p.rig?.root) {
           p.rig.root.position.copy(p.pos);
+          p.rig.root.rotation.y = p.yaw;
         }
       }
     }
+  }
+
+
+  const driveableCars = [];
+  let nextCarId = 1;
+
+  function createCarMesh() {
+    const carGroup = new THREE.Group();
+
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xe11d48 });
+    const cabinMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.52, 3.1), bodyMat);
+    chassis.position.set(0, 0.56, 0);
+    chassis.castShadow = true;
+    chassis.receiveShadow = true;
+    carGroup.add(chassis);
+
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 1.5), cabinMat);
+    cabin.position.set(0, 1.02, -0.15);
+    cabin.castShadow = true;
+    carGroup.add(cabin);
+
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.22, 0.22), trimMat);
+    bumper.position.set(0, 0.42, 1.58);
+    carGroup.add(bumper);
+
+    const hlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.1), lightMat);
+    hlLeft.position.set(-0.56, 0.64, 1.56);
+    const hlRight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.1), lightMat);
+    hlRight.position.set(0.56, 0.64, 1.56);
+    carGroup.add(hlLeft, hlRight);
+
+    const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12);
+    wheelGeo.rotateZ(Math.PI / 2);
+    const wheelOffsets = [
+      [-0.95, 0.38, 1.02],
+      [0.95, 0.38, 1.02],
+      [-0.95, 0.38, -1.02],
+      [0.95, 0.38, -1.02]
+    ];
+    const wheels = [];
+    for (const [wx, wy, wz] of wheelOffsets) {
+      const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
+      wMesh.position.set(wx, wy, wz);
+      wMesh.castShadow = true;
+      carGroup.add(wMesh);
+      wheels.push(wMesh);
+    }
+
+    // Floating 'X' prompt signifier above the car when a nearby player can press Fire to enter
+    const promptCanvas = document.createElement('canvas');
+    promptCanvas.width = 96;
+    promptCanvas.height = 96;
+    const pCtx = promptCanvas.getContext('2d');
+    if (pCtx) {
+      pCtx.clearRect(0, 0, 96, 96);
+      pCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      pCtx.beginPath();
+      pCtx.arc(48, 48, 38, 0, Math.PI * 2);
+      pCtx.fill();
+      pCtx.lineWidth = 5;
+      pCtx.strokeStyle = '#38bdf8';
+      pCtx.stroke();
+      pCtx.fillStyle = '#f8fafc';
+      pCtx.font = 'bold 46px sans-serif';
+      pCtx.textAlign = 'center';
+      pCtx.textBaseline = 'middle';
+      pCtx.fillText('X', 48, 51);
+    }
+    const promptTex = new THREE.CanvasTexture(promptCanvas);
+    const promptSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: promptTex, transparent: true, depthTest: false }));
+    promptSprite.scale.set(0.85, 0.85, 1);
+    promptSprite.position.set(0, 2.05, 0);
+    promptSprite.visible = false;
+    carGroup.add(promptSprite);
+
+    return { group: carGroup, wheels, promptSprite };
+  }
+
+  const CAR_SPAWN_CONFIGS = [
+    { slot: 0, x: 26, z: 0, yaw: 0, bodyColor: 0xe11d48, cabinColor: 0x38bdf8 },
+    { slot: 1, x: 26, z: 8, yaw: 0, bodyColor: 0xf59e0b, cabinColor: 0xa78bfa }
+  ];
+
+  function createCarMesh(bodyColor = 0xe11d48, cabinColor = 0x38bdf8) {
+    const carGroup = new THREE.Group();
+
+    const bodyMat = new THREE.MeshLambertMaterial({ color: bodyColor });
+    const cabinMat = new THREE.MeshLambertMaterial({ color: cabinColor });
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.52, 3.1), bodyMat);
+    chassis.position.set(0, 0.56, 0);
+    chassis.castShadow = true;
+    chassis.receiveShadow = true;
+    carGroup.add(chassis);
+
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 1.5), cabinMat);
+    cabin.position.set(0, 1.02, -0.15);
+    cabin.castShadow = true;
+    carGroup.add(cabin);
+
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.22, 0.22), trimMat);
+    bumper.position.set(0, 0.42, 1.58);
+    carGroup.add(bumper);
+
+    const hlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.1), lightMat);
+    hlLeft.position.set(-0.56, 0.64, 1.56);
+    const hlRight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.1), lightMat);
+    hlRight.position.set(0.56, 0.64, 1.56);
+    carGroup.add(hlLeft, hlRight);
+
+    const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12);
+    wheelGeo.rotateZ(Math.PI / 2);
+    const wheelOffsets = [
+      [-0.95, 0.38, 1.02],
+      [0.95, 0.38, 1.02],
+      [-0.95, 0.38, -1.02],
+      [0.95, 0.38, -1.02]
+    ];
+    const wheels = [];
+    for (const [wx, wy, wz] of wheelOffsets) {
+      const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
+      wMesh.position.set(wx, wy, wz);
+      wMesh.castShadow = true;
+      carGroup.add(wMesh);
+      wheels.push(wMesh);
+    }
+
+    const promptCanvas = document.createElement('canvas');
+    promptCanvas.width = 96;
+    promptCanvas.height = 96;
+    const pCtx = promptCanvas.getContext('2d');
+    if (pCtx) {
+      pCtx.clearRect(0, 0, 96, 96);
+      pCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      pCtx.beginPath();
+      pCtx.arc(48, 48, 38, 0, Math.PI * 2);
+      pCtx.fill();
+      pCtx.lineWidth = 5;
+      pCtx.strokeStyle = '#38bdf8';
+      pCtx.stroke();
+      pCtx.fillStyle = '#f8fafc';
+      pCtx.font = 'bold 46px sans-serif';
+      pCtx.textAlign = 'center';
+      pCtx.textBaseline = 'middle';
+      pCtx.fillText('X', 48, 51);
+    }
+    const promptTex = new THREE.CanvasTexture(promptCanvas);
+    const promptSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: promptTex, transparent: true, depthTest: false }));
+    promptSprite.scale.set(0.85, 0.85, 1);
+    promptSprite.position.set(0, 2.05, 0);
+    promptSprite.visible = false;
+    carGroup.add(promptSprite);
+
+    return { group: carGroup, wheels, promptSprite };
+  }
+
+  function spawnCarAtSlot(slotIndex) {
+    if (!scene) return null;
+    const cfg = CAR_SPAWN_CONFIGS[slotIndex % CAR_SPAWN_CONFIGS.length];
+    const sx = cfg.x;
+    const sz = cfg.z;
+    const sy = Math.max(1, getCarGroundHeight(sx, sz, cfg.yaw));
+    const built = createCarMesh(cfg.bodyColor, cfg.cabinColor);
+    built.group.position.set(sx, sy, sz);
+    built.group.rotation.y = cfg.yaw;
+    scene.add(built.group);
+    return {
+      id: nextCarId++,
+      slot: cfg.slot,
+      spawnPos: new THREE.Vector3(sx, sy, sz),
+      pos: new THREE.Vector3(sx, sy, sz),
+      yaw: cfg.yaw,
+      speed: 0,
+      maxSpeed: 19.5,
+      accel: 14.0,
+      brakeDecel: 26.0,
+      coastDecel: 5.5,
+      driverId: null,
+      hitCooldowns: new Map(),
+      group: built.group,
+      wheels: built.wheels,
+      promptSprite: built.promptSprite
+    };
+  }
+
+  function destroyAndRespawnCar(car, playersList) {
+    if (!car) return null;
+    if (car.driverId !== null && car.driverId !== undefined) {
+      const drv = Array.isArray(playersList)
+        ? playersList.find(p => p && p.id === car.driverId)
+        : null;
+      if (drv) {
+        drv.drivingCarId = null;
+        drv.pos.set(car.spawnPos.x, car.spawnPos.y + 0.65, car.spawnPos.z);
+        drv.vel.set(0, 0, 0);
+      }
+      car.driverId = null;
+    }
+    if (car.group && scene) {
+      scene.remove(car.group);
+    }
+    if (typeof spawnExplosionEffect === 'function') {
+      spawnExplosionEffect(car.pos.clone(), 3.2);
+    }
+    window.SoundEngine?.playExplosion?.();
+    const fresh = spawnCarAtSlot(car.slot ?? 0);
+    return fresh;
+  }
+
+  function ensureCarSpawned() {
+    if (!scene) return;
+    const presentSlots = new Set(driveableCars.map(c => c.slot));
+    for (let i = 0; i < CAR_SPAWN_CONFIGS.length; i++) {
+      if (!presentSlots.has(i)) {
+        const created = spawnCarAtSlot(i);
+        if (created) driveableCars.push(created);
+      }
+    }
+  }
+
+  function findNearbyCarForPlayer(player, maxDist = 3.2) {
+    if (!player || !player.pos) return null;
+    ensureCarSpawned();
+    let best = null;
+    let bestDist = maxDist;
+    for (const c of driveableCars) {
+      if (c.driverId !== null && c.driverId !== undefined && c.driverId !== player.id) continue;
+      const d = Math.hypot(player.pos.x - c.pos.x, player.pos.z - c.pos.z);
+      const dy = Math.abs(player.pos.y - c.pos.y);
+      if (d <= bestDist && dy <= 2.4) {
+        bestDist = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  function enterCarForPlayer(player, car) {
+    if (!player || !car) return false;
+    if (car.driverId !== null && car.driverId !== undefined && car.driverId !== player.id) return false;
+    if (player.zipState) {
+      detachPlayerFromZipWire(player, 'release');
+    }
+    car.driverId = player.id;
+    player.drivingCarId = car.id;
+    player.isClimbing = false;
+    player.grounded = true;
+    player.vel.set(0, 0, 0);
+    player.pos.set(car.pos.x, car.pos.y + 0.65, car.pos.z);
+    player.yaw = car.yaw;
+    if (player.rig?.root) {
+      player.rig.root.position.copy(player.pos);
+      player.rig.root.rotation.y = player.yaw;
+    }
+    window.SoundEngine?.playUseWeapon?.();
+    if (player.id < 2 || state.playerCount <= 2) {
+      window.UIEngine?.showPlayerToast?.(
+        player.id,
+        'Entered Car — Hold Fire to drive • Triangle to reverse • Jump to brake • Circle to exit'
+      );
+    }
+    return true;
+  }
+
+  function exitCarForPlayer(player, reason = 'circle') {
+    if (!player) return false;
+    const car = driveableCars.find(c => c.id === player.drivingCarId || c.driverId === player.id);
+    if (!car) {
+      player.drivingCarId = null;
+      return false;
+    }
+    car.driverId = null;
+    player.drivingCarId = null;
+    const rightX = Math.cos(car.yaw) * 1.65;
+    const rightZ = -Math.sin(car.yaw) * 1.65;
+    const exitX = Math.max(-43, Math.min(43, car.pos.x + rightX));
+    const exitZ = Math.max(-43, Math.min(43, car.pos.z + rightZ));
+    const exitY = canPlayerOccupyHorizontal(exitX, car.pos.y, exitZ, player.crouching, null)
+      ? car.pos.y
+      : Math.max(car.pos.y, findSurfaceY(exitX, exitZ));
+    player.pos.set(exitX, exitY, exitZ);
+    player.vel.set(0, 0, 0);
+    player.grounded = true;
+    player.yaw = car.yaw;
+    if (player.rig?.root) {
+      player.rig.root.position.copy(player.pos);
+      player.rig.root.rotation.y = player.yaw;
+    }
+    if (player.id < 2 || state.playerCount <= 2) {
+      window.UIEngine?.showPlayerToast?.(player.id, 'Exited Car');
+    }
+    return true;
+  }
+
+  function isFireHeldForPlayer(player, pad, keysDown, ctrl) {
+    if (!player) return false;
+    if (player.boomerangFireHeld) return true;
+    if (player.id === 0 && ctrl?.useAction?.p1Key && keysDown.has(ctrl.useAction.p1Key)) return true;
+    if (player.id === 1 && ctrl?.useAction?.p2Key && keysDown.has(ctrl.useAction.p2Key)) return true;
+    const useBtnIdx = ctrl?.useAction?.padBtn;
+    if (typeof useBtnIdx === 'number' && pad?.buttons?.[useBtnIdx]?.pressed) return true;
+    return false;
+  }
+
+  function handleCarCollisionsAndPickups(car, driverPlayer) {
+    const carRadius = 1.55;
+
+    if (Array.isArray(collectibles)) {
+      for (let i = collectibles.length - 1; i >= 0; i--) {
+        const c = collectibles[i];
+        if (!c || !c.pos) continue;
+        const dist = Math.hypot(c.pos.x - car.pos.x, c.pos.z - car.pos.z);
+        const dy = Math.abs(c.pos.y - car.pos.y);
+        if (dist <= carRadius + 0.55 && dy <= 2.5) {
+          if (c.type === 'coin') {
+            state.coins = (state.coins || 0) + 1;
+            if (driverPlayer) awardPlayerPoints(driverPlayer.id, 10, 'coin');
+            window.SoundEngine?.playCoin?.();
+            window.UIEngine?.updateHudStats?.();
+          } else if (c.type === 'apple') {
+            state.materials.apple = (state.materials.apple || 0) + 1;
+            if (driverPlayer) {
+              driverPlayer.hp = Math.min(100, driverPlayer.hp + 15);
+              awardPlayerPoints(driverPlayer.id, 10, 'apple');
+            }
+            window.SoundEngine?.playPickup?.();
+            window.UIEngine?.updateMaterialsHUD?.();
+            window.UIEngine?.updateHudStats?.();
+          } else {
+            if (driverPlayer) awardPlayerPoints(driverPlayer.id, 10, c.type || 'collectible');
+            window.SoundEngine?.playPickup?.();
+            window.UIEngine?.updateHudStats?.();
+          }
+          if (c.mesh) scene.remove(c.mesh);
+          collectibles.splice(i, 1);
+        }
+      }
+    }
+
+    const absSpeed = Math.abs(car.speed);
+    if (absSpeed < 0.35) return;
+
+    const moveSign = car.speed >= 0 ? 1 : -1;
+    const fwdX = Math.sin(car.yaw) * moveSign;
+    const fwdZ = Math.cos(car.yaw) * moveSign;
+    const hitDmg = Math.max(15, Math.round(absSpeed * 1.8));
+
+    if (Array.isArray(animals)) {
+      for (let i = animals.length - 1; i >= 0; i--) {
+        const a = animals[i];
+        if (!a || !a.pos) continue;
+        const dist = Math.hypot(a.pos.x - car.pos.x, a.pos.z - car.pos.z);
+        const dy = Math.abs(a.pos.y - car.pos.y);
+        if (dist <= carRadius + 0.9 && dy <= 2.8) {
+          const cd = car.hitCooldowns.get('animal_' + i) || 0;
+          if (cd <= 0) {
+            car.hitCooldowns.set('animal_' + i, 0.35);
+            a.hp -= hitDmg;
+            a.hitFlash = 0.35;
+            a.pos.x = Math.max(-43, Math.min(43, a.pos.x + fwdX * 1.4));
+            a.pos.z = Math.max(-43, Math.min(43, a.pos.z + fwdZ * 1.4));
+            window.SoundEngine?.playHit?.();
+            if (driverPlayer && (driverPlayer.id < 2 || state.playerCount <= 2)) {
+              window.UIEngine?.showPlayerToast?.(driverPlayer.id, `Hit ${a.kind} for ${hitDmg} DMG!`);
+            }
+            if (a.hp <= 0) {
+              if (driverPlayer) awardPlayerPoints(driverPlayer.id, 25, a.kind);
+              if (a.kind === 'chicken') {
+                spawnDroppedMaterial('egg', a.pos.x, a.pos.y, a.pos.z);
+                spawnDroppedMaterial('fiber', a.pos.x + 0.2, a.pos.y, a.pos.z);
+              } else {
+                spawnDroppedMaterial('leather', a.pos.x, a.pos.y, a.pos.z);
+                spawnDroppedMaterial('meat', a.pos.x + 0.25, a.pos.y, a.pos.z + 0.2);
+              }
+              if (a.mesh) scene.remove(a.mesh);
+              animals.splice(i, 1);
+            }
+          }
+        }
+      }
+    }
+
+    for (const otherP of players) {
+      if (!otherP || !otherP.pos) continue;
+      if (driverPlayer && otherP.id === driverPlayer.id) continue;
+      if (otherP.drivingCarId !== null && otherP.drivingCarId !== undefined) continue;
+      const dist = Math.hypot(otherP.pos.x - car.pos.x, otherP.pos.z - car.pos.z);
+      const dy = Math.abs(otherP.pos.y - car.pos.y);
+      if (dist <= carRadius + 0.9 && dy <= 2.8) {
+        const cd = car.hitCooldowns.get('player_' + otherP.id) || 0;
+        if (cd <= 0) {
+          car.hitCooldowns.set('player_' + otherP.id, 0.35);
+          const kbDir = new THREE.Vector3(fwdX, 0.25, fwdZ).normalize();
+          damagePlayer(
+            otherP,
+            hitDmg,
+            kbDir,
+            Math.min(18, Math.max(6, absSpeed * 0.85)),
+            driverPlayer ? `P${driverPlayer.id + 1}'s Car` : 'Car Crash',
+            driverPlayer ? driverPlayer.id : -1
+          );
+          if (driverPlayer && (driverPlayer.id < 2 || state.playerCount <= 2)) {
+            window.UIEngine?.showPlayerToast?.(driverPlayer.id, `Ran into P${otherP.id + 1} for ${hitDmg} DMG!`);
+          }
+        }
+      }
+    }
+  }
+
+  function triggerGamepadVibration(playerId, durationMs = 140, strongMagnitude = 0.65, weakMagnitude = 0.45) {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+    try {
+      const pads = navigator.getGamepads();
+      const pad = pads && pads[playerId];
+      if (!pad) return;
+      if (pad.vibrationActuator && typeof pad.vibrationActuator.playEffect === 'function') {
+        pad.vibrationActuator.playEffect('dual-rumble', {
+          startDelay: 0,
+          duration: durationMs,
+          weakMagnitude,
+          strongMagnitude
+        }).catch(() => {});
+      } else if (Array.isArray(pad.hapticActuators) && pad.hapticActuators.length > 0) {
+        const act = pad.hapticActuators[0];
+        if (act && typeof act.pulse === 'function') {
+          act.pulse(strongMagnitude, durationMs).catch(() => {});
+        }
+      }
+    } catch (_) {}
+  }
+
+  function triggerCarImpactFeedback(car, player, intensity = 1.0) {
+    window.SoundEngine?.playHit?.();
+    if (car) {
+      car.shakeTimer = Math.max(car.shakeTimer || 0, 0.22);
+      car.shakeMag = Math.max(car.shakeMag || 0, Math.min(0.28, 0.14 * intensity));
+    }
+    if (player && typeof player.id === 'number') {
+      triggerGamepadVibration(player.id, 150, Math.min(1, 0.7 * intensity), Math.min(1, 0.5 * intensity));
+    }
+  }
+
+  function resolveCarToCarCollisions(carsList, playersList) {
+    const minSep = 2.65;
+    for (let i = 0; i < carsList.length; i++) {
+      for (let j = i + 1; j < carsList.length; j++) {
+        const a = carsList[i];
+        const b = carsList[j];
+        if (!a || !b) continue;
+        let dx = b.pos.x - a.pos.x;
+        let dz = b.pos.z - a.pos.z;
+        const dy = Math.abs(b.pos.y - a.pos.y);
+        let dist = Math.hypot(dx, dz);
+        if (dist < minSep && dy <= 2.5) {
+          if (dist < 0.001) {
+            dx = 1;
+            dz = 0;
+            dist = 1;
+          }
+          const nx = dx / dist;
+          const nz = dz / dist;
+          const overlap = (minSep - dist) * 0.5;
+          a.pos.x -= nx * overlap;
+          a.pos.z -= nz * overlap;
+          b.pos.x += nx * overlap;
+          b.pos.z += nz * overlap;
+
+          const relImpactSpeed = Math.abs(a.speed - b.speed);
+          const oldA = a.speed;
+          const oldB = b.speed;
+          a.speed = -oldA * 0.35 + oldB * 0.25;
+          b.speed = -oldB * 0.35 + oldA * 0.25;
+
+          if (relImpactSpeed > 1.2) {
+            const pA = (a.driverId !== null && a.driverId !== undefined) ? playersList.find(p => p && p.id === a.driverId) : null;
+            const pB = (b.driverId !== null && b.driverId !== undefined) ? playersList.find(p => p && p.id === b.driverId) : null;
+            triggerCarImpactFeedback(a, pA, Math.min(2.0, relImpactSpeed / 8));
+            triggerCarImpactFeedback(b, pB, Math.min(2.0, relImpactSpeed / 8));
+            const pairKey = `car_${a.id}_${b.id}`;
+            if ((a.hitCooldowns.get(pairKey) || 0) <= 0) {
+              a.hitCooldowns.set(pairKey, 0.35);
+              b.hitCooldowns.set(pairKey, 0.35);
+              const crashDmg = Math.max(8, Math.round(relImpactSpeed * 1.1));
+              if (b.driverId !== null && b.driverId !== undefined) {
+                const pB = playersList.find(p => p && p.id === b.driverId);
+                if (pB) {
+                  damagePlayer(pB, crashDmg, new THREE.Vector3(nx, 0.2, nz), 5, 'Car Collision', a.driverId ?? -1);
+                }
+              }
+              if (a.driverId !== null && a.driverId !== undefined) {
+                const pA = playersList.find(p => p && p.id === a.driverId);
+                if (pA) {
+                  damagePlayer(pA, crashDmg, new THREE.Vector3(-nx, 0.2, -nz), 5, 'Car Collision', b.driverId ?? -1);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function isPointBlockedForCar(wx, wz, curGroundY) {
+    if (wx < -43.2 || wx > 43.2 || wz < -43.2 || wz > 43.2) {
+      return true;
+    }
+    const gx = Math.round(wx);
+    const gz = Math.round(wz);
+    const surfAtPt = findSurfaceY(wx, wz);
+    if (Number.isFinite(surfAtPt) && surfAtPt > curGroundY + 0.35) {
+      return true;
+    }
+    const floorLevel = Math.round(curGroundY);
+    for (const gy of [floorLevel + 1, floorLevel + 2]) {
+      if (isSolidAt(gx, gy, gz)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isDirectionalTravelClear(cx, curGroundY, cz, yaw, travelSign) {
+    const halfW = 0.86;
+    const halfL = 1.55;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const edgeZ = travelSign >= 0 ? halfL : -halfL;
+    const leadingLocalPts = [
+      [-halfW, edgeZ],
+      [-halfW * 0.35, edgeZ],
+      [halfW * 0.35, edgeZ],
+      [halfW, edgeZ]
+    ];
+
+    for (const [lx, lz] of leadingLocalPts) {
+      const wx = cx + lx * cosY + lz * sinY;
+      const wz = cz - lx * sinY + lz * cosY;
+      if (isPointBlockedForCar(wx, wz, curGroundY)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function getCarGroundHeight(cx, cz, yaw) {
+    const halfW = 0.80;
+    const halfL = 1.40;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const sampleLocals = [
+      [0, 0],
+      [0, halfL],
+      [0, -halfL],
+      [-halfW, halfL],
+      [halfW, halfL],
+      [-halfW, -halfL],
+      [halfW, -halfL]
+    ];
+    let bestY = 1;
+    for (const [lx, lz] of sampleLocals) {
+      const wx = cx + lx * cosY + lz * sinY;
+      const wz = cz - lx * sinY + lz * cosY;
+      const sy = findSurfaceY(wx, wz);
+      if (Number.isFinite(sy) && sy > bestY) {
+        bestY = sy;
+      }
+    }
+    return bestY;
+  }
+
+  function updateDriveableCarsSystem(dt, playersList) {
+    ensureCarSpawned();
+    const pads = (typeof window.InputEngine?.pollJoypads === 'function') ? window.InputEngine.pollJoypads(dt) : [];
+    const ctrl = state.controls;
+    const keysDown = window.InputEngine?.keysDown || new Set();
+
+    for (let idx = 0; idx < driveableCars.length; idx++) {
+      let car = driveableCars[idx];
+      if (!car) continue;
+
+      for (const [k, v] of car.hitCooldowns.entries()) {
+        if (v - dt <= 0) car.hitCooldowns.delete(k);
+        else car.hitCooldowns.set(k, v - dt);
+      }
+
+      const driver = (car.driverId !== null && car.driverId !== undefined)
+        ? playersList.find(p => p && p.id === car.driverId) || null
+        : null;
+
+      let showPrompt = false;
+      if (!driver) {
+        for (const p of playersList) {
+          if (!p || !p.pos || p.drivingCarId) continue;
+          const d = Math.hypot(p.pos.x - car.pos.x, p.pos.z - car.pos.z);
+          if (d <= 3.2 && Math.abs(p.pos.y - car.pos.y) <= 2.4) {
+            showPrompt = true;
+            break;
+          }
+        }
+      }
+      if (car.promptSprite) {
+        car.promptSprite.visible = showPrompt;
+      }
+
+      const quickReleaseDamp = 15.0;
+      const brakeRate = 32.0;
+
+      if (driver) {
+        const pad = pads[driver.id] || null;
+        const circlePressed = !!(pad && pad.buttons && pad.buttons[1] && pad.buttons[1].pressed);
+        if (circlePressed) {
+          exitCarForPlayer(driver, 'circle');
+          continue;
+        }
+
+        const fireHeld = isFireHeldForPlayer(driver, pad, keysDown, ctrl);
+        const triangleReversePressed = !!(pad && pad.buttons && pad.buttons[3] && pad.buttons[3].pressed);
+        const maxReverseSpeed = -(car.maxSpeed * 0.65);
+        const jumpBtnIdx = ctrl?.jump?.padBtn;
+        const brakePressed =
+          (driver.id === 0 && ctrl?.jump?.p1Key && keysDown.has(ctrl.jump.p1Key)) ||
+          (driver.id === 1 && ctrl?.jump?.p2Key && keysDown.has(ctrl.jump.p2Key)) ||
+          (typeof jumpBtnIdx === 'number' && !!(pad && pad.buttons && pad.buttons[jumpBtnIdx] && pad.buttons[jumpBtnIdx].pressed));
+
+        let steerInput = 0;
+        if (driver.id === 0) {
+          if (ctrl?.left?.p1Key && keysDown.has(ctrl.left.p1Key)) steerInput += 1;
+          if (ctrl?.right?.p1Key && keysDown.has(ctrl.right.p1Key)) steerInput -= 1;
+        } else if (driver.id === 1) {
+          if (ctrl?.left?.p2Key && keysDown.has(ctrl.left.p2Key)) steerInput += 1;
+          if (ctrl?.right?.p2Key && keysDown.has(ctrl.right.p2Key)) steerInput -= 1;
+        }
+        if (pad?.axes && typeof pad.axes[0] === 'number' && Math.abs(pad.axes[0]) > 0.18) {
+          steerInput -= pad.axes[0];
+        }
+
+        const intendedSign = triangleReversePressed ? -1 : (fireHeld ? 1 : (car.speed >= 0 ? 1 : -1));
+        if (Math.abs(car.speed) > 0.15 && Math.abs(steerInput) > 0.05) {
+          const reverseSign = car.speed >= 0 ? 1 : -1;
+          const candYaw = car.yaw + steerInput * 2.35 * dt * reverseSign;
+          if (isDirectionalTravelClear(car.pos.x, car.pos.y, car.pos.z, candYaw, intendedSign)) {
+            car.yaw = candYaw;
+          }
+        }
+
+        if (brakePressed) {
+          if (Math.abs(car.speed) <= brakeRate * dt) {
+            car.speed = 0;
+          } else {
+            car.speed -= Math.sign(car.speed) * brakeRate * dt;
+          }
+        } else if (triangleReversePressed) {
+          if (car.speed > 0) {
+            car.speed = Math.max(0, car.speed - quickReleaseDamp * dt);
+          }
+          car.speed = Math.max(maxReverseSpeed, car.speed - car.accel * 1.15 * dt);
+        } else if (fireHeld) {
+          if (car.speed < 0) {
+            car.speed = Math.min(0, car.speed + quickReleaseDamp * dt);
+          }
+          car.speed = Math.min(car.maxSpeed, car.speed + car.accel * 1.15 * dt);
+        } else {
+          if (Math.abs(car.speed) <= quickReleaseDamp * dt) {
+            car.speed = 0;
+          } else {
+            car.speed -= Math.sign(car.speed) * quickReleaseDamp * dt;
+          }
+        }
+
+        const dx = Math.sin(car.yaw) * car.speed * dt;
+        const dz = Math.cos(car.yaw) * car.speed * dt;
+        const nextX = car.pos.x + dx;
+        const nextZ = car.pos.z + dz;
+
+        if (Math.abs(nextX) > 43.6 || Math.abs(nextZ) > 43.6 || car.pos.y < -5) {
+          const respawned = destroyAndRespawnCar(car, playersList);
+          if (respawned) driveableCars[idx] = respawned;
+          continue;
+        }
+
+        const clampedX = Math.max(-43.6, Math.min(43.6, nextX));
+        const clampedZ = Math.max(-43.6, Math.min(43.6, nextZ));
+        const travelSign = Math.abs(car.speed) > 0.01 ? Math.sign(car.speed) : intendedSign;
+
+        if (!isDirectionalTravelClear(clampedX, car.pos.y, clampedZ, car.yaw, travelSign)) {
+          if (Math.abs(car.speed) > 0.6) {
+            triggerCarImpactFeedback(car, driver, Math.min(1.8, Math.abs(car.speed) / 9));
+          }
+          car.speed = 0;
+        } else {
+          car.pos.x = clampedX;
+          car.pos.z = clampedZ;
+          const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw);
+          if (floorY <= car.pos.y + 0.35) {
+            car.pos.y = floorY;
+          }
+        }
+
+        driver.pos.set(car.pos.x, car.pos.y + 0.65, car.pos.z);
+        driver.yaw = car.yaw;
+        driver.vel.set(Math.sin(car.yaw) * car.speed, 0, Math.cos(car.yaw) * car.speed);
+        if (driver.rig?.root) {
+          driver.rig.root.position.copy(driver.pos);
+          driver.rig.root.rotation.y = driver.yaw;
+        }
+
+        handleCarCollisionsAndPickups(car, driver);
+      } else {
+        if (Math.abs(car.speed) > 0.01) {
+          const coastSign = car.speed >= 0 ? 1 : -1;
+          if (Math.abs(car.speed) <= quickReleaseDamp * dt) {
+            car.speed = 0;
+          } else {
+            car.speed -= Math.sign(car.speed) * quickReleaseDamp * dt;
+          }
+          const nextX = car.pos.x + Math.sin(car.yaw) * car.speed * dt;
+          const nextZ = car.pos.z + Math.cos(car.yaw) * car.speed * dt;
+          if (Math.abs(nextX) > 43.6 || Math.abs(nextZ) > 43.6 || car.pos.y < -5) {
+            const respawned = destroyAndRespawnCar(car, playersList);
+            if (respawned) driveableCars[idx] = respawned;
+            continue;
+          }
+          if (!isDirectionalTravelClear(nextX, car.pos.y, nextZ, car.yaw, coastSign)) {
+            car.speed = 0;
+          } else {
+            car.pos.x = nextX;
+            car.pos.z = nextZ;
+          }
+        }
+        const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw);
+        if (floorY <= car.pos.y + 0.35) {
+          car.pos.y = floorY;
+        }
+      }
+
+      if (Math.abs(car.pos.x) > 43.6 || Math.abs(car.pos.z) > 43.6 || car.pos.y < -5) {
+        const respawned = destroyAndRespawnCar(car, playersList);
+        if (respawned) driveableCars[idx] = respawned;
+        continue;
+      }
+
+      if (car.shakeTimer && car.shakeTimer > 0) {
+        car.shakeTimer = Math.max(0, car.shakeTimer - dt);
+        if (car.shakeTimer === 0) car.shakeMag = 0;
+      }
+      if (car.group) {
+        const mag = (car.shakeTimer > 0 && car.shakeMag) ? car.shakeMag : 0;
+        const jx = mag > 0 ? (Math.random() * 2 - 1) * mag : 0;
+        const jz = mag > 0 ? (Math.random() * 2 - 1) * mag : 0;
+        car.group.position.set(car.pos.x + jx, car.pos.y, car.pos.z + jz);
+        car.group.rotation.y = car.yaw;
+      }
+      if (car.wheels) {
+        const wheelSpin = (car.speed * dt) / 0.38;
+        for (const w of car.wheels) {
+          w.rotation.x += wheelSpin;
+        }
+      }
+    }
+
+    resolveCarToCarCollisions(driveableCars, playersList);
   }
 
   function updateBoomerangs(dt) {
     updateFartGasSystem(dt);
     updateTripWires(dt);
     updateZipWiresSystem(dt, players);
+    updateDriveableCarsSystem(dt, players);
 
     for (const p of players) {
       if (!p || !p.pos) continue;
@@ -1591,10 +2404,6 @@ window.GameplayEngine = (() => {
     fartGasShots.length = 0;
     activeTripWires.forEach(tw => { if (tw.mesh) scene.remove(tw.mesh); });
     activeTripWires.length = 0;
-    while (zipLineMeshes.length > 0) {
-      const zm = zipLineMeshes.pop();
-      if (zm) scene.remove(zm);
-    }
     for (const [pid, vis] of pendingTripWireVisuals.entries()) {
       if (vis) scene.remove(vis);
     }
@@ -2170,11 +2979,25 @@ window.GameplayEngine = (() => {
 
   function performPrimaryAction(player) {
     if (!player) return;
-    if (!player.zipState && (player.zipCooldown || 0) <= 0) {
-      const nearZip = player.activeZipWire || findNearbyZipWireForPlayer(player, 2.4);
-      if (nearZip) {
-        attachPlayerToZipWire(player, nearZip);
+    if (state.screen !== 'edit' || state.isPreviewingEdit) {
+      if (player.drivingCarId) {
+        const car = driveableCars.find(c => c.id === player.drivingCarId);
+        if (car) {
+          car.speed = Math.min(car.maxSpeed, car.speed + 2.5);
+        }
         return;
+      }
+      const nearCar = findNearbyCarForPlayer(player, 3.2);
+      if (nearCar && enterCarForPlayer(player, nearCar)) {
+        return;
+      }
+    }
+    if (state.screen !== 'edit' || state.isPreviewingEdit) {
+      if (!player.zipState && (player.zipCooldown || 0) <= 0) {
+        const nearbyZip = player.activeZipWire || findNearbyZipWireForPlayer(player, 3.6);
+        if (nearbyZip && attachPlayerToZipWire(player, nearbyZip)) {
+          return;
+        }
       }
     }
 
@@ -2415,7 +3238,7 @@ window.GameplayEngine = (() => {
   }
 
   function performPlaceAction(player) {
-    if (!player) return;
+    if (!player || player.drivingCarId) return;
     if (state.screen === 'edit' && !state.isPreviewingEdit) {
       if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget(null);
       let pos = (player.id === 0 && state.cameraMode === 'fps')
@@ -2636,6 +3459,22 @@ window.GameplayEngine = (() => {
       }
       return;
     }
+    if (player && player.drivingCarId) {
+      if (player.rig?.root) {
+        player.rig.root.position.copy(player.pos);
+        player.rig.root.rotation.y = player.yaw;
+      }
+      return;
+    }
+
+    if (player && player.zipState) {
+      if (player.rig?.root) {
+        player.rig.root.position.copy(player.pos);
+        player.rig.root.rotation.y = player.yaw;
+      }
+      return;
+    }
+
     const isP1 = player.id === 0;
     const ctrl = state.controls;
     const pad = activePads[player.id] || null;
@@ -2749,10 +3588,6 @@ window.GameplayEngine = (() => {
     }
     const jumpJustPressed = wantJump && !player.prevJumpHeld;
     player.prevJumpHeld = wantJump;
-
-    if (player.zipState && jumpJustPressed) {
-      detachPlayerFromZipWire(player, 'jump');
-    }
 
     if ((player.teleportCooldown || 0) > 0) {
       player.teleportCooldown = Math.max(0, player.teleportCooldown - dt);
@@ -3081,7 +3916,7 @@ window.GameplayEngine = (() => {
 
       const nextZ = player.pos.z + player.vel.z * dt;
       if (canPlayerOccupyHorizontal(player.pos.x, player.pos.y, nextZ, player.crouching, player.ridingMovingBlock)) {
-        player.pos.z = Math.max(-21, Math.min(21, nextZ));
+        player.pos.z = Math.max(-43, Math.min(43, nextZ));
       } else {
         player.vel.z = 0;
       }
@@ -3576,13 +4411,7 @@ window.GameplayEngine = (() => {
 
   function performPriorityAction(player) {
     if (!player) return false;
-
-    if (!player.zipState && (player.zipCooldown || 0) <= 0) {
-      const nearZip = player.activeZipWire || findNearbyZipWireForPlayer(player, 2.4);
-      if (nearZip) {
-        return attachPlayerToZipWire(player, nearZip);
-      }
-    }
+    if (player.drivingCarId) return false;
 
     if (player.activeTeleportTile && (player.teleportCooldown || 0) <= 0 && !player.teleportState) {
       if (['teleportA', 'teleportB', 'teleportC', 'teleportD', 'teleportE'].includes(player.activeTeleportTile.type)) {
@@ -3591,7 +4420,7 @@ window.GameplayEngine = (() => {
       return !!(window.GameplayEngine?.triggerPlayerTeleport?.(player));
     }
 
-    if (player.isClimbing || findAdjacentClimbSurface(player)) {
+    if (!player.drivingCarId && (player.isClimbing || findAdjacentClimbSurface(player))) {
       toggleClimbMode(player);
       return true;
     }
@@ -3712,8 +4541,8 @@ window.GameplayEngine = (() => {
           const standingOnTop = (withinPrevXZ || withinCurXZ) && nearTopY && p.vel.y <= 4.0;
 
           if (standingOnTop) {
-            const nextX = Math.max(-31, Math.min(31, p.pos.x + dx));
-            const nextZ = Math.max(-31, Math.min(31, p.pos.z + dz));
+            const nextX = Math.max(-43, Math.min(43, p.pos.x + dx));
+            const nextZ = Math.max(-43, Math.min(43, p.pos.z + dz));
             p.pos.x = nextX;
             p.pos.z = nextZ;
             p.pos.y = curTopY;
@@ -3739,8 +4568,8 @@ window.GameplayEngine = (() => {
                 const signZ = (p.pos.z >= m.curZ) ? 1 : -1;
                 pushZ = signZ * (overlapZ + 0.05) + dz;
               }
-              const targetX = Math.max(-31, Math.min(31, p.pos.x + pushX));
-              const targetZ = Math.max(-31, Math.min(31, p.pos.z + pushZ));
+              const targetX = Math.max(-43, Math.min(43, p.pos.x + pushX));
+              const targetZ = Math.max(-43, Math.min(43, p.pos.z + pushZ));
               if (canPlayerOccupyHorizontal(targetX, p.pos.y, targetZ, p.crouching)) {
                 p.pos.x = targetX;
                 p.pos.z = targetZ;
@@ -3764,8 +4593,8 @@ window.GameplayEngine = (() => {
                 const rz = p.pos.z - m.curZ;
                 const cosD = Math.cos(dAngle);
                 const sinD = Math.sin(dAngle);
-                const rotX = Math.max(-31, Math.min(31, m.curX + (rx * cosD + rz * sinD) + dx));
-                const rotZ = Math.max(-31, Math.min(31, m.curZ + (-rx * sinD + rz * cosD) + dz));
+                const rotX = Math.max(-43, Math.min(43, m.curX + (rx * cosD + rz * sinD) + dx));
+                const rotZ = Math.max(-43, Math.min(43, m.curZ + (-rx * sinD + rz * cosD) + dz));
                 if (canPlayerOccupyHorizontal(rotX, armTopY + 0.05, rotZ, p.crouching)) {
                   p.pos.x = rotX;
                   p.pos.z = rotZ;
@@ -3797,8 +4626,8 @@ window.GameplayEngine = (() => {
               const surfX = m.curX + outLocalX * proj.cosA + targetLocalZ * proj.sinA;
               const surfZ = m.curZ - outLocalX * proj.sinA + targetLocalZ * proj.cosA;
 
-              const finalX = Math.max(-31, Math.min(31, rotX * 0.65 + surfX * 0.35));
-              const finalZ = Math.max(-31, Math.min(31, rotZ * 0.65 + surfZ * 0.35));
+              const finalX = Math.max(-43, Math.min(43, rotX * 0.65 + surfX * 0.35));
+              const finalZ = Math.max(-43, Math.min(43, rotZ * 0.65 + surfZ * 0.35));
 
               if (canPlayerOccupyHorizontal(finalX, p.pos.y, finalZ, p.crouching)) {
                 p.pos.x = finalX;
@@ -3824,8 +4653,8 @@ window.GameplayEngine = (() => {
           if (inY && inX && inZ) {
             const signX = (c.pos.x >= m.curX) ? 1 : -1;
             const signZ = (c.pos.z >= m.curZ) ? 1 : -1;
-            c.pos.x = Math.max(-31, Math.min(31, c.pos.x + dx + (Math.abs(dx) > 0.0001 ? signX * 0.08 : 0)));
-            c.pos.z = Math.max(-31, Math.min(31, c.pos.z + dz + (Math.abs(dz) > 0.0001 ? signZ * 0.08 : 0)));
+            c.pos.x = Math.max(-43, Math.min(43, c.pos.x + dx + (Math.abs(dx) > 0.0001 ? signX * 0.08 : 0)));
+            c.pos.z = Math.max(-43, Math.min(43, c.pos.z + dz + (Math.abs(dz) > 0.0001 ? signZ * 0.08 : 0)));
             if (typeof c.baseY === 'number') c.baseY += dy;
             c.pos.y += dy;
             c.mesh.position.x = c.pos.x;
@@ -3849,8 +4678,8 @@ window.GameplayEngine = (() => {
               const targetLocalZ = outSignZ * (armHalfThick + 0.06);
               const surfX = m.curX + proj.clampedLx * proj.cosA + targetLocalZ * proj.sinA;
               const surfZ = m.curZ - proj.clampedLx * proj.sinA + targetLocalZ * proj.cosA;
-              c.pos.x = Math.max(-31, Math.min(31, rotX * 0.7 + surfX * 0.3));
-              c.pos.z = Math.max(-31, Math.min(31, rotZ * 0.7 + surfZ * 0.3));
+              c.pos.x = Math.max(-43, Math.min(43, rotX * 0.7 + surfX * 0.3));
+              c.pos.z = Math.max(-43, Math.min(43, rotZ * 0.7 + surfZ * 0.3));
               c.mesh.position.x = c.pos.x;
               c.mesh.position.z = c.pos.z;
             }

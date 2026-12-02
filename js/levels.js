@@ -144,12 +144,10 @@ window.LevelEngine = (() => {
       }
       applyLevelDefinition(def);
     } else {
-      // Keep existing default map (-22..22) and double its width (-44..44) with blank grass tiles in the extended width
       for (let x = -44; x <= 44; x++) {
         for (let z = -22; z <= 22; z++) {
           setBlock(x, -1, z, 'stone', false);
-          const inOriginalWidth = (x >= -22 && x <= 22);
-          if (!inOriginalWidth) {
+          if (Math.abs(x) > 22) {
             setBlock(x, 0, z, 'grass', false);
           } else {
             const inPond = (x >= 7 && x <= 16 && z >= -17 && z <= -8) || (x >= -18 && x <= -12 && z >= -18 && z <= -12);
@@ -162,24 +160,15 @@ window.LevelEngine = (() => {
           }
         }
       }
-
-      // Tall pillar on the right side of the doubled-width grass field (x = 35..37, z = -1..1, y = 1..9)
       for (let px = 35; px <= 37; px++) {
         for (let pz = -1; pz <= 1; pz++) {
-          for (let py = 1; py <= 9; py++) {
-            setBlock(px, py, pz, 'stone', false);
-          }
+          for (let py = 1; py <= 9; py++) setBlock(px, py, pz, 'stone', false);
           setBlock(px, 10, pz, 'grass', false);
         }
       }
-      // Ladder up the tall pillar + jump block nearby for easy testing
-      for (let ly = 1; ly <= 10; ly++) {
-        setBlock(34, ly, 0, 'ladder', false);
-      }
+      for (let ly = 1; ly <= 10; ly++) setBlock(34, ly, 0, 'ladder', false);
       setBlock(31, 1, 0, 'jump_tile', false);
       setBlock(32, 1, 2, 'sticky_tile', false);
-
-      // Small pillar on the left side of the doubled-width grass field (x = -37..-35, z = -1..1, y = 1..2)
       for (let sx = -37; sx <= -35; sx++) {
         for (let sz = -1; sz <= 1; sz++) {
           setBlock(sx, 1, sz, 'stone', false);
@@ -189,33 +178,8 @@ window.LevelEngine = (() => {
       setBlock(-33, 1, 0, 'jump_tile', false);
       setBlock(-32, 1, -2, 'sticky_tile', false);
       setBlock(-30, 1, 2, 'moving_lr', false, null, { ampX: 2.5, speed: 1.5, phase: 0, sizeX: 2.4, sizeY: 0.45, sizeZ: 1.4 });
-
-      // Zip wire anchors z1..z8 (each connects to its nearest matching zN block)
-      // Primary zip wire spanning between the tall pillar (top y=11 anchor) and small pillar (top y=3 anchor)
       setBlock(36, 11, 0, 'zip1', false);
       setBlock(-36, 3, 0, 'zip1', false);
-
-      // Additional zip wire pairs (z2..z8) across the expanded map
-      setBlock(36, 8, 3, 'zip2', false);
-      setBlock(26, 2, 10, 'zip2', false);
-
-      setBlock(-36, 3, -2, 'zip3', false);
-      setBlock(-26, 1, -12, 'zip3', false);
-
-      setBlock(38, 8, -3, 'zip4', false);
-      setBlock(28, 2, -14, 'zip4', false);
-
-      setBlock(-28, 1, 12, 'zip5', false);
-      setBlock(-18, 1, 18, 'zip5', false);
-
-      setBlock(25, 1, -6, 'zip6', false);
-      setBlock(18, 1, -18, 'zip6', false);
-
-      setBlock(35, 8, 2, 'zip7', false);
-      setBlock(29, 1, 15, 'zip7', false);
-
-      setBlock(-35, 3, 2, 'zip8', false);
-      setBlock(-29, 1, 17, 'zip8', false);
       setBlock(-2, 1, 1, 'spawn', false);
       setBlock(2, 1, 1, 'spawn', false);
       setBlock(-7, 1, 7, 'spawn', false);
@@ -289,31 +253,6 @@ window.LevelEngine = (() => {
 
       setBlock(-12, 1, -6, 'teleportE', false);
       setBlock(13, 1, -11, 'teleportE', false);
-
-      // Zip wire anchor pairs z1..z8 (each connects to its closest matching zN block)
-      setBlock(14, 7, 10, 'zip1', false);
-      setBlock(-14, 2, 10, 'zip1', false);
-
-      setBlock(-15, 9, -10, 'zip2', false);
-      setBlock(4, 5, -3, 'zip2', false);
-
-      setBlock(16, 7, -14, 'zip3', false);
-      setBlock(6, 2, -16, 'zip3', false);
-
-      setBlock(-18, 6, 16, 'zip4', false);
-      setBlock(-8, 2, 18, 'zip4', false);
-
-      setBlock(18, 6, 15, 'zip5', false);
-      setBlock(10, 2, 19, 'zip5', false);
-
-      setBlock(-4, 6, 5, 'zip6', false);
-      setBlock(2, 2, 8, 'zip6', false);
-
-      setBlock(-1, 4, -18, 'zip7', false);
-      setBlock(-7, 2, -20, 'zip7', false);
-
-      setBlock(15, 8, 11, 'zip8', false);
-      setBlock(19, 2, 5, 'zip8', false);
 
       setBlock(8, 1, 4, 'moving_lr', false, null, { ampX: 3.5, speed: 1.5, phase: 0, sizeX: 2.8, sizeY: 0.45, sizeZ: 1.6 });
       setBlock(0, 1, -10, 'moving_ud', false, null, { ampY: 2.6, speed: 1.45, phase: 0.5, sizeX: 2.0, sizeY: 0.4, sizeZ: 2.0 });
@@ -482,48 +421,20 @@ window.LevelEngine = (() => {
     return `${baseName}.json`;
   }
 
-  function normalizeSnapshotData(data) {
-    if (!data || typeof data !== 'object') return null;
-    if (Array.isArray(data.blocks)) return data;
-    if (data.data && Array.isArray(data.data.blocks)) return data.data;
-    return null;
-  }
-
-  function loadWorldSnapshot(rawData) {
-    const data = normalizeSnapshotData(rawData);
+  function loadWorldSnapshot(data) {
     if (!data || !Array.isArray(data.blocks)) return false;
-    const validBlocks = data.blocks.filter(b =>
-      b && typeof b === 'object' &&
-      Number.isFinite(Number(b.x)) &&
-      Number.isFinite(Number(b.y)) &&
-      Number.isFinite(Number(b.z)) &&
-      typeof b.type === 'string' &&
-      !!GameConfig.BLOCK_DEFS[b.type]
-    );
-    if (validBlocks.length === 0) return false;
-
     WorldEngine.clearAllBlocks();
     clearDynamicEntities();
 
-    for (const b of validBlocks) {
-      setBlock(Number(b.x), Number(b.y), Number(b.z), b.type, false, b.facingDir || null, b.meta || null);
-    }
-    if (blocksMap.size === 0) return false;
-
+    for (const b of data.blocks) setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null);
     if (Array.isArray(data.traps)) {
-      for (const t of data.traps) {
-        if (t && typeof t.type === 'string') placeTrapInWorld(t.type, Number(t.x) || 0, Number(t.y) || 1, Number(t.z) || 0);
-      }
+      for (const t of data.traps) placeTrapInWorld(t.type, t.x, t.y, t.z);
     }
     if (Array.isArray(data.collectibles)) {
-      for (const c of data.collectibles) {
-        if (c && typeof c.type === 'string') spawnCollectible(c.type, Number(c.x) || 0, Number(c.y) || 1, Number(c.z) || 0);
-      }
+      for (const c of data.collectibles) spawnCollectible(c.type, c.x, c.y, c.z);
     }
     if (Array.isArray(data.animals)) {
-      for (const a of data.animals) {
-        if (a && typeof a.kind === 'string') spawnAnimal(a.kind, Array.isArray(a.waypoints) && a.waypoints.length > 0 ? a.waypoints : [{ x: 0, z: 0 }, { x: 4, z: 4 }]);
-      }
+      for (const a of data.animals) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }]);
     }
     WorldEngine.rebuildDirtyBatches();
     resetPlayers();
