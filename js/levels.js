@@ -152,32 +152,37 @@ window.LevelEngine = (() => {
         }
       }
 
-      // High platform on the right extended grass side (x = 34..40, z = -4..4, y = 1..7)
-      for (let px = 34; px <= 40; px++) {
-        for (let pz = -4; pz <= 4; pz++) {
-          for (let py = 1; py <= 6; py++) {
+      // Tall pillar on the right side of the doubled-width grass field (x = 35..37, z = -1..1, y = 1..9)
+      for (let px = 35; px <= 37; px++) {
+        for (let pz = -1; pz <= 1; pz++) {
+          for (let py = 1; py <= 9; py++) {
             setBlock(px, py, pz, 'stone', false);
           }
-          setBlock(px, 7, pz, 'grass', false);
+          setBlock(px, 10, pz, 'grass', false);
         }
       }
-      // Access ladder up the high platform
-      for (let ly = 1; ly <= 7; ly++) {
-        setBlock(33, ly, 0, 'ladder', false);
+      // Ladder up the tall pillar + jump block nearby for easy testing
+      for (let ly = 1; ly <= 10; ly++) {
+        setBlock(34, ly, 0, 'ladder', false);
       }
+      setBlock(31, 1, 0, 'jump_tile', false);
+      setBlock(32, 1, 2, 'sticky_tile', false);
 
-      // Smaller platform on the left extended grass side (x = -38..-34, z = -2..2, y = 1..2)
-      for (let sx = -38; sx <= -34; sx++) {
-        for (let sz = -2; sz <= 2; sz++) {
+      // Small pillar on the left side of the doubled-width grass field (x = -37..-35, z = -1..1, y = 1..2)
+      for (let sx = -37; sx <= -35; sx++) {
+        for (let sz = -1; sz <= 1; sz++) {
           setBlock(sx, 1, sz, 'stone', false);
           setBlock(sx, 2, sz, 'grass', false);
         }
       }
+      setBlock(-33, 1, 0, 'jump_tile', false);
+      setBlock(-32, 1, -2, 'sticky_tile', false);
+      setBlock(-30, 1, 2, 'moving_lr', false, null, { ampX: 2.5, speed: 1.5, phase: 0, sizeX: 2.4, sizeY: 0.45, sizeZ: 1.4 });
 
       // Zip wire anchors z1..z8 (each connects to its nearest matching zN block)
-      // Primary zip wire spanning between high platform and smaller platform
-      setBlock(34, 8, 0, 'zip1', false);
-      setBlock(-34, 3, 0, 'zip1', false);
+      // Primary zip wire spanning between the tall pillar (top y=11 anchor) and small pillar (top y=3 anchor)
+      setBlock(36, 11, 0, 'zip1', false);
+      setBlock(-36, 3, 0, 'zip1', false);
 
       // Additional zip wire pairs (z2..z8) across the expanded map
       setBlock(36, 8, 3, 'zip2', false);
