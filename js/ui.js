@@ -47,9 +47,29 @@ window.UIEngine = (() => {
   const _camLookTarget = new THREE.Vector3();
   function updatePlayerCamera(cam, player, aspect) {
     if (!player) return;
-    if (player.drivingCarId) {
-      const carDist = 7.2;
-      const carHeight = 3.1;
+    if (player.drivingCarId && state.cameraMode === 'fps' && !player.sniperZoomActive) {
+      const cabinX = player.pos.x + Math.sin(player.yaw) * 0.28;
+      const cabinZ = player.pos.z + Math.cos(player.yaw) * 0.28;
+      const cabinY = player.pos.y + 1.06;
+      const pitchOff = (typeof player.pitch === 'number') ? player.pitch * 0.45 : -0.06;
+      if (Math.abs(cam.fov - 68) > 0.01 || Math.abs(cam.aspect - aspect) > 0.001) {
+        cam.fov = 68;
+        cam.aspect = aspect;
+        cam.updateProjectionMatrix();
+      }
+      cam.position.set(cabinX, cabinY, cabinZ);
+      _camLookTarget.set(
+        cabinX + Math.sin(player.yaw) * 6.5,
+        cabinY + Math.sin(pitchOff - 0.08) * 6.5,
+        cabinZ + Math.cos(player.yaw) * 6.5
+      );
+      cam.lookAt(_camLookTarget);
+      return;
+    }
+
+    if (player.drivingCarId && state.cameraMode !== 'overhead') {
+      const carDist = 10.5;
+      const carHeight = 4.2;
       const backX = player.pos.x - Math.sin(player.yaw) * carDist;
       const backZ = player.pos.z - Math.cos(player.yaw) * carDist;
       const backY = player.pos.y + carHeight;
