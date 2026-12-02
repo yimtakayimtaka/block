@@ -1,0 +1,550 @@
+'use strict';
+
+window.InputEngine = (() => {
+  const { canvas, camera, hoverBox, players, getBlock, setBlock, removeBlock } = WorldEngine;
+  const { THROWABLE_BOMB_IDS } = CharacterEngine;
+  const {
+    setLatestActivePads, toggleClimbMode, toggleCrouchMode, getEquippedItemForPlayer,
+    selectPlayerWeaponSlot, cycleEquippedItem, performPrimaryAction, performPlaceAction,
+    performKickBlock, performPickupOrDropBlock
+  } = GameplayEngine;
+
+  const state = StateStore.state;
+  const saveAllSettings = StateStore.saveAllSettings;
+
+  const keysDown = new Set();
+  let listeningBinding = null;
+  let prevPadButtons = Array.from({ length: GameConfig.MAX_PLAYERS }, () => []);
+
+  function setListeningBinding(val) { listeningBinding = val; }
+  function getListeningBinding() { return listeningBinding; }
+
+  function isAnyModalOpen() {
+    return ['modal-character', 'modal-craft', 'modal-controls', 'modal-world'].some(id => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains('hidden');
+    });
+  }
+
+  function isPointerLocked() {
+    return document.pointerLockElement === canvas;
+  }
+
+  function requestCanvasPointerLock() {
+    if (state.screen !== 'menu' && state.cameraMode === 'fps' && !isPointerLocked() && !isAnyModalOpen()) {
+      try {
+        const res = canvas.requestPointerLock();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      } catch {}
+    }
+  }
+
+  document.addEventListener('pointerlockchange', () => {
+    window.UIEngine?.updatePointerLockHint();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    window.SoundEngine?.unlock?.();
+    if (listeningBinding && listeningBinding.field !== 'padBtn') {
+      e.preventDefault();
+      state.controls[listeningBinding.actionKey][listeningBinding.field] = e.code;
+      saveAllSettings();
+      listeningBinding = null;
+      window.UIEngine?.renderControlsTable();
+      window.UIEngine?.showToast(`Bound key: ${e.code}`);
+      return;
+    }
+
+    if (document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+      return;
+    }
+
+    if (state.screen !== 'menu' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F3', 'KeyH'].includes(e.code)) {
+      e.preventDefault();
+    }
+
+    const isRepeat = e.repeat || keysDown.has(e.code);
+    keysDown.add(e.code);
+
+    if ((e.code === 'KeyX' || e.code === 'Slash') && state.screen !== 'menu') {
+      const activeP = players[0];
+      if (activeP && activeP.tripWireAnchor && window.GameplayEngine?.cancelTripWireForPlayer?.(activeP)) {
+        return;
+      }
+      if (activeP && (activeP.stickyTimer || 0) > 0) {
+        activeP.stickyTimer = Math.max(0, activeP.stickyTimer - 0.25);
+        return;
+      }
+      if (activeP) {
+        window.GameplayEngine?.performPriorityAction?.(activeP);
+        return;
+      }
+    }
+
+    if (e.code === 'KeyG' && state.screen !== 'menu' && !isRepeat && players[0]) {
+      if (getEquippedItemForPlayer(players[0])?.id === 'clone') {
+        window.GameplayEngine?.togglePlayerDisguise?.(players[0]);
+        return;
+      }
+    }
+    if (state.screen !== 'menu' && players[0] && (players[0].stickyTimer || 0) > 0) {
+      players[0].stickyTimer = Math.max(0, players[0].stickyTimer - 0.14);
+    }
+    if (e.code === 'F3') {
+      window.UIEngine?.togglePerfMetrics();
+      return;
+    }
+
+    if (e.code === 'KeyH') {
+      window.UIEngine?.toggleControlsOverlay();
+      return;
+    }
+
+    if (state.screen === 'menu') return;
+    if (isRepeat) return;
+
+    const p1 = players[0];
+    const p2 = players[1];
+
+    if (e.code.startsWith('Digit') && p1) {
+      const num = parseInt(e.code.replace('Digit', ''), 10);
+      if (num >= 1 && num <= p1.inventory.length) {
+        selectPlayerWeaponSlot(p1, num - 1);
+      }
+    }
+
+    if (e.code === 'KeyC') {
+      if (isPointerLocked()) {
+        try { document.exitPointerLock(); } catch {}
+      }
+      window.UIEngine?.openModal('modal-craft');
+      return;
+    }
+
+    if (p1) {
+      if (e.code === state.controls.cameraMode.p1Key) {
+        window.UIEngine?.cycleCameraMode();
+      } else if (e.code === state.controls.climb?.p1Key) {
+        window.GameplayEngine?.performPriorityAction?.(p1);
+      } else if (e.code === state.controls.crouch?.p1Key || e.code === 'ControlLeft') {
+        toggleCrouchMode(p1);
+      } else if (e.code === state.controls.prevItem?.p1Key) {
+        cycleEquippedItem(p1, -1);
+      } else if (e.code === state.controls.nextItem?.p1Key) {
+        cycleEquippedItem(p1, 1);
+      } else if (e.code === state.controls.useAction.p1Key) {
+        if (getEquippedItemForPlayer(p1)?.id === 'boomerang') {
+          window.GameplayEngine?.setBoomerangFireHeld?.(p1, true);
+        }
+        performPrimaryAction(p1);
+      } else if (e.code === state.controls.placeItem.p1Key) {
+        performPlaceAction(p1);
+      } else if (e.code === state.controls.kickBlock.p1Key) {
+        performKickBlock(p1);
+      } else if (e.code === state.controls.pickupDrop.p1Key) {
+        performPickupOrDropBlock(p1);
+      }
+    }
+
+    if (p2) {
+      if (e.code === state.controls.climb?.p2Key) {
+        window.GameplayEngine?.performPriorityAction?.(p2);
+      }
+      if (e.code === state.controls.crouch?.p2Key) toggleCrouchMode(p2);
+      if (e.code === state.controls.prevItem?.p2Key) cycleEquippedItem(p2, -1);
+      if (e.code === state.controls.nextItem?.p2Key) cycleEquippedItem(p2, 1);
+      if (e.code === state.controls.useAction.p2Key) {
+        if (getEquippedItemForPlayer(p2)?.id === 'boomerang') {
+          window.GameplayEngine?.setBoomerangFireHeld?.(p2, true);
+        }
+        performPrimaryAction(p2);
+      }
+      if (e.code === state.controls.placeItem.p2Key) performPlaceAction(p2);
+      if (e.code === state.controls.kickBlock.p2Key) performKickBlock(p2);
+      if (e.code === state.controls.pickupDrop.p2Key) performPickupOrDropBlock(p2);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keysDown.delete(e.code);
+    if (players[0] && e.code === state.controls?.useAction?.p1Key) {
+      window.GameplayEngine?.setBoomerangFireHeld?.(players[0], false);
+    }
+    if (players[1] && e.code === state.controls?.useAction?.p2Key) {
+      window.GameplayEngine?.setBoomerangFireHeld?.(players[1], false);
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    keysDown.clear();
+    isDraggingCamera = false;
+  });
+
+  const raycaster = new THREE.Raycaster();
+  const pointerNDC = new THREE.Vector2();
+  let isDraggingCamera = false;
+  let lastMouseX = 0, lastMouseY = 0;
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  canvas.addEventListener('mousedown', (e) => {
+    window.SoundEngine?.unlock?.();
+    if (state.screen === 'menu') return;
+    canvas.focus();
+
+    const p1 = players[0];
+    if (!p1) return;
+
+    if (state.cameraMode === 'fps' && !isPointerLocked()) {
+      requestCanvasPointerLock();
+      isDraggingCamera = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+
+      updateRaycastTarget(e);
+      if (e.button === 0) {
+        if (state.screen === 'edit' && !state.isPreviewingEdit) {
+          const hit = getAimedBlock();
+          if (hit) removeBlock(hit.x, hit.y, hit.z, true);
+        } else {
+          performPrimaryAction(p1);
+        }
+      } else if (e.button === 2) {
+        if (state.screen === 'edit' && !state.isPreviewingEdit) {
+          performPlaceAction(p1);
+        } else {
+          performPlaceAction(p1);
+        }
+      }
+      return;
+    }
+
+    if (e.button === 1 || (e.button === 0 && e.altKey)) {
+      isDraggingCamera = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      return;
+    }
+
+    updateRaycastTarget(e);
+
+    if (state.screen === 'edit' && !state.isPreviewingEdit) {
+      if (e.button === 0) {
+        const hit = getAimedBlock();
+        if (hit) removeBlock(hit.x, hit.y, hit.z, true);
+      } else if (e.button === 2) {
+        performPlaceAction(p1);
+      }
+    } else {
+      if (e.button === 0) {
+        performPrimaryAction(p1);
+      } else if (e.button === 2) {
+        performPlaceAction(p1);
+      }
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    const p1 = players[0];
+    if (!p1 || state.screen === 'menu') return;
+
+    if (isPointerLocked() && (state.cameraMode === 'fps' || p1.sniperZoomActive)) {
+      const zoomFactor = p1.sniperZoomActive ? Math.max(0.22, 1 - (p1.sniperZoomPct || 20) / 105) : 1;
+      const sensitivity = 0.0025 * zoomFactor;
+      p1.yaw -= e.movementX * sensitivity;
+      p1.pitch = Math.max(-1.38, Math.min(1.38, p1.pitch - e.movementY * sensitivity));
+      updateRaycastTarget(e);
+      return;
+    }
+
+    if (isDraggingCamera) {
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+
+      if (state.cameraMode === 'fps' || p1.sniperZoomActive) {
+        const zoomFactor = p1.sniperZoomActive ? Math.max(0.22, 1 - (p1.sniperZoomPct || 20) / 105) : 1;
+        p1.yaw -= dx * 0.006 * zoomFactor;
+        p1.pitch = Math.max(-1.38, Math.min(1.38, p1.pitch - dy * 0.006 * zoomFactor));
+      } else {
+        p1.orbitYaw -= dx * 0.008;
+        p1.orbitPitch = Math.max(0.12, Math.min(1.38, p1.orbitPitch + dy * 0.007));
+      }
+      updateRaycastTarget(e);
+      return;
+    }
+
+    updateRaycastTarget(e);
+  });
+
+  window.addEventListener('mouseup', () => {
+    isDraggingCamera = false;
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    if (state.screen === 'menu' || !players[0]) return;
+    const p1 = players[0];
+    const item = getEquippedItemForPlayer(p1);
+    if (item && item.id === 'sniper' && p1.sniperZoomActive) {
+      p1.sniperZoomPct = Math.max(5, Math.min(80, (p1.sniperZoomPct || 20) - e.deltaY * 0.03));
+      window.UIEngine?.updateSplitScreenOverlays(true);
+      return;
+    }
+    if (item && THROWABLE_BOMB_IDS.has(item.id) && state.cameraMode !== 'fps') {
+      p1.throwPitch = Math.max(0.05, Math.min(1.2, p1.throwPitch - e.deltaY * 0.0008));
+      return;
+    }
+    p1.orbitDist = Math.max(4, Math.min(28, p1.orbitDist + e.deltaY * 0.008));
+  }, { passive: true });
+
+  let aimedIntersection = null;
+  function updateRaycastTarget(e) {
+    const rect = canvas.getBoundingClientRect();
+    const p1 = players[0];
+    if (state.cameraMode === 'fps' || p1?.sniperZoomActive) {
+      pointerNDC.set(0, 0);
+    } else if (e && typeof e.clientX === 'number') {
+      pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+    raycaster.setFromCamera(pointerNDC, camera);
+    const targets = WorldEngine.getRayCastTargets();
+    const hits = raycaster.intersectObjects(targets, true);
+    aimedIntersection = hits.length > 0 ? hits[0] : null;
+
+    const gp = getAimedBlock();
+    if (gp) {
+      hoverBox.position.set(gp.x, gp.y, gp.z);
+      hoverBox.visible = true;
+    } else {
+      hoverBox.visible = false;
+    }
+  }
+
+  function getAimedBlock() {
+    if (!aimedIntersection) return null;
+    if (aimedIntersection.object.isInstancedMesh && typeof aimedIntersection.instanceId === 'number') {
+      const b = aimedIntersection.object.userData.indexToBlock?.[aimedIntersection.instanceId];
+      return b ? { x: b.x, y: b.y, z: b.z } : null;
+    }
+    return aimedIntersection.object.userData.gridPos || null;
+  }
+
+  function getAimedPlacePosition() {
+    const gp = getAimedBlock();
+    if (!gp || !aimedIntersection?.face) return null;
+    const n = aimedIntersection.face.normal;
+    return {
+      x: Math.round(gp.x + n.x),
+      y: Math.round(gp.y + n.y),
+      z: Math.round(gp.z + n.z)
+    };
+  }
+
+  function shapeStickAxis(raw, deadzone = 0.14) {
+    const mag = Math.abs(raw || 0);
+    if (mag < deadzone) return 0;
+    const norm = (mag - deadzone) / (1 - deadzone);
+    return Math.sign(raw) * (norm * norm);
+  }
+
+  function pollJoypads(dt) {
+    const rawPads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const activePads = [];
+    for (let i = 0; i < rawPads.length; i++) {
+      if (rawPads[i]) activePads.push(rawPads[i]);
+    }
+    setLatestActivePads(activePads);
+
+    const statusEl = document.getElementById('gamepad-status-text');
+    if (activePads.length === 0) {
+      if (statusEl && !listeningBinding) {
+        statusEl.textContent = 'Joypad status: No controller detected (press a button on a connected gamepad)';
+      }
+      return [];
+    }
+
+    if (statusEl && !listeningBinding) {
+      statusEl.textContent = `Joypads connected: ${activePads.length} (${activePads[0].id.slice(0, 36)}) • Rumble on hit active`;
+    }
+
+    if (listeningBinding && listeningBinding.field === 'padBtn') {
+      const pad0 = activePads[0];
+      for (let b = 0; b < pad0.buttons.length; b++) {
+        if (pad0.buttons[b].pressed) {
+          state.controls[listeningBinding.actionKey].padBtn = b;
+          saveAllSettings();
+          listeningBinding = null;
+          window.UIEngine?.renderControlsTable();
+          window.UIEngine?.showToast(`Bound Joypad Button ${b}`);
+          return activePads;
+        }
+      }
+    }
+
+    activePads.forEach((pad, idx) => {
+      const player = players[idx];
+      if (!player || state.screen === 'menu') return;
+      window.SoundEngine?.unlock?.();
+      const prevBtns = prevPadButtons[idx] || [];
+      const justPressed = (btnIdx) => !!(pad.buttons[btnIdx]?.pressed && !prevBtns[btnIdx]);
+
+      const pickerTiles = window.UIEngine?.getAllEditSelectableTiles
+        ? window.UIEngine.getAllEditSelectableTiles()
+        : [
+            ...Object.entries(GameConfig.BLOCK_DEFS || {}).map(([id, def]) => ({ id, label: def?.label || id })),
+            { id: 'collect_apple', label: '🍎 Crisp Apple' },
+            { id: 'collect_coin', label: '🪙 Gold Coin' }
+          ];
+      const blockKeys = pickerTiles.map(t => t.id);
+      if (state.screen === 'edit' && !state.isPreviewingEdit && blockKeys.length > 0) {
+        if (typeof player.blockPickerIndex !== 'number') {
+          const curTileId = player.editBlockType || state.editSelectedBlock || 'grass';
+          player.blockPickerIndex = Math.max(0, blockKeys.indexOf(curTileId));
+        }
+        if (justPressed(11)) {
+          player.blockPickerOpen = !player.blockPickerOpen;
+          if (player.blockPickerOpen) {
+            const curTileId = player.editBlockType || state.editSelectedBlock || 'grass';
+            const foundIdx = blockKeys.indexOf(curTileId);
+            if (foundIdx >= 0) player.blockPickerIndex = foundIdx;
+          }
+          window.SoundEngine?.playUseWeapon?.();
+          window.UIEngine?.updateSplitScreenOverlays(true);
+          prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed));
+          return;
+        }
+        if (player.blockPickerOpen) {
+          let delta = 0;
+          if (justPressed(14)) delta = -1; // Left
+          else if (justPressed(15)) delta = 1; // Right
+          else if (justPressed(12)) delta = -4; // Up
+          else if (justPressed(13)) delta = 4; // Down
+          else {
+            const lx = pad.axes[0] || 0;
+            const ly = pad.axes[1] || 0;
+            const nowMs = performance.now();
+            if ((Math.abs(lx) > 0.65 || Math.abs(ly) > 0.65) && (!player._lastPickerNavMs || nowMs - player._lastPickerNavMs > 190)) {
+              player._lastPickerNavMs = nowMs;
+              if (Math.abs(lx) >= Math.abs(ly)) delta = lx < 0 ? -1 : 1;
+              else delta = ly < 0 ? -4 : 4;
+            }
+          }
+          if (delta !== 0) {
+            player.blockPickerIndex = (player.blockPickerIndex + delta + blockKeys.length * 4) % blockKeys.length;
+            window.SoundEngine?.playWalk?.();
+            window.UIEngine?.updateSplitScreenOverlays(true);
+          }
+          if (justPressed(0)) {
+            const chosenTile = pickerTiles[player.blockPickerIndex] || pickerTiles[0];
+            const chosenId = chosenTile?.id || blockKeys[0];
+            const chosenLabel = chosenTile?.label || GameConfig.BLOCK_DEFS[chosenId]?.label || chosenId;
+            player.editBlockType = chosenId;
+            if (idx === 0) {
+              state.editSelectedBlock = chosenId;
+              window.UIEngine?.renderEditPalette?.();
+            }
+            player.blockPickerOpen = false;
+            player.jumpLockedByTileSelect = true;
+            window.SoundEngine?.playCollectCoin?.();
+            window.UIEngine?.showToast(`P${idx + 1} selected tile: ${chosenLabel}`);
+            window.UIEngine?.updateSplitScreenOverlays(true);
+          }
+          prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed));
+          return;
+        }
+      }
+
+      const eqItem = getEquippedItemForPlayer(player);
+      const isSniper = eqItem?.id === 'sniper';
+      const isCloneWand = eqItem?.id === 'clone';
+      if (justPressed(1)) {
+        if (player.tripWireAnchor && window.GameplayEngine?.cancelTripWireForPlayer?.(player)) {
+          // Canceled pending Trip Wire anchor
+        } else if (player.activeTeleportTile && (player.teleportCooldown || 0) <= 0 && !player.teleportState) {
+          if (['teleportA', 'teleportB', 'teleportC', 'teleportD', 'teleportE'].includes(player.activeTeleportTile.type)) {
+            player.suppressJumpOnTeleport = true;
+          }
+          window.GameplayEngine?.triggerPlayerTeleport?.(player);
+        } else if (isSniper) {
+          GameplayEngine.toggleSniperZoom(player);
+        } else if (isCloneWand) {
+          window.GameplayEngine?.togglePlayerDisguise?.(player);
+        } else {
+          window.GameplayEngine?.performPriorityAction?.(player);
+        }
+      } else if (justPressed(state.controls.climb?.padBtn)) {
+        window.GameplayEngine?.performPriorityAction?.(player);
+      }
+      if (justPressed(state.controls.crouch?.padBtn)) toggleCrouchMode(player);
+      if (justPressed(state.controls.prevItem?.padBtn)) cycleEquippedItem(player, -1);
+      if (justPressed(state.controls.nextItem?.padBtn)) cycleEquippedItem(player, 1);
+      const useBtnIdx = state.controls?.useAction?.padBtn;
+      if (typeof useBtnIdx === 'number' && pad.buttons[useBtnIdx]) {
+        const isUseHeld = !!pad.buttons[useBtnIdx].pressed;
+        const wasUseHeld = !!prevPadButtons[idx]?.[useBtnIdx];
+        if (getEquippedItemForPlayer(player)?.id === 'boomerang') {
+          if (isUseHeld && !wasUseHeld) {
+            window.GameplayEngine?.setBoomerangFireHeld?.(player, true);
+          } else if (!isUseHeld && wasUseHeld) {
+            window.GameplayEngine?.setBoomerangFireHeld?.(player, false);
+          }
+        }
+      }
+      if (justPressed(state.controls.useAction.padBtn)) performPrimaryAction(player);
+      if (justPressed(state.controls.placeItem.padBtn)) performPlaceAction(player);
+      if (isSniper && player.sniperZoomActive) {
+        const zoomRate = 45;
+        if (pad.buttons[6]?.pressed) {
+          player.sniperZoomPct = Math.max(5, (player.sniperZoomPct || 20) - zoomRate * dt);
+          window.UIEngine?.updateSplitScreenOverlays(true);
+        }
+        if (pad.buttons[7]?.pressed) {
+          player.sniperZoomPct = Math.min(80, (player.sniperZoomPct || 20) + zoomRate * dt);
+          window.UIEngine?.updateSplitScreenOverlays(true);
+        }
+      } else {
+        if (justPressed(state.controls.kickBlock.padBtn)) performKickBlock(player);
+        if (justPressed(state.controls.pickupDrop.padBtn)) performPickupOrDropBlock(player);
+      }
+      if (idx === 0 && justPressed(state.controls.cameraMode.padBtn)) window.UIEngine?.cycleCameraMode();
+
+      const lookX = shapeStickAxis(pad.axes[2], 0.14);
+      const lookY = shapeStickAxis(pad.axes[3], 0.14);
+      if (lookX !== 0 || lookY !== 0) {
+        const turnSpeed = 2.6;
+        const pitchSpeed = 2.0;
+        const item = getEquippedItemForPlayer(player);
+        if (state.cameraMode === 'fps') {
+          player.yaw -= lookX * turnSpeed * dt;
+          player.pitch = Math.max(-1.38, Math.min(1.38, player.pitch - lookY * pitchSpeed * dt));
+        } else if (item && THROWABLE_BOMB_IDS.has(item.id)) {
+          player.yaw -= lookX * turnSpeed * dt;
+          player.throwPitch = Math.max(0.05, Math.min(1.2, player.throwPitch - lookY * 1.4 * dt));
+        } else {
+          player.orbitYaw -= lookX * turnSpeed * dt;
+          player.orbitPitch = Math.max(0.12, Math.min(1.38, player.orbitPitch + lookY * pitchSpeed * dt));
+        }
+      }
+
+      prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed));
+    });
+
+    return activePads;
+  }
+
+  return {
+    keysDown,
+    setListeningBinding,
+    getListeningBinding,
+    isAnyModalOpen,
+    isPointerLocked,
+    requestCanvasPointerLock,
+    updateRaycastTarget,
+    getAimedBlock,
+    getAimedPlacePosition,
+    shapeStickAxis,
+    pollJoypads
+  };
+})();

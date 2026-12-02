@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BLOCKFORGE 3D — Voxel Sandbox &amp; Level Editor (v3.2 • Modular External Architecture)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+    onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';document.head.appendChild(s);"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.6); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.85); }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .voxel-btn {
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .voxel-btn:hover { transform: translateY(-1px); }
+    .voxel-btn:active { transform: translateY(1px) scale(0.985); }
+
+    .crosshair {
+      position: fixed;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 20;
+    }
+    .crosshair::before, .crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 0 5px rgba(0, 0, 0, 0.9);
+    }
+    .crosshair::before { top: 11px; left: 2px; width: 20px; height: 2px; }
+    .crosshair::after { left: 11px; top: 2px; height: 20px; width: 2px; }
+    .sniper-scope-ring {
+      position: fixed;
+      border-radius: 9999px;
+      transform: translate(-50%, -50%);
+      border: 2px solid rgba(56, 189, 248, 0.9);
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.52), inset 0 0 28px rgba(14, 165, 233, 0.25);
+      pointer-events: none;
+      z-index: 19;
+    }
+    .sniper-zoom-badge {
+      position: fixed;
+      transform: translate(-50%, 0);
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      pointer-events: none;
+      z-index: 21;
+      white-space: nowrap;
+    }
+
+
+    #split-grid-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 18;
+    }
+
+    #same-screen-roster {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 22;
+    }
+  </style>
+</head>
+<body>
+  <!-- Main 3D Viewport -->
+  <canvas id="game-canvas" tabindex="0"></canvas>
+
+  <!-- Dynamic Split-Screen Grid Dividers & Per-Window Player HUDs + Weapon Bars (1P to 8P) -->
+  <div id="split-grid-overlay" class="hidden"></div>
+
+  <!-- Same-Screen Centered Top / Bottom Player Status Bars -->
+  <div id="same-screen-roster" class="hidden">
+    <div id="same-screen-top-bar" class="fixed top-14 left-1/2 -translate-x-1/2 flex flex-wrap items-center justify-center gap-2 max-w-[95vw]"></div>
+    <div id="same-screen-bottom-bar" class="fixed bottom-28 left-1/2 -translate-x-1/2 flex flex-wrap items-center justify-center gap-2 max-w-[95vw]"></div>
+  </div>
+
+  <!-- Pooled FPS / Aim Crosshairs (1P to 8P) -->
+  <div id="split-crosshairs-container" class="fixed inset-0 pointer-events-none z-20"></div>
+
+  <!-- Toggleable Performance Metrics Overlay -->
+  <div id="perf-metrics-panel" class="fixed top-14 right-3 z-40 hidden pointer-events-none glass-panel px-3.5 py-2.5 rounded-xl border border-cyan-400/40 text-[11px] font-mono-code text-cyan-100 space-y-1 min-w-[205px]">
+    <div class="font-bold text-cyan-300 uppercase tracking-wider border-b border-slate-700/80 pb-1 flex items-center justify-between">
+      <span>⚡ Performance</span>
+      <span class="text-[9px] text-slate-400">[F3]</span>
+    </div>
+    <div class="flex justify-between"><span>FPS:</span><strong id="perf-fps" class="text-emerald-300">60</strong></div>
+    <div class="flex justify-between"><span>Frame Time:</span><span id="perf-ms">16.6 ms</span></div>
+    <div class="flex justify-between"><span>Draw Calls:</span><strong id="perf-calls" class="text-amber-300">0</strong></div>
+    <div class="flex justify-between"><span>Faces (Tris):</span><strong id="perf-tris" class="text-sky-300">0</strong></div>
+    <div class="flex justify-between"><span>World Blocks:</span><span id="perf-blocks">0</span></div>
+    <div class="flex justify-between"><span>Scene Objects:</span><span id="perf-objects">0</span></div>
+    <div class="flex justify-between"><span>Instanced Batches:</span><span id="perf-batches">0</span></div>
+    <div class="flex justify-between"><span>Geometries / Tex:</span><span id="perf-mem">0 / 0</span></div>
+  </div>
+
+  <!-- Toggleable Key & Controls Guide Drawer (Positioned Top-Left Below HUD, Off by Default so UI is Never Hidden) -->
+  <div id="key-hints-drawer" class="fixed top-14 left-3 z-40 hidden glass-panel px-3.5 py-2.5 rounded-xl border border-amber-400/40 text-[11px] font-mono-code text-slate-200 max-w-xs space-y-1.5 shadow-xl">
+    <div class="flex items-center justify-between border-b border-slate-700/80 pb-1">
+      <span class="font-bold text-amber-300 uppercase tracking-wider">&#9000; Quick Key Guide [H]</span>
+      <button id="btn-close-hints" type="button" class="text-slate-400 hover:text-white font-bold px-1">✕</button>
+    </div>
+    <div class="space-y-1 text-[10px] leading-relaxed">
+      <div><strong class="text-emerald-300">P1 Move:</strong> WASD &bull; <strong class="text-emerald-300">Double Jump:</strong> Space (x2)</div>
+      <div><strong class="text-emerald-300">P1 Combat:</strong> LMB / F Attack, Throw &amp; Detonate</div>
+      <div><strong class="text-emerald-300">P1 Actions:</strong> RMB / G Place &bull; [ / ] Switch Weapon</div>
+      <div><strong class="text-emerald-300">Stance &amp; Cam:</strong> Z / Ctrl Crawl &bull; X Climb &bull; V Cam</div>
+      <div><strong class="text-emerald-300">Blocks &amp; Menus:</strong> K Kick &bull; R Pick/Drop &bull; C Craft &bull; F3 Perf</div>
+      <div class="pt-1 border-t border-slate-800"><strong class="text-sky-300">P2 Local:</strong> Arrows Move &bull; M Attack &bull; - / = Switch</div>
+    </div>
+  </div>
+
+  <!-- Pointer Lock / FPS Look Prompt Banner -->
+  <div id="pointer-lock-hint" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-20 hidden pointer-events-none px-3.5 py-1.5 rounded-full glass-panel text-[11px] font-mono-code text-cyan-200 border border-cyan-400/35">
+    FPS Mode: Click viewport to lock mouse look (or drag / use Q &amp; E to turn) &bull; F / LMB to Fire &amp; Use Tool
+  </div>
+
+  <!-- Climb Mode & Surface Status Banner -->
+  <div id="climb-prompt-banner" class="fixed bottom-36 left-1/2 -translate-x-1/2 z-25 hidden pointer-events-auto flex items-center gap-2 px-4 py-1.5 rounded-full glass-panel text-xs font-mono-code font-bold text-amber-200 border border-amber-400/45 shadow-lg">
+    <span id="climb-prompt-text">Press [X / Climb] to Climb Building</span>
+    <button id="btn-hud-climb" type="button" class="px-2.5 py-0.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px]">
+      Climb
+    </button>
+  </div>
+
+  <!-- Toast / Status Banner -->
+  <div id="toast-banner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200 px-4 py-2 rounded-full glass-panel text-xs font-semibold text-amber-200 tracking-wide">
+    Status notification
+  </div>
+
+  <!-- TOP HUD -->
+  <div id="hud-top" class="fixed top-3 left-3 right-3 z-30 hidden flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div id="hud-center-timer" class="fixed top-3 left-1/2 -translate-x-1/2 z-30 glass-panel px-3.5 py-1 rounded-full text-xs font-mono-code font-extrabold text-cyan-300 border border-cyan-400/30 pointer-events-none">
+      &#9201; <span id="hud-match-timer">03:00</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+      <span id="hud-left-f3-group" class="hidden flex-wrap items-center gap-2">
+        <button id="btn-menu-return" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-100 hover:bg-slate-800">
+          &#9776; Menu
+        </button>
+
+        <div id="mode-badge" class="glass-panel px-3 py-1.5 rounded-lg text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+          PLAY MODE
+        </div>
+
+        <div id="player-stats-box" class="glass-panel px-3 py-1.5 rounded-lg text-xs flex flex-wrap items-center gap-3">
+          <span class="text-rose-400 font-bold">P1 &#10084; <span id="hud-hp">100</span></span>
+          <span class="text-yellow-300 font-bold">&#9733; <span id="hud-p1-points">0</span> pts</span>
+          <span class="text-amber-300 font-semibold">&#9876; <span id="hud-p1-slot">Punch</span></span>
+          <span class="text-emerald-300 font-bold">Kills: <span id="hud-p1-kills">0</span></span>
+          <span class="text-orange-300 font-bold">Deaths: <span id="hud-p1-deaths">0</span></span>
+          <span id="hud-surface-badge" class="px-2 py-0.5 rounded bg-slate-800/90 text-slate-300 font-mono-code text-[10px]">State: NORMAL</span>
+          <span id="hud-p2-wrap" class="hidden text-sky-300 font-semibold border-l border-slate-700 pl-2.5">
+            P2 &#10084; <span id="hud-p2-hp">100</span> &bull; <span id="hud-p2-points">0</span> pts &bull; <span id="hud-p2-slot">Simple Gun</span> &bull; Kills: <span id="hud-p2-kills">0</span> &bull; Deaths: <span id="hud-p2-deaths">0</span>
+          </span>
+          <span id="hud-extra-players-badge" class="hidden text-purple-300 font-mono-code text-[10px] border-l border-slate-700 pl-2.5"></span>
+        </div>
+      </span>
+
+      <button id="btn-toggle-preview" class="hidden voxel-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg">
+        &#9654; Preview Level
+      </button>
+
+      <button id="btn-save-edited-json" class="hidden voxel-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-lg">
+        &#128190; Save .JSON
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <span id="hud-view-info-group" class="hidden flex-wrap items-center gap-1.5">
+        <button id="btn-toggle-hints" class="glass-panel voxel-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800" title="Toggle Key Guide (H)">
+          &#9000; Keys: <span id="hud-hints-label">OFF</span>
+        </button>
+        <button id="btn-toggle-perf" class="glass-panel voxel-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-200 hover:bg-slate-800" title="Toggle Performance Metrics (F3)">
+          &#9889; Perf: <span id="hud-perf-label">OFF</span>
+        </button>
+        <button id="btn-cycle-cam" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-cyan-200 hover:bg-slate-800" title="Switch Camera View (V)">
+          Cam: <span id="hud-cam-label">3rd Person</span>
+        </button>
+        <button id="btn-toggle-local-view" class="hidden glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-purple-200 hover:bg-slate-800" title="Switch Same Screen vs Split Screen">
+          Local View: <span id="hud-local-view-label">Same Screen</span>
+        </button>
+      </span>
+      <span id="hud-right-f3-group" class="hidden flex-wrap items-center gap-1.5">
+        <button id="btn-open-craft" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800">
+          &#128296; Craft (C)
+        </button>
+        <button id="btn-open-level-io" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-200 hover:bg-slate-800">
+          &#128190; World / Group
+        </button>
+        <button id="btn-open-controls-hud" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:bg-slate-800">
+          &#127918; Controls
+        </button>
+      </span>
+    </div>
+  </div>
+
+  <!-- EDIT MODE PALETTE BAR -->
+  <div id="edit-palette" class="fixed top-14 left-1/2 -translate-x-1/2 z-30 hidden max-w-[96vw] glass-panel px-3 py-2 rounded-xl pointer-events-auto">
+    <div class="flex flex-wrap items-center justify-center gap-1.5" id="edit-block-buttons"></div>
+    <div class="mt-1.5 pt-1.5 border-t border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+      <span>LMB/F: Remove Block &bull; RMB/G: Place Block &bull; Press [H] for Key Guide</span>
+      <span id="group-sync-indicator" class="font-mono-code text-emerald-400">Solo Edit</span>
+    </div>
+  </div>
+
+  <!-- MATERIALS STRIP (HIDDEN BY DEFAULT; TOGGLED PER USER ABOVE INFO VIA F3) -->
+  <div id="hud-bottom" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 hidden flex-col items-center gap-1.5 max-w-[96vw] pointer-events-none">
+    <div id="materials-bar" class="hidden glass-panel px-3 py-1 rounded-full text-[11px] font-mono-code flex flex-wrap items-center justify-center gap-3 pointer-events-auto">
+      <span>🪙 Coins:<strong id="mat-coin" class="text-yellow-300 ml-1">0</strong></span>
+      <span>🍎 Apples:<strong id="mat-apple" class="text-red-400 ml-1">0</strong></span>
+      <span>Wood:<strong id="mat-wood" class="text-amber-300 ml-1">8</strong></span>
+      <span>Stone:<strong id="mat-stone" class="text-slate-300 ml-1">8</strong></span>
+      <span>Fiber:<strong id="mat-fiber" class="text-lime-300 ml-1">8</strong></span>
+      <span>Egg:<strong id="mat-egg" class="text-yellow-200 ml-1">2</strong></span>
+      <span>Leather:<strong id="mat-leather" class="text-orange-300 ml-1">2</strong></span>
+      <span>Meat:<strong id="mat-meat" class="text-rose-300 ml-1">2</strong></span>
+      <span>Scrap:<strong id="mat-scrap" class="text-cyan-300 ml-1">8</strong></span>
+    </div>
+  </div>
+
+  <!-- START MENU OVERLAY -->
+  <div id="start-menu" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/20">
+    <div class="glass-panel w-full max-w-3xl rounded-2xl p-6 sm:p-8 border border-emerald-400/25">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-700/80">
+        <div>
+          <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-mono-code font-semibold mb-2">
+            EXTERNAL MODULES &bull; JSON DATA &bull; 1–8P SPLIT-SCREEN HUDS &bull; DOUBLE JUMP
+          </div>
+          <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white">
+            BLOCKFORGE <span class="text-emerald-400">3D</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-300 mt-1">
+            Modular voxel sandbox with external character &amp; level JSON data, per-window split-screen weapon bars, double jump, wall climbing &amp; target-arc bombs.
+          </p>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+          <canvas id="menu-char-preview" width="54" height="54" class="rounded-lg bg-slate-800 border border-slate-600"></canvas>
+          <div class="text-xs">
+            <div class="text-slate-400 text-[10px] uppercase font-mono-code">Active Character</div>
+            <div id="menu-char-name" class="font-bold text-white text-sm">Ranger Vox</div>
+            <div id="menu-session-summary" class="text-emerald-300 font-mono-code text-[11px]">1P Local &bull; 3rd Person</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Choice 1: Select from internal level names OR Choice 2: Type a level name -> loads data/<name>.json -->
+      <div class="mt-4 p-3.5 rounded-xl bg-slate-900/90 border border-slate-700/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 text-xs">
+        <div class="flex-1">
+          <label for="level-name-select" class="block text-[10px] font-mono-code uppercase text-slate-400 mb-1">1. Select Level Name</label>
+          <select id="level-name-select" class="w-full px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-white font-mono-code">
+            <option value="frontier">frontier</option>
+            <option value="arena">arena</option>
+            <option value="obstacle">obstacle</option>
+          </select>
+        </div>
+        <div class="flex-1">
+          <label for="level-name-input" class="block text-[10px] font-mono-code uppercase text-slate-400 mb-1">2. Or Type Name (data/&lt;name&gt;.json)</label>
+          <input id="level-name-input" type="text" placeholder="e.g. my_custom_level" class="w-full px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-white font-mono-code focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div class="sm:pt-4">
+          <button id="btn-load-level-choice" type="button" class="w-full sm:w-auto voxel-btn px-3.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-extrabold">
+            Load Level
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-4">
+        <button id="menu-btn-play" class="voxel-btn text-left p-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-950/60">
+          <div class="text-lg font-black">&#9654; PLAY</div>
+          <div class="text-xs font-semibold opacity-90 mt-0.5">Load selected/typed level &amp; wield Punch, Sword, Simple Gun, Sniper Rifle, Bazooka, Sticky Bombs &amp; Target-Arc Explosives</div>
+        </button>
+
+        <button id="menu-btn-edit" class="voxel-btn text-left p-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-950/60">
+          <div class="text-lg font-black">&#9998; EDIT LEVEL</div>
+          <div class="text-xs font-semibold opacity-90 mt-0.5">Load selected/typed level &amp; place Spawns, Fire, Spikes, Arrow Traps, Tunnels, Ice, Mud, Coins &amp; Apples</div>
+        </button>
+
+        <button id="menu-btn-character" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
+          <div class="text-base font-extrabold text-cyan-300">&#129505; CHARACTER CUSTOMISER</div>
+          <div class="text-xs text-slate-300 mt-0.5">Blocky style, colours, arms, head, face texture, hat &amp; tail</div>
+        </button>
+
+        <button id="menu-btn-controls" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
+          <div class="text-base font-extrabold text-amber-300">&#127918; CONTROLS (KEY / PAD)</div>
+          <div class="text-xs text-slate-300 mt-0.5">Customise &amp; save keyboard keys (Weapon Switch, Crawl, Climb) &amp; joypad buttons</div>
+        </button>
+
+        <button id="menu-btn-multiplayer" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white sm:col-span-2 lg:col-span-2">
+          <div class="flex items-center justify-between">
+            <div class="text-base font-extrabold text-purple-300">&#128101; MULTIPLAYER, SAME-SCREEN &amp; UP TO 8P SPLIT-SCREEN</div>
+            <span class="text-[11px] font-mono-code px-2 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-400/30">1–8 Players • Per-Window HUD</span>
+          </div>
+          <div class="text-xs text-slate-300 mt-0.5">Each split-screen window displays its own HP, Points, and independent Weapon Selection bar</div>
+        </button>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="text-slate-400 font-medium">Starter World:</span>
+        <div class="flex flex-wrap gap-2">
+          <button data-preset="frontier" class="preset-world-btn voxel-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-emerald-200 font-semibold">Grand Frontier (All Mechanics)</button>
+          <button data-preset="arena" class="preset-world-btn voxel-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-200 font-semibold">2P Same-Screen Arena</button>
+          <button data-preset="splitscreen" class="preset-world-btn voxel-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-purple-500/40 text-purple-200 font-semibold">2P Split-Screen Duel</button>
+          <button data-preset="squad8" class="preset-world-btn voxel-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-pink-500/40 text-pink-200 font-semibold">8P Split-Screen Royal</button>
+          <button data-preset="obstacle" class="preset-world-btn voxel-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-200 font-semibold">Gauntlet: Crawl, Fire, Spikes &amp; Arrows</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: CHARACTER CUSTOMISER -->
+  <div id="modal-character" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl p-5 sm:p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+        <h2 class="text-xl font-black text-cyan-300">&#129505; Blocky Character Customiser</h2>
+        <button data-close="modal-character" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">✕ Close</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 mt-4">
+        <div class="md:col-span-5 flex flex-col items-center bg-slate-900/90 rounded-xl p-4 border border-slate-700/80">
+          <canvas id="char-3d-canvas" width="280" height="300" class="w-full max-w-[280px] h-[280px] rounded-xl bg-gradient-to-b from-sky-900/40 to-slate-950 border border-slate-700 cursor-grab"></canvas>
+          <p class="text-[11px] text-slate-400 mt-2">Drag preview left/right to spin &bull; Updates live</p>
+
+          <div class="w-full mt-4 space-y-2">
+            <label class="block text-[11px] font-mono-code uppercase text-slate-400">Character Name</label>
+            <input id="char-name-input" type="text" maxlength="20" class="w-full px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-sm text-white focus:outline-none focus:border-cyan-400" />
+
+            <div class="flex gap-2 pt-1">
+              <button id="btn-save-character" class="flex-1 voxel-btn py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs">
+                &#10003; Save &amp; Equip Character
+              </button>
+              <button id="btn-random-character" class="voxel-btn px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold">
+                Randomise
+              </button>
+            </div>
+          </div>
+
+          <div class="w-full mt-4 pt-3 border-t border-slate-800">
+            <div class="text-[11px] font-mono-code uppercase text-slate-400 mb-2">Saved Characters</div>
+            <div id="saved-chars-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <div class="md:col-span-7 space-y-4 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Character Type</label>
+              <select id="char-type-select" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+                <option value="explorer">Explorer (Field &amp; Forest)</option>
+                <option value="builder">Builder (Voxel Architect)</option>
+                <option value="ranger">Ranger (Marksman &amp; Tracker)</option>
+                <option value="bot">Voxel Bot (Alloy Automaton)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Face Texture</label>
+              <select id="char-face-select" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+                <option value="classic">Classic Blocky Smile</option>
+                <option value="determined">Focused / Determined</option>
+                <option value="visor">Cyber Visor / Scouter</option>
+                <option value="beard">Bearded Adventurer</option>
+                <option value="ninja">Stealth Mask</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Head Shape &amp; Type</label>
+              <select id="char-head-select" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+                <option value="cube">Classic Cube</option>
+                <option value="helmet">Reinforced Dome / Crown</option>
+                <option value="horned">Horned Crest</option>
+                <option value="round_dome">Rounded Sphere Head</option>
+                <option value="tall_block">Tall Block Head</option>
+                <option value="wide_jaw">Wide Jaw / Brute Head</option>
+                <option value="cone_crest">Cone Crest Head</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Arm Shape &amp; Type</label>
+              <select id="char-arm-select" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+                <option value="blocky">Standard Blocky</option>
+                <option value="slim">Slim / Agile</option>
+                <option value="mechanical">Mechanical Gauntlets</option>
+                <option value="bulky_gauntlet">Bulky Heavy Arms</option>
+                <option value="long_reach">Long Reach Arms</option>
+                <option value="clawed">Clawed Arms</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Shirt / Top Type</label>
+              <select id="char-shirt-select" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+                <option value="tee">Classic Tee</option>
+                <option value="hoodie">Hoodie Pullover</option>
+                <option value="vest">Utility Vest</option>
+                <option value="jacket">Collar Jacket</option>
+                <option value="crop_top">Crop Top</option>
+                <option value="tunic"> belted Tunic</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Trousers / Dress Type</label>
+              <select id="char-bottom-select" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+                <option value="trousers">Classic Trousers</option>
+                <option value="shorts">Shorts</option>
+                <option value="cargo_pants">Cargo Trousers</option>
+                <option value="joggers">Slim Joggers</option>
+                <option value="dress_a_line">A-Line Dress</option>
+                <option value="dress_long">Long Gown Dress</option>
+                <option value="skirt_pleated">Pleated Skirt</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Shoes Type</label>
+              <select id="char-shoe-select" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+                <option value="boots">Adventure Boots</option>
+                <option value="sneakers">Runner Sneakers</option>
+                <option value="heavy_treads">Heavy Treads</option>
+                <option value="high_tops">High-Tops</option>
+                <option value="sandals">Sandals</option>
+                <option value="slippers">Soft Slippers</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Hair Type</label>
+              <select id="char-hair-select" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+                <option value="short_crop">Short Crop</option>
+                <option value="spiky">Spiky Hair</option>
+                <option value="long_flowing">Long Flowing Hair</option>
+                <option value="ponytail">Ponytail</option>
+                <option value="mohawk">Mohawk</option>
+                <option value="curly_puff">Curly Puff</option>
+                <option value="twin_tails">Twin Tails</option>
+                <option value="none">No Hair / Bald</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 pt-1">
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Skin</label>
+              <input id="char-color-skin" type="color" class="w-full h-9 rounded cursor-pointer bg-slate-800 border border-slate-600" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Shirt</label>
+              <input id="char-color-shirt" type="color" class="w-full h-9 rounded cursor-pointer bg-slate-800 border border-slate-600" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Trousers / Dress</label>
+              <input id="char-color-pants" type="color" class="w-full h-9 rounded cursor-pointer bg-slate-800 border border-slate-600" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Shoes</label>
+              <input id="char-color-shoe" type="color" class="w-full h-9 rounded cursor-pointer bg-slate-800 border border-slate-600" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Hair</label>
+              <input id="char-color-hair" type="color" class="w-full h-9 rounded cursor-pointer bg-slate-800 border border-slate-600" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Accent</label>
+              <input id="char-color-accent" type="color" class="w-full h-9 rounded cursor-pointer bg-slate-800 border border-slate-600" />
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-700/80 space-y-2.5">
+            <div class="font-bold text-amber-300 uppercase font-mono-code text-[11px]">Wearables (Equipped on Blocky Rig)</div>
+            <div class="flex flex-wrap gap-5">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input id="char-wear-hat" type="checkbox" class="w-4 h-4 accent-emerald-400" />
+                <span class="font-semibold text-white">&#127913; Wear Hat</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input id="char-wear-tail" type="checkbox" class="w-4 h-4 accent-emerald-400" />
+                <span class="font-semibold text-white">&#128062; Wear Tail (Wagging)</span>
+              </label>
+            </div>
+            <p class="text-[11px] text-slate-400">You can also craft Hats and Tails in-game and toggle them anytime.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: CRAFTING WORKBENCH -->
+  <div id="modal-craft" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-2xl p-5 sm:p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+        <div>
+          <h2 class="text-xl font-black text-amber-300">&#128296; Crafting &amp; Gear Workbench</h2>
+          <p class="text-xs text-slate-400">Craft Punch, Sword, Simple Gun, Blaster Gun, Bazooka, Sticky Remote Bomb, Mine, 5s Time Bomb &amp; traps.</p>
+        </div>
+        <button data-close="modal-craft" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">✕ Close</button>
+      </div>
+
+      <div id="crafting-recipes-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: KEYBOARD & JOYPAD CONTROLS CUSTOMISER -->
+  <div id="modal-controls" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl p-5 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-700">
+        <div>
+          <h2 class="text-xl font-black text-emerald-300">&#127918; Customise Keyboard &amp; Joypad Controls</h2>
+          <p id="gamepad-status-text" class="text-xs text-slate-400 font-mono-code">Joypad status: Connect a USB/Bluetooth controller or press any button to detect</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-reset-controls" class="voxel-btn px-3 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 border border-rose-500/40 text-xs font-bold text-rose-200">
+            Reset Defaults
+          </button>
+          <button data-close="modal-controls" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">✕ Close</button>
+        </div>
+      </div>
+
+      <div class="mt-3 px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-700/70 text-[11px] text-slate-300 flex flex-wrap justify-between gap-2">
+        <span><strong>Bomb Trajectory Arc:</strong> Equip Time Bomb, Mine, or Remote Bomb to preview landing arc; adjust pitch with Up/Down or Wheel!</span>
+        <span><strong>Double Jump:</strong> Press Jump again mid-air &bull; <strong>Key Guide:</strong> Press [H] anytime in-game to toggle quick key hints.</span>
+      </div>
+
+      <div class="mt-3 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-700 text-slate-400 font-mono-code uppercase text-[11px]">
+              <th class="py-2 px-2">Action</th>
+              <th class="py-2 px-2">P1 Key (Click to Rebind)</th>
+              <th class="py-2 px-2">P2 Key (Local 2P)</th>
+              <th class="py-2 px-2">Joypad Button (Click to Rebind)</th>
+            </tr>
+          </thead>
+          <tbody id="controls-binding-tbody" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: WORLD SAVE / LOAD / TEMPLATES & MULTIPLAYER / SPLIT-SCREEN -->
+  <div id="modal-world" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl p-5 sm:p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+        <h2 class="text-xl font-black text-purple-300">&#128101; World Storage, Same-Screen / Up to 8P Split-Screen &amp; Group Sync</h2>
+        <button data-close="modal-world" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">✕ Close</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-4 text-xs">
+        <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-4 space-y-3">
+          <div class="font-bold text-purple-300 uppercase font-mono-code text-[11px]">Local Multi-Player &amp; Viewport Layout (1–8P)</div>
+
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Number of Players (1 to 8)</label>
+            <select id="setting-player-count" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+              <option value="1">1 Player (Solo)</option>
+              <option value="2">2 Players (P1 + P2)</option>
+              <option value="3">3 Players (Split Grid / Squad)</option>
+              <option value="4">4 Players (2x2 Split Grid)</option>
+              <option value="5">5 Players (3x2 Split Grid)</option>
+              <option value="6">6 Players (3x2 Split Grid)</option>
+              <option value="7">7 Players (4x2 Split Grid)</option>
+              <option value="8">8 Players (4x2 Split Grid)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Local Multi-Player Display Mode</label>
+            <select id="setting-local-layout" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+              <option value="same">Same Screen (Centered Top/Bottom Roster)</option>
+              <option value="split">Split Screen (Per-Window Player HUD, HP, Points &amp; Weapons)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Camera Perspective</label>
+            <select id="setting-camera-mode" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white">
+              <option value="third">3rd Person (Camera-Relative Orbit/Follow)</option>
+              <option value="fps">1st Person (FPS Pointer-Lock / Q-E Rotate + Pitch)</option>
+              <option value="overhead">Fixed Overhead (Boomerang Fu Multi-Player View)</option>
+            </select>
+          </div>
+
+          <p class="text-[11px] text-slate-400">
+            In Split Screen, every player has their own weapon inventory bar, HP &amp; Points displayed inside their own viewport window.
+          </p>
+
+          <div class="pt-2 border-t border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-white">Group / Collaborative Edit Sync</span>
+              <input id="setting-group-edit" type="checkbox" class="w-4 h-4 accent-purple-400" />
+            </div>
+            <div class="flex gap-2">
+              <input id="room-code-input" type="text" value="ROOM-FORGE-01" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 font-mono-code text-white" />
+              <button id="btn-copy-room" class="voxel-btn px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold">Copy Code</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-4 space-y-3">
+          <div class="font-bold text-indigo-300 uppercase font-mono-code text-[11px]">Save / Load / Group Level Files</div>
+
+          <div class="flex gap-2">
+            <input id="level-slot-name" type="text" value="My Custom World" placeholder="Level name..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-white" />
+            <button id="btn-save-level-slot" class="voxel-btn px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">Save</button>
+          </div>
+
+          <div id="saved-levels-list" class="max-h-32 overflow-y-auto space-y-1.5 bg-slate-950/70 p-2 rounded-lg border border-slate-800"></div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="btn-export-level-json" class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-semibold">Export JSON</button>
+            <label class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-semibold cursor-pointer">
+              Import JSON
+              <input id="input-import-level" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <button id="btn-clear-level" class="voxel-btn px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-semibold">Clear Flat</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- END OF MATCH SUMMARY MODAL -->
+  <div id="modal-match-summary" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-2xl rounded-2xl p-6 border border-emerald-400/30 space-y-4 text-slate-100">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+        <h2 class="text-xl font-black text-emerald-300">Match Summary</h2>
+      </div>
+
+      <div id="match-winner-banner" class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-sm font-extrabold text-emerald-200"></div>
+
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">Scoreboard (1 pt/kill &minus; 1 pt/death = Total)</h3>
+        <div class="overflow-x-auto rounded-xl border border-slate-700/80">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/90 text-slate-300">
+              <tr>
+                <th class="py-2 px-3">Rank</th>
+                <th class="py-2 px-3">Player</th>
+                <th class="py-2 px-3">Kills</th>
+                <th class="py-2 px-3">Deaths</th>
+                <th class="py-2 px-3">Total (K &minus; D)</th>
+              </tr>
+            </thead>
+            <tbody id="match-scoreboard-body" class="divide-y divide-slate-800 bg-slate-950/60"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">Who Killed Whom &amp; How Many Times</h3>
+        <div id="match-kill-breakdown" class="max-h-44 overflow-y-auto space-y-1.5 text-xs bg-slate-950/70 p-3 rounded-xl border border-slate-800"></div>
+      </div>
+
+      <div class="flex items-center justify-end gap-3 pt-2 border-t border-slate-800">
+        <button id="btn-match-rematch" type="button" class="voxel-btn px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">
+          &#8635; Rematch
+        </button>
+        <button id="btn-match-menu" type="button" class="voxel-btn px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold text-xs">
+          &#9776; Back to Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- External Modular JS Scripts (Loaded in Dependency Order) -->
+  <script src="js/config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/character.js"></script>
+  <script src="js/gameplay.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

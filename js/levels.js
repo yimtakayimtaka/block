@@ -1,0 +1,500 @@
+'use strict';
+
+window.LevelEngine = (() => {
+  const { blocksMap, animals, traps, collectibles, setBlock } = WorldEngine;
+  const { clearDynamicEntities, spawnAnimal, placeTrapInWorld, spawnCollectible, resetPlayers } = GameplayEngine;
+  const state = StateStore.state;
+
+  const INTERNAL_LEVEL_NAMES = ['frontier', 'arena', 'obstacle', 'splitscreen', 'squad8'];
+
+  function buildClimbableBuilding(startX, startZ, width, depth, height) {
+    for (let y = 1; y <= height; y++) {
+      for (let dx = 0; dx < width; dx++) {
+        for (let dz = 0; dz < depth; dz++) {
+          const isEdge = dx === 0 || dx === width - 1 || dz === 0 || dz === depth - 1;
+          const isRoof = y === height;
+          if (isEdge || isRoof) {
+            setBlock(startX + dx, y, startZ + dz, 'building', false);
+          }
+        }
+      }
+    }
+    setBlock(startX, height + 1, startZ, 'stone', false);
+    setBlock(startX + width - 1, height + 1, startZ, 'stone', false);
+    setBlock(startX, height + 1, startZ + depth - 1, 'stone', false);
+    setBlock(startX + width - 1, height + 1, startZ + depth - 1, 'stone', false);
+  }
+
+  function buildCrawlTunnel(startX, startZ, dirX, dirZ, length) {
+    for (let i = 0; i < length; i++) {
+      const cx = startX + dirX * i;
+      const cz = startZ + dirZ * i;
+      setBlock(cx, 2, cz, 'stone', false);
+      setBlock(cx, 3, cz, 'grass', false);
+      if (dirX !== 0) {
+        setBlock(cx, 1, cz - 1, 'stone', false);
+        setBlock(cx, 2, cz - 1, 'stone', false);
+        setBlock(cx, 1, cz + 1, 'stone', false);
+        setBlock(cx, 2, cz + 1, 'stone', false);
+      } else {
+        setBlock(cx - 1, 1, cz, 'stone', false);
+        setBlock(cx - 1, 2, cz, 'stone', false);
+        setBlock(cx + 1, 1, cz, 'stone', false);
+        setBlock(cx + 1, 2, cz, 'stone', false);
+      }
+    }
+  }
+
+  function inRectList(x, z, list) {
+    if (!Array.isArray(list)) return false;
+    return list.some(r => x >= r.xMin && x <= r.xMax && z >= r.zMin && z <= r.zMax);
+  }
+
+  function applyLevelDefinition(lvl) {
+    const r = lvl.groundRadius || 22;
+    const ponds = lvl.ponds || (lvl.pond ? [lvl.pond] : []);
+    const iceZones = lvl.iceZones || (lvl.iceRink ? [lvl.iceRink] : []);
+    const mudZones = lvl.mudZones || (lvl.mudBog ? [lvl.mudBog] : []);
+
+    for (let x = -r; x <= r; x++) {
+      for (let z = -r; z <= r; z++) {
+        setBlock(x, -1, z, 'stone', false);
+        if (inRectList(x, z, ponds)) setBlock(x, 0, z, 'water', false);
+        else if (inRectList(x, z, iceZones)) setBlock(x, 0, z, 'ice', false);
+        else if (inRectList(x, z, mudZones)) setBlock(x, 0, z, 'mud', false);
+        else setBlock(x, 0, z, 'grass', false);
+      }
+    }
+
+    if (lvl.arenaPlatform) {
+      const ar = lvl.arenaPlatform.radius || 5;
+      const ay = lvl.arenaPlatform.y || 1;
+      for (let x = -ar; x <= ar; x++) {
+        for (let z = -ar; z <= ar; z++) {
+          const floorType = (Math.abs(x) === ar || Math.abs(z) === ar) ? 'ice' : 'stone';
+          setBlock(x, ay, z, floorType, false);
+        }
+      }
+    }
+
+    if (Array.isArray(lvl.spawns)) {
+      for (const s of lvl.spawns) setBlock(s.x, s.y, s.z, 'spawn', false);
+    }
+
+    if (Array.isArray(lvl.trees)) {
+      for (const [tx, tz] of lvl.trees) {
+        setBlock(tx, 1, tz, 'wood', false);
+        setBlock(tx, 2, tz, 'wood', false);
+        setBlock(tx, 3, tz, 'wood', false);
+        for (let lx = -1; lx <= 1; lx++) {
+          for (let lz = -1; lz <= 1; lz++) {
+            setBlock(tx + lx, 4, tz + lz, 'leaves', false);
+          }
+        }
+      }
+    }
+
+    if (Array.isArray(lvl.buildings)) {
+      for (const b of lvl.buildings) buildClimbableBuilding(b.x, b.z, b.w, b.d, b.h);
+    }
+
+    if (Array.isArray(lvl.tunnels)) {
+      for (const t of lvl.tunnels) buildCrawlTunnel(t.x, t.z, t.dx, t.dz, t.len);
+    }
+
+    if (Array.isArray(lvl.blocks)) {
+      for (const b of lvl.blocks) setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null);
+    }
+
+    if (Array.isArray(lvl.traps)) {
+      for (const t of lvl.traps) placeTrapInWorld(t.type, t.x, t.y, t.z);
+    }
+
+    if (Array.isArray(lvl.collectibles)) {
+      for (const c of lvl.collectibles) spawnCollectible(c.type, c.x, c.y, c.z);
+    }
+
+    if (Array.isArray(lvl.animals)) {
+      for (const a of lvl.animals) spawnAnimal(a.kind, a.waypoints);
+    }
+  }
+
+  function buildPresetWorld(presetName = 'frontier') {
+    WorldEngine.clearAllBlocks();
+    clearDynamicEntities();
+
+    const extLevels = GameConfig.LEVEL_DATA;
+    const key = (presetName === 'splitscreen' || presetName === 'squad8') ? 'arena' : presetName;
+
+    if (extLevels && extLevels[key]) {
+      const def = extLevels[key];
+      if (def.basePreset && extLevels[def.basePreset]) {
+        applyLevelDefinition(extLevels[def.basePreset]);
+      }
+      applyLevelDefinition(def);
+    } else {
+      // Keep existing default map (-22..22) and double its width (-44..44) with blank grass tiles in the extended width
+      for (let x = -44; x <= 44; x++) {
+        for (let z = -22; z <= 22; z++) {
+          setBlock(x, -1, z, 'stone', false);
+          const inOriginalWidth = (x >= -22 && x <= 22);
+          if (!inOriginalWidth) {
+            setBlock(x, 0, z, 'grass', false);
+          } else {
+            const inPond = (x >= 7 && x <= 16 && z >= -17 && z <= -8) || (x >= -18 && x <= -12 && z >= -18 && z <= -12);
+            const inIceRink = (x >= -18 && x <= -8 && z >= 6 && z <= 16) || (x >= 12 && x <= 19 && z >= -3 && z <= 3);
+            const inMudBog = (x >= 5 && x <= 14 && z >= 6 && z <= 15) || (x >= -17 && x <= -11 && z >= -4 && z <= 2);
+            if (inPond) setBlock(x, 0, z, 'water', false);
+            else if (inIceRink) setBlock(x, 0, z, 'ice', false);
+            else if (inMudBog) setBlock(x, 0, z, 'mud', false);
+            else setBlock(x, 0, z, 'grass', false);
+          }
+        }
+      }
+
+      // High platform on the right extended grass side (x = 34..40, z = -4..4, y = 1..7)
+      for (let px = 34; px <= 40; px++) {
+        for (let pz = -4; pz <= 4; pz++) {
+          for (let py = 1; py <= 6; py++) {
+            setBlock(px, py, pz, 'stone', false);
+          }
+          setBlock(px, 7, pz, 'grass', false);
+        }
+      }
+      // Access ladder up the high platform
+      for (let ly = 1; ly <= 7; ly++) {
+        setBlock(33, ly, 0, 'ladder', false);
+      }
+
+      // Smaller platform on the left extended grass side (x = -38..-34, z = -2..2, y = 1..2)
+      for (let sx = -38; sx <= -34; sx++) {
+        for (let sz = -2; sz <= 2; sz++) {
+          setBlock(sx, 1, sz, 'stone', false);
+          setBlock(sx, 2, sz, 'grass', false);
+        }
+      }
+
+      // Zip wire anchors z1..z8 (each connects to its nearest matching zN block)
+      // Primary zip wire spanning between high platform and smaller platform
+      setBlock(34, 8, 0, 'zip1', false);
+      setBlock(-34, 3, 0, 'zip1', false);
+
+      // Additional zip wire pairs (z2..z8) across the expanded map
+      setBlock(36, 8, 3, 'zip2', false);
+      setBlock(26, 2, 10, 'zip2', false);
+
+      setBlock(-36, 3, -2, 'zip3', false);
+      setBlock(-26, 1, -12, 'zip3', false);
+
+      setBlock(38, 8, -3, 'zip4', false);
+      setBlock(28, 2, -14, 'zip4', false);
+
+      setBlock(-28, 1, 12, 'zip5', false);
+      setBlock(-18, 1, 18, 'zip5', false);
+
+      setBlock(25, 1, -6, 'zip6', false);
+      setBlock(18, 1, -18, 'zip6', false);
+
+      setBlock(35, 8, 2, 'zip7', false);
+      setBlock(29, 1, 15, 'zip7', false);
+
+      setBlock(-35, 3, 2, 'zip8', false);
+      setBlock(-29, 1, 17, 'zip8', false);
+      setBlock(-2, 1, 1, 'spawn', false);
+      setBlock(2, 1, 1, 'spawn', false);
+      setBlock(-7, 1, 7, 'spawn', false);
+      setBlock(7, 1, 7, 'spawn', false);
+      setBlock(0, 1, 12, 'spawn', false);
+      setBlock(-10, 1, -6, 'spawn', false);
+
+      buildClimbableBuilding(-4, 5, 4, 4, 5);
+      buildClimbableBuilding(4, -3, 3, 3, 4);
+      buildClimbableBuilding(-15, -10, 5, 4, 8);
+      buildClimbableBuilding(14, 10, 4, 4, 6);
+      buildClimbableBuilding(-1, -18, 4, 3, 3);
+
+      buildCrawlTunnel(-8, -11, 1, 0, 6);
+      buildCrawlTunnel(-2, 14, 1, 0, 6);
+      buildCrawlTunnel(16, -6, 0, 1, 6);
+
+      [[-7, -6], [-2, -9], [11, 2], [-11, -2], [-15, 18], [16, 17], [18, -15], [-4, 16]].forEach(([tx, tz]) => {
+        setBlock(tx, 1, tz, 'wood', false);
+        setBlock(tx, 2, tz, 'wood', false);
+        setBlock(tx, 3, tz, 'wood', false);
+        for (let lx = -1; lx <= 1; lx++) {
+          for (let lz = -1; lz <= 1; lz++) setBlock(tx + lx, 4, tz + lz, 'leaves', false);
+        }
+      });
+
+      setBlock(-1, 1, -4, 'fire', false);
+      setBlock(0, 1, -4, 'spikes', false);
+      setBlock(1, 1, -4, 'fire', false);
+      setBlock(-9, 1, 3, 'fire', false);
+      setBlock(-8, 1, 3, 'fire', false);
+      setBlock(-7, 1, 3, 'lava', false);
+      setBlock(8, 1, 4, 'lava', false);
+      setBlock(9, 1, 4, 'lava', false);
+      setBlock(-5, 1, -7, 'arrow_trap', false, { x: 1, z: 0 });
+      setBlock(3, 1, -12, 'arrow_trap', false, { x: -1, z: 0 });
+      setBlock(12, 1, 5, 'arrow_trap', false, { x: 0, z: 1 });
+      setBlock(-2, 1, 2, 'crate', false);
+      setBlock(2, 1, 2, 'crate', false);
+      setBlock(0, 1, -2, 'bin', false);
+      setBlock(1, 1, -2, 'bin', false);
+      setBlock(10, 1, 1, 'stone', false);
+      setBlock(10, 2, 1, 'iron', false);
+      for (let ly = 1; ly <= 4; ly++) setBlock(6, ly, -2, 'ladder', false);
+
+      setBlock(0, 0, 2, 'jump_tile', false);
+      setBlock(4, 0, 0, 'jump_tile', false);
+      setBlock(-5, 0, 6, 'jump_tile', false);
+
+      setBlock(1, 0, 5, 'sticky_tile', false);
+      setBlock(-3, 0, -2, 'sticky_tile', false);
+      setBlock(6, 0, 6, 'sticky_tile', false);
+
+      setBlock(-2, 1, 5, 'teleport_tile', false, null, { portalNumber: 1, portalRole: 'start' });
+      setBlock(10, 1, -8, 'teleport_tile', false, null, { portalNumber: 1, portalRole: 'end' });
+      setBlock(5, 1, 9, 'teleport_tile', false, null, { portalNumber: 2, portalRole: 'start' });
+      setBlock(-11, 1, -10, 'teleport_tile', false, null, { portalNumber: 2, portalRole: 'end' });
+
+      setBlock(-2, 1, 2, 'teleportA', false);
+      setBlock(4, 1, 2, 'teleportA', false);
+      setBlock(12, 1, 12, 'teleportA', false);
+
+      setBlock(2, 1, -3, 'teleportB', false);
+      setBlock(-8, 1, -3, 'teleportB', false);
+
+      setBlock(-6, 1, 8, 'teleportC', false);
+      setBlock(8, 1, 7, 'teleportC', false);
+
+      setBlock(7, 1, -7, 'teleportD', false);
+      setBlock(-9, 1, 12, 'teleportD', false);
+
+      setBlock(-12, 1, -6, 'teleportE', false);
+      setBlock(13, 1, -11, 'teleportE', false);
+
+      // Zip wire anchor pairs z1..z8 (each connects to its closest matching zN block)
+      setBlock(14, 7, 10, 'zip1', false);
+      setBlock(-14, 2, 10, 'zip1', false);
+
+      setBlock(-15, 9, -10, 'zip2', false);
+      setBlock(4, 5, -3, 'zip2', false);
+
+      setBlock(16, 7, -14, 'zip3', false);
+      setBlock(6, 2, -16, 'zip3', false);
+
+      setBlock(-18, 6, 16, 'zip4', false);
+      setBlock(-8, 2, 18, 'zip4', false);
+
+      setBlock(18, 6, 15, 'zip5', false);
+      setBlock(10, 2, 19, 'zip5', false);
+
+      setBlock(-4, 6, 5, 'zip6', false);
+      setBlock(2, 2, 8, 'zip6', false);
+
+      setBlock(-1, 4, -18, 'zip7', false);
+      setBlock(-7, 2, -20, 'zip7', false);
+
+      setBlock(15, 8, 11, 'zip8', false);
+      setBlock(19, 2, 5, 'zip8', false);
+
+      setBlock(8, 1, 4, 'moving_lr', false, null, { ampX: 3.5, speed: 1.5, phase: 0, sizeX: 2.8, sizeY: 0.45, sizeZ: 1.6 });
+      setBlock(0, 1, -10, 'moving_ud', false, null, { ampY: 2.6, speed: 1.45, phase: 0.5, sizeX: 2.0, sizeY: 0.4, sizeZ: 2.0 });
+      setBlock(-6, 1, -2, 'moving_rot', false, null, { speed: 1.1, initialAngle: 0, barLength: 6.6, barHeight: 0.65, barThickness: 0.75 });
+      spawnCollectible('coin', -4, 1, -2);
+      spawnCollectible('apple', -8, 1, -2);
+      spawnCollectible('coin', 9, 1, 4);
+      spawnCollectible('apple', 0, 2, -10);
+
+      setBlock(-3, 1, 1, 'bamboo_stalk', false);
+      setBlock(3, 1, 1, 'tall_grass', false);
+      setBlock(-1, 1, 1, 'scenery_pot', false);
+      setBlock(1, 1, 1, 'scenery_vase', false);
+      setBlock(-4, 1, 4, 'scenery_sign', false);
+      setBlock(4, 1, 4, 'scenery_crate', false);
+      setBlock(0, 1, 6, 'scenery_chest', false);
+
+      placeTrapInWorld('slip', 2, 1, 4);
+      placeTrapInWorld('stick', -6, 1, 3);
+      placeTrapInWorld('hole', 4, 1, 12);
+      placeTrapInWorld('clamp', -11, 1, 8);
+      placeTrapInWorld('noose', 11, 1, -6);
+
+      [[0, 1, 3], [0, 1, 5], [-13, 1, 11], [-15, 1, 13], [9, 1, 10], [11, 1, -12], [-3, 6, 6], [-13, 9, -8]].forEach(([cx, cy, cz]) => {
+        spawnCollectible('coin', cx, cy, cz);
+      });
+      [[-7, 1, -5], [-2, 1, -8], [11, 1, 3], [-11, 1, -1], [-14, 1, 17], [15, 1, 16], [5, 5, -2], [15, 7, 11]].forEach(([ax, ay, az]) => {
+        spawnCollectible('apple', ax, ay, az);
+      });
+
+      spawnAnimal('chicken', [{ x: -6, z: -2 }, { x: -2, z: -5 }, { x: 2, z: -2 }, { x: -2, z: 2 }]);
+      spawnAnimal('chicken', [{ x: 5, z: 2 }, { x: 8, z: 1 }, { x: 7, z: 3 }, { x: 4, z: 2 }]);
+      spawnAnimal('chicken', [{ x: -14, z: 14 }, { x: -10, z: 15 }, { x: -11, z: 11 }, { x: -15, z: 11 }]);
+      spawnAnimal('cow', [{ x: -8, z: 1 }, { x: -5, z: 2 }, { x: -5, z: 4 }, { x: -8, z: 3 }]);
+      spawnAnimal('cow', [{ x: 8, z: -12 }, { x: 12, z: -10 }, { x: 12, z: -4 }, { x: 8, z: -4 }]);
+      spawnAnimal('cow', [{ x: -16, z: -15 }, { x: -11, z: -16 }, { x: -11, z: -12 }, { x: -16, z: -12 }]);
+    }
+
+    WorldEngine.rebuildDirtyBatches();
+    resetPlayers();
+  }
+
+  function sanitizeLevelFileName(rawName) {
+    const cleaned = String(rawName || '')
+      .trim()
+      .replace(/\.json$/i, '')
+      .replace(/[^a-zA-Z0-9_-]/g, '');
+    return cleaned;
+  }
+
+  async function loadLevelByName(rawName) {
+    const cleanName = sanitizeLevelFileName(rawName);
+    if (!cleanName) {
+      return { ok: false, error: 'Please enter or select a valid level name.' };
+    }
+
+    const filePath = `data/${encodeURIComponent(cleanName)}.json`;
+    let fetchError = null;
+
+    try {
+      const res = await fetch(filePath, { cache: 'no-store' });
+      if (res.ok) {
+        let json;
+        try {
+          json = await res.json();
+        } catch (parseErr) {
+          console.error(`Invalid JSON in ${filePath}:`, parseErr);
+          return {
+            ok: false,
+            error: `JSON syntax error in "${filePath}": ${parseErr.message}`
+          };
+        }
+
+        try {
+          if (Array.isArray(json.blocks)) {
+            const loaded = loadWorldSnapshot(json);
+            if (!loaded) {
+              return {
+                ok: false,
+                error: `"${filePath}" has an invalid blocks array.`
+              };
+            }
+            return { ok: true, name: cleanName, source: filePath };
+          }
+
+          if (json && typeof json === 'object') {
+            WorldEngine.clearAllBlocks();
+            clearDynamicEntities();
+            const extLevels = GameConfig.LEVEL_DATA;
+            if (json.basePreset && extLevels && extLevels[json.basePreset]) {
+              applyLevelDefinition(extLevels[json.basePreset]);
+            }
+            applyLevelDefinition(json);
+            WorldEngine.rebuildDirtyBatches();
+            resetPlayers();
+            return { ok: true, name: cleanName, source: filePath };
+          }
+
+          return {
+            ok: false,
+            error: `"${filePath}" loaded, but its root JSON value is not an object.`
+          };
+        } catch (applyErr) {
+          console.error(`Error applying level data from ${filePath}:`, applyErr);
+          return {
+            ok: false,
+            error: `Failed to build "${filePath}": ${applyErr.message}`
+          };
+        }
+      }
+
+      if (res.status !== 404) {
+        fetchError = `HTTP ${res.status} (${res.statusText || 'Error'}) loading "${filePath}".`;
+      } else {
+        fetchError = `HTTP 404: "${filePath}" not found on server.`;
+      }
+    } catch (err) {
+      console.warn(`Could not fetch ${filePath}:`, err);
+      fetchError = `Network/fetch error for "${filePath}": ${err.message}`;
+    }
+
+    // Fallback to internal/bundled level key if matching
+    const extLevels = GameConfig.LEVEL_DATA;
+    if (extLevels && extLevels[cleanName]) {
+      buildPresetWorld(cleanName);
+      return { ok: true, name: cleanName, source: 'data/levels.json' };
+    }
+    if (INTERNAL_LEVEL_NAMES.includes(cleanName)) {
+      buildPresetWorld(cleanName);
+      return { ok: true, name: cleanName, source: 'built-in preset' };
+    }
+
+    return {
+      ok: false,
+      error: fetchError || `Level file "${filePath}" not found.`
+    };
+  }
+
+  function serializeWorldSnapshot(levelName = '') {
+    const exportedBlocks = [];
+    for (const b of blocksMap.values()) {
+      exportedBlocks.push({ x: b.x, y: b.y, z: b.z, type: b.type, facingDir: b.facingDir || null });
+    }
+    return {
+      version: 7,
+      name: sanitizeLevelFileName(levelName) || 'custom_level',
+      roomCode: state.roomCode,
+      timestamp: Date.now(),
+      blocks: exportedBlocks,
+      traps: traps.map(t => ({ type: t.type, x: t.pos.x, y: t.pos.y - 0.56, z: t.pos.z })),
+      collectibles: collectibles.map(c => ({ type: c.type, x: c.pos.x, y: c.baseY - 0.45, z: c.pos.z })),
+      animals: animals.map(a => ({ kind: a.kind, waypoints: a.waypoints }))
+    };
+  }
+
+  function downloadLevelJson(levelName = '') {
+    const baseName = sanitizeLevelFileName(levelName) || 'custom_level';
+    const snapshot = serializeWorldSnapshot(baseName);
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${baseName}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    return `${baseName}.json`;
+  }
+
+  function loadWorldSnapshot(data) {
+    if (!data || !Array.isArray(data.blocks)) return false;
+    WorldEngine.clearAllBlocks();
+    clearDynamicEntities();
+
+    for (const b of data.blocks) setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null);
+    if (Array.isArray(data.traps)) {
+      for (const t of data.traps) placeTrapInWorld(t.type, t.x, t.y, t.z);
+    }
+    if (Array.isArray(data.collectibles)) {
+      for (const c of data.collectibles) spawnCollectible(c.type, c.x, c.y, c.z);
+    }
+    if (Array.isArray(data.animals)) {
+      for (const a of data.animals) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }]);
+    }
+    WorldEngine.rebuildDirtyBatches();
+    resetPlayers();
+    return true;
+  }
+
+  return {
+    INTERNAL_LEVEL_NAMES,
+    buildClimbableBuilding,
+    buildCrawlTunnel,
+    buildPresetWorld,
+    sanitizeLevelFileName,
+    loadLevelByName,
+    serializeWorldSnapshot,
+    downloadLevelJson,
+    loadWorldSnapshot
+  };
+})();

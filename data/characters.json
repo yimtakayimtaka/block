@@ -1,0 +1,130 @@
+{
+  "defaultCharacter": {
+    "name": "Ranger Vox",
+    "type": "ranger",
+    "face": "visor",
+    "headStyle": "helmet",
+    "armStyle": "blocky",
+    "skinColor": "#f59e0b",
+    "shirtColor": "#10b981",
+    "pantsColor": "#1e293b",
+    "accentColor": "#f97316",
+    "wearHat": true,
+    "wearTail": true
+  },
+  "playerPalettes": [
+    {
+      "name": "Player 1",
+      "shirt": "#10b981",
+      "skin": "#f59e0b",
+      "pants": "#1e293b",
+      "accent": "#f97316",
+      "badgeClass": "bg-emerald-950/90 border-emerald-400/60 text-emerald-300",
+      "dividerColor": "rgba(16, 185, 129, 0.85)"
+    },
+    {
+      "name": "Player 2",
+      "shirt": "#38bdf8",
+      "skin": "#fbbf24",
+      "pants": "#1e293b",
+      "accent": "#f43f5e",
+      "badgeClass": "bg-sky-950/90 border-sky-400/60 text-sky-300",
+      "dividerColor": "rgba(56, 189, 248, 0.85)"
+    },
+    {
+      "name": "Player 3",
+      "shirt": "#a855f7",
+      "skin": "#fcd34d",
+      "pants": "#1e1b4b",
+      "accent": "#ec4899",
+      "badgeClass": "bg-purple-950/90 border-purple-400/60 text-purple-300",
+      "dividerColor": "rgba(168, 85, 247, 0.85)"
+    },
+    {
+      "name": "Player 4",
+      "shirt": "#f59e0b",
+      "skin": "#fdba74",
+      "pants": "#292524",
+      "accent": "#ef4444",
+      "badgeClass": "bg-amber-950/90 border-amber-400/60 text-amber-300",
+      "dividerColor": "rgba(245, 158, 11, 0.85)"
+    },
+    {
+      "name": "Player 5",
+      "shirt": "#ec4899",
+      "skin": "#fde68a",
+      "pants": "#1f2937",
+      "accent": "#22d3ee",
+      "badgeClass": "bg-pink-950/90 border-pink-400/60 text-pink-300",
+      "dividerColor": "rgba(236, 72, 153, 0.85)"
+    },
+    {
+      "name": "Player 6",
+      "shirt": "#14b8a6",
+      "skin": "#f59e0b",
+      "pants": "#0f172a",
+      "accent": "#facc15",
+      "badgeClass": "bg-teal-950/90 border-teal-400/60 text-teal-300",
+      "dividerColor": "rgba(20, 184, 166, 0.85)"
+    },
+    {
+      "name": "Player 7",
+      "shirt": "#f97316",
+      "skin": "#fed7aa",
+      "pants": "#18181b",
+      "accent": "#818cf8",
+      "badgeClass": "bg-orange-950/90 border-orange-400/60 text-orange-300",
+      "dividerColor": "rgba(249, 115, 22, 0.85)"
+    },
+    {
+      "name": "Player 8",
+      "shirt": "#6366f1",
+      "skin": "#fbbf24",
+      "pants": "#111827",
+      "accent": "#34d399",
+      "badgeClass": "bg-indigo-950/90 border-indigo-400/60 text-indigo-300",
+      "dividerColor": "rgba(99, 102, 241, 0.85)"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Ranger Vox",
+      "type": "ranger",
+      "face": "visor",
+      "headStyle": "helmet",
+      "armStyle": "blocky",
+      "skinColor": "#f59e0b",
+      "shirtColor": "#10b981",
+      "pantsColor": "#1e293b",
+      "accentColor": "#f97316",
+      "wearHat": true,
+      "wearTail": true
+    },
+    {
+      "name": "Builder Brick",
+      "type": "builder",
+      "face": "determined",
+      "headStyle": "helmet",
+      "armStyle": "mechanical",
+      "skinColor": "#fbbf24",
+      "shirtColor": "#f59e0b",
+      "pantsColor": "#334155",
+      "accentColor": "#38bdf8",
+      "wearHat": false,
+      "wearTail": false
+    },
+    {
+      "name": "Shadow Fox",
+      "type": "explorer",
+      "face": "ninja",
+      "headStyle": "horned",
+      "armStyle": "slim",
+      "skinColor": "#fed7aa",
+      "shirtColor": "#6366f1",
+      "pantsColor": "#0f172a",
+      "accentColor": "#ec4899",
+      "wearHat": false,
+      "wearTail": true
+    }
+  ]
+}
