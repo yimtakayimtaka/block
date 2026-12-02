@@ -485,23 +485,42 @@ window.UIEngine = (() => {
 
   let toastTimeout = null;
   function getAllEditSelectableTiles() {
+    const priorityEntries = [
+      { id: 'spawn_car_red', label: '🚗 Car (Crimson)', hex: '#e11d48', isCollectible: false },
+      { id: 'spawn_car_amber', label: '🚕 Car (Amber)', hex: '#f59e0b', isCollectible: false },
+      { id: 'spawn_swing', label: '🎢 Swing Set', hex: '#ef4444', isCollectible: false },
+      { id: 'spawn_slide', label: '🛝 Slide & Ladder', hex: '#38bdf8', isCollectible: false }
+    ];
     const baseEntries = Object.entries(GameConfig.BLOCK_DEFS || {}).map(([id, def]) => ({
       id,
       label: def?.label || id,
       hex: '#' + (def?.color ?? 0x94a3b8).toString(16).padStart(6, '0'),
       isCollectible: false
     }));
-    const existingIds = new Set(baseEntries.map(x => x.id));
+    const trapEntries = Object.entries(GameConfig.TRAP_DEFS || {}).map(([id, def]) => ({
+      id: 'trap_' + id,
+      label: '🪤 ' + (def?.label || id),
+      hex: '#' + (def?.color ?? 0xf43f5e).toString(16).padStart(6, '0'),
+      isCollectible: false
+    }));
     const extraTiles = [
+      { id: 'collect_coin', label: '🪙 Gold Coin', hex: '#facc15', isCollectible: true },
       { id: 'collect_apple', label: '🍎 Crisp Apple', hex: '#ef4444', isCollectible: true },
-      { id: 'collect_coin', label: '🪙 Gold Coin', hex: '#facc15', isCollectible: true }
+      { id: 'drop_egg', label: '🥚 Egg', hex: '#fef08a', isCollectible: true },
+      { id: 'drop_fiber', label: '🌿 Fiber', hex: '#4ade80', isCollectible: true },
+      { id: 'drop_leather', label: '🟫 Leather', hex: '#92400e', isCollectible: true },
+      { id: 'drop_meat', label: '🥩 Meat', hex: '#f43f5e', isCollectible: true },
+      { id: 'drop_wood', label: '🪵 Wood Scrap', hex: '#b45309', isCollectible: true },
+      { id: 'drop_stone', label: '🪨 Stone Chunk', hex: '#94a3b8', isCollectible: true },
+      { id: 'drop_scrap', label: '⚙️ Metal Scrap', hex: '#64748b', isCollectible: true }
     ];
-    for (const ex of extraTiles) {
-      if (!existingIds.has(ex.id)) {
-        baseEntries.push(ex);
-      }
-    }
-    return baseEntries;
+    const combined = [...priorityEntries, ...baseEntries, ...trapEntries, ...extraTiles];
+    const seen = new Set();
+    return combined.filter(item => {
+      if (!item || !item.id || seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
   }
   function getPlayerActionMessage(player) {
     if (!player) return '';
@@ -604,46 +623,55 @@ window.UIEngine = (() => {
   function renderEditPalette() {
     const container = document.getElementById('edit-block-buttons');
     if (!container) return;
-    const blockHtml = Object.values(GameConfig.BLOCK_DEFS).map(b => {
-      const active = state.editSelectedBlock === b.id;
-      const hex = '#' + b.color.toString(16).padStart(6, '0');
+
+    const makeBtn = (id, label, hex) => {
+      const active = state.editSelectedBlock === id;
       return `
-        <button type="button" data-block="${b.id}"
+        <button type="button" data-block="${id}"
           class="edit-blk-btn voxel-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 border ${
             active
               ? 'bg-amber-400/25 border-amber-300 text-amber-100'
               : 'bg-slate-900/85 border-slate-700 text-slate-300 hover:bg-slate-800'
           }">
           <span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:${hex}"></span>
-          <span>${b.label}</span>
+          <span>${label}</span>
         </button>
       `;
-    }).join('');
+    };
+
+    const featuredProps = [
+      { id: 'spawn_car_red', label: '🚗 Car (Crimson)', hex: '#e11d48' },
+      { id: 'spawn_car_amber', label: '🚕 Car (Amber)', hex: '#f59e0b' },
+      { id: 'spawn_swing', label: '🎢 Swing Set', hex: '#ef4444' },
+      { id: 'spawn_slide', label: '🛝 Slide & Ladder', hex: '#38bdf8' }
+    ].map(c => makeBtn(c.id, c.label, c.hex)).join('');
+
+    const blockHtml = Object.values(GameConfig.BLOCK_DEFS || {}).map(b =>
+      makeBtn(b.id, b.label, '#' + b.color.toString(16).padStart(6, '0'))
+    ).join('');
+
+    const trapHtml = Object.values(GameConfig.TRAP_DEFS || {}).map(t =>
+      makeBtn('trap_' + t.id, '🪤 ' + t.label, '#' + t.color.toString(16).padStart(6, '0'))
+    ).join('');
 
     const extras = [
       { id: 'collect_coin', label: '🪙 Gold Coin', hex: '#facc15' },
-      { id: 'collect_apple', label: '🍎 Crisp Apple', hex: '#ef4444' }
-    ].map(c => {
-      const active = state.editSelectedBlock === c.id;
-      return `
-        <button type="button" data-block="${c.id}"
-          class="edit-blk-btn voxel-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 border ${
-            active
-              ? 'bg-amber-400/25 border-amber-300 text-amber-100'
-              : 'bg-slate-900/85 border-slate-700 text-slate-300 hover:bg-slate-800'
-          }">
-          <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${c.hex}"></span>
-          <span>${c.label}</span>
-        </button>
-      `;
-    }).join('');
+      { id: 'collect_apple', label: '🍎 Crisp Apple', hex: '#ef4444' },
+      { id: 'drop_egg', label: '🥚 Egg', hex: '#fef08a' },
+      { id: 'drop_fiber', label: '🌿 Fiber', hex: '#4ade80' },
+      { id: 'drop_leather', label: '🟫 Leather', hex: '#92400e' },
+      { id: 'drop_meat', label: '🥩 Meat', hex: '#f43f5e' },
+      { id: 'drop_wood', label: '🪵 Wood Scrap', hex: '#b45309' },
+      { id: 'drop_stone', label: '🪨 Stone Chunk', hex: '#94a3b8' },
+      { id: 'drop_scrap', label: '⚙️ Metal Scrap', hex: '#64748b' }
+    ].map(c => makeBtn(c.id, c.label, c.hex)).join('');
 
-    container.innerHTML = blockHtml + extras;
+    container.innerHTML = featuredProps + blockHtml + trapHtml + extras;
 
     container.querySelectorAll('.edit-blk-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.editSelectedBlock = btn.dataset.block;
-        renderEditPalette();
+        updateEditPaletteSelection();
       });
     });
   }

@@ -1974,11 +1974,406 @@ window.GameplayEngine = (() => {
     resolveCarToCarCollisions(driveableCars, playersList);
   }
 
+
+  const swingProps = [];
+  const slideProps = [];
+  let nextSwingId = 1;
+  let nextSlideId = 1;
+
+  function createActionPromptSprite(label = 'X', strokeColor = '#38bdf8') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, 96, 96);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.beginPath();
+      ctx.arc(48, 48, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = strokeColor;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 46px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 48, 51);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sprite.scale.set(0.82, 0.82, 1);
+    sprite.visible = false;
+    return sprite;
+  }
+
+  function createSwingSetMesh() {
+    const group = new THREE.Group();
+    const postMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
+    const chainMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+    const seatMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+
+    const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 0.18), postMat);
+    leftPost.position.set(-1.1, 1.6, 0);
+    leftPost.castShadow = true;
+    const rightPost = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 0.18), postMat);
+    rightPost.position.set(1.1, 1.6, 0);
+    rightPost.castShadow = true;
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.2, 0.2), postMat);
+    topBar.position.set(0, 3.15, 0);
+    topBar.castShadow = true;
+    group.add(leftPost, rightPost, topBar);
+
+    const pivotGroup = new THREE.Group();
+    pivotGroup.position.set(0, 3.05, 0);
+
+    const ropeL = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.05, 6), chainMat);
+    ropeL.position.set(-0.35, -1.02, 0);
+    const ropeR = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.05, 6), chainMat);
+    ropeR.position.set(0.35, -1.02, 0);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.45), seatMat);
+    seat.position.set(0, -2.05, 0);
+    seat.castShadow = true;
+    pivotGroup.add(ropeL, ropeR, seat);
+    group.add(pivotGroup);
+
+    const promptSprite = createActionPromptSprite('X', '#f87171');
+    promptSprite.position.set(0, 3.75, 0);
+    group.add(promptSprite);
+
+    return { group, pivotGroup, promptSprite };
+  }
+
+  function addSwingAt(sx, sz, sy = null) {
+    if (!scene) return null;
+    const groundY = (typeof sy === 'number' && Number.isFinite(sy))
+      ? sy
+      : Math.max(1, getCarGroundHeight(sx, sz, 0));
+    const built = createSwingSetMesh();
+    built.group.position.set(sx, groundY, sz);
+    scene.add(built.group);
+    const prop = {
+      id: nextSwingId++,
+      pos: new THREE.Vector3(sx, groundY, sz),
+      riderId: null,
+      phase: 0,
+      hpRewardCooldown: 0,
+      group: built.group,
+      pivotGroup: built.pivotGroup,
+      promptSprite: built.promptSprite
+    };
+    swingProps.push(prop);
+    return prop;
+  }
+
+  function ensureSwingSpawned() {
+    if (swingProps.length > 0 || !scene) return;
+    addSwingAt(20, -8);
+  }
+
+  function findNearbySwingForPlayer(player, maxDist = 3.2) {
+    if (!player || !player.pos) return null;
+    ensureSwingSpawned();
+    let best = null;
+    let bestDist = maxDist;
+    for (const sw of swingProps) {
+      if (!sw || sw.riderId !== null) continue;
+      const d = Math.hypot(player.pos.x - sw.pos.x, player.pos.z - sw.pos.z);
+      const dy = Math.abs(player.pos.y - sw.pos.y);
+      if (d <= bestDist && dy <= 2.4) {
+        bestDist = d;
+        best = sw;
+      }
+    }
+    return best;
+  }
+
+  function enterSwingForPlayer(player, targetSwing = null) {
+    ensureSwingSpawned();
+    const sw = targetSwing || findNearbySwingForPlayer(player, 3.2);
+    if (!player || !sw || sw.riderId !== null) return false;
+    if (player.drivingCarId || player.zipState || player.slideState) return false;
+    sw.riderId = player.id;
+    sw.phase = 0.25;
+    sw.hpRewardCooldown = 0.35;
+    player.swingId = sw.id;
+    player.isClimbing = false;
+    player.grounded = false;
+    player.vel.set(0, 0, 0);
+    player.pos.set(sw.pos.x, sw.pos.y + 1.05, sw.pos.z);
+    if (player.rig?.root) {
+      player.rig.root.position.copy(player.pos);
+    }
+    window.SoundEngine?.playUseWeapon?.();
+    if (player.id < 2 || state.playerCount <= 2) {
+      window.UIEngine?.showPlayerToast?.(player.id, 'Sat on Swing (+5 HP per swing) • Jump to leap • Circle to exit');
+    }
+    return true;
+  }
+
+  function exitSwingForPlayer(player, reason = 'circle') {
+    if (!player) return false;
+    const sw = swingProps.find(s => s && (s.id === player.swingId || s.riderId === player.id)) || null;
+    if (!sw) {
+      player.swingId = null;
+      return false;
+    }
+    sw.riderId = null;
+    player.swingId = null;
+    if (sw.pivotGroup) {
+      sw.pivotGroup.rotation.x = 0;
+    }
+    const angle = Math.sin(sw.phase || 0) * 0.68;
+    const swingFwdZ = -Math.sin(angle);
+    player.pos.set(sw.pos.x, sw.pos.y + 0.45, sw.pos.z + 1.45);
+    player.grounded = false;
+    player.peakAirY = player.pos.y;
+    if (reason === 'jump') {
+      player.vel.set(0, 8.2, Math.max(3.5, swingFwdZ * 7.5));
+      window.SoundEngine?.playJump?.(false);
+    } else {
+      player.vel.set(0, 0, 0);
+    }
+    if (player.rig?.root) {
+      player.rig.root.position.copy(player.pos);
+    }
+    return true;
+  }
+
+  function createSlideMesh() {
+    const group = new THREE.Group();
+    const ladderMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+    const chuteMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+    const railMat = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+
+    const railL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.7, 0.1), ladderMat);
+    railL.position.set(-0.55, 1.35, -2.2);
+    const railR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.7, 0.1), ladderMat);
+    railR.position.set(0.55, 1.35, -2.2);
+    group.add(railL, railR);
+    for (let r = 0; r < 5; r++) {
+      const rung = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.08, 0.08), ladderMat);
+      rung.position.set(0, 0.45 + r * 0.48, -2.2);
+      group.add(rung);
+    }
+
+    const topDeck = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.9), railMat);
+    topDeck.position.set(0, 2.55, -1.9);
+    group.add(topDeck);
+
+    const chute = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.14, 4.4), chuteMat);
+    chute.position.set(0, 1.35, 0.35);
+    chute.rotation.x = 0.52;
+    chute.castShadow = true;
+    group.add(chute);
+
+    const promptSprite = createActionPromptSprite('X', '#38bdf8');
+    promptSprite.position.set(0, 3.25, -2.2);
+    group.add(promptSprite);
+
+    return { group, promptSprite };
+  }
+
+  function addSlideAt(sx, sz, sy = null) {
+    if (!scene) return null;
+    const groundY = (typeof sy === 'number' && Number.isFinite(sy))
+      ? sy
+      : Math.max(1, getCarGroundHeight(sx, sz, 0));
+    const built = createSlideMesh();
+    built.group.position.set(sx, groundY, sz);
+    scene.add(built.group);
+    const prop = {
+      id: nextSlideId++,
+      pos: new THREE.Vector3(sx, groundY, sz),
+      topPos: new THREE.Vector3(sx, groundY + 2.65, sz - 1.9),
+      bottomPos: new THREE.Vector3(sx, groundY + 0.1, sz + 2.3),
+      ladderPos: new THREE.Vector3(sx, groundY, sz - 2.2),
+      group: built.group,
+      promptSprite: built.promptSprite
+    };
+    slideProps.push(prop);
+    return prop;
+  }
+
+  function ensureSlideSpawned() {
+    if (slideProps.length > 0 || !scene) return;
+    addSlideAt(20, 8);
+  }
+
+  function findNearbySlideLadderForPlayer(player, maxDist = 3.2) {
+    if (!player || !player.pos) return null;
+    ensureSlideSpawned();
+    let best = null;
+    let bestDist = maxDist;
+    for (const sl of slideProps) {
+      if (!sl) continue;
+      const dLadder = Math.hypot(player.pos.x - sl.ladderPos.x, player.pos.z - sl.ladderPos.z);
+      const dy = Math.abs(player.pos.y - sl.ladderPos.y);
+      if (dLadder <= bestDist && dy <= 2.4) {
+        bestDist = dLadder;
+        best = sl;
+      }
+    }
+    return best;
+  }
+
+  function updateSwingAndSlideSystem(dt, playersList) {
+    ensureSwingSpawned();
+    ensureSlideSpawned();
+
+    const pads = (typeof window.InputEngine?.pollJoypads === 'function') ? window.InputEngine.pollJoypads(dt) : [];
+    const ctrl = state.controls;
+    const keysDown = window.InputEngine?.keysDown || new Set();
+
+    // Update every swing independently
+    for (const sw of swingProps) {
+      if (!sw) continue;
+      const rider = (sw.riderId !== null && sw.riderId !== undefined)
+        ? playersList.find(p => p && p.id === sw.riderId) || null
+        : null;
+
+      let showSwingPrompt = false;
+      if (!rider) {
+        for (const p of playersList) {
+          if (!p || !p.pos || p.drivingCarId || p.swingId || p.slideState) continue;
+          const d = Math.hypot(p.pos.x - sw.pos.x, p.pos.z - sw.pos.z);
+          if (d <= 3.2 && Math.abs(p.pos.y - sw.pos.y) <= 2.4) {
+            showSwingPrompt = true;
+            break;
+          }
+        }
+      }
+      if (sw.promptSprite) {
+        sw.promptSprite.visible = showSwingPrompt;
+      }
+
+      if (rider) {
+        const pad = pads[rider.id] || null;
+        const circlePressed = !!(pad && pad.buttons && pad.buttons[1] && pad.buttons[1].pressed);
+        const jumpBtnIdx = ctrl?.jump?.padBtn;
+        const jumpPressed =
+          (rider.id === 0 && ctrl?.jump?.p1Key && keysDown.has(ctrl.jump.p1Key)) ||
+          (rider.id === 1 && ctrl?.jump?.p2Key && keysDown.has(ctrl.jump.p2Key)) ||
+          (typeof jumpBtnIdx === 'number' && !!(pad && pad.buttons && pad.buttons[jumpBtnIdx] && pad.buttons[jumpBtnIdx].pressed));
+
+        if (circlePressed) {
+          exitSwingForPlayer(rider, 'circle');
+        } else if (jumpPressed) {
+          exitSwingForPlayer(rider, 'jump');
+        } else {
+          sw.phase += dt * 3.4;
+          const angle = Math.sin(sw.phase) * 0.68;
+          if (sw.pivotGroup) {
+            sw.pivotGroup.rotation.x = angle;
+          }
+          if (sw.hpRewardCooldown > 0) {
+            sw.hpRewardCooldown = Math.max(0, sw.hpRewardCooldown - dt);
+          }
+          if (Math.abs(Math.cos(sw.phase)) < 0.14 && sw.hpRewardCooldown <= 0) {
+            sw.hpRewardCooldown = 1.15;
+            if (rider.hp < 100) {
+              rider.hp = Math.min(100, rider.hp + 5);
+              window.UIEngine?.updateHudStats?.();
+              if (rider.id < 2 || state.playerCount <= 2) {
+                window.UIEngine?.showPlayerToast?.(rider.id, '+5 HP from Swing!');
+              }
+            }
+          }
+          const seatZOffset = -Math.sin(angle) * 2.05;
+          const seatYOffset = 3.05 - Math.cos(angle) * 2.05 + 0.15;
+          rider.pos.set(sw.pos.x, sw.pos.y + seatYOffset, sw.pos.z + seatZOffset);
+          rider.vel.set(0, 0, 0);
+          if (rider.rig?.root) {
+            rider.rig.root.position.copy(rider.pos);
+          }
+        }
+      } else if (sw.pivotGroup) {
+        sw.pivotGroup.rotation.x *= Math.pow(0.05, dt);
+      }
+    }
+
+    // Update every slide's ladder prompt independently
+    for (const sl of slideProps) {
+      if (!sl) continue;
+      let showSlidePrompt = false;
+      for (const p of playersList) {
+        if (!p || !p.pos || p.drivingCarId || p.swingId || p.slideState) continue;
+        const dLadder = Math.hypot(p.pos.x - sl.ladderPos.x, p.pos.z - sl.ladderPos.z);
+        if (dLadder <= 3.2 && Math.abs(p.pos.y - sl.ladderPos.y) <= 2.4) {
+          showSlidePrompt = true;
+          break;
+        }
+      }
+      if (sl.promptSprite) {
+        sl.promptSprite.visible = showSlidePrompt;
+      }
+    }
+
+    // Update active slide riders along their own slide instance
+    for (const p of playersList) {
+      if (!p || !p.pos || !p.slideState) continue;
+      const ss = p.slideState;
+      const sl = slideProps.find(s => s && s.id === ss.slideId) || slideProps[0] || null;
+      if (!sl) {
+        p.slideState = null;
+        continue;
+      }
+      if (ss.phase === 'to_top') {
+        const target = sl.topPos;
+        const toTop = target.clone().sub(p.pos);
+        const dist = toTop.length();
+        if (dist <= 0.24) {
+          p.pos.copy(target);
+          p.vel.set(0, 0, 0);
+          ss.phase = 'at_top';
+          if (p.id < 2 || state.playerCount <= 2) {
+            window.UIEngine?.showPlayerToast?.(p.id, 'At Top of Slide — Press Fire (X) to slide down!');
+          }
+        } else {
+          const step = Math.min(dist, 6.8 * dt);
+          toTop.normalize();
+          p.pos.x += toTop.x * step;
+          p.pos.y += toTop.y * step;
+          p.pos.z += toTop.z * step;
+          p.vel.set(toTop.x * 6.8, toTop.y * 6.8, toTop.z * 6.8);
+        }
+        if (p.rig?.root) p.rig.root.position.copy(p.pos);
+      } else if (ss.phase === 'at_top') {
+        p.pos.copy(sl.topPos);
+        p.vel.set(0, 0, 0);
+        if (p.rig?.root) p.rig.root.position.copy(p.pos);
+      } else if (ss.phase === 'sliding') {
+        const target = sl.bottomPos;
+        const toBot = target.clone().sub(p.pos);
+        const dist = toBot.length();
+        if (dist <= 0.30) {
+          p.pos.copy(target);
+          p.vel.set(0, 0, 0);
+          p.grounded = true;
+          p.slideState = null;
+          p.hp = Math.min(100, (p.hp || 100) + 5);
+          window.UIEngine?.updateHudStats?.();
+          if (p.id < 2 || state.playerCount <= 2) {
+            window.UIEngine?.showPlayerToast?.(p.id, 'Slid down! +5 HP restored');
+          }
+        } else {
+          const step = Math.min(dist, 18.5 * dt);
+          toBot.normalize();
+          p.pos.x += toBot.x * step;
+          p.pos.y += toBot.y * step;
+          p.pos.z += toBot.z * step;
+          p.vel.set(toBot.x * 18.5, toBot.y * 18.5, toBot.z * 18.5);
+        }
+        if (p.rig?.root) p.rig.root.position.copy(p.pos);
+      }
+    }
+  }
   function updateBoomerangs(dt) {
     updateFartGasSystem(dt);
     updateTripWires(dt);
     updateZipWiresSystem(dt, players);
     updateDriveableCarsSystem(dt, players);
+    updateSwingAndSlideSystem(dt, players);
 
     for (const p of players) {
       if (!p || !p.pos) continue;
@@ -2980,6 +3375,33 @@ window.GameplayEngine = (() => {
   function performPrimaryAction(player) {
     if (!player) return;
     if (state.screen !== 'edit' || state.isPreviewingEdit) {
+      ensureSwingSpawned();
+      ensureSlideSpawned();
+      if (player.swingId) {
+        return;
+      }
+      if (player.slideState) {
+        if (player.slideState.phase === 'at_top') {
+          player.slideState.phase = 'sliding';
+          window.SoundEngine?.playJump?.(false);
+        }
+        return;
+      }
+      if (!player.drivingCarId && !player.zipState) {
+        const nearSwing = findNearbySwingForPlayer(player, 3.2);
+        if (nearSwing && enterSwingForPlayer(player, nearSwing)) return;
+        const nearSlide = findNearbySlideLadderForPlayer(player, 3.2);
+        if (nearSlide) {
+          player.slideState = { phase: 'to_top', slideId: nearSlide.id };
+          window.SoundEngine?.playUseWeapon?.();
+          if (player.id < 2 || state.playerCount <= 2) {
+            window.UIEngine?.showPlayerToast?.(player.id, 'Climbing to top of slide...');
+          }
+          return;
+        }
+      }
+    }
+    if (state.screen !== 'edit' || state.isPreviewingEdit) {
       if (player.drivingCarId) {
         const car = driveableCars.find(c => c.id === player.drivingCarId);
         if (car) {
@@ -3237,6 +3659,60 @@ window.GameplayEngine = (() => {
     }
   }
 
+
+  const zipPreviewLines = [];
+  const connectedZipKeysByType = new Map();
+
+  function getZipCoordKey(x, y, z) {
+    return `${Math.round(x)},${Math.round(y)},${Math.round(z)}`;
+  }
+
+  function findFreeMatchingZipBlock(zipType, newX, newY, newZ) {
+    if (!zipType || !/^zip[1-8]$/.test(zipType)) return null;
+    if (typeof blocksMap === 'undefined' || !blocksMap) return null;
+    const usedSet = connectedZipKeysByType.get(zipType) || new Set();
+    const newKey = getZipCoordKey(newX, newY, newZ);
+
+    let bestBlock = null;
+    let bestDist = Infinity;
+
+    for (const [, b] of blocksMap.entries()) {
+      if (!b || b.type !== zipType) continue;
+      const bKey = getZipCoordKey(b.x, b.y, b.z);
+      if (bKey === newKey) continue;
+      if (usedSet.has(bKey)) continue;
+      const d = Math.hypot(b.x - newX, b.y - newY, b.z - newZ);
+      if (d < bestDist) {
+        bestDist = d;
+        bestBlock = b;
+      }
+    }
+    return bestBlock;
+  }
+
+  function connectAndDrawYellowZipLine(zipType, x1, y1, z1, x2, y2, z2) {
+    if (!scene || typeof THREE === 'undefined') return;
+    const k1 = getZipCoordKey(x1, y1, z1);
+    const k2 = getZipCoordKey(x2, y2, z2);
+    if (!connectedZipKeysByType.has(zipType)) {
+      connectedZipKeysByType.set(zipType, new Set());
+    }
+    const usedSet = connectedZipKeysByType.get(zipType);
+    usedSet.add(k1);
+    usedSet.add(k2);
+
+    const pts = [
+      new THREE.Vector3(x1, y1 + 0.35, z1),
+      new THREE.Vector3(x2, y2 + 0.35, z2)
+    ];
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({ color: 0xffff00 });
+    const line = new THREE.Line(geo, mat);
+    line.name = `zip_link_${zipType}_${k1}_${k2}`;
+    scene.add(line);
+    zipPreviewLines.push(line);
+  }
+
   function performPlaceAction(player) {
     if (!player || player.drivingCarId) return;
     if (state.screen === 'edit' && !state.isPreviewingEdit) {
@@ -3247,17 +3723,75 @@ window.GameplayEngine = (() => {
       if (state.cameraMode !== 'fps' && pos && getBlock(pos.x, pos.y, pos.z)) {
         pos = { x: pos.x, y: pos.y + 1, z: pos.z };
       }
-      if (state.editSelectedBlock === 'collect_coin') {
-        spawnCollectible('coin', pos.x, pos.y, pos.z);
+      const sel = state.editSelectedBlock;
+      if (sel === 'collect_coin' || sel === 'collect_apple') {
+        spawnCollectible(sel === 'collect_coin' ? 'coin' : 'apple', pos.x, pos.y, pos.z);
         triggerWeaponAnimation(player, 'swing', 0.22);
         return;
       }
-      if (state.editSelectedBlock === 'collect_apple') {
-        spawnCollectible('apple', pos.x, pos.y, pos.z);
+      if (sel && sel.startsWith('drop_')) {
+        const matType = sel.replace('drop_', '');
+        spawnDroppedMaterial(matType, pos.x, pos.y, pos.z);
         triggerWeaponAnimation(player, 'swing', 0.22);
         return;
       }
-      if (setBlock(pos.x, pos.y, pos.z, state.editSelectedBlock, true)) {
+      if (sel && sel.startsWith('trap_')) {
+        const tType = sel.replace('trap_', '');
+        placeTrapInWorld(tType, pos.x, Math.max(0, pos.y - 1), pos.z, player.id);
+        triggerWeaponAnimation(player, 'swing', 0.22);
+        return;
+      }
+      if (sel === 'spawn_car_red' || sel === 'spawn_car_amber') {
+        if (scene) {
+          const isRed = sel === 'spawn_car_red';
+          const gy = Math.max(1, getCarGroundHeight(pos.x, pos.z, player.yaw || 0));
+          const built = createCarMesh(isRed ? 0xe11d48 : 0xf59e0b, isRed ? 0x38bdf8 : 0xa78bfa);
+          built.group.position.set(pos.x, gy, pos.z);
+          built.group.rotation.y = player.yaw || 0;
+          scene.add(built.group);
+          driveableCars.push({
+            id: nextCarId++,
+            slot: isRed ? 0 : 1,
+            spawnPos: new THREE.Vector3(pos.x, gy, pos.z),
+            pos: new THREE.Vector3(pos.x, gy, pos.z),
+            yaw: player.yaw || 0,
+            speed: 0,
+            maxSpeed: 19.5,
+            accel: 14.0,
+            brakeDecel: 26.0,
+            coastDecel: 5.5,
+            driverId: null,
+            hitCooldowns: new Map(),
+            group: built.group,
+            wheels: built.wheels,
+            promptSprite: built.promptSprite
+          });
+          triggerWeaponAnimation(player, 'swing', 0.22);
+        }
+        return;
+      }
+      if (sel === 'spawn_swing') {
+        if (scene && addSwingAt(pos.x, pos.z)) {
+          triggerWeaponAnimation(player, 'swing', 0.22);
+        }
+        return;
+      }
+      if (sel === 'spawn_slide') {
+        if (scene && addSlideAt(pos.x, pos.z)) {
+          triggerWeaponAnimation(player, 'swing', 0.22);
+        }
+        return;
+      }
+      if (setBlock(pos.x, pos.y, pos.z, sel, true)) {
+        if (sel && /^zip[1-8]$/.test(sel)) {
+          const matchZip = findFreeMatchingZipBlock(sel, pos.x, pos.y, pos.z);
+          if (matchZip) {
+            connectAndDrawYellowZipLine(sel, pos.x, pos.y, pos.z, matchZip.x, matchZip.y, matchZip.z);
+            if (player && (player.id < 2 || state.playerCount <= 2)) {
+              window.UIEngine?.showPlayerToast?.(player.id, `Linked ${sel.toUpperCase()} with yellow line!`);
+            }
+          }
+        }
         triggerWeaponAnimation(player, 'swing', 0.22);
       }
       return;
@@ -3460,6 +3994,14 @@ window.GameplayEngine = (() => {
       return;
     }
     if (player && player.drivingCarId) {
+      if (player.rig?.root) {
+        player.rig.root.position.copy(player.pos);
+        player.rig.root.rotation.y = player.yaw;
+      }
+      return;
+    }
+
+    if (player && (player.swingId || player.slideState)) {
       if (player.rig?.root) {
         player.rig.root.position.copy(player.pos);
         player.rig.root.rotation.y = player.yaw;
