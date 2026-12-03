@@ -3276,6 +3276,7 @@ window.GameplayEngine = (() => {
       player.isClimbing = true;
       player.crouching = false;
       player.jumpCount = 0;
+          resetGlidingOnGround(player);
       player.climbNormalX = adj.normalX;
       player.climbNormalZ = adj.normalZ;
       player.vel.set(0, 0, 0);
@@ -3390,7 +3391,8 @@ window.GameplayEngine = (() => {
         setBlock(placePos.x, placePos.y, placePos.z, state.heldBlockType, true);
         window.UIEngine?.showToast(`Dropped ${GameConfig.BLOCK_DEFS[state.heldBlockType]?.label || state.heldBlockType}`);
         state.heldBlockType = null;
-        window.UIEngine?.renderHotbar();
+        ensureShieldInInventories();
+    window.UIEngine?.renderHotbar();
         return;
       }
     }
@@ -3550,8 +3552,317 @@ window.GameplayEngine = (() => {
     return fwd;
   }
 
+  function hideGliderVisual(player) {
+    if (!player) return;
+    if (player.rig?.gliderGroup) {
+      player.rig.gliderGroup.visible = false;
+      player.rig.gliderGroup.rotation.set(0, 0, 0);
+    }
+  }
+
+  function resetGlidingOnGround(player) {
+    if (!player) return;
+    if (player.gliderOpen) {
+      player.gliderOpen = false;
+      player.glidedSinceAirborne = false;
+      hideGliderVisual(player);
+      if (player.id < 2 || state.playerCount <= 2) {
+        window.UIEngine?.showPlayerToast?.(player.id, 'Touched ground — Glider closed');
+      }
+    } else {
+      hideGliderVisual(player);
+    }
+  }
+
+  function toggleGliderOnFire(player) {
+    if (!player) return false;
+    if (player.gliderOpen) {
+      player.gliderOpen = false;
+      player.glidedSinceAirborne = false;
+      hideGliderVisual(player);
+      window.SoundEngine?.playUseWeapon?.();
+      if (player.id < 2 || state.playerCount <= 2) {
+        window.UIEngine?.showPlayerToast?.(player.id, 'Glider closed');
+      }
+      return true;
+    }
+
+    if (player.grounded) {
+      player.gliderOpen = false;
+      player.glidedSinceAirborne = false;
+      hideGliderVisual(player);
+      if (player.id < 2 || state.playerCount <= 2) {
+        window.UIEngine?.showPlayerToast?.(player.id, 'Cannot open glider on ground — jump or fall first!');
+      }
+      return false;
+    }
+
+    player.gliderOpen = true;
+    if (player.rig?.gliderGroup) {
+      player.rig.gliderGroup.visible = true;
+      player.rig.gliderGroup.rotation.set(0.05, 0, 0);
+    }
+    if (player.vel && player.vel.y < -2.0) {
+      player.vel.y = -2.0;
+    }
+    window.SoundEngine?.playUseWeapon?.();
+    if (player.id < 2 || state.playerCount <= 2) {
+      window.UIEngine?.showPlayerToast?.(player.id, 'Glider open! Gliding forward (Fire again to close)');
+    }
+    return true;
+  }
+
+  function applyGliderFacingMotion(player, dt) {
+    if (!player) return;
+    if (player.grounded) {
+      resetGlidingOnGround(player);
+      return;
+    }
+    if (player.gliderOpen) {
+      if (player.rig?.gliderGroup) {
+        player.rig.gliderGroup.visible = true;
+        player.rig.gliderGroup.rotation.set(0.05, 0, 0);
+      }
+      if (player.vel) {
+        // Slow glide descent when falling/gliding
+        if (player.vel.y < -1.15) {
+          player.vel.y = -1.15;
+        }
+        // Move forward in the direction the player is facing
+        const facingYaw = (typeof player.yaw === 'number') ? player.yaw : 0;
+        const fwdX = Math.sin(facingYaw);
+        const fwdZ = Math.cos(facingYaw);
+        const glideSpeed = 4.8;
+        player.vel.x = fwdX * glideSpeed;
+        player.vel.z = fwdZ * glideSpeed;
+      }
+    } else {
+      hideGliderVisual(player);
+    }
+  }
+
+  function syncJetpackVisuals(player, dt = 0.016) {
+    if (!player) return;
+    const jp = player.rig?.jetpackGroup;
+    if (!jp) return;
+    const equippedItem = getEquippedItemForPlayer(player);
+    const hasJetpackEquipped = equippedItem?.id === 'jetpack';
+    const active = !!(hasJetpackEquipped && (player.jetpackActive || player.jetpackOpen) && (player.jetpackFuel || 0) > 0);
+    jp.visible = active;
+    if (!active) return;
+
+    const nowSec = performance.now() * 0.001;
+    const flames = jp.userData?.flames || [];
+    for (let i = 0; i < flames.length; i++) {
+      const f = flames[i];
+      if (!f) continue;
+      const wave = Math.sin(nowSec * 38 + i * 2.1 + (player.id || 0));
+      const flickerY = Math.max(0.6, 1.15 + wave * 0.42);
+      const flickerXZ = Math.max(0.75, 1.05 - wave * 0.2);
+      f.scale.set(flickerXZ, flickerY, flickerXZ);
+    }
+    const puffs = jp.userData?.smokePuffs || [];
+    for (let i = 0; i < puffs.length; i++) {
+      const s = puffs[i];
+      if (!s) continue;
+      const phase = (nowSec * 3.4 + i * 0.34 + (player.id || 0) * 0.17) % 1.0;
+      s.position.y = -0.82 - phase * 0.85;
+      s.position.x = (i === 0 ? -0.15 : (i === 1 ? 0.15 : 0.0)) + Math.sin(nowSec * 10 + i * 2.0) * 0.11 * phase;
+      s.position.z = -0.06 - phase * 0.32;
+      s.scale.setScalar(0.6 + phase * 1.45);
+      if (s.material) {
+        s.material.opacity = Math.max(0.12, 0.78 * (1.0 - phase * 0.72));
+      }
+    }
+  }
+
+  function cancelJetpackForPlayer(player, reason = 'Jetpack cancelled') {
+    if (!player) return false;
+    const wasActive = !!player.jetpackActive;
+    player.jetpackActive = false;
+    syncJetpackVisuals(player);
+    if (wasActive && (player.id < 2 || state.playerCount <= 2)) {
+      window.UIEngine?.showPlayerToast?.(player.id, reason);
+    }
+    return wasActive;
+  }
+
+  function toggleJetpackOnFire(player) {
+    if (!player) return false;
+    if (typeof player.jetpackFuel !== 'number') player.jetpackFuel = 100;
+    if (typeof player.jetpackMaxFuel !== 'number') player.jetpackMaxFuel = 100;
+
+    if (player.jetpackActive) {
+      return cancelJetpackForPlayer(player, 'Jetpack turned off');
+    }
+
+    if (player.grounded) {
+      player.jetpackActive = false;
+      syncJetpackVisuals(player);
+      if (player.id < 2 || state.playerCount <= 2) {
+        window.UIEngine?.showPlayerToast?.(player.id, 'Jump first to activate Jetpack!');
+      }
+      return false;
+    }
+
+    if (player.jetpackFuel <= 0.1) {
+      if (player.id < 2 || state.playerCount <= 2) {
+        window.UIEngine?.showPlayerToast?.(player.id, 'Jetpack out of fuel! Stand on ground to recharge.');
+      }
+      return false;
+    }
+
+    player.jetpackActive = true;
+    if (player.vel && player.vel.y < -1.35) {
+      player.vel.y = -1.35;
+    }
+    window.SoundEngine?.playUseWeapon?.();
+    syncJetpackVisuals(player);
+    if (player.id < 2 || state.playerCount <= 2) {
+      window.UIEngine?.showPlayerToast?.(player.id, 'Jetpack active! Jump to boost • Circle to cancel');
+    }
+    return true;
+  }
+
+  function updateJetpackFuelAndMotion(player, dt, wantJump = false, jumpJustPressed = false) {
+    if (!player) return;
+    player.jetpackMaxFuel = 100;
+    if (typeof player.jetpackFuel !== 'number') player.jetpackFuel = 100;
+
+    const equippedItem = getEquippedItemForPlayer(player);
+    const hasJetpackEquipped = equippedItem?.id === 'jetpack';
+    const isJetpackEnabled = !!(hasJetpackEquipped && (player.jetpackActive || player.jetpackOpen));
+
+    // Only recharge at 10 fuel/sec when jetpack is disabled/closed
+    if (!isJetpackEnabled) {
+      player.jetpackActive = false;
+      player.jetpackOpen = false;
+      player.jetpackFuel = Math.min(player.jetpackMaxFuel, player.jetpackFuel + 10 * dt);
+      syncJetpackVisuals(player, dt);
+      return;
+    }
+
+    // Jetpack is active: consume 10 fuel/sec whilst ascending (holding jump), or 5 fuel/sec whilst active
+    const ascending = !!(wantJump && player.jetpackFuel > 0);
+    if (ascending) {
+      player.jetpackUsedSinceAirborne = true;
+      player.grounded = false;
+      player.vel.y = 7;
+      player.jetpackFuel = Math.max(0, player.jetpackFuel - 10 * dt);
+      if (jumpJustPressed) {
+        window.SoundEngine?.playJump?.(false);
+      }
+    } else {
+      player.jetpackFuel = Math.max(0, player.jetpackFuel - 5 * dt);
+      player.jetpackUsedSinceAirborne = true;
+      if (player.vel.y > 0) {
+        player.vel.y = Math.max(-2, player.vel.y - 28 * dt);
+      } else {
+        player.vel.y = Math.max(-2, player.vel.y - 10 * dt);
+      }
+    }
+
+    if (player.jetpackFuel <= 0) {
+      player.jetpackFuel = 0;
+      player.jetpackActive = false;
+      player.jetpackOpen = false;
+      syncJetpackVisuals(player, dt);
+      if (player.id < 2 || state.playerCount <= 2) {
+        window.UIEngine?.showPlayerToast?.(player.id, 'Jetpack out of fuel — falling!');
+      }
+      return;
+    }
+
+    syncJetpackVisuals(player, dt);
+  }
+
+ function syncShieldVisual(player) {
+    if (!player) return;
+    const active = !!player.shieldActive;
+    const sh = player.rig?.shieldGroup;
+    if (sh) {
+      sh.visible = active;
+    }
+    if (player.rig?.root && typeof player.yaw === 'number') {
+      player.rig.root.rotation.y = player.yaw;
+    }
+    if (player.id === 0 && window.CharacterEngine?.setFpsShieldVisible) {
+      window.CharacterEngine.setFpsShieldVisible(active);
+    }
+  }
+
+  function reflectProjectileOffShield(proj, targetP, hitPos) {
+    if (!proj || !targetP || !proj.vel) return false;
+    const yaw = typeof targetP.yaw === 'number' ? targetP.yaw : 0;
+    // Shield faces forward along (sin(yaw), 0, cos(yaw))
+    const shieldNormal = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).normalize();
+    const speed = proj.vel.length();
+    if (speed < 0.001) return false;
+
+    const incomingDir = proj.vel.clone().normalize();
+    // Check whether shield is facing toward the incoming projectile (incoming velocity points generally opposite to shield normal)
+    const facingDot = incomingDir.dot(shieldNormal);
+    if (facingDot > 0.15) {
+      return false;
+    }
+
+    // Exact reflection R = D - 2(D·N)N
+    const dDotN = incomingDir.dot(shieldNormal);
+    const reflected = incomingDir.clone().sub(shieldNormal.clone().multiplyScalar(2 * dDotN));
+
+    // Angle between shield normal and direction from shield toward incoming source
+    const fromShieldDir = incomingDir.clone().negate();
+    const angleDiff = Math.atan2(
+      shieldNormal.x * fromShieldDir.z - shieldNormal.z * fromShieldDir.x,
+      shieldNormal.x * fromShieldDir.x + shieldNormal.z * fromShieldDir.z
+    );
+    // Apply angle-based yaw deflection bias so tilting/rotating the shield steers the ricochet
+    const steerAngle = angleDiff * 0.55;
+    const cosS = Math.cos(steerAngle);
+    const sinS = Math.sin(steerAngle);
+    const rx = reflected.x * cosS - reflected.z * sinS;
+    const rz = reflected.x * sinS + reflected.z * cosS;
+    reflected.x = rx;
+    reflected.z = rz;
+    if (reflected.lengthSq() > 0.0001) {
+      reflected.normalize();
+    } else {
+      reflected.copy(shieldNormal);
+    }
+    // Slight upward lift on arrows so bounced arrows fly cleanly
+    if (proj.kind === 'bow' || proj.kind === 'trap_arrow') {
+      reflected.y = Math.max(reflected.y + 0.14, 0.08);
+      reflected.normalize();
+    }
+
+    proj.vel.copy(reflected.multiplyScalar(Math.max(16, speed * 1.1)));
+    proj.ownerId = targetP.id;
+    proj.shieldDeflectedBy = targetP.id;
+    proj.shieldCooldown = 0.08;
+    proj.life = Math.max(proj.life || 1.5, 2.2);
+
+    if (hitPos && proj.mesh) {
+      proj.mesh.position.copy(hitPos).addScaledVector(reflected, 0.35);
+      proj.mesh.lookAt(proj.mesh.position.clone().add(proj.vel));
+    }
+    if (proj.kind === 'gun' || proj.kind === 'simple_gun' || proj.kind === 'sniper') {
+      spawnBulletImpactEffect((hitPos || proj.mesh?.position || targetP.pos).clone(), 'surface');
+    }
+    window.SoundEngine?.playHit?.(false);
+    if (targetP.id < 2 || state.playerCount <= 2) {
+      window.UIEngine?.showPlayerToast?.(targetP.id, 'Shield Deflect!');
+    }
+    return true;
+  }
+
   function performPrimaryAction(player) {
     if (!player) return;
+    const eqItem = getEquippedItemForPlayer(player);
+    if (eqItem?.id === 'shield') {
+      player.shieldActive = true;
+      syncShieldVisual(player);
+      return;
+    }
     if (!player.drivingCarId && (!state.screen || state.screen !== 'menu')) {
       const nearDoor = findNearbyDoorBlock(player, 2.1);
       if (nearDoor) {
@@ -3636,6 +3947,18 @@ window.GameplayEngine = (() => {
     }
 
     const item = getEquippedItemForPlayer(player);
+
+    if (item && item.id === 'glider') {
+      toggleGliderOnFire(player);
+      triggerWeaponAnimation(player, 'swing', 0.22);
+      return;
+    }
+
+    if (item && item.id === 'jetpack') {
+      toggleJetpackOnFire(player);
+      triggerWeaponAnimation(player, 'swing', 0.22);
+      return;
+    }
 
     if (item.id === 'place_apple') {
       if ((state.materials.apple || 0) > 0 && player.hp < 100) {
@@ -4101,6 +4424,15 @@ window.GameplayEngine = (() => {
     };
   }
 
+  function ensureShieldInInventories() {
+    if (!Array.isArray(players)) return;
+    for (const p of players) {
+      if (p && Array.isArray(p.inventory) && !p.inventory.includes('shield')) {
+        p.inventory.push('shield');
+      }
+    }
+  }
+
   function resetPlayers() {
     rebuildZipWireVisuals();
     for (const p of players) {
@@ -4132,6 +4464,11 @@ window.GameplayEngine = (() => {
       ent.disguiseActive = false;
       ent.disguiseMesh = null;
       ent.nearbySceneryTarget = null;
+      if (Array.isArray(ent.inventory)) {
+        if (!ent.inventory.includes('glider')) ent.inventory.push('glider');
+        if (!ent.inventory.includes('jetpack')) ent.inventory.push('jetpack');
+        if (!ent.inventory.includes('shield')) ent.inventory.push('shield');
+      }
       players.push(ent);
     }
     window.UIEngine?.renderHotbar();
@@ -4289,7 +4626,7 @@ window.GameplayEngine = (() => {
       );
       if (player.swingId && jumpInputNow) {
         exitSwingForPlayer(player, 'jump');
-        return;
+        player.swingId = null;
       }
       if (player.sittingChair && (jumpInputNow || (curCtrl.climb?.p1Key && curKeys.has(curCtrl.climb.p1Key)))) {
         exitSeatBlock(player);
@@ -4448,7 +4785,6 @@ window.GameplayEngine = (() => {
       player.vel.z = 0;
       if (player.grounded) player.vel.y = 0;
     } else if (player.jumpLockedByTileSelect) {
-      // Keep jump disabled while still holding jump from before/during tile selection; re-enable once released
       if (!wantJump) {
         player.jumpLockedByTileSelect = false;
       } else {
@@ -4457,6 +4793,58 @@ window.GameplayEngine = (() => {
     }
     const jumpJustPressed = wantJump && !player.prevJumpHeld;
     player.prevJumpHeld = wantJump;
+
+    const equippedNow = getEquippedItemForPlayer(player);
+    const fireHeldNow = isFireHeldForPlayer(player, pad, keysDown, ctrl);
+    if (equippedNow?.id === 'shield' && fireHeldNow && !inTileSelect) {
+      player.shieldActive = true;
+      let aimF = moveForward;
+      let aimR = moveRight;
+      if (pad) {
+        const lsX = shapeStickAxis(pad.axes?.[0], 0.14);
+        const lsY = shapeStickAxis(pad.axes?.[1], 0.14);
+        if (Math.hypot(lsX, lsY) > 0.15) {
+          aimF = -lsY;
+          aimR = lsX;
+        }
+      }
+      if (Math.hypot(aimF, aimR) > 0.12) {
+        const lenAim = Math.hypot(aimF, aimR);
+        const nfAim = aimF / lenAim;
+        const nrAim = aimR / lenAim;
+        let aimDirX = 0;
+        let aimDirZ = 0;
+        if (state.cameraMode === 'overhead') {
+          aimDirX = nrAim;
+          aimDirZ = -nfAim;
+        } else if (state.cameraMode === 'fps') {
+          const fwdX = Math.sin(player.yaw);
+          const fwdZ = Math.cos(player.yaw);
+          const rgtX = -Math.cos(player.yaw);
+          const rgtZ = Math.sin(player.yaw);
+          aimDirX = fwdX * nfAim + rgtX * nrAim;
+          aimDirZ = fwdZ * nfAim + rgtZ * nrAim;
+        } else {
+          const camYaw = typeof player.orbitYaw === 'number' ? player.orbitYaw : 0;
+          const fwdX = -Math.sin(camYaw);
+          const fwdZ = -Math.cos(camYaw);
+          const rgtX = Math.cos(camYaw);
+          const rgtZ = -Math.sin(camYaw);
+          aimDirX = fwdX * nfAim + rgtX * nrAim;
+          aimDirZ = fwdZ * nfAim + rgtZ * nrAim;
+        }
+        if (Math.hypot(aimDirX, aimDirZ) > 0.01) {
+          player.yaw = Math.atan2(aimDirX, aimDirZ);
+        }
+      }
+      moveForward = 0;
+      moveRight = 0;
+      player.vel.x = 0;
+      player.vel.z = 0;
+    } else if (player.shieldActive) {
+      player.shieldActive = false;
+    }
+    syncShieldVisual(player);
 
     if ((player.teleportCooldown || 0) > 0) {
       player.teleportCooldown = Math.max(0, player.teleportCooldown - dt);
@@ -4592,6 +4980,7 @@ window.GameplayEngine = (() => {
     if (player.isClimbing) {
       player.peakAirY = player.pos.y;
       player.jumpCount = 0;
+          resetGlidingOnGround(player);
       const climbSpeed = 4.6;
       const tangentX = -player.climbNormalZ;
       const tangentZ = player.climbNormalX;
@@ -4637,6 +5026,7 @@ window.GameplayEngine = (() => {
           player.crouching = false;
           player.grounded = true;
           player.jumpCount = 0;
+          resetGlidingOnGround(player);
           window.UIEngine?.showPlayerToast?.(player.id, `P${player.id + 1} reached the top!`);
         }
       } else if (player.vel.y < 0 && isSolidAt(Math.round(player.pos.x), Math.floor(nextCY), Math.round(player.pos.z))) {
@@ -4646,6 +5036,7 @@ window.GameplayEngine = (() => {
         player.isClimbing = false;
         player.grounded = true;
         player.jumpCount = 0;
+          resetGlidingOnGround(player);
         window.UIEngine?.showPlayerToast?.(player.id, `P${player.id + 1} reached the ground`);
       } else {
         const stillOnWall = isClimbableAt(wallX, Math.round(nextCY + 0.2), wallZ) ||
@@ -4720,6 +5111,18 @@ window.GameplayEngine = (() => {
         const mudBlend = Math.min(1, 18.0 * dt);
         player.vel.x += (targetVx - player.vel.x) * mudBlend;
         player.vel.z += (targetVz - player.vel.z) * mudBlend;
+      } else if (player.shieldActive) {
+        player.vel.x = 0;
+        player.vel.z = 0;
+      } else if (player.gliderOpen && !player.grounded) {
+      player.glidedSinceAirborne = true;
+        const facingYaw = (typeof player.yaw === 'number') ? player.yaw : 0;
+        const glideSpeed = 4.8;
+        const glideVx = Math.sin(facingYaw) * glideSpeed;
+        const glideVz = Math.cos(facingYaw) * glideSpeed;
+        const glideBlend = Math.min(1, 14.0 * dt);
+        player.vel.x += (glideVx - player.vel.x) * glideBlend;
+        player.vel.z += (glideVz - player.vel.z) * glideBlend;
       } else {
         const airOrNormalBlend = player.grounded ? Math.min(1, 22.0 * dt) : Math.min(1, 5.5 * dt);
         player.vel.x += (targetVx - player.vel.x) * airOrNormalBlend;
@@ -4738,6 +5141,7 @@ window.GameplayEngine = (() => {
       if (player.inWater) {
         player.peakAirY = player.pos.y;
         player.jumpCount = 0;
+          resetGlidingOnGround(player);
         if (wantJump) {
           player.vel.y = 4.6;
         } else {
@@ -4754,7 +5158,8 @@ window.GameplayEngine = (() => {
           wantJump = false;
         }
         const effectiveJumpJustPressed = !player.suppressJumpOnTeleport && jumpJustPressed;
-        if (effectiveJumpJustPressed) {
+        const jetpackActiveNow = !!(player.jetpackActive || player.jetpackOpen) && (player.jetpackFuel || 0) > 0;
+        if (!jetpackActiveNow && effectiveJumpJustPressed) {
           if (player.grounded) {
             const onJumpTile = player.floorSurface === 'jump' ||
               getBlock(Math.round(player.pos.x), Math.floor(player.pos.y - 0.15), Math.round(player.pos.z))?.type === 'jump_tile' ||
@@ -4773,9 +5178,27 @@ window.GameplayEngine = (() => {
             if (isP1) window.UIEngine?.showToast('Double Jump!');
           }
         }
-        player.vel.y -= 21.5 * dt;
+        if (jetpackActiveNow) {
+          player.jetpackUsedSinceAirborne = true;
+          if (wantJump) {
+            player.grounded = false;
+            player.vel.y = 7;
+            player.peakAirY = Math.max(player.peakAirY, player.pos.y);
+          } else {
+            if (player.vel.y > 0) {
+              player.vel.y = Math.max(-2, player.vel.y - 28 * dt);
+            } else {
+              player.vel.y = Math.max(-2, player.vel.y - 10 * dt);
+            }
+          }
+        } else if (player.gliderOpen && !player.grounded) {
+          player.vel.y = Math.max(-1.15, player.vel.y - 1.8 * dt);
+        } else {
+          player.vel.y -= 21.5 * dt;
+        }
       }
 
+      applyGliderFacingMotion(player, dt);
       const nextX = player.pos.x + player.vel.x * dt;
       if (canPlayerOccupyHorizontal(nextX, player.pos.y, player.pos.z, player.crouching, player.ridingMovingBlock)) {
         player.pos.x = Math.max(-43, Math.min(43, nextX));
@@ -4807,13 +5230,17 @@ window.GameplayEngine = (() => {
         if (isSolidAt(Math.round(player.pos.x), floorY, Math.round(player.pos.z))) {
           const landY = floorY + 1.0;
           if (!player.grounded && !player.inWater) {
+            const hasJetpackItem = Array.isArray(player.inventory) && player.inventory.includes('jetpack');
+            const landedFromJetpack = !!(hasJetpackItem || player.jetpackActive || player.jetpackOpen || player.jetpackUsedSinceAirborne);
+            const landedFromGliding = !!(player.gliderOpen || player.glidedSinceAirborne || landedFromJetpack);
             const fallDist = player.peakAirY - landY;
-            if (fallDist > GameConfig.SAFE_FALL_HEIGHT) {
+            if (!landedFromGliding && fallDist > GameConfig.SAFE_FALL_HEIGHT) {
               const fallDmg = Math.round((fallDist - GameConfig.SAFE_FALL_HEIGHT) * GameConfig.FALL_DAMAGE_PER_BLOCK);
               if (fallDmg > 0) {
                 damagePlayer(player, fallDmg, null, 0, 'Fall Damage', -1);
               }
             }
+            player.glidedSinceAirborne = false;
           }
           if (!player.grounded && !player.inWater && (player.peakAirY - landY) > 1.2) {
             window.SoundEngine?.playFall?.((player.peakAirY - landY) > GameConfig.SAFE_FALL_HEIGHT);
@@ -4834,6 +5261,8 @@ window.GameplayEngine = (() => {
             player.vel.y = 0;
             player.grounded = true;
             player.jumpCount = 0;
+            player.jetpackUsedSinceAirborne = false;
+          resetGlidingOnGround(player);
           }
         } else {
           let onMovingDeck = false;
@@ -4853,6 +5282,7 @@ window.GameplayEngine = (() => {
                 player.vel.y = 0;
                 player.grounded = true;
                 player.jumpCount = 0;
+          resetGlidingOnGround(player);
                 player.peakAirY = Math.max(player.peakAirY, topY);
                 player.ridingMovingBlock = mb;
                 onMovingDeck = true;
@@ -4934,17 +5364,12 @@ window.GameplayEngine = (() => {
       player.landingShadowMesh.rotation.x = -Math.PI / 2;
       scene.add(player.landingShadowMesh);
     }
-    const activeRoom = window.LevelEngine?.getCurrentRoomName?.() || 'frontier';
-    const playerRoom = player.roomName || 'frontier';
-    const showShadowInRoom = !player.teleportHidden && (playerRoom === activeRoom);
-    player.landingShadowMesh.visible = showShadowInRoom;
-    if (showShadowInRoom) {
-      const groundY = findSurfaceY(player.pos.x, player.pos.z);
-      const heightAboveGround = Math.max(0, player.pos.y - groundY);
-      const shadowScale = Math.max(0.45, Math.min(1.05, 1.0 - heightAboveGround * 0.06));
-      player.landingShadowMesh.position.set(player.pos.x, groundY + 0.03, player.pos.z);
-      player.landingShadowMesh.scale.set(shadowScale, shadowScale, 1);
-    }
+    const groundY = findSurfaceY(player.pos.x, player.pos.z);
+    const heightAboveGround = Math.max(0, player.pos.y - groundY);
+    const shadowScale = Math.max(0.45, Math.min(1.05, 1.0 - heightAboveGround * 0.06));
+    player.landingShadowMesh.position.set(player.pos.x, groundY + 0.03, player.pos.z);
+    player.landingShadowMesh.scale.set(shadowScale, shadowScale, 1);
+    player.landingShadowMesh.visible = true;
 
     // Rotate head & hat with camera pitch so looking up tilts the hat brim back out of view
     if (player.rig.headGroup) {
@@ -5890,11 +6315,22 @@ window.GameplayEngine = (() => {
         removeProj = true;
       }
 
+      if ((proj.shieldCooldown || 0) > 0) {
+        proj.shieldCooldown = Math.max(0, proj.shieldCooldown - dt);
+      }
       if (!removeProj) {
+        let deflectedThisFrame = false;
         for (const targetP of players) {
           if (targetP.id === proj.ownerId) continue;
+          if (proj.shieldDeflectedBy === targetP.id && (proj.shieldCooldown || 0) > 0) continue;
           const pCenter = targetP.pos.clone().add(new THREE.Vector3(0, targetP.crouching ? 0.45 : 0.85, 0));
-          if (pCenter.distanceTo(pos) < 0.78) {
+          if (pCenter.distanceTo(pos) < 0.92) {
+            const targetEq = getEquippedItemForPlayer(targetP);
+            const shieldBlocking = !!(targetP.shieldActive && targetEq?.id === 'shield' && proj.kind !== 'rocket');
+            if (shieldBlocking && reflectProjectileOffShield(proj, targetP, pos)) {
+              deflectedThisFrame = true;
+              break;
+            }
             if (proj.kind === 'rocket') {
               detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, 'Bazooka');
             } else {
@@ -5910,6 +6346,9 @@ window.GameplayEngine = (() => {
             removeProj = true;
             break;
           }
+        }
+        if (deflectedThisFrame) {
+          continue;
         }
       }
 
@@ -6513,6 +6952,7 @@ window.GameplayEngine = (() => {
     performKickBlock,
     performPickupOrDropBlock,
     performPrimaryAction,
+    cancelJetpackForPlayer,
     performPlaceAction,
     performRemoveAction,
     removeBlockAtCoords,

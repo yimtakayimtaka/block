@@ -498,10 +498,169 @@ window.CharacterEngine = (() => {
     tailPivot.visible = !!charCfg.wearTail;
     pivot.add(tailPivot);
 
+        const gliderGroup = new THREE.Group();
+    gliderGroup.name = 'triangleHangGlider';
+    gliderGroup.visible = false;
+    gliderGroup.position.set(0, 2.38, 0);
+
+    const triSailShape = new THREE.Shape();
+    triSailShape.moveTo(0, 1.65);
+    triSailShape.lineTo(-2.05, -1.25);
+    triSailShape.lineTo(2.05, -1.25);
+    triSailShape.closePath();
+
+    const triSailGeo = new THREE.ShapeGeometry(triSailShape);
+    triSailGeo.rotateX(Math.PI * 0.5);
+
+    const redSailMat = new THREE.MeshLambertMaterial({ color: 0xff3b1f, side: THREE.DoubleSide });
+    const whiteEdgeMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+    const frameTubeMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const trimAccentMat = new THREE.MeshLambertMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+
+    const mainTriangleSail = new THREE.Mesh(triSailGeo, redSailMat);
+    mainTriangleSail.position.set(0, 0.14, 0);
+    mainTriangleSail.castShadow = true;
+    gliderGroup.add(mainTriangleSail);
+
+    const rearBandShape = new THREE.Shape();
+    rearBandShape.moveTo(-1.38, -0.32);
+    rearBandShape.lineTo(1.38, -0.32);
+    rearBandShape.lineTo(2.05, -1.25);
+    rearBandShape.lineTo(-2.05, -1.25);
+    rearBandShape.closePath();
+
+    const rearBandGeo = new THREE.ShapeGeometry(rearBandShape);
+    rearBandGeo.rotateX(Math.PI * 0.5);
+    const rearBandMesh = new THREE.Mesh(rearBandGeo, whiteEdgeMat);
+    rearBandMesh.position.set(0, 0.15, 0);
+    gliderGroup.add(rearBandMesh);
+
+    const leftLeadingEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 3.55, 8), frameTubeMat);
+    leftLeadingEdge.position.set(-1.025, 0.16, 0.2);
+    leftLeadingEdge.rotation.z = Math.PI * 0.5 - 0.63;
+    leftLeadingEdge.rotation.y = 0.22;
+    gliderGroup.add(leftLeadingEdge);
+
+    const rightLeadingEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 3.55, 8), frameTubeMat);
+    rightLeadingEdge.position.set(1.025, 0.16, 0.2);
+    rightLeadingEdge.rotation.z = -(Math.PI * 0.5 - 0.63);
+    rightLeadingEdge.rotation.y = -0.22;
+    gliderGroup.add(rightLeadingEdge);
+
+    const keelPole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 2.95, 8), frameTubeMat);
+    keelPole.rotation.x = Math.PI * 0.5;
+    keelPole.position.set(0, 0.16, 0.18);
+    gliderGroup.add(keelPole);
+
+    const crossbarTube = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 2.78, 8), frameTubeMat);
+    crossbarTube.rotation.z = Math.PI * 0.5;
+    crossbarTube.position.set(0, 0.16, -0.32);
+    gliderGroup.add(crossbarTube);
+
+    const yellowAccent = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.36), trimAccentMat);
+    yellowAccent.position.set(-0.22, 0.16, -0.45);
+    gliderGroup.add(yellowAccent);
+
+    const leftStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.05, 6), frameTubeMat);
+    leftStrut.position.set(-0.28, -0.38, 0.12);
+    leftStrut.rotation.z = -0.22;
+    gliderGroup.add(leftStrut);
+
+    const rightStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.05, 6), frameTubeMat);
+    rightStrut.position.set(0.28, -0.38, 0.12);
+    rightStrut.rotation.z = 0.22;
+    gliderGroup.add(rightStrut);
+
+    root.add(gliderGroup);
+
+    // Jetpack mounted on the back of the character rig (connected to pivot so it follows torso & turns)
+    // Back-mounted jetpack with animated fire and smoke plumes
+    const jetpackGroup = new THREE.Group();
+    jetpackGroup.name = 'playerJetpack';
+    jetpackGroup.visible = false;
+    jetpackGroup.position.set(0, 0.84, -0.26);
+
+    const jpBodyMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const jpTrimMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+    const jpNozzleMat = new THREE.MeshLambertMaterial({ color: 0x090d16 });
+    const jpFireOuterMat = new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.92 });
+    const jpFireCoreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.98 });
+    const jpSmokeMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.72 });
+
+    const jpChassis = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.54, 0.22), jpBodyMat);
+    jpChassis.position.set(0, 0, -0.04);
+    jpChassis.castShadow = true;
+    jetpackGroup.add(jpChassis);
+
+    const jpStripe = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.11, 0.24), jpTrimMat);
+    jpStripe.position.set(0, 0.11, -0.04);
+    jetpackGroup.add(jpStripe);
+
+    const jpNozzleL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.09, 0.14, 10), jpNozzleMat);
+    jpNozzleL.position.set(-0.13, -0.32, -0.04);
+    const jpNozzleR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.09, 0.14, 10), jpNozzleMat);
+    jpNozzleR.position.set(0.13, -0.32, -0.04);
+    jetpackGroup.add(jpNozzleL, jpNozzleR);
+
+    const jpFlameOutL = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.52, 10), jpFireOuterMat);
+    jpFlameOutL.rotation.x = Math.PI;
+    jpFlameOutL.position.set(-0.13, -0.62, -0.04);
+
+    const jpFlameCoreL = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.32, 8), jpFireCoreMat);
+    jpFlameCoreL.rotation.x = Math.PI;
+    jpFlameCoreL.position.set(-0.13, -0.52, -0.04);
+
+    const jpFlameOutR = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.52, 10), jpFireOuterMat);
+    jpFlameOutR.rotation.x = Math.PI;
+    jpFlameOutR.position.set(0.13, -0.62, -0.04);
+
+    const jpFlameCoreR = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.32, 8), jpFireCoreMat);
+    jpFlameCoreR.rotation.x = Math.PI;
+    jpFlameCoreR.position.set(0.13, -0.52, -0.04);
+
+    const jpSmoke1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 1), jpSmokeMat);
+    jpSmoke1.position.set(-0.15, -0.96, -0.08);
+    const jpSmoke2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 1), jpSmokeMat);
+    jpSmoke2.position.set(0.14, -1.10, -0.10);
+    const jpSmoke3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.17, 1), jpSmokeMat);
+    jpSmoke3.position.set(0.0, -1.28, -0.14);
+
+    jetpackGroup.add(jpFlameOutL, jpFlameCoreL, jpFlameOutR, jpFlameCoreR, jpSmoke1, jpSmoke2, jpSmoke3);
+    jetpackGroup.userData.flames = [jpFlameOutL, jpFlameCoreL, jpFlameOutR, jpFlameCoreR];
+    jetpackGroup.userData.smokePuffs = [jpSmoke1, jpSmoke2, jpSmoke3];
+
+    pivot.add(jetpackGroup);
+
+    // Front-mounted shield mesh shown when holding fire with shield equipped
+    const shieldGroup = new THREE.Group();
+    shieldGroup.name = 'playerShield';
+    shieldGroup.visible = false;
+    shieldGroup.position.set(0, 0.92, 0.68);
+
+    const shFaceMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
+    const shRimMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+    const shBossMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+
+    const shFace = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.18, 0.11), shFaceMat);
+    shFace.castShadow = true;
+    const shTopRim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.10, 0.14), shRimMat);
+    shTopRim.position.set(0, 0.56, 0);
+    const shBotRim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.10, 0.14), shRimMat);
+    shBotRim.position.set(0, -0.56, 0);
+    const shBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.14, 12), shBossMat);
+    shBoss.rotation.x = Math.PI / 2;
+    shBoss.position.set(0, 0, 0.09);
+
+    shieldGroup.add(shFace, shTopRim, shBotRim, shBoss);
+    pivot.add(shieldGroup);
+
     return {
       root, pivot, headGroup, hatGroup, torso, tailPivot,
       leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot,
-      heldToolHolder, currentToolMesh, equippedVisualId: 'punch'
+      heldToolHolder, currentToolMesh, equippedVisualId: 'punch',
+      gliderGroup,
+      jetpackGroup,
+      shieldGroup
     };
   }
 
@@ -531,6 +690,22 @@ window.CharacterEngine = (() => {
   fpsViewModel.position.set(0.38, -0.38, -0.58);
   WorldEngine.camera.add(fpsViewModel);
   scene.add(WorldEngine.camera);
+
+  const fpsShieldGroup = new THREE.Group();
+  fpsShieldGroup.name = 'fpsShield';
+  fpsShieldGroup.visible = false;
+  fpsShieldGroup.position.set(-0.22, 0.22, -0.35);
+  const fpsShFace = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68, 0.85, 0.08),
+    new THREE.MeshLambertMaterial({ color: 0x2563eb })
+  );
+  const fpsShRim = new THREE.Mesh(
+    new THREE.BoxGeometry(0.72, 0.09, 0.11),
+    new THREE.MeshLambertMaterial({ color: 0xf59e0b })
+  );
+  fpsShRim.position.y = 0.40;
+  fpsShieldGroup.add(fpsShFace, fpsShRim);
+  fpsViewModel.add(fpsShieldGroup);
 
   function syncFpsViewModel(itemId) {
     if (fpsEquippedId === itemId) return;
@@ -716,6 +891,10 @@ window.CharacterEngine = (() => {
       gassedTimer: 0,
       gassedEmitAccum: 0,
       tripWireAnchor: null,
+      gliderOpen: false,
+      jetpackActive: false,
+      jetpackFuel: 100,
+      jetpackMaxFuel: 100,
       trajectoryVis,
       spawnPos: new THREE.Vector3(startX, y, startZ),
       pos: new THREE.Vector3(startX, y, startZ),

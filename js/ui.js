@@ -45,7 +45,77 @@ window.UIEngine = (() => {
   }
 
   const _camLookTarget = new THREE.Vector3();
-  function updatePlayerCamera(cam, player, aspect) {
+    const playerJetpackFuelBars = new Map();
+
+  function updatePlayerJetpackFuelBar(p) {
+    if (!p || !p.pos) return;
+    const equipped = window.GameplayEngine?.getEquippedItemForPlayer?.(p);
+    const hasJetpackEquipped = equipped?.id === 'jetpack';
+    const maxFuel = 100;
+    const fuel = typeof p.jetpackFuel === 'number' ? Math.max(0, Math.min(maxFuel, p.jetpackFuel)) : maxFuel;
+    const isVisible = !!(hasJetpackEquipped && state.screen !== 'menu');
+
+    let entry = playerJetpackFuelBars.get(p.id);
+    if (!entry && typeof WorldEngine !== 'undefined' && WorldEngine.scene) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 200;
+      canvas.height = 42;
+      const ctx = canvas.getContext('2d');
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(1.55, 0.32, 1);
+      sprite.renderOrder = 999;
+      WorldEngine.scene.add(sprite);
+      entry = { canvas, ctx, tex, mat, sprite, lastRenderedFuel: -999 };
+      playerJetpackFuelBars.set(p.id, entry);
+    }
+
+    if (!entry) return;
+    entry.sprite.visible = isVisible;
+    if (!isVisible) return;
+
+    // Position right next to the player in world space
+    entry.sprite.position.set(p.pos.x + 0.95, p.pos.y + 1.55, p.pos.z);
+
+    if (Math.abs(fuel - entry.lastRenderedFuel) > 0.001) {
+      entry.lastRenderedFuel = fuel;
+      const pct = fuel / maxFuel;
+      const { ctx, canvas, tex } = entry;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Dark backing panel
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fillRect(2, 4, canvas.width - 4, canvas.height - 8);
+
+      // Border
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(2, 4, canvas.width - 4, canvas.height - 8);
+
+      // Inner fuel track
+      ctx.fillStyle = 'rgba(51, 65, 85, 0.85)';
+      ctx.fillRect(6, 8, canvas.width - 12, canvas.height - 16);
+
+      // Dynamic fuel fill
+      const barFill = pct > 0.35 ? '#f97316' : '#ef4444';
+      ctx.fillStyle = barFill;
+      ctx.fillRect(6, 8, Math.max(0, (canvas.width - 12) * pct), canvas.height - 16);
+
+      // Fuel numeric label
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`FUEL ${fuel.toFixed(1)} / 100`, canvas.width / 2, canvas.height / 2 + 1);
+
+      tex.needsUpdate = true;
+    }
+  }
+
+function updatePlayerCamera(cam, player, aspect) {
     if (state.cameraMode === 'mouse') {
       return;
     }
@@ -338,7 +408,7 @@ window.UIEngine = (() => {
 
       const topOffsetClass = row === 0 ? 'mt-12' : 'mt-2';
 
-      const weaponButtons = p.inventory.slice(0, 8).map((itemId, sIdx) => {
+      const weaponButtons = (p.inventory || []).map((itemId, sIdx) => {
         const item = GameConfig.ITEM_DEFS[itemId] || GameConfig.ITEM_DEFS.punch;
         const active = sIdx === p.selectedSlotIndex;
         return `<button type="button" data-split-player="${i}" data-split-slot="${sIdx}"
@@ -438,6 +508,7 @@ window.UIEngine = (() => {
       }
     }
     try {
+      if (Array.isArray(players)) { for (const pl of players) updatePlayerJetpackFuelBar(pl); }
       renderer.render(scene, targetCam);
     } finally {
       partsToHide.forEach((obj, idx) => {
@@ -500,16 +571,12 @@ window.UIEngine = (() => {
       }
       const primaryRoom = players[0]?.roomName || window.LevelEngine?.getCurrentRoomName?.() || 'frontier';
       for (const otherP of players) {
-        if (!otherP) continue;
-        const inPrimaryRoom = ((otherP.roomName || 'frontier') === primaryRoom) && !otherP.teleportHidden;
-        if (otherP.rig?.root) {
+        if (otherP?.rig?.root) {
           otherP.rig.root.visible = ((otherP.roomName || 'frontier') === primaryRoom);
         }
-        if (otherP.landingShadowMesh) {
-          otherP.landingShadowMesh.visible = inPrimaryRoom;
-        }
       }
-      //renderer.render(scene, camera);
+      //if (Array.isArray(players)) { for (const pl of players) updatePlayerJetpackFuelBar(pl); }
+    renderer.render(scene, camera);
 	  renderForPlayerView(camera, players[0]);
     } else {
       renderer.setScissorTest(true);
@@ -538,17 +605,13 @@ window.UIEngine = (() => {
       }
 
       for (const [roomName, entries] of viewsByRoom.entries()) {
-        // Multi-room split-screen fix: never call saveCurrentRoomSnapshot/applyRoomSnapshotToScene
-        // inside renderScene() as it wipes and rebuilds all blocks/batches every frame.
-        // Rooms are prepared/loaded on room transition (enterLevelAtLocation) or on-demand cache.
+        if ((window.LevelEngine?.getCurrentRoomName?.() || 'frontier') !== roomName) {
+          window.LevelEngine?.saveCurrentRoomSnapshot?.(window.LevelEngine?.getCurrentRoomName?.());
+          window.LevelEngine?.applyRoomSnapshotToScene?.(roomName);
+        }
         for (const otherP of players) {
-          if (!otherP) continue;
-          const inRoom = ((otherP.roomName || 'frontier') === roomName) && !otherP.teleportHidden;
-          if (otherP.rig?.root) {
+          if (otherP?.rig?.root) {
             otherP.rig.root.visible = ((otherP.roomName || 'frontier') === roomName);
-          }
-          if (otherP.landingShadowMesh) {
-            otherP.landingShadowMesh.visible = inRoom;
           }
         }
         for (const { p, cam, vx, vy } of entries) {
@@ -687,6 +750,9 @@ window.UIEngine = (() => {
     const container = document.getElementById('hotbar-slots');
     const p1 = players[0];
     if (!container || !p1) return;
+    if (Array.isArray(p1.inventory) && !p1.inventory.includes('shield')) {
+      p1.inventory.push('shield');
+    }
 
     container.innerHTML = p1.inventory.map((itemId, idx) => {
       const item = GameConfig.ITEM_DEFS[itemId] || GameConfig.ITEM_DEFS.punch;

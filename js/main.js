@@ -38,8 +38,33 @@ function animate(now) {
   if (!state.matchEnded && !state.matchSummaryOpen) {
     GameplayEngine.updateMatchTimer(dt);
     GameplayEngine.updateMovingBlocks(dt);
-    for (const p of players) {
-      GameplayEngine.updatePlayerPhysics(p, dt, activePads);
+    const isSplitScreen = (state.screen !== 'menu' && state.playerCount > 1 && state.localLayout === 'split');
+    const initialRoom = LevelEngine.getCurrentRoomName?.() || 'frontier';
+    if (isSplitScreen && players.length > 1) {
+      const playersByRoom = new Map();
+      for (const p of players) {
+        if (!p) continue;
+        const pRoom = p.roomName || 'frontier';
+        if (!playersByRoom.has(pRoom)) playersByRoom.set(pRoom, []);
+        playersByRoom.get(pRoom).push(p);
+      }
+      for (const [roomName, roomPlayers] of playersByRoom.entries()) {
+        if ((LevelEngine.getCurrentRoomName?.() || 'frontier') !== roomName) {
+          LevelEngine.saveCurrentRoomSnapshot?.(LevelEngine.getCurrentRoomName?.());
+          LevelEngine.applyRoomSnapshotToScene?.(roomName);
+        }
+        for (const p of roomPlayers) {
+          GameplayEngine.updatePlayerPhysics(p, dt, activePads);
+        }
+      }
+      if ((LevelEngine.getCurrentRoomName?.() || 'frontier') !== initialRoom) {
+        LevelEngine.saveCurrentRoomSnapshot?.(LevelEngine.getCurrentRoomName?.());
+        LevelEngine.applyRoomSnapshotToScene?.(initialRoom);
+      }
+    } else {
+      for (const p of players) {
+        GameplayEngine.updatePlayerPhysics(p, dt, activePads);
+      }
     }
     GameplayEngine.updateWorldEntities(dt);
     GameplayEngine.updateBombsAndExplosions(dt);

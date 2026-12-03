@@ -117,6 +117,9 @@ window.GameConfig = (() => {
     scythe:      { id: 'scythe',      name: 'Scythe',       category: 'tool',      icon: '🌾', damage: 18, range: MELEE_MAX_REACH, gather: 'scythe',  animType: 'swing' },
 	sniper:      { id: 'sniper',      name: 'Sniper Rifle', category: 'weapon',    icon: '🎯', damage: 75, range: 65, knockback: 12, animType: 'shoot' },
     clone:       { id: 'clone',       name: 'Clone Wand',   category: 'weapon',    icon: '🎭', damage: 0,  range: 3.5, knockback: 0, animType: 'swing' },
+    glider:      { id: 'glider',      name: 'Glider',       category: 'weapon',    icon: '🪂', damage: 0,  range: 0,   knockback: 0, animType: 'swing' },
+    jetpack:     { id: 'jetpack',     name: 'Jetpack',      category: 'weapon',    icon: '🚀', damage: 0,  range: 0,   knockback: 0, animType: 'swing' },
+    shield:      { id: 'shield',      name: 'Shield',       category: 'weapon',    icon: '🛡️', damage: 0,  range: 0,   knockback: 0, animType: 'swing' },
     hat:         { id: 'hat',         name: 'Explorer Hat', category: 'wearable',  icon: '🎩', wearSlot: 'hat',  animType: 'swing' },
     tail:        { id: 'tail',        name: 'Crafted Tail', category: 'wearable',  icon: '🦊', wearSlot: 'tail', animType: 'swing' },
     trap_slip:   { id: 'trap_slip',   name: 'Slip Trap',    category: 'trap',      icon: '🧊', trapType: 'slip' },
@@ -130,7 +133,7 @@ window.GameConfig = (() => {
 
   const DEFAULT_PLAYER_LOADOUT = [
     'punch', 'sword', 'simple_gun', 'sniper', 'clone', 'stick', 'bazooka',
-    'remote_bomb', 'mine', 'time_bomb', 'trip_wire', 'boomerang', 'fart_gun', 'axe', 'pickaxe', 'bow', 'gun'
+    'remote_bomb', 'mine', 'time_bomb', 'trip_wire', 'boomerang', 'glider', 'fart_gun', 'axe', 'pickaxe', 'bow', 'gun'
   ];
 
   const RECIPES = [
@@ -143,6 +146,7 @@ window.GameConfig = (() => {
     { id: 'hammer',      out: 'hammer',      qty: 1, cost: { wood: 2, stone: 4, scrap: 1 }, label: 'Heavy Hammer' },
     { id: 'bow',         out: 'bow',         qty: 1, cost: { wood: 3, fiber: 3 }, label: 'Bow & Arrow' },
     { id: 'boomerang',   out: 'boomerang',   qty: 1, cost: { wood: 3, scrap: 2 }, label: '🪃 Boomerang (Charge Throw • Recall • Collects Items)' },
+    { id: 'glider',      out: 'glider',      qty: 1, cost: { wood: 4, fiber: 4 }, label: '🪂 Glider (Open Mid-Air to Glide • Closes on Landing)' },
     { id: 'fart_gun',    out: 'fart_gun',    qty: 1, cost: { scrap: 3, fiber: 3 }, label: '💨 Fart Gun (Emits Lingering Green Gas Trail • Wash Off in Water)' },
     { id: 'trip_wire',   out: 'trip_wire',   qty: 1, cost: { fiber: 4, scrap: 3 }, label: '🧵 Trip Wire (Anchor 2 Surfaces <=5 Blocks • Explodes on Touch • Circle to Cancel)' },
     { id: 'gun',         out: 'gun',         qty: 1, cost: { scrap: 5, stone: 2 }, label: '⚡ Blaster Gun' },

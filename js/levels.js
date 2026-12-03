@@ -202,13 +202,8 @@ window.LevelEngine = (() => {
     return roomSnapshots.get(clean);
   }
 
-  function applyRoomSnapshotToScene(roomName, opts = {}) {
+  function applyRoomSnapshotToScene(roomName) {
     const clean = sanitizeLevelFileName(roomName) || 'frontier';
-    const force = !!opts.force;
-    if (!force && currentRoomName === clean && roomSnapshots.has(clean)) {
-      state.currentLevelName = clean;
-      return true;
-    }
     const snap = ensureRoomSnapshotExists(clean);
     if (!snap || !Array.isArray(snap.blocks)) return false;
     WorldEngine.clearAllBlocks();
@@ -284,7 +279,6 @@ window.LevelEngine = (() => {
         }
         const onThisRoom = ((p.roomName || 'frontier') === cleanTarget);
         if (p.rig?.root) p.rig.root.visible = onThisRoom;
-        if (p.landingShadowMesh) p.landingShadowMesh.visible = onThisRoom && !p.teleportHidden;
       }
     }
 

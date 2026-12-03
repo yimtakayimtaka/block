@@ -253,11 +253,13 @@ window.InputEngine = (() => {
 
   window.addEventListener('keyup', (e) => {
     keysDown.delete(e.code);
-    if (players[0] && e.code === state.controls?.useAction?.p1Key) {
+    if (players[0] && (e.code === state.controls?.useAction?.p1Key || e.code === state.controls?.fire?.p1Key)) {
       window.GameplayEngine?.setBoomerangFireHeld?.(players[0], false);
+      if (players[0]) players[0].shieldActive = false;
     }
-    if (players[1] && e.code === state.controls?.useAction?.p2Key) {
+    if (players[1] && (e.code === state.controls?.useAction?.p2Key || e.code === state.controls?.fire?.p2Key)) {
       window.GameplayEngine?.setBoomerangFireHeld?.(players[1], false);
+      if (players[1]) players[1].shieldActive = false;
     }
   });
 
@@ -526,6 +528,10 @@ window.InputEngine = (() => {
       window.SoundEngine?.unlock?.();
       const prevBtns = prevPadButtons[idx] || [];
       const justPressed = (btnIdx) => !!(pad.buttons[btnIdx]?.pressed && !prevBtns[btnIdx]);
+      if (player.jetpackActive && (justPressed(1) || pad.buttons[1]?.pressed)) {
+        window.GameplayEngine?.cancelJetpackForPlayer?.(player);
+      }
+
 
       const pickerTiles = window.UIEngine?.getAllEditSelectableTiles
         ? window.UIEngine.getAllEditSelectableTiles()
