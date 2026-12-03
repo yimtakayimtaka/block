@@ -130,7 +130,215 @@ window.LevelEngine = (() => {
     }
   }
 
-  function buildPresetWorld(presetName = 'frontier') {
+  const roomSnapshots = new Map();
+  const roomPlayerRosters = new Map();
+  let currentRoomName = 'frontier';
+
+  function serializeCurrentRoomState() {
+    const blocks = [];
+    for (const b of blocksMap.values()) {
+      if (!b || !b.type) continue;
+      blocks.push({
+        x: b.x,
+        y: b.y,
+        z: b.z,
+        type: b.type,
+        facingDir: b.facingDir ? { x: b.facingDir.x, z: b.facingDir.z } : null,
+        meta: b.meta ? JSON.parse(JSON.stringify(b.meta)) : null
+      });
+    }
+    return { blocks };
+  }
+
+  function saveCurrentRoomSnapshot(roomName = currentRoomName) {
+    if (!roomName) return;
+    roomSnapshots.set(roomName, serializeCurrentRoomState());
+  }
+
+  function restoreRoomSnapshot(roomName) {
+    const snap = roomSnapshots.get(roomName);
+    if (!snap || !Array.isArray(snap.blocks)) return false;
+    WorldEngine.clearAllBlocks();
+    clearDynamicEntities();
+    for (const b of snap.blocks) {
+      setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null, b.meta || null);
+      if (b.type === 'door') {
+        const blk = WorldEngine.getBlock(b.x, b.y, b.z);
+        if (blk) {
+          blk.meta = Object.assign({ isOpen: false }, blk.meta || {}, b.meta || {});
+          WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
+        }
+      }
+    }
+    WorldEngine.rebuildDirtyBatches();
+    return true;
+  }
+
+  function getCurrentRoomName() {
+    return currentRoomName;
+  }
+
+  function getRoomPlayerSummaries(roomName = currentRoomName) {
+    return roomPlayerRosters.get(roomName) || [];
+  }
+
+  function syncRoomPlayerRoster(roomName, activePlayers) {
+    if (!roomName || !Array.isArray(activePlayers)) return;
+    const list = activePlayers.map(p => ({
+      id: p.id,
+      name: p.charCfg?.name || `P${p.id + 1}`,
+      hp: Math.round(p.hp ?? 100),
+      pos: p.pos ? { x: Number(p.pos.x.toFixed(2)), y: Number(p.pos.y.toFixed(2)), z: Number(p.pos.z.toFixed(2)) } : { x: 0, y: 1, z: 0 },
+      room: roomName
+    }));
+    roomPlayerRosters.set(roomName, list);
+  }
+
+  function ensureRoomSnapshotExists(roomName) {
+    const clean = sanitizeLevelFileName(roomName) || 'frontier';
+    if (!roomSnapshots.has(clean)) {
+      buildPresetWorld(clean, { skipResetPlayers: true, skipSnapshotSave: false, quiet: true });
+    }
+    return roomSnapshots.get(clean);
+  }
+
+  function applyRoomSnapshotToScene(roomName, opts = {}) {
+    const clean = sanitizeLevelFileName(roomName) || 'frontier';
+    const force = !!opts.force;
+    if (!force && currentRoomName === clean && roomSnapshots.has(clean)) {
+      state.currentLevelName = clean;
+      return true;
+    }
+    const snap = ensureRoomSnapshotExists(clean);
+    if (!snap || !Array.isArray(snap.blocks)) return false;
+    WorldEngine.clearAllBlocks();
+    clearDynamicEntities();
+    for (const b of snap.blocks) {
+      setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null, b.meta || null);
+      if (b.type === 'door') {
+        const blk = WorldEngine.getBlock(b.x, b.y, b.z);
+        if (blk) {
+          blk.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 9.8 }, blk.meta || {}, b.meta || {});
+          WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
+        }
+      }
+    }
+    WorldEngine.rebuildDirtyBatches();
+    currentRoomName = clean;
+    state.currentLevelName = clean;
+    return true;
+  }
+
+  function enterLevelAtLocation(targetLevelName, destX = null, destY = null, destZ = null, movingPlayer = null) {
+    const cleanTarget = sanitizeLevelFileName(targetLevelName) || 'frontier';
+    const prevRoom = currentRoomName;
+    saveCurrentRoomSnapshot(prevRoom);
+
+    const allPlayers = (typeof WorldEngine !== 'undefined' && Array.isArray(WorldEngine.players))
+      ? WorldEngine.players
+      : [];
+
+    for (const p of allPlayers) {
+      if (!p) continue;
+      if (!p.roomName) {
+        p.roomName = (p === movingPlayer) ? cleanTarget : (prevRoom || 'frontier');
+      }
+    }
+    if (movingPlayer) {
+      movingPlayer.roomName = cleanTarget;
+      movingPlayer._doorExitRequired = true;
+      movingPlayer.doorCooldown = 2.0;
+      if (typeof destX === 'number') {
+        const resolvedZ = (typeof destZ === 'number')
+          ? destZ
+          : (cleanTarget === 'frontier' ? 9.8 : 10.2);
+        movingPlayer.pos.set(
+          destX,
+          typeof destY === 'number' ? destY : 1,
+          resolvedZ
+        );
+        if (cleanTarget === 'frontier') {
+          movingPlayer.yaw = 0;
+        }
+        movingPlayer.vel.set(0, 0, 0);
+        movingPlayer.grounded = false;
+        movingPlayer.sittingChair = null;
+        movingPlayer.swingId = null;
+        if (movingPlayer.rig?.root) {
+          movingPlayer.rig.root.position.copy(movingPlayer.pos);
+          movingPlayer.rig.root.rotation.y = movingPlayer.yaw || 0;
+        }
+      }
+    }
+
+    currentRoomName = cleanTarget;
+    state.currentLevelName = cleanTarget;
+    applyRoomSnapshotToScene(cleanTarget);
+
+    if (allPlayers.length === 0) {
+      resetPlayers();
+    } else {
+      for (const p of allPlayers) {
+        if (!p.roomName) {
+          p.roomName = (p === movingPlayer) ? cleanTarget : (prevRoom || 'frontier');
+        }
+        const onThisRoom = ((p.roomName || 'frontier') === cleanTarget);
+        if (p.rig?.root) p.rig.root.visible = onThisRoom;
+        if (p.landingShadowMesh) p.landingShadowMesh.visible = onThisRoom && !p.teleportHidden;
+      }
+    }
+
+    syncRoomPlayerRoster(cleanTarget, allPlayers.filter(p => (p.roomName || 'frontier') === cleanTarget));
+    WorldEngine.rebuildDirtyBatches?.();
+    window.UIEngine?.updateHudStats?.();
+    window.UIEngine?.renderScene?.();
+    const pLabel = movingPlayer ? `P${movingPlayer.id + 1}` : 'Party';
+    window.UIEngine?.showToast?.(`${pLabel} entered ${cleanTarget} (${cleanTarget === 'bar' ? 'bar.level' : cleanTarget})`);
+    return true;
+  }
+
+
+  function buildFallbackBarRoom() {
+    for (let x = -12; x <= 12; x++) {
+      for (let z = -12; z <= 12; z++) {
+        setBlock(x, -1, z, 'stone', false);
+        if (Math.abs(x) === 12 || Math.abs(z) === 12) {
+          if (!(z === 12 && Math.abs(x) <= 1)) {
+            setBlock(x, 0, z, 'building', false);
+            setBlock(x, 1, z, 'building', false);
+            setBlock(x, 2, z, 'building', false);
+          }
+        } else {
+          setBlock(x, 0, z, 'wood', false);
+        }
+      }
+    }
+    for (let bx = -5; bx <= 5; bx++) {
+      setBlock(bx, 1, -6, 'crate', false);
+      if (bx % 2 === 0) setBlock(bx, 1, -4, 'stool', false);
+    }
+    for (const [tx, tz] of [[-5, 1], [0, 1], [5, 1], [-5, 5], [5, 5]]) {
+      setBlock(tx, 1, tz, 'crate', false);
+      setBlock(tx - 1, 1, tz, 'chair', false);
+      setBlock(tx + 1, 1, tz, 'chair', false);
+    }
+    setBlock(0, 1, 12, 'door', false, null, {
+      doorId: 'bar_to_frontier',
+      label: 'Bar Exit Door',
+      isOpen: true,
+      targetLevel: 'frontier',
+      targetX: 0,
+      targetY: 1,
+      targetZ: 9.8
+    });
+    setBlock(0, 1, 8, 'spawn', false);
+    spawnCollectible('coin', -2, 1, -5);
+    spawnCollectible('coin', 2, 1, -5);
+    spawnCollectible('apple', 0, 1, -5);
+    spawnAnimal('chicken', [{ x: -6, z: 3 }, { x: 6, z: 3 }, { x: 6, z: -1 }, { x: -6, z: -1 }]);
+  }
+
+  function buildPresetWorld(presetName = 'frontier', opts = {}) {
     if (typeof GameplayEngine?.setMapClearedFlag === 'function') GameplayEngine.setMapClearedFlag(false);
     WorldEngine.clearAllBlocks();
     clearDynamicEntities();
@@ -144,6 +352,8 @@ window.LevelEngine = (() => {
         applyLevelDefinition(extLevels[def.basePreset]);
       }
       applyLevelDefinition(def);
+    } else if (key === 'bar') {
+      buildFallbackBarRoom();
     } else {
       for (let x = -44; x <= 44; x++) {
         for (let z = -22; z <= 22; z++) {
@@ -294,10 +504,26 @@ window.LevelEngine = (() => {
       spawnAnimal('cow', [{ x: -8, z: 1 }, { x: -5, z: 2 }, { x: -5, z: 4 }, { x: -8, z: 3 }]);
       spawnAnimal('cow', [{ x: 8, z: -12 }, { x: 12, z: -10 }, { x: 12, z: -4 }, { x: 8, z: -4 }]);
       spawnAnimal('cow', [{ x: -16, z: -15 }, { x: -11, z: -16 }, { x: -11, z: -12 }, { x: -16, z: -12 }]);
+      setBlock(0, 1, 8, 'door', false, null, {
+        doorId: 'frontier_to_bar',
+        label: 'Door to bar.level',
+        isOpen: false,
+        targetLevel: 'bar',
+        targetX: 0,
+        targetY: 1,
+        targetZ: 9.8
+      });
     }
 
+    currentRoomName = key;
+    state.currentLevelName = key;
     WorldEngine.rebuildDirtyBatches();
-    resetPlayers();
+    if (!opts.skipSnapshotSave) {
+      saveCurrentRoomSnapshot(key);
+    }
+    if (!opts.skipResetPlayers) {
+      resetPlayers();
+    }
   }
 
   function sanitizeLevelFileName(rawName) {
@@ -398,8 +624,30 @@ window.LevelEngine = (() => {
 
   function serializeWorldSnapshot(levelName = '') {
     const exportedBlocks = [];
+    const linkedRooms = [];
     for (const b of blocksMap.values()) {
-      exportedBlocks.push({ x: b.x, y: b.y, z: b.z, type: b.type, facingDir: b.facingDir || null });
+      const clonedMeta = b.meta ? JSON.parse(JSON.stringify(b.meta)) : null;
+      exportedBlocks.push({
+        x: b.x,
+        y: b.y,
+        z: b.z,
+        type: b.type,
+        facingDir: b.facingDir || null,
+        meta: clonedMeta
+      });
+      if (b.type === 'door' && clonedMeta && clonedMeta.targetLevel) {
+        linkedRooms.push({
+          doorId: clonedMeta.doorId || null,
+          x: b.x,
+          y: b.y,
+          z: b.z,
+          isOpen: !!clonedMeta.isOpen,
+          targetLevel: clonedMeta.targetLevel,
+          targetX: clonedMeta.targetX ?? 0,
+          targetY: clonedMeta.targetY ?? 1,
+          targetZ: clonedMeta.targetZ ?? 6.2
+        });
+      }
     }
     const exportedCars = (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars))
       ? driveableCars.map(c => ({
@@ -428,8 +676,10 @@ window.LevelEngine = (() => {
         }))
       : [];
     return {
-      version: 8,
-      name: sanitizeLevelFileName(levelName) || 'custom_level',
+      version: 9,
+      name: sanitizeLevelFileName(levelName) || currentRoomName || 'custom_level',
+      roomName: currentRoomName,
+      linkedRooms,
       roomCode: state.roomCode,
       timestamp: Date.now(),
       mapBounds: state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 },
@@ -470,7 +720,16 @@ window.LevelEngine = (() => {
       };
     }
 
-    for (const b of data.blocks) setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null);
+    for (const b of data.blocks) {
+      setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null, b.meta || null);
+      if (b.type === 'door') {
+        const blk = WorldEngine.getBlock(b.x, b.y, b.z);
+        if (blk) {
+          blk.meta = Object.assign({ isOpen: false }, blk.meta || {}, b.meta || {});
+          WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
+        }
+      }
+    }
     if (Array.isArray(data.traps)) {
       for (const t of data.traps) placeTrapInWorld(t.type, t.x, t.y, t.z);
     }
@@ -547,6 +806,13 @@ window.LevelEngine = (() => {
   }
 
   return {
+    applyRoomSnapshotToScene,
+    ensureRoomSnapshotExists,
+    enterLevelAtLocation,
+    saveCurrentRoomSnapshot,
+    getCurrentRoomName,
+    getRoomPlayerSummaries,
+    syncRoomPlayerRoster,
     INTERNAL_LEVEL_NAMES,
     buildClimbableBuilding,
     buildCrawlTunnel,

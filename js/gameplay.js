@@ -3552,6 +3552,13 @@ window.GameplayEngine = (() => {
 
   function performPrimaryAction(player) {
     if (!player) return;
+    if (!player.drivingCarId && (!state.screen || state.screen !== 'menu')) {
+      const nearDoor = findNearbyDoorBlock(player, 2.1);
+      if (nearDoor) {
+        toggleDoorBlock(player, nearDoor);
+        return;
+      }
+    }
     if (state.screen !== 'edit' || state.isPreviewingEdit) {
       const nearArrow = findNearbyStuckArrow(player, 1.85);
       if (nearArrow) {
@@ -4010,6 +4017,7 @@ window.GameplayEngine = (() => {
       placeTrapInWorld(item.trapType, pos.x, Math.max(0, pos.y - 1), pos.z, player.id);
       triggerWeaponAnimation(player, 'swing', 0.24);
       window.UIEngine?.showToast(`P${player.id + 1} placed ${item.name}!`);
+      window.LevelEngine?.saveCurrentRoomSnapshot?.(window.LevelEngine?.getCurrentRoomName?.());
       return;
     }
 
@@ -4246,6 +4254,12 @@ window.GameplayEngine = (() => {
   }
 
   function updatePlayerPhysics(player, dt, activePads) {
+    if (player && (player.doorCooldown || 0) > 0) {
+      player.doorCooldown = Math.max(0, player.doorCooldown - dt);
+    }
+    if (player && !player.teleportState && !player.drivingCarId) {
+      updateDoorInteractionsForPlayer(player);
+    }
     if (player && player.teleportState) {
       player.vel.set(0, 0, 0);
       if (player.rig?.root) {
@@ -4920,12 +4934,17 @@ window.GameplayEngine = (() => {
       player.landingShadowMesh.rotation.x = -Math.PI / 2;
       scene.add(player.landingShadowMesh);
     }
-    const groundY = findSurfaceY(player.pos.x, player.pos.z);
-    const heightAboveGround = Math.max(0, player.pos.y - groundY);
-    const shadowScale = Math.max(0.45, Math.min(1.05, 1.0 - heightAboveGround * 0.06));
-    player.landingShadowMesh.position.set(player.pos.x, groundY + 0.03, player.pos.z);
-    player.landingShadowMesh.scale.set(shadowScale, shadowScale, 1);
-    player.landingShadowMesh.visible = true;
+    const activeRoom = window.LevelEngine?.getCurrentRoomName?.() || 'frontier';
+    const playerRoom = player.roomName || 'frontier';
+    const showShadowInRoom = !player.teleportHidden && (playerRoom === activeRoom);
+    player.landingShadowMesh.visible = showShadowInRoom;
+    if (showShadowInRoom) {
+      const groundY = findSurfaceY(player.pos.x, player.pos.z);
+      const heightAboveGround = Math.max(0, player.pos.y - groundY);
+      const shadowScale = Math.max(0.45, Math.min(1.05, 1.0 - heightAboveGround * 0.06));
+      player.landingShadowMesh.position.set(player.pos.x, groundY + 0.03, player.pos.z);
+      player.landingShadowMesh.scale.set(shadowScale, shadowScale, 1);
+    }
 
     // Rotate head & hat with camera pitch so looking up tilts the hat brim back out of view
     if (player.rig.headGroup) {
@@ -5373,6 +5392,83 @@ window.GameplayEngine = (() => {
       player.rig.root.position.copy(player.pos);
     }
     return true;
+  }
+
+  function findNearbyDoorBlock(player, maxDist = 2.15) {
+    if (!player || !player.pos || typeof blocksMap === 'undefined') return null;
+    let best = null;
+    let bestDist = maxDist;
+    for (const b of blocksMap.values()) {
+      if (!b || b.type !== 'door') continue;
+      const dist = Math.hypot(player.pos.x - b.x, player.pos.z - b.z);
+      const dy = Math.abs(player.pos.y - b.y);
+      if (dist <= bestDist && dy <= 1.9) {
+        bestDist = dist;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  function toggleDoorBlock(player, doorBlock) {
+    if (!doorBlock) return false;
+    doorBlock.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 6.2 }, doorBlock.meta || {});
+    doorBlock.meta.isOpen = !doorBlock.meta.isOpen;
+    WorldEngine.setDoorOpenVisual?.(doorBlock, doorBlock.meta.isOpen);
+    window.LevelEngine?.saveCurrentRoomSnapshot?.(window.LevelEngine?.getCurrentRoomName?.());
+    window.SoundEngine?.playUseWeapon?.();
+    const tgtName = doorBlock.meta.targetLevel || 'bar';
+    if (player) {
+      window.UIEngine?.showPlayerToast?.(
+        player.id,
+        doorBlock.meta.isOpen
+          ? `Door opened -> Walk through to enter ${tgtName} (Fire to close)`
+          : 'Door closed (Fire to open)'
+      );
+    }
+    return true;
+  }
+
+  function updateDoorInteractionsForPlayer(player) {
+    if (!player || !player.pos || state.screen === 'menu') return;
+    const nearDoor = findNearbyDoorBlock(player, 1.55);
+
+    // Once we enter a new level, we must completely exit the door area (> 1.85 units from any door) before walk-through triggers again
+    if (player._doorExitRequired) {
+      const distAny = nearDoor ? Math.hypot(player.pos.x - nearDoor.x, player.pos.z - nearDoor.z) : 999;
+      if (!nearDoor || distAny > 1.85) {
+        player._doorExitRequired = false;
+      }
+    }
+
+    if (!nearDoor) {
+      player._lastDoorPromptKey = null;
+      return;
+    }
+
+    nearDoor.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 6.2 }, nearDoor.meta || {});
+    const promptText = nearDoor.meta.isOpen ? 'Fire to close' : 'Fire to open';
+    const promptKey = `${nearDoor.x},${nearDoor.y},${nearDoor.z}:${promptText}`;
+    if (player._lastDoorPromptKey !== promptKey) {
+      player._lastDoorPromptKey = promptKey;
+      if (player.id < 2 || state.playerCount <= 2) {
+        window.UIEngine?.showPlayerToast?.(player.id, promptText);
+      }
+    }
+
+    if (nearDoor.meta.isOpen && !player._doorExitRequired && (player.doorCooldown || 0) <= 0) {
+      const distCenter = Math.hypot(player.pos.x - nearDoor.x, player.pos.z - nearDoor.z);
+      if (distCenter <= 0.85) {
+        player.doorCooldown = 2.0;
+        player._doorExitRequired = true;
+        player._lastDoorPromptKey = null;
+        const tgtLvl = nearDoor.meta.targetLevel || 'bar';
+        const tx = typeof nearDoor.meta.targetX === 'number' ? nearDoor.meta.targetX : 0;
+        const ty = typeof nearDoor.meta.targetY === 'number' ? nearDoor.meta.targetY : 1;
+        const tz = typeof nearDoor.meta.targetZ === 'number' ? nearDoor.meta.targetZ : (tgtLvl === 'frontier' ? 9.8 : 10.2);
+        window.LevelEngine?.enterLevelAtLocation?.(tgtLvl, tx, ty, tz, player);
+      }
+    }
   }
 
   function performPriorityAction(player) {

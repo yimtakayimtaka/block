@@ -498,6 +498,17 @@ window.UIEngine = (() => {
           }
         }
       }
+      const primaryRoom = players[0]?.roomName || window.LevelEngine?.getCurrentRoomName?.() || 'frontier';
+      for (const otherP of players) {
+        if (!otherP) continue;
+        const inPrimaryRoom = ((otherP.roomName || 'frontier') === primaryRoom) && !otherP.teleportHidden;
+        if (otherP.rig?.root) {
+          otherP.rig.root.visible = ((otherP.roomName || 'frontier') === primaryRoom);
+        }
+        if (otherP.landingShadowMesh) {
+          otherP.landingShadowMesh.visible = inPrimaryRoom;
+        }
+      }
       //renderer.render(scene, camera);
 	  renderForPlayerView(camera, players[0]);
     } else {
@@ -506,6 +517,7 @@ window.UIEngine = (() => {
       const cellW = Math.floor(w / cols);
       const cellH = Math.floor(h / rows);
 
+      const viewEntries = [];
       for (let i = 0; i < state.playerCount; i++) {
         const p = players[i];
         const cam = playerCameras[i];
@@ -515,12 +527,37 @@ window.UIEngine = (() => {
         const row = Math.floor(i / cols);
         const vx = col * cellW;
         const vy = h - (row + 1) * cellH;
+        const pRoom = p.roomName || 'frontier';
+        viewEntries.push({ p, cam, vx, vy, pRoom });
+      }
 
-        renderer.setViewport(vx, vy, cellW, cellH);
-        renderer.setScissor(vx, vy, cellW, cellH);
-        updatePlayerCamera(cam, p, cellW / Math.max(1, cellH));
-        //renderer.render(scene, cam);
+      const viewsByRoom = new Map();
+      for (const entry of viewEntries) {
+        if (!viewsByRoom.has(entry.pRoom)) viewsByRoom.set(entry.pRoom, []);
+        viewsByRoom.get(entry.pRoom).push(entry);
+      }
+
+      for (const [roomName, entries] of viewsByRoom.entries()) {
+        // Multi-room split-screen fix: never call saveCurrentRoomSnapshot/applyRoomSnapshotToScene
+        // inside renderScene() as it wipes and rebuilds all blocks/batches every frame.
+        // Rooms are prepared/loaded on room transition (enterLevelAtLocation) or on-demand cache.
+        for (const otherP of players) {
+          if (!otherP) continue;
+          const inRoom = ((otherP.roomName || 'frontier') === roomName) && !otherP.teleportHidden;
+          if (otherP.rig?.root) {
+            otherP.rig.root.visible = ((otherP.roomName || 'frontier') === roomName);
+          }
+          if (otherP.landingShadowMesh) {
+            otherP.landingShadowMesh.visible = inRoom;
+          }
+        }
+        for (const { p, cam, vx, vy } of entries) {
+          renderer.setViewport(vx, vy, cellW, cellH);
+          renderer.setScissor(vx, vy, cellW, cellH);
+          updatePlayerCamera(cam, p, cellW / Math.max(1, cellH));
+          //renderer.render(scene, cam);
 		renderForPlayerView(cam, p);
+        }
       }
       renderer.setScissorTest(false);
     }

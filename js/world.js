@@ -652,6 +652,37 @@ window.WorldEngine = (() => {
       return group;
     }
 
+    if (type === 'door') {
+      const group = new THREE.Group();
+      const frameMat = new THREE.MeshLambertMaterial({ color: 0x5c2d0c });
+      const leafMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
+      const trimMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+
+      const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.95, 0.24), frameMat);
+      leftPost.position.set(-0.43, 0.47, 0);
+      const rightPost = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.95, 0.24), frameMat);
+      rightPost.position.set(0.43, 0.47, 0);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 0.26), frameMat);
+      lintel.position.set(0, 1.40, 0);
+      group.add(leftPost, rightPost, lintel);
+
+      const hingeGroup = new THREE.Group();
+      hingeGroup.position.set(-0.36, -0.45, 0);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.80, 0.10), leafMat);
+      leaf.position.set(0.36, 0.90, 0);
+      leaf.castShadow = true;
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.22), trimMat);
+      handle.position.set(0.60, 0.85, 0);
+      hingeGroup.add(leaf, handle);
+      group.add(hingeGroup);
+
+      group.userData.doorHinge = hingeGroup;
+      group.userData.doorLeaf = leaf;
+      const isInitiallyOpen = !!(extraMeta && extraMeta.isOpen);
+      hingeGroup.rotation.y = isInitiallyOpen ? (-Math.PI * 0.55) : 0;
+      return group;
+    }
+
     if (type === 'chair' || type === 'bench' || type === 'stool') {
       const group = new THREE.Group();
       const woodMat = new THREE.MeshLambertMaterial({ color: GameConfig.BLOCK_DEFS[type]?.color || 0xb45309 });
@@ -817,6 +848,15 @@ window.WorldEngine = (() => {
     return best;
   }
 
+  function setDoorOpenVisual(blockObj, isOpen) {
+    if (!blockObj || !blockObj.mesh) return;
+    const hinge = blockObj.mesh.userData?.doorHinge;
+    if (hinge) {
+      hinge.rotation.y = isOpen ? (-Math.PI * 0.55) : 0;
+    }
+    blockObj.solid = !isOpen;
+  }
+
   function setBlock(x, y, z, type, recordGroupLog = true, customFacing = null, extraMeta = null) {
     x = Math.round(x);
     y = Math.round(y);
@@ -891,6 +931,7 @@ window.WorldEngine = (() => {
       type,
       isBatched,
       mesh,
+      meta: extraMeta ? JSON.parse(JSON.stringify(extraMeta)) : null,
       velX: 0, velY: 0, velZ: 0,
       facingDir: facingDir || null,
       fireCooldown: 0,
@@ -1001,6 +1042,7 @@ window.WorldEngine = (() => {
   }
 
   return {
+    setDoorOpenVisual,
     canvas,
     renderer,
     scene,

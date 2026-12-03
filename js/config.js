@@ -85,6 +85,7 @@ window.GameConfig = (() => {
     chair:         { id: 'chair',         label: 'Wood Chair',      color: 0xb45309, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.45, sittable: true },
     bench:         { id: 'bench',         label: 'Park Bench',      color: 0x92400e, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.50, sittable: true },
     stool:         { id: 'stool',         label: 'Round Stool',     color: 0xd97706, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.40, sittable: true },
+    door:          { id: 'door',          label: 'Room Door',       color: 0x92400e, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.80, door: true },
     bed:           { id: 'bed',           label: 'Cozy Bed',        color: 0x3b82f6, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.50, sittable: true, bed: true, lengthAxis: 'z' }
   };
 
