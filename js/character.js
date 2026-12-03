@@ -482,6 +482,10 @@ window.CharacterEngine = (() => {
 
     pivot.add(leftLegPivot, rightLegPivot);
 
+    const seatBumAnchor = new THREE.Group();
+    seatBumAnchor.position.set(0, -0.34, 0.04);
+    pivot.add(seatBumAnchor);
+
     const tailPivot = new THREE.Group();
     tailPivot.position.set(0, 0.54, -0.18);
     const tailSeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.36), accentMat);

@@ -81,7 +81,11 @@ window.GameConfig = (() => {
     scenery_vase:  { id: 'scenery_vase',  label: 'Decor Vase',      color: 0x0284c7, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: null,      drop: null,    hardness: 0.40, scenery: true },
     scenery_sign:  { id: 'scenery_sign',  label: 'Wood Sign',       color: 0xb45309, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: null,      drop: null,    hardness: 0.40, scenery: true },
     scenery_crate: { id: 'scenery_crate', label: 'Decor Crate',     color: 0xd97706, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: null,      drop: null,    hardness: 0.45, scenery: true },
-    scenery_chest: { id: 'scenery_chest', label: 'Decor Chest',     color: 0xa16207, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: null,      drop: null,    hardness: 0.50, scenery: true }
+    scenery_chest: { id: 'scenery_chest', label: 'Decor Chest',     color: 0xa16207, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: null,      drop: null,    hardness: 0.50, scenery: true },
+    chair:         { id: 'chair',         label: 'Wood Chair',      color: 0xb45309, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.45, sittable: true },
+    bench:         { id: 'bench',         label: 'Park Bench',      color: 0x92400e, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.50, sittable: true },
+    stool:         { id: 'stool',         label: 'Round Stool',     color: 0xd97706, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.40, sittable: true },
+    bed:           { id: 'bed',           label: 'Cozy Bed',        color: 0x3b82f6, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.50, sittable: true, bed: true, lengthAxis: 'z' }
   };
 
   const TRAP_DEFS = {

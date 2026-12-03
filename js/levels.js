@@ -270,6 +270,10 @@ window.LevelEngine = (() => {
       setBlock(-4, 1, 4, 'scenery_sign', false);
       setBlock(4, 1, 4, 'scenery_crate', false);
       setBlock(0, 1, 6, 'scenery_chest', false);
+      setBlock(2, 1, 6, 'chair', false);
+      setBlock(4, 1, 6, 'chair', false);
+      setBlock(24, 1, 2, 'bed', false);
+      setBlock(24, 1, 6, 'bed', false);
 
       placeTrapInWorld('slip', 2, 1, 4);
       placeTrapInWorld('stick', -6, 1, 3);

@@ -30,6 +30,7 @@ window.StateStore = (() => {
     roomCode: 'ROOM-FORGE-01',
     editSelectedBlock: 'grass',
     showPerfMetrics: false,
+    touchControlsEnabled: false,
     showControlsOverlay: false,
     matchDurationSec: 180,
     matchElapsedSec: 0,

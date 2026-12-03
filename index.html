@@ -238,6 +238,9 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <button type="button" class="btn-toggle-touch-controls glass-panel voxel-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-teal-200 hover:bg-slate-800" title="Toggle Touch Screen Controls">
+        &#128241; Touch: <span class="touch-status-label">OFF</span>
+      </button>
       <span id="hud-view-info-group" class="hidden flex-wrap items-center gap-1.5">
         <button id="btn-toggle-hints" class="glass-panel voxel-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800" title="Toggle Key Guide (H)">
           &#9000; Keys: <span id="hud-hints-label">OFF</span>
@@ -324,13 +327,18 @@
           </p>
         </div>
 
-        <div class="bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <button type="button" class="btn-toggle-touch-controls voxel-btn px-3 py-2 rounded-xl bg-teal-950/80 hover:bg-teal-900 border border-teal-400/50 text-xs font-bold text-teal-200">
+            &#128241; Touch Controls: <span class="touch-status-label">OFF</span>
+          </button>
+          <div class="bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 flex items-center gap-3">
           <canvas id="menu-char-preview" width="54" height="54" class="rounded-lg bg-slate-800 border border-slate-600"></canvas>
           <div class="text-xs">
             <div class="text-slate-400 text-[10px] uppercase font-mono-code">Active Character</div>
             <div id="menu-char-name" class="font-bold text-white text-sm">Ranger Vox</div>
             <div id="menu-session-summary" class="text-emerald-300 font-mono-code text-[11px]">1P Local &bull; 3rd Person</div>
           </div>
+        </div>
         </div>
       </div>
 
@@ -744,6 +752,29 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  
+  <!-- TRANSPARENT TOUCH SCREEN CONTROLS OVERLAY -->
+  <div id="touch-controls-overlay" class="fixed inset-0 z-40 hidden pointer-events-none select-none">
+    <div id="touch-move-zone" class="pointer-events-auto fixed bottom-16 left-5 w-32 h-32 rounded-full bg-slate-900/30 border-2 border-white/25 backdrop-blur-[2px] flex items-center justify-center touch-none">
+      <div id="touch-move-knob" class="w-12 h-12 rounded-full bg-white/30 border border-white/50 shadow-md transition-transform duration-75"></div>
+    </div>
+
+    <div id="touch-look-zone" class="pointer-events-auto fixed bottom-52 right-7 w-32 h-32 rounded-full bg-slate-900/30 border-2 border-cyan-200/30 backdrop-blur-[2px] flex items-center justify-center touch-none">
+      <div id="touch-look-knob" class="w-12 h-12 rounded-full bg-cyan-200/30 border border-cyan-100/50 shadow-md transition-transform duration-75"></div>
+    </div>
+
+    <button id="btn-touch-f3" type="button" class="pointer-events-auto fixed top-20 left-4 px-3 py-1.5 rounded-lg bg-slate-900/35 active:bg-slate-800/60 border border-white/25 backdrop-blur-[2px] text-[11px] font-mono-code font-bold text-cyan-200 touch-none">
+      F3 Menu
+    </button>
+
+    <div class="pointer-events-auto fixed bottom-16 right-5 grid grid-cols-2 gap-2.5 touch-none">
+      <button type="button" data-touch-action="jump" class="w-16 h-16 rounded-full bg-emerald-500/30 active:bg-emerald-400/55 border border-emerald-200/40 backdrop-blur-[2px] text-white font-extrabold text-xs">JUMP</button>
+      <button type="button" data-touch-action="useAction" class="w-16 h-16 rounded-full bg-rose-500/30 active:bg-rose-400/55 border border-rose-200/40 backdrop-blur-[2px] text-white font-extrabold text-xs">USE</button>
+      <button type="button" data-touch-action="placeItem" class="w-16 h-16 rounded-full bg-amber-500/30 active:bg-amber-400/55 border border-amber-200/40 backdrop-blur-[2px] text-white font-extrabold text-xs">PLACE</button>
+      <button type="button" data-touch-action="nextItem" class="w-16 h-16 rounded-full bg-sky-500/30 active:bg-sky-400/55 border border-sky-200/40 backdrop-blur-[2px] text-white font-extrabold text-xs">ITEM</button>
     </div>
   </div>
 

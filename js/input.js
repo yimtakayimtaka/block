@@ -12,6 +12,75 @@ window.InputEngine = (() => {
   const state = StateStore.state;
   const saveAllSettings = StateStore.saveAllSettings;
 
+  const touchState = {
+    moveX: 0,
+    moveY: 0,
+    lookX: 0,
+    lookY: 0,
+    lookStickX: 0,
+    lookStickY: 0,
+    heldActions: new Set()
+  };
+
+  function setTouchLookVector(x, y) {
+    touchState.lookStickX = Math.max(-1, Math.min(1, Number(x) || 0));
+    touchState.lookStickY = Math.max(-1, Math.min(1, Number(y) || 0));
+  }
+
+  function setTouchMoveVector(x, y) {
+    touchState.moveX = Math.max(-1, Math.min(1, Number(x) || 0));
+    touchState.moveY = Math.max(-1, Math.min(1, Number(y) || 0));
+  }
+
+  function addTouchLookDelta(dx, dy) {
+    touchState.lookX += Number(dx) || 0;
+    touchState.lookY += Number(dy) || 0;
+  }
+
+  function consumeTouchLookDelta() {
+    const out = { x: touchState.lookX, y: touchState.lookY };
+    touchState.lookX = 0;
+    touchState.lookY = 0;
+    return out;
+  }
+
+  function setTouchActionHeld(actionKey, pressed) {
+    if (!actionKey) return;
+    const p1 = players[0];
+    if (pressed) {
+      touchState.heldActions.add(actionKey);
+      if (state.screen !== 'menu' && p1) {
+        if (actionKey === 'jump') keysDown.add(state.controls.jump.p1Key);
+        else if (actionKey === 'useAction') {
+          if (getEquippedItemForPlayer(p1)?.id === 'boomerang') {
+            window.GameplayEngine?.setBoomerangFireHeld?.(p1, true);
+          }
+          performPrimaryAction(p1);
+        } else if (actionKey === 'placeItem') {
+          performPlaceAction(p1);
+        } else if (actionKey === 'nextItem') {
+          cycleEquippedItem(p1, 1);
+        } else if (actionKey === 'prevItem') {
+          cycleEquippedItem(p1, -1);
+        } else if (actionKey === 'crouch') {
+          toggleCrouchMode(p1);
+        } else if (actionKey === 'climb') {
+          window.GameplayEngine?.performPriorityAction?.(p1);
+        }
+      }
+    } else {
+      touchState.heldActions.delete(actionKey);
+      if (actionKey === 'jump') keysDown.delete(state.controls.jump.p1Key);
+      else if (actionKey === 'useAction' && p1 && getEquippedItemForPlayer(p1)?.id === 'boomerang') {
+        window.GameplayEngine?.setBoomerangFireHeld?.(p1, false);
+      }
+    }
+  }
+
+  function getTouchState() {
+    return touchState;
+  }
+
   const keysDown = new Set();
   let listeningBinding = null;
   let prevPadButtons = Array.from({ length: GameConfig.MAX_PLAYERS }, () => []);
@@ -268,13 +337,16 @@ window.InputEngine = (() => {
     if (!p1 || state.screen === 'menu') return;
 
     if (isPointerLocked() && (state.cameraMode === 'fps' || p1.sniperZoomActive)) {
-      const zoomFactor = p1.sniperZoomActive ? Math.max(0.22, 1 - (p1.sniperZoomPct || 20) / 105) : 1;
-      const sensitivity = 0.0025 * zoomFactor;
-      p1.yaw -= e.movementX * sensitivity;
-      p1.pitch = Math.max(-1.38, Math.min(1.38, p1.pitch - e.movementY * sensitivity));
-      updateRaycastTarget(e);
-      return;
-    }
+        const adsScale = p1.sniperZoomActive ? 0.42 : (p1.crouching ? 0.72 : 1.0);
+        const baseSens = 0.00215 * adsScale;
+        const dx = Math.max(-140, Math.min(140, e.movementX || 0));
+        const dy = Math.max(-140, Math.min(140, e.movementY || 0));
+        const shapedX = Math.sign(dx) * Math.pow(Math.abs(dx), 1.12);
+        const shapedY = Math.sign(dy) * Math.pow(Math.abs(dy), 1.12);
+        p1.yaw -= shapedX * baseSens;
+        p1.pitch = Math.max(-1.38, Math.min(1.38, p1.pitch - shapedY * baseSens * 0.88));
+        return;
+      }
 
     if (isDraggingCamera) {
       const dx = e.clientX - lastMouseX;
@@ -575,6 +647,40 @@ window.InputEngine = (() => {
       }
       if (idx === 0 && justPressed(state.controls.cameraMode.padBtn)) window.UIEngine?.cycleCameraMode();
 
+      // Joypad Select (button 8): toggle F3 HUD menu bar and focus first menu button (e.g. World / Group)
+      if (idx === 0 && justPressed(8)) {
+        window.UIEngine?.togglePerfMetrics?.();
+        if (state.showPerfMetrics) {
+          window.UIEngine?.focusFirstHudMenuButton?.();
+        }
+      }
+
+      // Joypad navigation when F3 HUD menu is open or a modal (such as World / Group -> Resize Map) is open
+      const f3MenuOpen = !!state.showPerfMetrics;
+      const modalCurrentlyOpen = isAnyModalOpen();
+      if (idx === 0 && (f3MenuOpen || modalCurrentlyOpen)) {
+        const dUp = justPressed(12);
+        const dDown = justPressed(13);
+        const dLeft = justPressed(14);
+        const dRight = justPressed(15);
+        const btnConfirm = justPressed(0);
+        const btnBack = justPressed(1);
+
+        if (dUp || dDown || dLeft || dRight) {
+          window.UIEngine?.navigateUiWithJoypad?.({
+            up: dUp,
+            down: dDown,
+            left: dLeft,
+            right: dRight
+          });
+        }
+        if (btnConfirm) {
+          window.UIEngine?.activateFocusedUiElement?.();
+        } else if (btnBack && modalCurrentlyOpen) {
+          window.UIEngine?.closeTopModal?.();
+        }
+      }
+
       const lookX = shapeStickAxis(pad.axes[2], 0.14);
       const lookY = shapeStickAxis(pad.axes[3], 0.14);
       if (lookX !== 0 || lookY !== 0) {
@@ -747,6 +853,12 @@ window.InputEngine = (() => {
     getAimedBlock,
     getAimedPlacePosition,
     shapeStickAxis,
-    pollJoypads
+    pollJoypads,
+    setTouchMoveVector,
+    setTouchLookVector,
+    addTouchLookDelta,
+    consumeTouchLookDelta,
+    setTouchActionHeld,
+    getTouchState
   };
 })();

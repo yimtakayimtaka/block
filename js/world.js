@@ -615,6 +615,71 @@ window.WorldEngine = (() => {
       return group;
     }
 
+        if (type === 'bed') {
+      const group = new THREE.Group();
+      const frameMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+      const mattressMat = new THREE.MeshLambertMaterial({ color: 0x3b82f6 });
+      const pillowMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+
+      // Long bed along local Z (length = 1.72, width = 0.92)
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 1.72), frameMat);
+      frame.position.set(0, -0.22, 0);
+      group.add(frame);
+
+      const mattress = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 1.60), mattressMat);
+      mattress.position.set(0, -0.10, 0);
+      group.add(mattress);
+
+      const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.30), pillowMat);
+      pillow.position.set(0, -0.01, -0.56);
+      group.add(pillow);
+
+      const headboard = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.54, 0.10), frameMat);
+      headboard.position.set(0, -0.03, -0.81);
+      group.add(headboard);
+
+      const legOffsets = [[-0.40, -0.78], [0.40, -0.78], [-0.40, 0.78], [0.40, 0.78]];
+      for (const [lx, lz] of legOffsets) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.08), frameMat);
+        leg.position.set(lx, -0.38, lz);
+        group.add(leg);
+      }
+      if (facingDir && (Math.abs(facingDir.x || 0) > 0.01 || Math.abs(facingDir.z || 0) > 0.01)) {
+        group.rotation.y = Math.atan2(facingDir.x || 0, facingDir.z || 1);
+      }
+      group.userData.bedLength = 1.72;
+      group.userData.bedWidth = 0.92;
+      return group;
+    }
+
+    if (type === 'chair' || type === 'bench' || type === 'stool') {
+      const group = new THREE.Group();
+      const woodMat = new THREE.MeshLambertMaterial({ color: GameConfig.BLOCK_DEFS[type]?.color || 0xb45309 });
+      const legMat = new THREE.MeshLambertMaterial({ color: 0x451a03 });
+      const isBench = type === 'bench';
+      const isStool = type === 'stool';
+      const seatW = isBench ? 1.15 : (isStool ? 0.54 : 0.62);
+      const seatD = isBench ? 0.54 : (isStool ? 0.54 : 0.62);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(seatW, 0.1, seatD), woodMat);
+      seat.position.y = -0.05;
+      group.add(seat);
+
+      const legOffsets = isStool
+        ? [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]
+        : [[-seatW * 0.4, -seatD * 0.4], [seatW * 0.4, -seatD * 0.4], [-seatW * 0.4, seatD * 0.4], [seatW * 0.4, seatD * 0.4]];
+      for (const [lx, lz] of legOffsets) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.4, 0.08), legMat);
+        leg.position.set(lx, -0.3, lz);
+        group.add(leg);
+      }
+      if (!isStool) {
+        const back = new THREE.Mesh(new THREE.BoxGeometry(seatW, 0.46, 0.09), woodMat);
+        back.position.set(0, 0.2, -seatD * 0.42);
+        group.add(back);
+      }
+      return group;
+    }
+
     if (type === 'scenery_chest') {
       const group = new THREE.Group();
       const chestMat = new THREE.MeshLambertMaterial({ color: 0xa16207 });

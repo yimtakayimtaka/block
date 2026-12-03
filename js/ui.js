@@ -589,6 +589,18 @@ window.UIEngine = (() => {
     if (player.nearClimbSurface) {
       return `P${player.id + 1} next to climbable surface — Press Climb`;
     }
+    const nearStuckArrow = window.GameplayEngine?.findNearbyStuckArrow?.(player, 1.85);
+    if (nearStuckArrow) {
+      return `P${player.id + 1} Arrow: Press X to collect`;
+    }
+    if (player.sittingChair) {
+      return `P${player.id + 1} Seated: Press X (or Fire / Jump) to stand`;
+    }
+    const nearSeat = window.GameplayEngine?.findNearbySittableBlock?.(player, 2.2);
+    if (nearSeat && !player.drivingCarId && !player.swingId && !player.slideState) {
+      const seatLabel = GameConfig.BLOCK_DEFS[nearSeat.type]?.label || nearSeat.type;
+      return `P${player.id + 1} near ${seatLabel}: Press X to sit`;
+    }
     if (getEquippedItemForPlayer(player)?.id === 'clone' && player.nearbySceneryTarget) {
       const propName = GameConfig.BLOCK_DEFS[player.nearbySceneryTarget.type]?.label || player.nearbySceneryTarget.type;
       return `P${player.id + 1} near ${propName} — Press Fire (or X) to clone`;
@@ -811,6 +823,7 @@ window.UIEngine = (() => {
     }
 
     updateSameScreenRoster();
+    syncTouchControlsVisibility();
     updateSplitScreenOverlays(false);
   }
 
@@ -1421,7 +1434,215 @@ window.UIEngine = (() => {
     if (ind) ind.textContent = `Synced (${state.roomCode}): ${msg}`;
   };
 
-  function togglePerfMetrics() {
+  let joypadFocusedEl = null;
+
+  function getVisibleInteractiveElements() {
+    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character']
+      .map(id => document.getElementById(id))
+      .find(el => el && !el.classList.contains('hidden'));
+    const root = openModal || document.getElementById('hud-top');
+    if (!root) return [];
+    return Array.from(
+      root.querySelectorAll('button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled])')
+    ).filter(el => el.offsetParent !== null);
+  }
+
+  function setJoypadFocus(el) {
+    if (joypadFocusedEl) {
+      joypadFocusedEl.classList.remove('ring-2', 'ring-amber-400', 'ring-offset-1', 'ring-offset-slate-900');
+    }
+    joypadFocusedEl = el || null;
+    if (joypadFocusedEl) {
+      joypadFocusedEl.classList.add('ring-2', 'ring-amber-400', 'ring-offset-1', 'ring-offset-slate-900');
+      joypadFocusedEl.focus({ preventScroll: false });
+      joypadFocusedEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
+  function focusFirstHudMenuButton() {
+    const mapBtn = document.getElementById('btn-open-level-io');
+    const items = getVisibleInteractiveElements();
+    setJoypadFocus(mapBtn && items.includes(mapBtn) ? mapBtn : items[0] || null);
+  }
+
+  function navigateUiWithJoypad({ up, down, left, right }) {
+    const active = document.activeElement;
+    if (active && active.tagName === 'INPUT' && active.type === 'number' && (left || right)) {
+      const step = parseFloat(active.step || '1') || 1;
+      const min = active.min !== '' ? parseFloat(active.min) : -Infinity;
+      const max = active.max !== '' ? parseFloat(active.max) : Infinity;
+      const cur = parseFloat(active.value || '0') || 0;
+      active.value = String(Math.max(min, Math.min(max, cur + (right ? step : -step))));
+      active.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    const items = getVisibleInteractiveElements();
+    if (items.length === 0) return;
+    const curIdx = items.indexOf(joypadFocusedEl);
+    const delta = (down || right) ? 1 : -1;
+    const nextIdx = curIdx === -1 ? 0 : (curIdx + delta + items.length) % items.length;
+    setJoypadFocus(items[nextIdx]);
+  }
+
+  function activateFocusedUiElement() {
+    const el = joypadFocusedEl || document.activeElement;
+    if (!el) return;
+    el.click();
+    setTimeout(() => {
+      const items = getVisibleInteractiveElements();
+      if (items.length > 0 && !items.includes(joypadFocusedEl)) {
+        setJoypadFocus(items[0]);
+      }
+    }, 35);
+  }
+
+  function syncTouchControlsVisibility() {
+    const enabled = !!state.touchControlsEnabled;
+    const overlay = document.getElementById('touch-controls-overlay');
+    const labels = document.querySelectorAll('.touch-status-label');
+    const showOverlay = enabled && state.screen !== 'menu';
+    if (overlay) overlay.classList.toggle('hidden', !showOverlay);
+    labels.forEach(lbl => {
+      lbl.textContent = enabled ? 'ON' : 'OFF';
+    });
+    if (!enabled) {
+      window.InputEngine?.setTouchMoveVector?.(0, 0);
+    }
+  }
+
+  function toggleTouchControls(forceVal) {
+    state.touchControlsEnabled = typeof forceVal === 'boolean' ? forceVal : !state.touchControlsEnabled;
+    syncTouchControlsVisibility();
+    showToast(`Touch Screen Controls: ${state.touchControlsEnabled ? 'ON' : 'OFF'}`);
+  }
+
+  let touchControlsBound = false;
+  function bindTouchControlsUI() {
+    if (touchControlsBound) return;
+    touchControlsBound = true;
+    document.querySelectorAll('.btn-toggle-touch-controls').forEach(btn => {
+      btn.addEventListener('click', () => toggleTouchControls());
+    });
+
+    const moveZone = document.getElementById('touch-move-zone');
+    const moveKnob = document.getElementById('touch-move-knob');
+    if (moveZone && moveKnob) {
+      let activeTouchId = null;
+      const maxR = 44;
+      const updateStick = (clientX, clientY) => {
+        const rect = moveZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        moveKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+        window.InputEngine?.setTouchMoveVector?.(dx / maxR, dy / maxR);
+      };
+      const resetStick = () => {
+        activeTouchId = null;
+        moveKnob.style.transform = 'translate(0px, 0px)';
+        window.InputEngine?.setTouchMoveVector?.(0, 0);
+      };
+      moveZone.addEventListener('touchstart', e => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        if (!t) return;
+        activeTouchId = t.identifier;
+        updateStick(t.clientX, t.clientY);
+      }, { passive: false });
+      moveZone.addEventListener('touchmove', e => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === activeTouchId) {
+            updateStick(t.clientX, t.clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+      moveZone.addEventListener('touchend', e => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === activeTouchId) resetStick();
+        }
+      });
+      moveZone.addEventListener('touchcancel', resetStick);
+    }
+
+    const lookZone = document.getElementById('touch-look-zone');
+    const lookKnob = document.getElementById('touch-look-knob');
+    if (lookZone && lookKnob) {
+      let lookTouchId = null;
+      const maxLookR = 44;
+      const updateLookStick = (clientX, clientY) => {
+        const rect = lookZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxLookR) {
+          dx = (dx / dist) * maxLookR;
+          dy = (dy / dist) * maxLookR;
+        }
+        lookKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+        window.InputEngine?.setTouchLookVector?.(dx / maxLookR, dy / maxLookR);
+      };
+      const resetLookStick = () => {
+        lookTouchId = null;
+        lookKnob.style.transform = 'translate(0px, 0px)';
+        window.InputEngine?.setTouchLookVector?.(0, 0);
+      };
+      lookZone.addEventListener('touchstart', e => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        if (!t) return;
+        lookTouchId = t.identifier;
+        updateLookStick(t.clientX, t.clientY);
+      }, { passive: false });
+      lookZone.addEventListener('touchmove', e => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === lookTouchId) {
+            updateLookStick(t.clientX, t.clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+      lookZone.addEventListener('touchend', e => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === lookTouchId) resetLookStick();
+        }
+      });
+      lookZone.addEventListener('touchcancel', resetLookStick);
+    }
+
+    document.querySelectorAll('[data-touch-action]').forEach(btn => {
+      const act = btn.dataset.touchAction;
+      btn.addEventListener('touchstart', e => {
+        e.preventDefault();
+        window.InputEngine?.setTouchActionHeld?.(act, true);
+      }, { passive: false });
+      btn.addEventListener('touchend', e => {
+        e.preventDefault();
+        window.InputEngine?.setTouchActionHeld?.(act, false);
+      }, { passive: false });
+      btn.addEventListener('touchcancel', () => {
+        window.InputEngine?.setTouchActionHeld?.(act, false);
+      });
+    });
+
+    document.getElementById('btn-touch-f3')?.addEventListener('click', e => {
+      e.preventDefault();
+      togglePerfMetrics();
+      if (state.showPerfMetrics) focusFirstHudMenuButton();
+    });
+  }
+
+    function togglePerfMetrics() {
     state.showPerfMetrics = !state.showPerfMetrics;
     const panel = document.getElementById('perf-metrics-panel');
     const leftGroup = document.getElementById('hud-left-f3-group');
@@ -1454,6 +1675,8 @@ window.UIEngine = (() => {
 
   function bindUIEvents() {
     syncMouseModeHudPointerEvents();
+    bindTouchControlsUI();
+    syncTouchControlsVisibility();
     document.getElementById('menu-btn-play').addEventListener('click', () => {
       GameplayEngine.resetMatchStatsAndTimer();
       setScreenMode('play');
@@ -1876,6 +2099,11 @@ window.UIEngine = (() => {
     renderWorldModal,
     updateMenuBadgeCanvas,
     togglePerfMetrics,
+    focusFirstHudMenuButton,
+    navigateUiWithJoypad,
+    activateFocusedUiElement,
+    toggleTouchControls,
+    syncTouchControlsVisibility,
     updatePerfMetricsOverlay,
     openMatchSummaryModal,
     closeMatchSummaryModal,

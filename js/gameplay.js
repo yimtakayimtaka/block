@@ -114,6 +114,102 @@ window.GameplayEngine = (() => {
     });
   }
 
+    const bulletImpactEffects = [];
+  const stuckArrows = [];
+
+  function spawnBulletImpactEffect(hitPos, hitType = 'surface') {
+    if (!scene || typeof THREE === 'undefined' || !hitPos) return;
+    const isEntity = hitType === 'player' || hitType === 'animal';
+    const color = isEntity ? 0xef4444 : 0xfef08a;
+    const group = new THREE.Group();
+    group.position.copy(hitPos);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.26, 14),
+      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+    );
+    const camPos = WorldEngine?.camera?.position;
+    if (camPos) {
+      ring.lookAt(camPos);
+    } else {
+      ring.rotation.x = -Math.PI / 2;
+    }
+    group.add(ring);
+
+    const sparks = [];
+    for (let s = 0; s < 6; s++) {
+      const spark = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.08, 0.08),
+        new THREE.MeshBasicMaterial({ color: s % 2 === 0 ? color : 0xffffff, transparent: true, opacity: 0.95 })
+      );
+      const angle = (s / 6) * Math.PI * 2;
+      const speed = 2.4 + Math.random() * 2.2;
+      spark.userData.vel = new THREE.Vector3(
+        Math.cos(angle) * speed,
+        1.3 + Math.random() * 2.1,
+        Math.sin(angle) * speed
+      );
+      group.add(spark);
+      sparks.push(spark);
+    }
+
+    scene.add(group);
+    bulletImpactEffects.push({ group, ring, sparks, age: 0, maxAge: 0.3 });
+  }
+
+  function lodgeArrowProjectile(proj, hitPos, attachedEntity = null, entityType = null) {
+    if (!proj || !proj.mesh) return;
+    proj.mesh.position.copy(hitPos);
+    const arrowEntry = {
+      mesh: proj.mesh,
+      pos: hitPos.clone(),
+      attachedEntity,
+      entityType,
+      offset: (attachedEntity && attachedEntity.pos)
+        ? hitPos.clone().sub(attachedEntity.pos)
+        : new THREE.Vector3(),
+      age: 0
+    };
+    stuckArrows.push(arrowEntry);
+  }
+
+  function findNearbyStuckArrow(player, maxDist = 1.85) {
+    if (!player || !player.pos) return null;
+    let best = null;
+    let bestDist = maxDist;
+    for (const arr of stuckArrows) {
+      if (!arr || !arr.pos) continue;
+      const dx = player.pos.x - arr.pos.x;
+      const dz = player.pos.z - arr.pos.z;
+      const dy = Math.abs((player.pos.y + 0.6) - arr.pos.y);
+      const horizDist = Math.hypot(dx, dz);
+      if (horizDist <= bestDist && dy <= 1.8) {
+        bestDist = horizDist;
+        best = arr;
+      }
+    }
+    return best;
+  }
+
+  function collectStuckArrowForPlayer(player, arrowEntry) {
+    if (!player || !arrowEntry) return false;
+    const idx = stuckArrows.indexOf(arrowEntry);
+    if (idx === -1) return false;
+    if (arrowEntry.mesh && scene) {
+      scene.remove(arrowEntry.mesh);
+    }
+    stuckArrows.splice(idx, 1);
+
+    if (Array.isArray(player.inventory) && !player.inventory.includes('bow')) {
+      player.inventory.push('bow');
+    }
+    state.materials.wood = (state.materials.wood || 0) + 1;
+    window.SoundEngine?.playCollectCoin?.();
+    window.UIEngine?.showPlayerToast?.(player.id, 'Collected Arrow!');
+    window.UIEngine?.updateMaterialsHUD?.();
+    return true;
+  }
+
   function spawnExplosionEffect(center, radius) {
     const mat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 });
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 14), mat);
@@ -2118,24 +2214,43 @@ window.GameplayEngine = (() => {
       player.swingId = null;
       return false;
     }
+    const phase = sw.phase || 0;
+    const angle = Math.sin(phase) * 0.68;
+    const angularVel = Math.cos(phase) * 0.68 * 3.4;
+    const seatZOffset = -Math.sin(angle) * 2.05;
+    const seatYOffset = 3.05 - Math.cos(angle) * 2.05 + 0.06;
+
     sw.riderId = null;
     player.swingId = null;
     if (sw.pivotGroup) {
-      sw.pivotGroup.rotation.x = 0;
+      sw.pivotGroup.rotation.x = angle;
     }
-    const angle = Math.sin(sw.phase || 0) * 0.68;
-    const swingFwdZ = -Math.sin(angle);
-    player.pos.set(sw.pos.x, sw.pos.y + 0.45, sw.pos.z + 1.45);
-    player.grounded = false;
-    player.peakAirY = player.pos.y;
+
     if (reason === 'jump') {
-      player.vel.set(0, 8.2, Math.max(3.5, swingFwdZ * 7.5));
+      // Jumping off the swing counts as jump #1; allow a 2nd jump in mid-air
+      player.pos.set(sw.pos.x, sw.pos.y + seatYOffset, sw.pos.z + seatZOffset);
+      player.grounded = false;
+      player.maxJumps = Math.max(2, player.maxJumps || 2);
+      player.jumpCount = 1;
+      player.prevJumpHeld = true;
+      player.peakAirY = player.pos.y;
+      const swingVz = -Math.cos(angle) * 2.05 * angularVel;
+      const swingVy = Math.sin(angle) * 2.05 * angularVel;
+      player.vel.set(0, 8.6 + Math.max(0, swingVy * 0.55), swingVz * 1.15);
+      if (player.rig?.root) {
+        player.rig.root.position.copy(player.pos);
+        player.rig.root.rotation.y = player.yaw;
+      }
+      applyPlayerSeatedRigPose(player, 0.016);
       window.SoundEngine?.playJump?.(false);
     } else {
+      player.pos.set(sw.pos.x, sw.pos.y + 0.45, sw.pos.z + 1.45);
+      player.grounded = false;
+      player.peakAirY = player.pos.y;
       player.vel.set(0, 0, 0);
-    }
-    if (player.rig?.root) {
-      player.rig.root.position.copy(player.pos);
+      if (player.rig?.root) {
+        player.rig.root.position.copy(player.pos);
+      }
     }
     return true;
   }
@@ -2280,12 +2395,13 @@ window.GameplayEngine = (() => {
             }
           }
           const seatZOffset = -Math.sin(angle) * 2.05;
-          const seatYOffset = 3.05 - Math.cos(angle) * 2.05 + 0.15;
+          const seatYOffset = 3.05 - Math.cos(angle) * 2.05 + 0.06;
           rider.pos.set(sw.pos.x, sw.pos.y + seatYOffset, sw.pos.z + seatZOffset);
           rider.vel.set(0, 0, 0);
           if (rider.rig?.root) {
             rider.rig.root.position.copy(rider.pos);
           }
+          applyPlayerSeatedRigPose(rider, dt);
         }
       } else if (sw.pivotGroup) {
         sw.pivotGroup.rotation.x *= Math.pow(0.05, dt);
@@ -2338,10 +2454,12 @@ window.GameplayEngine = (() => {
           p.vel.set(toTop.x * 6.8, toTop.y * 6.8, toTop.z * 6.8);
         }
         if (p.rig?.root) p.rig.root.position.copy(p.pos);
+        applyPlayerSeatedRigPose(p, dt);
       } else if (ss.phase === 'at_top') {
-        p.pos.copy(sl.topPos);
+        p.pos.set(sl.topPos.x, sl.topPos.y + 0.02, sl.topPos.z);
         p.vel.set(0, 0, 0);
         if (p.rig?.root) p.rig.root.position.copy(p.pos);
+        applyPlayerSeatedRigPose(p, dt);
       } else if (ss.phase === 'sliding') {
         const target = sl.bottomPos;
         const toBot = target.clone().sub(p.pos);
@@ -2365,6 +2483,7 @@ window.GameplayEngine = (() => {
           p.vel.set(toBot.x * 18.5, toBot.y * 18.5, toBot.z * 18.5);
         }
         if (p.rig?.root) p.rig.root.position.copy(p.pos);
+        applyPlayerSeatedRigPose(p, dt);
       }
     }
   }
@@ -2818,6 +2937,16 @@ window.GameplayEngine = (() => {
       scene.remove(ex.ring);
     });
     explosions.length = 0;
+
+    bulletImpactEffects.forEach(ef => {
+      if (ef.group && scene) scene.remove(ef.group);
+    });
+    bulletImpactEffects.length = 0;
+
+    stuckArrows.forEach(arr => {
+      if (arr.mesh && scene) scene.remove(arr.mesh);
+    });
+    stuckArrows.length = 0;
 
     droppedItems.forEach(d => scene.remove(d.mesh));
     droppedItems.length = 0;
@@ -3424,6 +3553,22 @@ window.GameplayEngine = (() => {
   function performPrimaryAction(player) {
     if (!player) return;
     if (state.screen !== 'edit' || state.isPreviewingEdit) {
+      const nearArrow = findNearbyStuckArrow(player, 1.85);
+      if (nearArrow) {
+        collectStuckArrowForPlayer(player, nearArrow);
+        return;
+      }
+      if (player.sittingChair) {
+        exitSeatBlock(player);
+        return;
+      }
+      if (!player.drivingCarId && !player.swingId && !player.slideState) {
+        const nearSeat = findNearbySittableBlock(player, 2.2);
+        if (nearSeat) {
+          enterSeatBlock(player, nearSeat);
+          return;
+        }
+      }
       if (!mapClearedFlag) ensureSwingSpawned();
       if (!mapClearedFlag) ensureSlideSpawned();
       if (player.swingId) {
@@ -4035,6 +4180,71 @@ window.GameplayEngine = (() => {
     return true;
   }
 
+  function applyPlayerSeatedRigPose(player, dt = 0.016) {
+    if (!player || !player.rig || !player.rig.leftLegPivot || !player.rig.rightLegPivot) return false;
+    const isLayingBed = !!(player.sittingChair && player.sittingChair.type === 'bed');
+    const isSitting = !!(
+      player.swingId ||
+      (player.slideState && (player.slideState.phase === 'at_top' || player.slideState.phase === 'sliding')) ||
+      player.sittingChair
+    );
+    if (isLayingBed) {
+      const bedYaw = (typeof player.sittingChair.bedYaw === 'number') ? player.sittingChair.bedYaw : (player.yaw || 0);
+      player.yaw = bedYaw;
+      // Place the middle of the user's body at the center (x, z) of the bed
+      const bodyMidOffset = 0.65;
+      const midShiftX = -Math.sin(bedYaw) * bodyMidOffset;
+      const midShiftZ = -Math.cos(bedYaw) * bodyMidOffset;
+      player.pos.set(player.sittingChair.x + midShiftX, player.sittingChair.seatTopY, player.sittingChair.z + midShiftZ);
+      if (player.rig.root) {
+        player.rig.root.position.copy(player.pos);
+        player.rig.root.rotation.y = bedYaw;
+      }
+      if (player.rig.pivot) {
+        player.rig.pivot.position.set(0, 0.24, 0);
+        player.rig.pivot.rotation.x = -Math.PI / 2;
+      }
+      player.rig.leftLegPivot.rotation.set(0, 0, 0);
+      player.rig.rightLegPivot.rotation.set(0, 0, 0);
+      if (player.rig.leftArmPivot) player.rig.leftArmPivot.rotation.x = -0.2;
+      if (player.rig.rightArmPivot && (!player.attackAnim || player.attackAnim <= 0)) {
+        player.rig.rightArmPivot.rotation.x = -0.2;
+      }
+      // Every 2 seconds while laying on the bed, regain 5 HP
+      player.sittingChair.bedHealTimer = (player.sittingChair.bedHealTimer || 0) + Math.max(0, dt);
+      if (player.sittingChair.bedHealTimer >= 2.0) {
+        player.sittingChair.bedHealTimer -= 2.0;
+        if ((player.hp || 0) < (player.maxHp || 100)) {
+          player.hp = Math.min(player.maxHp || 100, (player.hp || 0) + 5);
+          window.UIEngine?.updateHudStats?.();
+          if (player.id < 2 || state.playerCount <= 2) {
+            window.UIEngine?.showPlayerToast?.(player.id, '+5 HP from Bed');
+          }
+        }
+      }
+      return true;
+    }
+    if (player.rig.pivot) {
+      player.rig.pivot.rotation.x += (0 - player.rig.pivot.rotation.x) * Math.min(1, 22 * dt);
+    }
+    const targetPivotY = isSitting ? 0.24 : 0;
+    if (player.rig.pivot) {
+      player.rig.pivot.position.y += (targetPivotY - player.rig.pivot.position.y) * Math.min(1, 22 * dt);
+    }
+    if (isSitting) {
+      player.rig.leftLegPivot.rotation.set(-Math.PI / 2, 0, 0);
+      player.rig.rightLegPivot.rotation.set(-Math.PI / 2, 0, 0);
+      if (player.rig.leftArmPivot) player.rig.leftArmPivot.rotation.x = -0.5;
+      if (player.rig.rightArmPivot && (!player.attackAnim || player.attackAnim <= 0)) {
+        player.rig.rightArmPivot.rotation.x = -0.5;
+      }
+      return true;
+    }
+    player.rig.leftLegPivot.rotation.z = 0;
+    player.rig.rightLegPivot.rotation.z = 0;
+    return false;
+  }
+
   function updatePlayerPhysics(player, dt, activePads) {
     if (player && player.teleportState) {
       player.vel.set(0, 0, 0);
@@ -4052,12 +4262,34 @@ window.GameplayEngine = (() => {
       return;
     }
 
-    if (player && (player.swingId || player.slideState)) {
-      if (player.rig?.root) {
-        player.rig.root.position.copy(player.pos);
-        player.rig.root.rotation.y = player.yaw;
+    if (player && (player.swingId || player.slideState || player.sittingChair)) {
+      const pIdx = player.id;
+      const curCtrl = state.controls || {};
+      const curKeys = window.InputEngine?.keysDown || new Set();
+      const jumpKeyForP = pIdx === 0 ? curCtrl.jump?.p1Key : curCtrl.jump?.p2Key;
+      const jumpPadBtn = curCtrl.jump?.padBtn;
+      const padForP = (activePads && activePads[pIdx]) || null;
+      const jumpInputNow = !!(
+        (jumpKeyForP && curKeys.has(jumpKeyForP)) ||
+        (typeof jumpPadBtn === 'number' && padForP && padForP.buttons && padForP.buttons[jumpPadBtn] && padForP.buttons[jumpPadBtn].pressed)
+      );
+      if (player.swingId && jumpInputNow) {
+        exitSwingForPlayer(player, 'jump');
+        return;
       }
-      return;
+      if (player.sittingChair && (jumpInputNow || (curCtrl.climb?.p1Key && curKeys.has(curCtrl.climb.p1Key)))) {
+        exitSeatBlock(player);
+      } else {
+        if (player.sittingChair && typeof player.sittingChair.seatTopY === 'number') {
+          player.pos.set(player.sittingChair.x, player.sittingChair.seatTopY, player.sittingChair.z);
+        }
+        if (player.rig?.root) {
+          player.rig.root.position.copy(player.pos);
+          player.rig.root.rotation.y = player.yaw;
+        }
+        applyPlayerSeatedRigPose(player, dt);
+        return;
+      }
     }
 
     if (player && player.zipState) {
@@ -4085,6 +4317,36 @@ window.GameplayEngine = (() => {
       if (keysDown.has(ctrl.right.p1Key)) moveRight += 1;
       if (keysDown.has(ctrl.left.p1Key)) moveRight -= 1;
       if (keysDown.has(ctrl.jump.p1Key)) wantJump = true;
+
+      const tState = window.InputEngine?.getTouchState?.();
+      if (tState && state.touchControlsEnabled) {
+        if (Math.abs(tState.moveY) > 0.05) moveForward -= tState.moveY;
+        if (Math.abs(tState.moveX) > 0.05) moveRight += tState.moveX;
+        const lookDelta = window.InputEngine?.consumeTouchLookDelta?.();
+        if (lookDelta && (Math.abs(lookDelta.x) > 0 || Math.abs(lookDelta.y) > 0)) {
+          const sens = state.cameraMode === 'fps' ? 0.0042 : 0.0055;
+          if (state.cameraMode === 'fps') {
+            player.yaw -= lookDelta.x * sens;
+            player.pitch = Math.max(-1.38, Math.min(1.38, player.pitch - lookDelta.y * sens * 0.88));
+          } else {
+            player.orbitYaw -= lookDelta.x * sens;
+            player.orbitPitch = Math.max(0.12, Math.min(1.38, player.orbitPitch + lookDelta.y * sens));
+          }
+        }
+        const stickX = Math.abs(tState.lookStickX) > 0.1 ? Math.sign(tState.lookStickX) * Math.pow(Math.abs(tState.lookStickX), 1.45) : 0;
+        const stickY = Math.abs(tState.lookStickY) > 0.1 ? Math.sign(tState.lookStickY) * Math.pow(Math.abs(tState.lookStickY), 1.45) : 0;
+        if (stickX !== 0 || stickY !== 0) {
+          const yawSpeed = state.cameraMode === 'fps' ? 2.65 : 2.6;
+          const pitchSpeed = state.cameraMode === 'fps' ? 1.78 : 2.0;
+          if (state.cameraMode === 'fps') {
+            player.yaw -= stickX * yawSpeed * dt;
+            player.pitch = Math.max(-1.38, Math.min(1.38, player.pitch - stickY * pitchSpeed * dt));
+          } else {
+            player.orbitYaw -= stickX * yawSpeed * dt;
+            player.orbitPitch = Math.max(0.12, Math.min(1.38, player.orbitPitch + stickY * pitchSpeed * dt));
+          }
+        }
+      }
 
       const turnSpeed = 2.4;
       const pitchSpeed = 1.8;
@@ -4684,9 +4946,11 @@ window.GameplayEngine = (() => {
     }
 
     const swing = Math.sin(player.walkCycle) * 0.65;
-    player.rig.leftLegPivot.rotation.x = swing;
-    player.rig.rightLegPivot.rotation.x = -swing;
-    player.rig.leftArmPivot.rotation.x = player.isClimbing ? Math.cos(player.walkCycle) * 0.9 - 1.4 : -swing * 0.8;
+    if (!applyPlayerSeatedRigPose(player, dt)) {
+      player.rig.leftLegPivot.rotation.x = swing;
+      player.rig.rightLegPivot.rotation.x = -swing;
+      player.rig.leftArmPivot.rotation.x = player.isClimbing ? Math.cos(player.walkCycle) * 0.9 - 1.4 : -swing * 0.8;
+    }
 
     if (player.rig.tailPivot?.visible) {
       player.rig.tailPivot.rotation.y = Math.sin(performance.now() * 0.007 + player.id) * 0.35;
@@ -5002,9 +5266,132 @@ window.GameplayEngine = (() => {
     }
   }
 
+  function computeBedDirectionYaw(seatBlock) {
+    if (!seatBlock) return 0;
+    if (seatBlock.mesh) {
+      seatBlock.mesh.updateMatrixWorld(true);
+      if (seatBlock.mesh.rotation && typeof seatBlock.mesh.rotation.y === 'number' && Math.abs(seatBlock.mesh.rotation.y) > 0.001) {
+        return seatBlock.mesh.rotation.y;
+      }
+      if (typeof THREE !== 'undefined' && THREE.Box3) {
+        const box = new THREE.Box3().setFromObject(seatBlock.mesh);
+        const spanX = box.max.x - box.min.x;
+        const spanZ = box.max.z - box.min.z;
+        // A bed is always a long object: its longer horizontal axis defines its direction
+        return spanX > spanZ ? Math.PI / 2 : 0;
+      }
+    }
+    if (seatBlock.facingDir && (Math.abs(seatBlock.facingDir.x || 0) > 0.01 || Math.abs(seatBlock.facingDir.z || 0) > 0.01)) {
+      return Math.atan2(seatBlock.facingDir.x || 0, seatBlock.facingDir.z || 1);
+    }
+    return 0;
+  }
+
+  function computeSeatTopYFromCenter(seatBlock) {
+    if (!seatBlock) return 0;
+    const baseY = Number(seatBlock.y) || 0;
+    // Measure top-down at the center of the chair/bench/stool mesh if available
+    if (seatBlock.mesh && typeof THREE !== 'undefined' && THREE.Box3) {
+      seatBlock.mesh.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(seatBlock.mesh);
+      if (isFinite(box.max.y)) {
+        // For chairs/benches with a backrest, the seat cushion top is around seat slab height (baseY + 0.02),
+        // while stools have no backrest so box.max.y is the exact top of the seat slab.
+        if (seatBlock.type === 'stool') {
+          return box.max.y + 0.02;
+        }
+        return Math.min(box.max.y, baseY + 0.04);
+      }
+    }
+    return baseY + 0.02;
+  }
+
+  function findNearbySittableBlock(player, maxDist = 2.2) {
+    if (!player || !player.pos || typeof blocksMap === 'undefined') return null;
+    let best = null;
+    let bestDist = maxDist;
+    for (const b of blocksMap.values()) {
+      if (!b || !GameConfig.BLOCK_DEFS[b.type]?.sittable) continue;
+      const dist = Math.hypot(player.pos.x - b.x, player.pos.z - b.z);
+      const dy = Math.abs(player.pos.y - b.y);
+      if (dist <= bestDist && dy <= 1.8) {
+        bestDist = dist;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  function enterSeatBlock(player, seatBlock) {
+    if (!player || !seatBlock) return false;
+    if (player.drivingCarId || player.swingId || player.slideState) return false;
+    const isBed = seatBlock.type === 'bed';
+    const seatTopY = isBed ? ((Number(seatBlock.y) || 0) - 0.02) : computeSeatTopYFromCenter(seatBlock);
+    const bedYaw = isBed ? computeBedDirectionYaw(seatBlock) : player.yaw;
+    if (isBed) {
+      player.yaw = bedYaw;
+    }
+    player.sittingChair = {
+      x: seatBlock.x,
+      y: seatBlock.y,
+      z: seatBlock.z,
+      seatTopY,
+      bedYaw,
+      bedHealTimer: 0,
+      type: seatBlock.type
+    };
+    player.isClimbing = false;
+    player.grounded = false;
+    player.vel.set(0, 0, 0);
+    player.pos.set(seatBlock.x, seatTopY, seatBlock.z);
+    if (player.rig?.root) {
+      player.rig.root.position.copy(player.pos);
+      player.rig.root.rotation.y = player.yaw;
+    }
+    applyPlayerSeatedRigPose(player, 0.016);
+    window.SoundEngine?.playUseWeapon?.();
+    const label = GameConfig.BLOCK_DEFS[seatBlock.type]?.label || seatBlock.type;
+    window.UIEngine?.showPlayerToast?.(
+      player.id,
+      isBed
+        ? `Lying on ${label} (+5 HP / 2s) • Press X / Fire / Jump to stand`
+        : `Sat on ${label} • Press X / Fire / Jump to stand`
+    );
+    return true;
+  }
+
+  function exitSeatBlock(player) {
+    if (!player || !player.sittingChair) return false;
+    const sc = player.sittingChair;
+    player.sittingChair = null;
+    const fwdX = Math.sin(player.yaw || 0);
+    const fwdZ = Math.cos(player.yaw || 0);
+    player.pos.set(sc.x + fwdX * 0.85, sc.y + 0.5, sc.z + fwdZ * 0.85);
+    player.vel.set(0, 0, 0);
+    player.grounded = true;
+    if (player.rig?.root) {
+      player.rig.root.position.copy(player.pos);
+    }
+    return true;
+  }
+
   function performPriorityAction(player) {
     if (!player) return false;
     if (player.drivingCarId) return false;
+
+    const nearArrow = findNearbyStuckArrow(player, 1.85);
+    if (nearArrow) {
+      return collectStuckArrowForPlayer(player, nearArrow);
+    }
+
+    if (player.sittingChair) {
+      return exitSeatBlock(player);
+    }
+
+    const nearSeat = findNearbySittableBlock(player, 2.2);
+    if (nearSeat) {
+      return enterSeatBlock(player, nearSeat);
+    }
 
     if (player.activeTeleportTile && (player.teleportCooldown || 0) <= 0 && !player.teleportState) {
       if (['teleportA', 'teleportB', 'teleportC', 'teleportD', 'teleportE'].includes(player.activeTeleportTile.type)) {
@@ -5381,17 +5768,28 @@ window.GameplayEngine = (() => {
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const proj = projectiles[i];
       proj.life -= dt;
-      if (proj.kind === 'bow' || proj.kind === 'trap_arrow') {
+      const isArrow = proj.kind === 'bow' || proj.kind === 'trap_arrow';
+      const isBullet = proj.kind === 'gun' || proj.kind === 'simple_gun' || proj.kind === 'sniper';
+      if (isArrow) {
         proj.vel.y -= 6.5 * dt;
+        if (proj.vel.lengthSq() > 0.01) {
+          proj.mesh.lookAt(proj.mesh.position.clone().add(proj.vel));
+        }
       }
       proj.mesh.position.addScaledVector(proj.vel, dt);
 
       let removeProj = proj.life <= 0;
+      let keepStuckMesh = false;
       const pos = proj.mesh.position;
 
       if (!removeProj && isSolidAt(Math.round(pos.x), Math.round(pos.y), Math.round(pos.z))) {
         if (proj.kind === 'rocket') {
           detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, 'Bazooka');
+        } else if (isBullet) {
+          spawnBulletImpactEffect(pos.clone(), 'surface');
+        } else if (isArrow) {
+          lodgeArrowProjectile(proj, pos.clone(), null, 'surface');
+          keepStuckMesh = true;
         }
         removeProj = true;
       }
@@ -5406,6 +5804,12 @@ window.GameplayEngine = (() => {
             } else {
               const kb = proj.vel.clone().setY(0).normalize();
               damagePlayer(targetP, proj.damage, kb, 6, proj.kind === 'trap_arrow' ? 'Arrow Trap' : 'Projectile', proj.ownerId);
+              if (isBullet) {
+                spawnBulletImpactEffect(pos.clone(), 'player');
+              } else if (isArrow) {
+                lodgeArrowProjectile(proj, pos.clone(), targetP, 'player');
+                keepStuckMesh = true;
+              }
             }
             removeProj = true;
             break;
@@ -5421,11 +5825,21 @@ window.GameplayEngine = (() => {
               detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, 'Bazooka');
             } else {
               a.hp -= proj.damage;
+              if (isBullet) {
+                spawnBulletImpactEffect(pos.clone(), 'animal');
+              }
               if (a.hp <= 0) {
                 awardPlayerPoints(proj.ownerId, 25, a.kind);
                 spawnDroppedMaterial(a.kind === 'chicken' ? 'egg' : 'meat', a.pos.x, a.pos.y, a.pos.z);
+                if (isArrow) {
+                  lodgeArrowProjectile(proj, pos.clone(), null, 'ground');
+                  keepStuckMesh = true;
+                }
                 scene.remove(a.mesh);
                 animals.splice(j, 1);
+              } else if (isArrow) {
+                lodgeArrowProjectile(proj, pos.clone(), a, 'animal');
+                keepStuckMesh = true;
               }
             }
             removeProj = true;
@@ -5435,8 +5849,47 @@ window.GameplayEngine = (() => {
       }
 
       if (removeProj) {
-        scene.remove(proj.mesh);
+        if (!keepStuckMesh) {
+          scene.remove(proj.mesh);
+        }
         projectiles.splice(i, 1);
+      }
+    }
+
+    // Keep arrows stuck in moving targets synced with their target's position
+    for (let i = stuckArrows.length - 1; i >= 0; i--) {
+      const arr = stuckArrows[i];
+      arr.age += dt;
+      if (arr.attachedEntity) {
+        const stillValid = arr.entityType === 'animal'
+          ? animals.includes(arr.attachedEntity)
+          : players.includes(arr.attachedEntity);
+        if (stillValid && arr.attachedEntity.pos) {
+          arr.pos.copy(arr.attachedEntity.pos).add(arr.offset);
+          arr.mesh.position.copy(arr.pos);
+        } else {
+          arr.attachedEntity = null;
+        }
+      }
+    }
+
+    // Animate & expire bullet impact sparks/rings
+    for (let i = bulletImpactEffects.length - 1; i >= 0; i--) {
+      const ef = bulletImpactEffects[i];
+      ef.age += dt;
+      const t = ef.age / ef.maxAge;
+      if (t >= 1) {
+        if (ef.group && scene) scene.remove(ef.group);
+        bulletImpactEffects.splice(i, 1);
+        continue;
+      }
+      const scale = 1 + t * 2.4;
+      ef.ring.scale.set(scale, scale, 1);
+      ef.ring.material.opacity = Math.max(0, 1 - t);
+      for (const sp of ef.sparks) {
+        sp.userData.vel.y -= 9.8 * dt;
+        sp.position.addScaledVector(sp.userData.vel, dt);
+        sp.material.opacity = Math.max(0, 1 - t);
       }
     }
 
@@ -5886,6 +6339,7 @@ window.GameplayEngine = (() => {
     pruneArrayEntities(typeof explosions !== 'undefined' ? explosions : null, [ex => ex?.sphere, ex => ex?.ring]);
     pruneArrayEntities(typeof bubbles !== 'undefined' ? bubbles : null, [b => b?.mesh, b => b?.group]);
     pruneArrayEntities(typeof zipPreviewLines !== 'undefined' ? zipPreviewLines : null, [ln => ln]);
+    pruneArrayEntities(stuckArrows, [arr => arr?.mesh]);
   }
 
   function resizeMapBounds(dir, delta) {
@@ -5952,6 +6406,11 @@ window.GameplayEngine = (() => {
     selectPlayerWeaponSlot,
     cycleEquippedItem,
     performPriorityAction,
+    findNearbyStuckArrow,
+    findNearbySittableBlock,
+    enterSeatBlock,
+    exitSeatBlock,
+    collectStuckArrowForPlayer,
     performCloneSceneryAction,
     togglePlayerDisguise,
     toggleSniperZoom,
