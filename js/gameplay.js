@@ -2172,7 +2172,9 @@ window.GameplayEngine = (() => {
 
   function findNearbySwingForPlayer(player, maxDist = 3.2) {
     if (!player || !player.pos) return null;
-    if (typeof updateActiveEditDrags === 'function') updateActiveEditDrags(dt, playersList);
+      if (state.screen === 'edit' && !state.isPreviewingEdit && ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && player.id === 0)) {
+    	if (typeof updateActiveEditDrags === 'function') updateActiveEditDrags(dt, playersList);
+	}
         if (!mapClearedFlag) ensureSwingSpawned();
     let best = null;
     let bestDist = maxDist;

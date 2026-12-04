@@ -223,7 +223,7 @@ window.InputEngine = (() => {
           window.GameplayEngine?.setBoomerangFireHeld?.(p1, true);
         }
         const eqP1 = getEquippedItemForPlayer(p1);
-        if (eqP1?.id === 'edit_drag_gun' || eqP1?.id === 'edit_special_drag_gun') {
+        if (state.screen === 'edit' && !state.isPreviewingEdit && (eqP1?.id === 'edit_drag_gun' || eqP1?.id === 'edit_special_drag_gun')) {
           updateRaycastTarget(null);
         }
         performPrimaryAction(p1);
@@ -714,7 +714,7 @@ window.InputEngine = (() => {
       }
 
       if (justPressed(state.controls.useAction.padBtn)) {
-        if ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && player.id === 0) {
+        if (state.screen === 'edit' && !state.isPreviewingEdit && ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && player.id === 0)) {
           updateRaycastTarget(null);
         }
         performPrimaryAction(player);
