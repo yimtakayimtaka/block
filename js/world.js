@@ -61,6 +61,194 @@ window.WorldEngine = (() => {
   hoverFaceHighlight.visible = false;
   scene.add(hoverFaceHighlight);
 
+  const selectedTileKeys = new Set();
+  const _selOutlineGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.06, 1.06, 1.06));
+  const _selOutlineMat = new THREE.LineBasicMaterial({ color: 0xfacc15, linewidth: 3 });
+  const selectedOutlinesGroup = new THREE.Group();
+  selectedOutlinesGroup.name = 'massSelectOutlines';
+  selectedOutlinesGroup.renderOrder = 1000;
+  scene.add(selectedOutlinesGroup);
+
+  function syncSelectedTileOutlines() {
+    while (selectedOutlinesGroup.children.length > 0) {
+      selectedOutlinesGroup.remove(selectedOutlinesGroup.children[0]);
+    }
+    for (const k of selectedTileKeys) {
+      const b = blocksMap.get(k);
+      if (!b) continue;
+      const sc = typeof b.tileScale === 'number' ? b.tileScale : 1.0;
+      const rotRad = ((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) * Math.PI) / 180;
+      const seg = new THREE.LineSegments(_selOutlineGeo, _selOutlineMat);
+      seg.position.set(b.x, b.y, b.z);
+      seg.rotation.y = rotRad;
+      seg.scale.setScalar(sc);
+      selectedOutlinesGroup.add(seg);
+    }
+  }
+
+  function applyBlockTransform(entry) {
+    if (!entry) return;
+    const sc = typeof entry.tileScale === 'number' ? entry.tileScale : 1.0;
+    const rotDeg = typeof entry.rotationDeg === 'number' ? entry.rotationDeg : 0;
+    const rotRad = (rotDeg * Math.PI) / 180;
+    const needsIndividualMesh = Math.abs(sc - 1.0) > 0.001 || (Math.abs(rotDeg % 360) > 0.001);
+
+    if (entry.isBatched && needsIndividualMesh) {
+      entry.isBatched = false;
+      markBatchDirty(entry.type);
+      markNeighborsDirty(entry.x, entry.y, entry.z);
+      rebuildDirtyBatches();
+      if (!entry.mesh) {
+        entry.mesh = createSpecialBlockMesh(entry.type, entry.facingDir, entry.meta);
+        entry.mesh.position.set(entry.x, entry.y, entry.z);
+        entry.mesh.castShadow = !['water', 'fire', 'spikes', 'spawn'].includes(entry.type);
+        entry.mesh.receiveShadow = false;
+        entry.mesh.userData.gridPos = { x: entry.x, y: entry.y, z: entry.z };
+        entry.mesh.traverse(child => {
+          if (child.isMesh) child.userData.gridPos = { x: entry.x, y: entry.y, z: entry.z };
+        });
+        worldGroup.add(entry.mesh);
+      }
+    }
+
+    if (entry.mesh) {
+      entry.mesh.position.set(entry.x, entry.y, entry.z);
+      entry.mesh.rotation.y = rotRad;
+      entry.mesh.scale.setScalar(sc);
+    }
+    syncSelectedTileOutlines();
+  }
+
+  function rotateBlockByDegrees(x, y, z, deltaDeg) {
+    const b = getBlock(x, y, z);
+    if (!b) return null;
+    b.rotationDeg = (((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) + deltaDeg) % 360 + 360) % 360;
+    applyBlockTransform(b);
+    return b;
+  }
+
+  function scaleBlockByDelta(x, y, z, deltaScale) {
+    const b = getBlock(x, y, z);
+    if (!b) return null;
+    const cur = typeof b.tileScale === 'number' ? b.tileScale : 1.0;
+    b.tileScale = Math.max(0.25, Math.min(3.0, Number((cur + deltaScale).toFixed(2))));
+    applyBlockTransform(b);
+    return b;
+  }
+
+  function collectConnectedSameType(startX, startY, startZ) {
+    const startBlock = getBlock(startX, startY, startZ);
+    if (!startBlock) return [];
+    const targetType = startBlock.type;
+    const visited = new Set();
+    const queue = [{ x: Math.round(startX), y: Math.round(startY), z: Math.round(startZ) }];
+    const result = [];
+    const dirs = [
+      [1, 0, 0], [-1, 0, 0],
+      [0, 1, 0], [0, -1, 0],
+      [0, 0, 1], [0, 0, -1]
+    ];
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      const k = blockKey(cur.x, cur.y, cur.z);
+      if (visited.has(k)) continue;
+      visited.add(k);
+      const nb = blocksMap.get(k);
+      if (!nb || nb.type !== targetType) continue;
+      result.push(nb);
+      for (const [dx, dy, dz] of dirs) {
+        const nk = blockKey(cur.x + dx, cur.y + dy, cur.z + dz);
+        if (!visited.has(nk)) {
+          queue.push({ x: cur.x + dx, y: cur.y + dy, z: cur.z + dz });
+        }
+      }
+    }
+    return result;
+  }
+
+  function replaceConnectedTiles(startX, startY, startZ, newType) {
+    if (!newType) return 0;
+    const group = collectConnectedSameType(startX, startY, startZ);
+    if (group.length === 0) return 0;
+    for (const b of group) {
+      setBlock(b.x, b.y, b.z, newType, true, b.facingDir, b.meta);
+    }
+    syncSelectedTileOutlines();
+    return group.length;
+  }
+
+  function massDeleteConnectedTiles(startX, startY, startZ) {
+    const group = collectConnectedSameType(startX, startY, startZ);
+    if (group.length === 0) return 0;
+    for (const b of group) {
+      selectedTileKeys.delete(blockKey(b.x, b.y, b.z));
+      removeBlock(b.x, b.y, b.z, true);
+    }
+    syncSelectedTileOutlines();
+    return group.length;
+  }
+
+  function toggleSelectTile(x, y, z) {
+    const b = getBlock(x, y, z);
+    if (!b) return { selected: false, count: selectedTileKeys.size };
+    const k = blockKey(b.x, b.y, b.z);
+    let selected = false;
+    if (selectedTileKeys.has(k)) {
+      selectedTileKeys.delete(k);
+      selected = false;
+    } else {
+      selectedTileKeys.add(k);
+      selected = true;
+    }
+    syncSelectedTileOutlines();
+    return { selected, count: selectedTileKeys.size };
+  }
+
+  function moveBlockToPosition(fromX, fromY, fromZ, toX, toY, toZ) {
+    const sx = Math.round(fromX);
+    const sy = Math.round(fromY);
+    const sz = Math.round(fromZ);
+    let tx = Math.round(toX);
+    const ty = Math.max(0, Math.round(toY));
+    let tz = Math.round(toZ);
+    if (sx === tx && sy === ty && sz === tz) return getBlock(sx, sy, sz);
+    const srcBlock = getBlock(sx, sy, sz);
+    if (!srcBlock) return null;
+    if (getBlock(tx, ty, tz)) {
+      const candidates = [
+        [tx + 1, tz], [tx - 1, tz], [tx, tz + 1], [tx, tz - 1],
+        [tx + 1, tz + 1], [tx + 1, tz - 1], [tx - 1, tz + 1], [tx - 1, tz - 1]
+      ];
+      const freeSpot = candidates.find(([cx, cz]) => !getBlock(cx, ty, cz) || (cx === sx && cz === sz));
+      if (!freeSpot) return null;
+      tx = freeSpot[0];
+      tz = freeSpot[1];
+      if (sx === tx && sy === ty && sz === tz) return getBlock(sx, sy, sz);
+    }
+    const savedType = srcBlock.type;
+    const savedFacing = srcBlock.facingDir || null;
+    const savedMeta = srcBlock.meta ? JSON.parse(JSON.stringify(srcBlock.meta)) : null;
+    const savedRot = typeof srcBlock.rotationDeg === 'number' ? srcBlock.rotationDeg : 0;
+    const savedScale = typeof srcBlock.tileScale === 'number' ? srcBlock.tileScale : 1.0;
+
+    removeBlock(sx, sy, sz, true);
+    const moved = setBlock(tx, ty, tz, savedType, true, savedFacing, savedMeta);
+    if (moved) {
+      moved.rotationDeg = savedRot;
+      moved.tileScale = savedScale;
+      applyBlockTransform(moved);
+    }
+    return moved;
+  }
+
+  function resetSelectedTiles() {
+    const prevCount = selectedTileKeys.size;
+    selectedTileKeys.clear();
+    syncSelectedTileOutlines();
+    return prevCount;
+  }
+
+
   const _floorGridMat = new THREE.LineBasicMaterial({
     color: 0xfacc15,
     transparent: true,
@@ -279,7 +467,7 @@ window.WorldEngine = (() => {
       im.userData.indexToBlock.length = 0;
 
       for (const b of blocksMap.values()) {
-        if (b.type !== type) continue;
+        if (b.type !== type || !b.isBatched) continue;
         if (type !== 'water' && isBlockOccluded(b.x, b.y, b.z)) continue;
         if (count >= MAX_INSTANCES_PER_TYPE) break;
         dummyObj.position.set(b.x, b.y, b.z);
@@ -760,6 +948,8 @@ window.WorldEngine = (() => {
       return group;
     }
 
+  
+    return new THREE.Mesh(unitBoxGeo, getCachedBlockMaterial(type));
   }
 
   function blockKey(x, y, z) {
@@ -929,6 +1119,8 @@ window.WorldEngine = (() => {
     const entry = {
       x, y, z,
       type,
+      rotationDeg: typeof extraMeta?.rotationDeg === 'number' ? extraMeta.rotationDeg : 0,
+      tileScale: typeof extraMeta?.tileScale === 'number' ? extraMeta.tileScale : 1.0,
       isBatched,
       mesh,
       meta: extraMeta ? JSON.parse(JSON.stringify(extraMeta)) : null,
@@ -969,6 +1161,10 @@ window.WorldEngine = (() => {
     const movIdx = movingBlocks.indexOf(existing);
     if (movIdx !== -1) movingBlocks.splice(movIdx, 1);
     blocksMap.delete(key);
+    if (selectedTileKeys.has(key)) {
+      selectedTileKeys.delete(key);
+      syncSelectedTileOutlines();
+    }
 
     if (recordGroupLog && StateStore.state.groupEditEnabled && typeof window.logGroupAction === 'function') {
       window.logGroupAction(`Removed block at (${x}, ${y}, ${z})`);
@@ -1038,6 +1234,14 @@ window.WorldEngine = (() => {
     for (const b of blocksMap.values()) {
       if (!b.isBatched && b.mesh) targets.push(b.mesh);
     }
+    if (window.GameplayEngine?.getSpecialRayCastTargets) {
+      const extra = window.GameplayEngine.getSpecialRayCastTargets();
+      if (Array.isArray(extra)) {
+        for (const obj of extra) {
+          if (obj) targets.push(obj);
+        }
+      }
+    }
     return targets;
   }
 
@@ -1098,6 +1302,14 @@ window.WorldEngine = (() => {
     findNearestTeleportTile,
     setBlock,
     removeBlock,
+    rotateBlockByDegrees,
+    moveBlockToPosition,
+    scaleBlockByDelta,
+    replaceConnectedTiles,
+    massDeleteConnectedTiles,
+    toggleSelectTile,
+    resetSelectedTiles,
+    syncSelectedTileOutlines,
     clearAllBlocks,
     rebuildDirtyBatches,
     updateRendererPixelRatio,

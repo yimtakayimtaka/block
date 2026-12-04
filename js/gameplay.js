@@ -581,6 +581,7 @@ window.GameplayEngine = (() => {
   }
 
   function updateFartGasSystem(dt) {
+    syncSpecialObjectsVisibilityInEditMode();
     for (const p of players) {
       if (!p || !p.pos) continue;
       if (p.inWater) {
@@ -2052,12 +2053,14 @@ window.GameplayEngine = (() => {
         car.shakeTimer = Math.max(0, car.shakeTimer - dt);
         if (car.shakeTimer === 0) car.shakeMag = 0;
       }
-      if (car.group) {
+      const cObj = car.group || car.mesh;
+      if (cObj) {
         const mag = (car.shakeTimer > 0 && car.shakeMag) ? car.shakeMag : 0;
         const jx = mag > 0 ? (Math.random() * 2 - 1) * mag : 0;
         const jz = mag > 0 ? (Math.random() * 2 - 1) * mag : 0;
-        car.group.position.set(car.pos.x + jx, car.pos.y, car.pos.z + jz);
-        car.group.rotation.y = car.yaw;
+        cObj.position.set(car.pos.x + jx, car.pos.y, car.pos.z + jz);
+        cObj.rotation.y = car.yaw;
+        cObj.scale.setScalar(typeof car.scale === 'number' ? car.scale : 1.0);
       }
       if (car.wheels) {
         const wheelSpin = (car.speed * dt) / 0.38;
@@ -2169,7 +2172,8 @@ window.GameplayEngine = (() => {
 
   function findNearbySwingForPlayer(player, maxDist = 3.2) {
     if (!player || !player.pos) return null;
-    if (!mapClearedFlag) ensureSwingSpawned();
+    if (typeof updateActiveEditDrags === 'function') updateActiveEditDrags(dt, playersList);
+        if (!mapClearedFlag) ensureSwingSpawned();
     let best = null;
     let bestDist = maxDist;
     for (const sw of swingProps) {
@@ -2217,8 +2221,12 @@ window.GameplayEngine = (() => {
     const phase = sw.phase || 0;
     const angle = Math.sin(phase) * 0.68;
     const angularVel = Math.cos(phase) * 0.68 * 3.4;
-    const seatZOffset = -Math.sin(angle) * 2.05;
-    const seatYOffset = 3.05 - Math.cos(angle) * 2.05 + 0.06;
+    const sc = sw.scale || 1.0;
+    const yaw = sw.yaw || 0;
+    const localZ = -Math.sin(angle) * 2.05 * sc;
+    const seatYOffset = (3.05 - Math.cos(angle) * 2.05 + 0.06) * sc;
+    const seatX = sw.pos.x + Math.sin(yaw) * localZ;
+    const seatZ = sw.pos.z + Math.cos(yaw) * localZ;
 
     sw.riderId = null;
     player.swingId = null;
@@ -2228,7 +2236,7 @@ window.GameplayEngine = (() => {
 
     if (reason === 'jump') {
       // Jumping off the swing counts as jump #1; allow a 2nd jump in mid-air
-      player.pos.set(sw.pos.x, sw.pos.y + seatYOffset, sw.pos.z + seatZOffset);
+      player.pos.set(seatX, sw.pos.y + seatYOffset, seatZ);
       player.grounded = false;
       player.maxJumps = Math.max(2, player.maxJumps || 2);
       player.jumpCount = 1;
@@ -2394,9 +2402,13 @@ window.GameplayEngine = (() => {
               }
             }
           }
-          const seatZOffset = -Math.sin(angle) * 2.05;
-          const seatYOffset = 3.05 - Math.cos(angle) * 2.05 + 0.06;
-          rider.pos.set(sw.pos.x, sw.pos.y + seatYOffset, sw.pos.z + seatZOffset);
+          const sc = sw.scale || 1.0;
+          const yaw = sw.yaw || 0;
+          const localZ = -Math.sin(angle) * 2.05 * sc;
+          const localY = (3.05 - Math.cos(angle) * 2.05 + 0.06) * sc;
+          const worldX = sw.pos.x + Math.sin(yaw) * localZ;
+          const worldZ = sw.pos.z + Math.cos(yaw) * localZ;
+          rider.pos.set(worldX, sw.pos.y + localY, worldZ);
           rider.vel.set(0, 0, 0);
           if (rider.rig?.root) {
             rider.rig.root.position.copy(rider.pos);
@@ -2435,7 +2447,13 @@ window.GameplayEngine = (() => {
         continue;
       }
       if (ss.phase === 'to_top') {
-        const target = sl.topPos;
+        const slYaw = sl.yaw || 0;
+        const slSc = sl.scale || 1.0;
+        const target = new THREE.Vector3(
+          sl.pos.x + Math.sin(slYaw) * (-1.9 * slSc),
+          sl.pos.y + 2.65 * slSc,
+          sl.pos.z + Math.cos(slYaw) * (-1.9 * slSc)
+        );
         const toTop = target.clone().sub(p.pos);
         const dist = toTop.length();
         if (dist <= 0.24) {
@@ -2456,12 +2474,24 @@ window.GameplayEngine = (() => {
         if (p.rig?.root) p.rig.root.position.copy(p.pos);
         applyPlayerSeatedRigPose(p, dt);
       } else if (ss.phase === 'at_top') {
-        p.pos.set(sl.topPos.x, sl.topPos.y + 0.02, sl.topPos.z);
+        const slYawTop = sl.yaw || 0;
+        const slScTop = sl.scale || 1.0;
+        p.pos.set(
+          sl.pos.x + Math.sin(slYawTop) * (-1.9 * slScTop),
+          sl.pos.y + (2.65 + 0.02) * slScTop,
+          sl.pos.z + Math.cos(slYawTop) * (-1.9 * slScTop)
+        );
         p.vel.set(0, 0, 0);
         if (p.rig?.root) p.rig.root.position.copy(p.pos);
         applyPlayerSeatedRigPose(p, dt);
       } else if (ss.phase === 'sliding') {
-        const target = sl.bottomPos;
+        const slYawBot = sl.yaw || 0;
+        const slScBot = sl.scale || 1.0;
+        const target = new THREE.Vector3(
+          sl.pos.x + Math.sin(slYawBot) * (2.3 * slScBot),
+          sl.pos.y + 0.1 * slScBot,
+          sl.pos.z + Math.cos(slYawBot) * (2.3 * slScBot)
+        );
         const toBot = target.clone().sub(p.pos);
         const dist = toBot.length();
         if (dist <= 0.30) {
@@ -3324,9 +3354,18 @@ window.GameplayEngine = (() => {
 
   function selectPlayerWeaponSlot(player, slotIdx) {
     if (!player || !Array.isArray(player.inventory)) return;
+    if (activeEditDrags.has(player.id)) {
+      removeDragGhostMesh(activeEditDrags.get(player.id));
+      activeEditDrags.delete(player.id);
+    }
     const len = player.inventory.length;
     player.selectedSlotIndex = ((slotIdx % len) + len) % len;
     const item = getEquippedItemForPlayer(player);
+    if (item.id !== 'jetpack' && (player.jetpackActive || player.jetpackOpen)) {
+      player.jetpackActive = false;
+      player.jetpackOpen = false;
+      syncJetpackVisuals(player);
+    }
     if (item.id === 'sniper') {
       player.sniperZoomActive = true;
       player.sniperZoomPct = 20;
@@ -3855,9 +3894,992 @@ window.GameplayEngine = (() => {
     return true;
   }
 
+  const EDIT_MODE_WEAPON_IDS = [
+    'edit_create_gun',
+    'edit_delete_gun',
+    'edit_rotate_gun',
+    'edit_scale_gun',
+    'edit_replace_gun',
+    'edit_mass_delete_gun',
+    'edit_mass_select_gun',
+    'edit_special_rotate_gun',
+    'edit_special_scale_gun',
+    'edit_special_replace_gun',
+    'edit_drag_gun',
+    'edit_special_drag_gun'
+  ];
+
+  function isInActiveEditMode() {
+    return state.screen === 'edit' && !state.isPreviewingEdit;
+  }
+
+  const PLAY_EXCLUDED_AFTER_SHIELD = new Set([
+    'hat', 'tail', 'trap_slip', 'trap_stick', 'trap_hole', 'trap_clamp', 'trap_noose', 'place_coin', 'place_apple'
+  ]);
+
+  function getModeAllowedWeaponIds() {
+    const allIds = Object.keys(GameConfig.ITEM_DEFS || {});
+    if (isInActiveEditMode()) {
+      return EDIT_MODE_WEAPON_IDS.filter(id => !!GameConfig.ITEM_DEFS[id]);
+    }
+    const shieldIdx = allIds.indexOf('shield');
+    return allIds.filter((id, idx) => {
+      const def = GameConfig.ITEM_DEFS[id];
+      if (!def || def.editOnly) return false;
+      if (PLAY_EXCLUDED_AFTER_SHIELD.has(id)) return false;
+      if (shieldIdx >= 0 && idx > shieldIdx) return false;
+      return true;
+    });
+  }
+
+  function syncPlayerWeaponsForCurrentMode(player) {
+    if (!player) return;
+    const allowed = getModeAllowedWeaponIds();
+    if (allowed.length === 0) return;
+    const prevItemId = Array.isArray(player.inventory) ? player.inventory[player.selectedSlotIndex || 0] : null;
+    player.inventory = [...allowed];
+    const nextIdx = prevItemId ? player.inventory.indexOf(prevItemId) : -1;
+    player.selectedSlotIndex = nextIdx >= 0 ? nextIdx : 0;
+  }
+
+  function syncAllPlayersWeaponsForCurrentMode() {
+    if (!Array.isArray(players)) return;
+    for (const p of players) {
+      syncPlayerWeaponsForCurrentMode(p);
+    }
+    window.UIEngine?.renderHotbar?.();
+    window.UIEngine?.updateSplitScreenOverlays?.(true);
+  }
+
+  function getSelectedEditTileType(player) {
+    return player?.editBlockType || state.editSelectedBlock || 'grass';
+  }
+
+  function getAimedWorldTile(player) {
+    const aimed = window.InputEngine?.getAimedBlock?.();
+    if (aimed) return aimed;
+    if (!player?.pos) return null;
+    const yaw = typeof player.yaw === 'number' ? player.yaw : 0;
+    const gx = Math.round(player.pos.x + Math.sin(yaw) * 2.0);
+    const gy = Math.max(0, Math.round(player.pos.y));
+    const gz = Math.round(player.pos.z + Math.cos(yaw) * 2.0);
+    return getBlock(gx, gy, gz) ? { x: gx, y: gy, z: gz } : null;
+  }
+
+  function getAimedFaceCreatePos(player) {
+    const placePos = window.InputEngine?.getAimedPlacePosition?.();
+    if (placePos) return placePos;
+    if (!player?.pos) return null;
+    const yaw = typeof player.yaw === 'number' ? player.yaw : 0;
+    return {
+      x: Math.round(player.pos.x + Math.sin(yaw) * 2.0),
+      y: Math.max(0, Math.round(player.pos.y)),
+      z: Math.round(player.pos.z + Math.cos(yaw) * 2.0)
+    };
+  }
+
+
+  const STANDARD_TILE_TYPES = new Set([
+    'grass', 'dirt', 'stone', 'cobble', 'sand', 'snow', 'ice', 'wood', 'plank',
+    'brick', 'glass', 'water', 'lava', 'leaf', 'leaves', 'log', 'tile', 'floor', 'wall', 'roof'
+  ]);
+
+  function isSpecialBlockType(t, entry = null) {
+    if (entry && entry.isBatched === false) return true;
+    if (!t) return false;
+    const def = GameConfig?.BLOCK_DEFS?.[t];
+    if (def?.category === 'special' || def?.category === 'prop' || def?.category === 'furniture' || def?.category === 'interactive') {
+      return true;
+    }
+    if (STANDARD_TILE_TYPES.has(t)) return false;
+    if (def?.category === 'tile' || def?.category === 'terrain' || def?.category === 'block') {
+      return false;
+    }
+    return true;
+  }
+
+  function applySpecialMeshWireframeMode(rootObj, useWireframe) {
+    if (!rootObj) return;
+    rootObj.traverse(child => {
+      if (!child.isMesh || !child.material) return;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      mats.forEach((mat, idx) => {
+        if (!mat) return;
+        if (!child.userData._specialOrigMat) child.userData._specialOrigMat = [];
+        if (!child.userData._specialOrigMat[idx]) {
+          child.userData._specialOrigMat[idx] = {
+            wireframe: !!mat.wireframe,
+            transparent: !!mat.transparent,
+            opacity: typeof mat.opacity === 'number' ? mat.opacity : 1,
+            depthWrite: mat.depthWrite !== false
+          };
+        }
+        const orig = child.userData._specialOrigMat[idx];
+        if (useWireframe) {
+          mat.wireframe = true;
+          mat.transparent = true;
+          mat.opacity = 0.2;
+          mat.depthWrite = false;
+        } else {
+          mat.wireframe = orig.wireframe;
+          mat.transparent = orig.transparent;
+          mat.opacity = orig.opacity;
+          mat.depthWrite = orig.depthWrite;
+        }
+        mat.needsUpdate = true;
+      });
+    });
+  }
+
+  function syncSpecialObjectsVisibilityInEditMode() {
+    const dimSpecial = isInActiveEditMode() && (state.editSpecialObjectsVisible === false);
+    for (const car of driveableCars) {
+      const cObj = car?.group || car?.mesh;
+      if (cObj) applySpecialMeshWireframeMode(cObj, dimSpecial);
+    }
+    for (const sw of swingProps) {
+      if (sw?.group) applySpecialMeshWireframeMode(sw.group, dimSpecial);
+    }
+    for (const sl of slideProps) {
+      if (sl?.group) applySpecialMeshWireframeMode(sl.group, dimSpecial);
+    }
+    for (const c of collectibles) {
+      if (c?.mesh) applySpecialMeshWireframeMode(c.mesh, dimSpecial);
+    }
+  }
+
+  function tagSpecialMeshesForRaycast() {
+    for (const car of driveableCars) {
+      const cObj = car?.group || car?.mesh;
+      if (cObj) {
+        cObj.traverse(child => {
+          if (child.isMesh) {
+            child.userData = child.userData || {};
+            child.userData.specialRef = { kind: 'car', car };
+          }
+        });
+      }
+    }
+    for (const sw of swingProps) {
+      if (sw?.group) {
+        sw.group.traverse(child => {
+          if (child.isMesh) {
+            child.userData = child.userData || {};
+            child.userData.specialRef = { kind: 'swing', swing: sw };
+          }
+        });
+      }
+    }
+    for (const sl of slideProps) {
+      if (sl?.group) {
+        sl.group.traverse(child => {
+          if (child.isMesh) {
+            child.userData = child.userData || {};
+            child.userData.specialRef = { kind: 'slide', slide: sl };
+          }
+        });
+      }
+    }
+    for (const col of collectibles) {
+      if (col?.mesh) {
+        col.mesh.traverse(child => {
+          if (child.isMesh) {
+            child.userData = child.userData || {};
+            child.userData.specialRef = { kind: 'collectible', collectible: col };
+          }
+        });
+      }
+    }
+  }
+
+  function getSpecialRayCastTargets() {
+    tagSpecialMeshesForRaycast();
+    const out = [];
+    for (const car of driveableCars) {
+      const cObj = car?.group || car?.mesh;
+      if (cObj && cObj.visible !== false) out.push(cObj);
+    }
+    for (const sw of swingProps) {
+      if (sw?.group && sw.group.visible !== false) out.push(sw.group);
+    }
+    for (const sl of slideProps) {
+      if (sl?.group && sl.group.visible !== false) out.push(sl.group);
+    }
+    for (const col of collectibles) {
+      if (col?.mesh && col.mesh.visible !== false) out.push(col.mesh);
+    }
+    return out;
+  }
+
+  function findAimedSpecialObject(player) {
+    const hitObj = window.InputEngine?.getAimedIntersection?.()?.object || null;
+    if (hitObj) {
+      let cur = hitObj;
+      while (cur) {
+        if (cur.userData?.specialRef) {
+          const ref = cur.userData.specialRef;
+          if (ref.kind === 'car' && driveableCars.includes(ref.car)) {
+            return { kind: 'car', car: ref.car };
+          }
+          if (ref.kind === 'swing' && swingProps.includes(ref.swing)) {
+            return { kind: 'swing', swing: ref.swing };
+          }
+          if (ref.kind === 'slide' && slideProps.includes(ref.slide)) {
+            return { kind: 'slide', slide: ref.slide };
+          }
+          if (ref.kind === 'collectible' && collectibles.includes(ref.collectible)) {
+            return { kind: 'collectible', collectible: ref.collectible };
+          }
+        }
+        cur = cur.parent;
+      }
+    }
+    if (player?.pos) {
+      const yaw = typeof player.yaw === 'number' ? player.yaw : 0;
+      const fx = Math.sin(yaw);
+      const fz = Math.cos(yaw);
+      let bestCandidate = null;
+      let bestDist = 4.5;
+      const considerEntity = (posVec, maxD, maxDy, closeD, payload) => {
+        if (!posVec) return;
+        const dx = posVec.x - player.pos.x;
+        const dz = posVec.z - player.pos.z;
+        const d = Math.hypot(dx, dz);
+        const dy = Math.abs((posVec.y || 0) - player.pos.y);
+        if (d <= Math.min(maxD, bestDist) && dy <= maxDy) {
+          const dot = d > 0.001 ? (dx * fx + dz * fz) / d : 1;
+          if (dot >= 0.25 || d < closeD) {
+            bestDist = d;
+            bestCandidate = payload;
+          }
+        }
+      };
+      for (const car of driveableCars) {
+        considerEntity(car?.pos, 4.5, 3.2, 1.8, { kind: 'car', car });
+      }
+      for (const sw of swingProps) {
+        considerEntity(sw?.pos, 4.5, 3.5, 1.8, { kind: 'swing', swing: sw });
+      }
+      for (const sl of slideProps) {
+        considerEntity(sl?.pos, 4.5, 3.5, 1.8, { kind: 'slide', slide: sl });
+      }
+      for (const col of collectibles) {
+        considerEntity(col?.pos, 3.8, 2.6, 1.4, { kind: 'collectible', collectible: col });
+      }
+      if (bestCandidate) return bestCandidate;
+    }
+    return null;
+  }
+
+  function handleSpecialEditGunAction(player, itemId, deltaDeg = -15, deltaScale = -0.15) {
+    const target = findAimedSpecialObject(player);
+    if (!target) {
+      window.UIEngine?.showToast?.('Aim at a special object (car, swing, slide, door, chair, coin, apple, scenery)');
+      return true;
+    }
+    const selectedType = getSelectedEditTileType(player);
+
+    if (itemId === 'edit_special_rotate_gun') {
+      const rad = (deltaDeg * Math.PI) / 180;
+      if (target.kind === 'car') {
+        target.car.yaw = (target.car.yaw || 0) + rad;
+        const cObj = target.car.group || target.car.mesh;
+        if (cObj) cObj.rotation.y = target.car.yaw;
+      } else if (target.kind === 'swing' && target.swing?.group) {
+        target.swing.yaw = (target.swing.yaw || 0) + rad;
+        target.swing.group.rotation.y = target.swing.yaw;
+      } else if (target.kind === 'slide' && target.slide?.group) {
+        target.slide.yaw = (target.slide.yaw || 0) + rad;
+        target.slide.group.rotation.y = target.slide.yaw;
+      } else if (target.kind === 'collectible' && target.collectible.mesh) {
+        target.collectible.mesh.rotation.y = (target.collectible.mesh.rotation.y || 0) + rad;
+      }
+      window.SoundEngine?.playUseWeapon?.();
+      return true;
+    }
+
+    if (itemId === 'edit_special_scale_gun') {
+      if (target.kind === 'car') {
+        const nextSc = Math.max(0.4, Math.min(2.5, Number(((target.car.scale || 1.0) + deltaScale).toFixed(2))));
+        target.car.scale = nextSc;
+        const cObj = target.car.group || target.car.mesh;
+        if (cObj) cObj.scale.setScalar(nextSc);
+      } else if (target.kind === 'swing' && target.swing?.group) {
+        const nextSc = Math.max(0.4, Math.min(2.5, Number(((target.swing.scale || 1.0) + deltaScale).toFixed(2))));
+        target.swing.scale = nextSc;
+        target.swing.group.scale.setScalar(nextSc);
+      } else if (target.kind === 'slide' && target.slide?.group) {
+        const nextSc = Math.max(0.4, Math.min(2.5, Number(((target.slide.scale || 1.0) + deltaScale).toFixed(2))));
+        target.slide.scale = nextSc;
+        target.slide.group.scale.setScalar(nextSc);
+      } else if (target.kind === 'collectible' && target.collectible.mesh) {
+        const curSc = target.collectible.scale || 1.0;
+        const nextSc = Math.max(0.35, Math.min(2.5, Number((curSc + deltaScale).toFixed(2))));
+        target.collectible.scale = nextSc;
+        target.collectible.mesh.scale.setScalar(nextSc);
+      }
+      window.SoundEngine?.playUseWeapon?.();
+      return true;
+    }
+
+    if (itemId === 'edit_special_replace_gun') {
+      const isCarReplacement = (selectedType === 'spawn_car_red' || selectedType === 'spawn_car_amber');
+
+      const spawnDriveableCarAt = (posVec, yawVal, scaleVal, slotVal, useAmber) => {
+        if (!scene || !posVec) return;
+        const built = createCarMesh(useAmber ? 0xf59e0b : 0xe11d48, useAmber ? 0xa78bfa : 0x38bdf8);
+        built.group.position.set(posVec.x, posVec.y, posVec.z);
+        built.group.rotation.y = yawVal || 0;
+        built.group.scale.setScalar(scaleVal || 1.0);
+        scene.add(built.group);
+        driveableCars.push({
+          id: nextCarId++,
+          slot: slotVal ?? 0,
+          spawnPos: posVec.clone(),
+          pos: posVec.clone(),
+          vel: new THREE.Vector3(),
+          speed: 0,
+          maxSpeed: 19.5,
+          accel: 14.0,
+          brakeDecel: 26.0,
+          coastDecel: 5.5,
+          yaw: yawVal || 0,
+          steerAngle: 0,
+          driverId: null,
+          hitCooldowns: new Map(),
+          group: built.group,
+          wheels: built.wheels,
+          promptSprite: built.promptSprite,
+          scale: scaleVal || 1.0
+        });
+      };
+
+      if (target.kind === 'car') {
+        const cObj = target.car.group || target.car.mesh;
+        const idx = driveableCars.indexOf(target.car);
+        if (idx >= 0) {
+          if (cObj?.parent) cObj.parent.remove(cObj);
+          if (target.car.promptSprite?.parent) target.car.promptSprite.parent.remove(target.car.promptSprite);
+          driveableCars.splice(idx, 1);
+        }
+        if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
+          const cType = selectedType === 'collect_coin' ? 'coin' : 'apple';
+          spawnCollectible(cType, target.car.pos.x, target.car.pos.y + 0.5, target.car.pos.z);
+          window.UIEngine?.showToast?.(`Replaced car with ${cType}`);
+        } else if (selectedType === 'spawn_swing') {
+          addSwingAt(target.car.pos.x, target.car.pos.z, target.car.pos.y);
+          window.UIEngine?.showToast?.('Replaced car with swing set');
+        } else if (selectedType === 'spawn_slide') {
+          addSlideAt(target.car.pos.x, target.car.pos.z, target.car.pos.y);
+          window.UIEngine?.showToast?.('Replaced car with slide');
+        } else if (isCarReplacement) {
+          spawnDriveableCarAt(
+            target.car.pos.clone(),
+            target.car.yaw || 0,
+            target.car.scale || 1.0,
+            target.car.slot ?? 0,
+            selectedType === 'spawn_car_amber'
+          );
+          window.UIEngine?.showToast?.(`Replaced car with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
+        } else if (selectedType) {
+          setBlock(Math.round(target.car.pos.x), Math.max(0, Math.round(target.car.pos.y)), Math.round(target.car.pos.z), selectedType, true);
+          window.UIEngine?.showToast?.(`Replaced car with ${selectedType}`);
+        }
+      } else if (target.kind === 'swing') {
+        const swPos = target.swing.pos.clone();
+        const swYaw = target.swing.yaw || 0;
+        const swScale = target.swing.scale || 1.0;
+        if (target.swing.group?.parent) target.swing.group.parent.remove(target.swing.group);
+        if (target.swing.group && scene) scene.remove(target.swing.group);
+        if (target.swing.pivotGroup?.parent) target.swing.pivotGroup.parent.remove(target.swing.pivotGroup);
+        if (target.swing.promptSprite?.parent) target.swing.promptSprite.parent.remove(target.swing.promptSprite);
+        const idx = swingProps.indexOf(target.swing);
+        if (idx >= 0) swingProps.splice(idx, 1);
+        if (isCarReplacement) {
+          spawnDriveableCarAt(swPos, swYaw, swScale, 0, selectedType === 'spawn_car_amber');
+          window.UIEngine?.showToast?.(`Replaced swing set with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
+        } else if (selectedType === 'spawn_slide') {
+          addSlideAt(swPos.x, swPos.z, swPos.y);
+          window.UIEngine?.showToast?.('Replaced swing set with slide');
+        } else if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
+          spawnCollectible(selectedType === 'collect_coin' ? 'coin' : 'apple', swPos.x, swPos.y + 0.5, swPos.z);
+          window.UIEngine?.showToast?.('Replaced swing set with collectible');
+        } else if (selectedType) {
+          setBlock(Math.round(swPos.x), Math.max(0, Math.round(swPos.y)), Math.round(swPos.z), selectedType, true);
+          window.UIEngine?.showToast?.(`Replaced swing set with ${selectedType}`);
+        }
+      } else if (target.kind === 'slide') {
+        const slObj = target.slide;
+        const slPos = slObj.pos.clone();
+        const slYaw = typeof slObj.yaw === 'number' ? slObj.yaw : (slObj.group ? slObj.group.rotation.y : 0);
+        const slScale = typeof slObj.scale === 'number' ? slObj.scale : (slObj.group ? slObj.group.scale.x : 1.0);
+        if (slObj.group) {
+          slObj.group.visible = false;
+          if (slObj.group.parent) slObj.group.parent.remove(slObj.group);
+          if (scene) scene.remove(slObj.group);
+        }
+        if (slObj.promptSprite) {
+          slObj.promptSprite.visible = false;
+          if (slObj.promptSprite.parent) slObj.promptSprite.parent.remove(slObj.promptSprite);
+          if (scene) scene.remove(slObj.promptSprite);
+        }
+        for (let i = slideProps.length - 1; i >= 0; i--) {
+          if (slideProps[i] === slObj || (slObj.id !== undefined && slideProps[i]?.id === slObj.id)) {
+            slideProps.splice(i, 1);
+          }
+        }
+        if (isCarReplacement) {
+          spawnDriveableCarAt(slPos, slYaw, slScale, 0, selectedType === 'spawn_car_amber');
+          window.UIEngine?.showToast?.(`Replaced slide with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
+        } else if (selectedType === 'spawn_swing') {
+          const swNew = addSwingAt(slPos.x, slPos.z, slPos.y);
+          if (swNew) {
+            swNew.yaw = slYaw;
+            swNew.scale = slScale;
+            if (swNew.group) {
+              swNew.group.rotation.y = slYaw;
+              swNew.group.scale.setScalar(slScale);
+            }
+          }
+          window.UIEngine?.showToast?.('Replaced slide with swing set');
+        } else if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
+          spawnCollectible(selectedType === 'collect_coin' ? 'coin' : 'apple', slPos.x, slPos.y + 0.5, slPos.z);
+          window.UIEngine?.showToast?.('Replaced slide with collectible');
+        } else if (selectedType) {
+          setBlock(Math.round(slPos.x), Math.max(0, Math.round(slPos.y)), Math.round(slPos.z), selectedType, true);
+          window.UIEngine?.showToast?.(`Replaced slide with ${selectedType}`);
+        }
+      } else if (target.kind === 'collectible') {
+        const cPos = target.collectible.pos.clone();
+        const cYaw = target.collectible.mesh?.rotation?.y || 0;
+        const cScale = target.collectible.scale || 1.0;
+        if (isCarReplacement) {
+          const idx = collectibles.indexOf(target.collectible);
+          if (idx >= 0) {
+            if (target.collectible.mesh?.parent) target.collectible.mesh.parent.remove(target.collectible.mesh);
+            collectibles.splice(idx, 1);
+          }
+          spawnDriveableCarAt(cPos, cYaw, cScale, 0, selectedType === 'spawn_car_amber');
+          window.UIEngine?.showToast?.(`Replaced collectible with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
+        } else if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
+          target.collectible.type = selectedType === 'collect_coin' ? 'coin' : 'apple';
+          window.UIEngine?.showToast?.(`Swapped collectible to ${target.collectible.type}`);
+        } else {
+          const idx = collectibles.indexOf(target.collectible);
+          if (idx >= 0) {
+            if (target.collectible.mesh?.parent) target.collectible.mesh.parent.remove(target.collectible.mesh);
+            collectibles.splice(idx, 1);
+          }
+          setBlock(Math.round(cPos.x), Math.max(0, Math.round(cPos.y)), Math.round(cPos.z), selectedType, true);
+          window.UIEngine?.showToast?.(`Replaced collectible with ${selectedType}`);
+        }
+      }
+      window.SoundEngine?.playUseWeapon?.();
+      return true;
+    }
+
+    return false;
+  }
+
+  function handleEditGunPrimaryAction(player, itemId) {
+    if (!player || !isInActiveEditMode()) return false;
+    const tileType = getSelectedEditTileType(player);
+
+    if (itemId === 'edit_create_gun') {
+      const targetPos = getAimedFaceCreatePos(player);
+      if (!targetPos) return true;
+      setBlock(targetPos.x, targetPos.y, targetPos.z, tileType, true);
+      window.SoundEngine?.playUseWeapon?.();
+      return true;
+    }
+
+    if (itemId === 'edit_delete_gun') {
+      const targetTile = getAimedWorldTile(player);
+      if (!targetTile) return true;
+      removeBlock(targetTile.x, targetTile.y, targetTile.z, true);
+      window.SoundEngine?.playUseWeapon?.();
+      return true;
+    }
+
+    if (itemId === 'edit_rotate_gun') {
+      const targetTile = getAimedWorldTile(player);
+      if (!targetTile) return true;
+      window.WorldEngine?.rotateBlockByDegrees?.(targetTile.x, targetTile.y, targetTile.z, -10);
+      window.SoundEngine?.playUseWeapon?.();
+      return true;
+    }
+
+    if (itemId === 'edit_scale_gun') {
+      const targetTile = getAimedWorldTile(player);
+      if (!targetTile) return true;
+      window.WorldEngine?.scaleBlockByDelta?.(targetTile.x, targetTile.y, targetTile.z, -0.15);
+      window.SoundEngine?.playUseWeapon?.();
+      return true;
+    }
+
+    if (itemId === 'edit_replace_gun') {
+      const targetTile = getAimedWorldTile(player);
+      if (!targetTile) return true;
+      const count = window.WorldEngine?.replaceConnectedTiles?.(targetTile.x, targetTile.y, targetTile.z, tileType) || 0;
+      window.SoundEngine?.playUseWeapon?.();
+      if (count > 0) {
+        window.UIEngine?.showToast?.(`Replaced ${count} connected tile(s)`);
+      }
+      return true;
+    }
+
+    if (itemId === 'edit_mass_delete_gun') {
+      const targetTile = getAimedWorldTile(player);
+      if (!targetTile) return true;
+      const count = window.WorldEngine?.massDeleteConnectedTiles?.(targetTile.x, targetTile.y, targetTile.z) || 0;
+      window.SoundEngine?.playUseWeapon?.();
+      if (count > 0) {
+        window.UIEngine?.showToast?.(`Mass deleted ${count} connected tile(s)`);
+      }
+      return true;
+    }
+
+    if (itemId === 'edit_mass_select_gun') {
+      const targetTile = getAimedWorldTile(player);
+      if (!targetTile) return true;
+      const res = window.WorldEngine?.toggleSelectTile?.(targetTile.x, targetTile.y, targetTile.z);
+      window.SoundEngine?.playUseWeapon?.();
+      if (res) {
+        window.UIEngine?.showToast?.(
+          res.selected ? `Selected tile (${res.count} selected)` : `Deselected tile (${res.count} selected)`
+        );
+      }
+      return true;
+    }
+
+    if (itemId === 'edit_special_rotate_gun' || itemId === 'edit_special_scale_gun' || itemId === 'edit_special_replace_gun') {
+      return handleSpecialEditGunAction(player, itemId, -15, -0.15);
+    }
+
+    return false;
+  }
+
+  function rotateAimedTileLeft10(player) {
+    const targetTile = getAimedWorldTile(player);
+    if (!targetTile) return;
+    window.WorldEngine?.rotateBlockByDegrees?.(targetTile.x, targetTile.y, targetTile.z, -10);
+    window.SoundEngine?.playUseWeapon?.();
+  }
+
+  function rotateAimedTileRight10(player) {
+    const targetTile = getAimedWorldTile(player);
+    if (!targetTile) return;
+    window.WorldEngine?.rotateBlockByDegrees?.(targetTile.x, targetTile.y, targetTile.z, 10);
+    window.SoundEngine?.playUseWeapon?.();
+  }
+
+  function decreaseAimedTileScale(player) {
+    const targetTile = getAimedWorldTile(player);
+    if (!targetTile) return;
+    window.WorldEngine?.scaleBlockByDelta?.(targetTile.x, targetTile.y, targetTile.z, -0.15);
+    window.SoundEngine?.playUseWeapon?.();
+  }
+
+  function increaseAimedTileScale(player) {
+    const targetTile = getAimedWorldTile(player);
+    if (!targetTile) return;
+    window.WorldEngine?.scaleBlockByDelta?.(targetTile.x, targetTile.y, targetTile.z, 0.15);
+    window.SoundEngine?.playUseWeapon?.();
+  }
+
+  function resetMassSelectionForPlayer(player) {
+    const cleared = window.WorldEngine?.resetSelectedTiles?.() || 0;
+    window.SoundEngine?.playUseWeapon?.();
+    if (cleared > 0) {
+      window.UIEngine?.showToast?.(`Reset selection (${cleared} cleared)`);
+    }
+  }
+
+  const activeEditDrags = new Map();
+
+  function findNearestBlockForDrag(player, maxDist = 6.5) {
+    if (!player || !player.pos || typeof blocksMap === 'undefined') return null;
+    let best = null;
+    let bestDist = maxDist;
+    for (const b of blocksMap.values()) {
+      if (!b) continue;
+      const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z);
+      if (d <= bestDist && Math.abs(b.y - player.pos.y) <= 4.0) {
+        best = b;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  function findNearestSpecialForDrag(player, maxDist = 8.0) {
+    if (!player || !player.pos) return null;
+    let best = null;
+    let bestDist = maxDist;
+    if (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars)) {
+      for (const c of driveableCars) {
+        if (!c || !c.pos) continue;
+        const d = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z);
+        if (d <= bestDist && Math.abs((c.pos.y || 0) - player.pos.y) <= 4.5) {
+          best = { kind: 'car', car: c };
+          bestDist = d;
+        }
+      }
+    }
+    if (typeof swingProps !== 'undefined' && Array.isArray(swingProps)) {
+      for (const sw of swingProps) {
+        if (!sw || !sw.pos) continue;
+        const d = Math.hypot(sw.pos.x - player.pos.x, sw.pos.z - player.pos.z);
+        if (d <= bestDist && Math.abs((sw.pos.y || 0) - player.pos.y) <= 4.5) {
+          best = { kind: 'swing', swing: sw };
+          bestDist = d;
+        }
+      }
+    }
+    if (typeof slideProps !== 'undefined' && Array.isArray(slideProps)) {
+      for (const sl of slideProps) {
+        if (!sl || !sl.pos) continue;
+        const d = Math.hypot(sl.pos.x - player.pos.x, sl.pos.z - player.pos.z);
+        if (d <= bestDist && Math.abs((sl.pos.y || 0) - player.pos.y) <= 4.5) {
+          best = { kind: 'slide', slide: sl };
+          bestDist = d;
+        }
+      }
+    }
+    if (typeof collectibles !== 'undefined' && Array.isArray(collectibles)) {
+      for (const col of collectibles) {
+        if (!col || !col.pos) continue;
+        const d = Math.hypot(col.pos.x - player.pos.x, col.pos.z - player.pos.z);
+        if (d <= bestDist && Math.abs((col.pos.y || 0) - player.pos.y) <= 4.5) {
+          best = { kind: 'collectible', collectible: col };
+          bestDist = d;
+        }
+      }
+    }
+    return best;
+  }
+
+  function createDragGhostMesh(blk) {
+    if (!blk || typeof scene === 'undefined' || !scene) return null;
+    const sc = typeof blk.tileScale === 'number' ? blk.tileScale : 1.0;
+    const rotDeg = typeof blk.rotationDeg === 'number' ? blk.rotationDeg : 0;
+    const rotRad = (rotDeg * Math.PI) / 180;
+    const geo = new THREE.BoxGeometry(1.02 * sc, 1.02 * sc, 1.02 * sc);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      wireframe: false,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(blk.x, blk.y, blk.z);
+    mesh.rotation.y = rotRad;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  function removeDragGhostMesh(drag) {
+    if (!drag || !drag.ghostMesh) return;
+    if (typeof scene !== 'undefined' && scene) {
+      scene.remove(drag.ghostMesh);
+    }
+    drag.ghostMesh.geometry?.dispose?.();
+    drag.ghostMesh.material?.dispose?.();
+    drag.ghostMesh = null;
+  }
+
+  function getSelectedFaceDestinationForBlockDrag(player, drag) {
+    if (!player || !drag) return null;
+    if (player.id === 0 && window.InputEngine) {
+      window.InputEngine.updateRaycastTarget?.(null);
+      const placePos = window.InputEngine.getAimedPlacePosition?.();
+      if (placePos && Number.isFinite(placePos.x) && Number.isFinite(placePos.y) && Number.isFinite(placePos.z)) {
+        return {
+          x: Math.round(placePos.x),
+          y: Math.max(0, Math.round(placePos.y)),
+          z: Math.round(placePos.z)
+        };
+      }
+      const aimedBlk = window.InputEngine.getAimedBlock?.();
+      if (aimedBlk && Number.isFinite(aimedBlk.x) && Number.isFinite(aimedBlk.y) && Number.isFinite(aimedBlk.z)) {
+        return {
+          x: Math.round(aimedBlk.x),
+          y: Math.max(0, Math.round(aimedBlk.y)),
+          z: Math.round(aimedBlk.z)
+        };
+      }
+    }
+    const worldTile = getAimedWorldTile(player);
+    if (worldTile && Number.isFinite(worldTile.x) && Number.isFinite(worldTile.y) && Number.isFinite(worldTile.z)) {
+      return {
+        x: Math.round(worldTile.x),
+        y: Math.max(0, Math.round(worldTile.y)),
+        z: Math.round(worldTile.z)
+      };
+    }
+    if (typeof drag.targetX === 'number' && typeof drag.targetY === 'number' && typeof drag.targetZ === 'number') {
+      return {
+        x: Math.round(drag.targetX),
+        y: Math.max(0, Math.round(drag.targetY)),
+        z: Math.round(drag.targetZ)
+      };
+    }
+    const yaw = typeof player.yaw === 'number' ? player.yaw : 0;
+    const dist = typeof drag.dist === 'number' ? drag.dist : 3.0;
+    const offsetY = typeof drag.offsetY === 'number' ? drag.offsetY : 0;
+    return {
+      x: Math.round((player.pos?.x || 0) + Math.sin(yaw) * dist),
+      y: Math.max(0, Math.round((player.pos?.y || 0) + offsetY)),
+      z: Math.round((player.pos?.z || 0) + Math.cos(yaw) * dist)
+    };
+  }
+
+  function hasActiveEditDragForPlayer(player) {
+    if (!player) return false;
+    return activeEditDrags.has(player.id);
+  }
+
+  function beginEditDragForPlayer(player, itemId) {
+    if (!player || !isInActiveEditMode()) return false;
+    if (itemId === 'edit_drag_gun') {
+      if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget?.(null);
+      const tile = getAimedWorldTile(player);
+      const blk = tile ? getBlock(tile.x, tile.y, tile.z) : findNearestBlockForDrag(player);
+      if (!blk) {
+        window.UIEngine?.showToast?.('Aim near a block to drag');
+        return true;
+      }
+      const dx = blk.x - (player.pos?.x || 0);
+      const dy = blk.y - (player.pos?.y || 0);
+      const dz = blk.z - (player.pos?.z || 0);
+      const dist = Math.max(1.5, Math.min(8.0, Math.hypot(dx, dz) || 3.0));
+      const ghostMesh = createDragGhostMesh(blk);
+      activeEditDrags.set(player.id, {
+        kind: 'block',
+        initialX: blk.x,
+        initialY: blk.y,
+        initialZ: blk.z,
+        x: blk.x,
+        y: blk.y,
+        z: blk.z,
+        targetX: blk.x,
+        targetY: blk.y,
+        targetZ: blk.z,
+        dist,
+        offsetY: Math.max(-2.0, Math.min(3.5, dy)),
+        ghostMesh,
+        lockedDrag: true,
+        startedAtMs: performance.now()
+      });
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showToast?.('Dragging block — press fire again to release, Circle (O) to reset');
+      return true;
+    }
+
+    if (itemId === 'edit_special_drag_gun') {
+      if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget?.(null);
+      const target = findAimedSpecialObject(player) || findNearestSpecialForDrag(player);
+      if (!target) {
+        window.UIEngine?.showToast?.('Aim near a special object (car, swing, slide, collectible) to drag');
+        return true;
+      }
+      const pPos = player.pos || new THREE.Vector3();
+      let objPos = null;
+      if (target.kind === 'car') objPos = target.car?.pos;
+      else if (target.kind === 'swing') objPos = target.swing?.pos;
+      else if (target.kind === 'slide') objPos = target.slide?.pos;
+      else if (target.kind === 'collectible') objPos = target.collectible?.pos;
+      if (!objPos) return true;
+      const dist = Math.max(1.8, Math.min(9.0, Math.hypot(objPos.x - pPos.x, objPos.z - pPos.z) || 3.2));
+      const dy = (objPos.y || 0) - pPos.y;
+      activeEditDrags.set(player.id, {
+        kind: target.kind,
+        initialX: objPos.x,
+        initialY: objPos.y,
+        initialZ: objPos.z,
+        initialBaseY: target.collectible?.baseY,
+        car: target.car || null,
+        swing: target.swing || null,
+        slide: target.slide || null,
+        collectible: target.collectible || null,
+        dist,
+        offsetY: Math.max(-2.0, Math.min(3.0, dy)),
+        lockedDrag: true,
+        startedAtMs: performance.now()
+      });
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showToast?.('Dragging special object — press fire again to release, Circle (O) to reset');
+      return true;
+    }
+
+    return false;
+  }
+
+  function updateActiveEditDrags(dt, playersList) {
+    if (!activeEditDrags || activeEditDrags.size === 0) return;
+    if (!isInActiveEditMode()) {
+      for (const drag of activeEditDrags.values()) removeDragGhostMesh(drag);
+      activeEditDrags.clear();
+      return;
+    }
+    const list = Array.isArray(playersList) ? playersList : (typeof players !== 'undefined' ? players : []);
+    for (const [pid, drag] of Array.from(activeEditDrags.entries())) {
+      const p = list.find(pl => pl && pl.id === pid) || null;
+      if (!p || !p.pos) {
+        removeDragGhostMesh(drag);
+        activeEditDrags.delete(pid);
+        continue;
+      }
+
+      if (drag.kind === 'block') {
+        const dest = getSelectedFaceDestinationForBlockDrag(p, drag);
+        if (dest) {
+          drag.targetX = dest.x;
+          drag.targetY = dest.y;
+          drag.targetZ = dest.z;
+          if (drag.ghostMesh) {
+            drag.ghostMesh.position.set(dest.x, dest.y, dest.z);
+          }
+        }
+        continue;
+      }
+
+      const yaw = typeof p.yaw === 'number' ? p.yaw : 0;
+      let nextX = p.pos.x + Math.sin(yaw) * drag.dist;
+      let nextZ = p.pos.z + Math.cos(yaw) * drag.dist;
+      let nextY = Math.max(0, p.pos.y + drag.offsetY);
+      if (state.cameraMode === 'mouse' && window.InputEngine) {
+        const aimPt = window.InputEngine.getAimedPlacePosition?.() || window.InputEngine.getAimedIntersection?.()?.point || null;
+        if (aimPt && Number.isFinite(aimPt.x) && Number.isFinite(aimPt.z)) {
+          nextX = aimPt.x;
+          nextZ = aimPt.z;
+          nextY = Math.max(0, Number.isFinite(aimPt.y) ? aimPt.y : (p.pos.y + drag.offsetY));
+        }
+      }
+
+      if (drag.kind === 'car' && drag.car) {
+        drag.car.pos.set(nextX, nextY, nextZ);
+        if (drag.car.spawnPos) drag.car.spawnPos.set(nextX, nextY, nextZ);
+        const cObj = drag.car.group || drag.car.mesh;
+        if (cObj) {
+          cObj.position.set(nextX, nextY, nextZ);
+          cObj.rotation.y = drag.car.yaw || 0;
+          cObj.scale.setScalar(typeof drag.car.scale === 'number' ? drag.car.scale : 1.0);
+        }
+      } else if (drag.kind === 'swing' && drag.swing) {
+        drag.swing.pos.set(nextX, nextY, nextZ);
+        if (drag.swing.group) {
+          drag.swing.group.position.set(nextX, nextY, nextZ);
+          drag.swing.group.rotation.y = drag.swing.yaw || 0;
+          drag.swing.group.scale.setScalar(typeof drag.swing.scale === 'number' ? drag.swing.scale : 1.0);
+        }
+      } else if (drag.kind === 'slide' && drag.slide) {
+        drag.slide.pos.set(nextX, nextY, nextZ);
+        if (drag.slide.group) {
+          drag.slide.group.position.set(nextX, nextY, nextZ);
+          drag.slide.group.rotation.y = drag.slide.yaw || 0;
+          drag.slide.group.scale.setScalar(typeof drag.slide.scale === 'number' ? drag.slide.scale : 1.0);
+        }
+      } else if (drag.kind === 'collectible' && drag.collectible) {
+        drag.collectible.pos.set(nextX, nextY, nextZ);
+        drag.collectible.baseY = nextY;
+        if (drag.collectible.mesh) {
+          drag.collectible.mesh.position.set(nextX, nextY, nextZ);
+          drag.collectible.mesh.scale.setScalar(typeof drag.collectible.scale === 'number' ? drag.collectible.scale : 1.0);
+        }
+      }
+    }
+  }
+
+  function resetEditDragForPlayer(player) {
+    if (!player) return false;
+    const drag = activeEditDrags.get(player.id);
+    if (!drag) return false;
+    removeDragGhostMesh(drag);
+    if (drag.kind === 'block') {
+      const curBlk = getBlock(drag.x, drag.y, drag.z);
+      if (curBlk && (curBlk.x !== drag.initialX || curBlk.y !== drag.initialY || curBlk.z !== drag.initialZ)) {
+        window.WorldEngine?.moveBlockToPosition?.(curBlk.x, curBlk.y, curBlk.z, drag.initialX, drag.initialY, drag.initialZ);
+      }
+    } else if (drag.kind === 'car' && drag.car && typeof drag.initialX === 'number') {
+      drag.car.pos.set(drag.initialX, drag.initialY, drag.initialZ);
+      if (drag.car.spawnPos) drag.car.spawnPos.set(drag.initialX, drag.initialY, drag.initialZ);
+      const cObj = drag.car.group || drag.car.mesh;
+      if (cObj) cObj.position.set(drag.initialX, drag.initialY, drag.initialZ);
+    } else if (drag.kind === 'swing' && drag.swing && typeof drag.initialX === 'number') {
+      drag.swing.pos.set(drag.initialX, drag.initialY, drag.initialZ);
+      if (drag.swing.group) drag.swing.group.position.set(drag.initialX, drag.initialY, drag.initialZ);
+    } else if (drag.kind === 'slide' && drag.slide && typeof drag.initialX === 'number') {
+      drag.slide.pos.set(drag.initialX, drag.initialY, drag.initialZ);
+      if (drag.slide.group) drag.slide.group.position.set(drag.initialX, drag.initialY, drag.initialZ);
+    } else if (drag.kind === 'collectible' && drag.collectible && typeof drag.initialX === 'number') {
+      drag.collectible.pos.set(drag.initialX, drag.initialY, drag.initialZ);
+      drag.collectible.baseY = typeof drag.initialBaseY === 'number' ? drag.initialBaseY : drag.initialY;
+      if (drag.collectible.mesh) drag.collectible.mesh.position.set(drag.initialX, drag.initialY, drag.initialZ);
+    }
+    activeEditDrags.delete(player.id);
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showToast?.('Reset object to original position');
+    return true;
+  }
+
+  function endEditDragForPlayer(player) {
+    if (!player) return false;
+    const drag = activeEditDrags.get(player.id);
+    if (!drag) return false;
+    activeEditDrags.delete(player.id);
+    removeDragGhostMesh(drag);
+    if (drag.kind === 'block') {
+      const latestDest = getSelectedFaceDestinationForBlockDrag(player, drag);
+      const tx = latestDest ? latestDest.x : (typeof drag.targetX === 'number' ? Math.round(drag.targetX) : drag.x);
+      const ty = latestDest ? latestDest.y : (typeof drag.targetY === 'number' ? Math.round(drag.targetY) : drag.y);
+      const tz = latestDest ? latestDest.z : (typeof drag.targetZ === 'number' ? Math.round(drag.targetZ) : drag.z);
+      if (tx !== drag.initialX || ty !== drag.initialY || tz !== drag.initialZ) {
+        const srcBlk = getBlock(drag.initialX, drag.initialY, drag.initialZ);
+        const moved = window.WorldEngine?.moveBlockToPosition?.(drag.initialX, drag.initialY, drag.initialZ, tx, ty, tz);
+        if (!moved && srcBlk && typeof removeBlock === 'function' && typeof setBlock === 'function') {
+          const blkType = srcBlk.type;
+          removeBlock(drag.initialX, drag.initialY, drag.initialZ, true);
+          setBlock(tx, ty, tz, blkType, true);
+        }
+      }
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showToast?.(`Moved block to (${tx}, ${ty}, ${tz})`);
+      return true;
+    }
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showToast?.('Released object at new position');
+    return true;
+  }
+
+  function setEditDragFireHeld(player, isHeld) {
+    if (!player) return;
+    const drag = activeEditDrags.get(player.id);
+    if (isHeld) {
+      const eq = getEquippedItemForPlayer(player);
+      if (eq && (eq.id === 'edit_drag_gun' || eq.id === 'edit_special_drag_gun')) {
+        if (!drag) {
+          beginEditDragForPlayer(player, eq.id);
+        }
+      }
+    }
+  }
+
   function performPrimaryAction(player) {
     if (!player) return;
     const eqItem = getEquippedItemForPlayer(player);
+    if (eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') {
+      if (activeEditDrags.has(player.id)) {
+        endEditDragForPlayer(player);
+      } else {
+        beginEditDragForPlayer(player, eqItem.id);
+      }
+      return;
+    }
+    if (eqItem?.editOnly && handleEditGunPrimaryAction(player, eqItem.id)) {
+      return;
+    }
     if (eqItem?.id === 'shield') {
       player.shieldActive = true;
       syncShieldVisual(player);
@@ -4239,6 +5261,12 @@ window.GameplayEngine = (() => {
 
   function performPlaceAction(player) {
     if (!player || player.drivingCarId) return;
+    if (isInActiveEditMode()) {
+      const eq = getEquippedItemForPlayer(player);
+      if (eq?.editOnly || eq?.id === 'edit_create_gun' || eq?.id === 'edit_rotate_gun' || eq?.id === 'edit_scale_gun' || eq?.id === 'edit_replace_gun' || eq?.id === 'edit_delete_gun' || eq?.id === 'edit_mass_delete_gun' || eq?.id === 'edit_mass_select_gun' || eq?.id === 'edit_special_rotate_gun' || eq?.id === 'edit_special_scale_gun' || eq?.id === 'edit_special_replace_gun' || eq?.id === 'edit_drag_gun' || eq?.id === 'edit_special_drag_gun') {
+        return;
+      }
+    }
     if (state.screen === 'edit' && !state.isPreviewingEdit) {
       if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget(null);
       let pos = (player.id === 0 && state.cameraMode === 'fps')
@@ -4468,6 +5496,7 @@ window.GameplayEngine = (() => {
         if (!ent.inventory.includes('glider')) ent.inventory.push('glider');
         if (!ent.inventory.includes('jetpack')) ent.inventory.push('jetpack');
         if (!ent.inventory.includes('shield')) ent.inventory.push('shield');
+        syncPlayerWeaponsForCurrentMode(ent);
       }
       players.push(ent);
     }
@@ -4475,6 +5504,7 @@ window.GameplayEngine = (() => {
     window.UIEngine?.updateHudStats();
     window.UIEngine?.updateSplitScreenOverlays(true);
     window.UIEngine?.updateSameScreenRoster();
+    for (const p of players) syncPlayerWeaponsForCurrentMode(p);
   }
 
   function syncPlayerRigsWithCharacter() {
@@ -5178,7 +6208,13 @@ window.GameplayEngine = (() => {
             if (isP1) window.UIEngine?.showToast('Double Jump!');
           }
         }
-        if (jetpackActiveNow) {
+        updateJetpackFuelAndMotion(player, dt, wantJump, jumpJustPressed);
+        const jetpackStillActive = !!(
+          getEquippedItemForPlayer(player)?.id === 'jetpack' &&
+          (player.jetpackActive || player.jetpackOpen) &&
+          (player.jetpackFuel || 0) > 0
+        );
+        if (jetpackStillActive) {
           player.jetpackUsedSinceAirborne = true;
           if (wantJump) {
             player.grounded = false;
@@ -5431,7 +6467,12 @@ window.GameplayEngine = (() => {
     if (player.rig.headGroup) {
       //player.rig.headGroup.visible = !isOwnFpsCamera;
     }
-    player.rig.root.visible = !(isP1 && (state.cameraMode === 'fps' || player.sniperZoomActive) && (state.playerCount === 1 || state.localLayout === 'same'));
+    const isDisguisedNow = !!(player.disguiseActive && player.clonedSceneryType);
+    player.rig.root.visible = !isDisguisedNow && !(isP1 && (state.cameraMode === 'fps' || player.sniperZoomActive) && (state.playerCount === 1 || state.localLayout === 'same'));
+    if (isDisguisedNow) {
+      player.rig.root.visible = false;
+      syncPlayerDisguiseVisual(player);
+    }
     if (isP1) {
       fpsViewModel.visible = (state.cameraMode === 'fps' && !player.sniperZoomActive && state.screen !== 'menu');
     }
@@ -5681,14 +6722,32 @@ window.GameplayEngine = (() => {
     const isDisguised = !!(player.disguiseActive && player.clonedSceneryType);
     if (!isDisguised) {
       clearPlayerDisguiseMesh(player);
-      if (player.rig?.root && !(player.teleportState?.phase === 'disappearing' && player.teleportState?.elapsed >= 1.92)) {
-        player.rig.root.visible = true;
+      if (player.rig?.root) {
+        player.rig.root.traverse(child => {
+          if (child === player.rig.root) return;
+          if (child === player.rig.jetpackGroup) {
+            child.visible = !!(player.jetpackActive || player.jetpackOpen);
+          } else if (child === player.rig.gliderGroup) {
+            child.visible = !!player.gliderOpen;
+          } else if (child.name !== 'playerShield' && child.name !== 'playerBubble') {
+            child.visible = true;
+          }
+        });
+        if (!(player.teleportState?.phase === 'disappearing' && player.teleportState?.elapsed >= 1.92)) {
+          player.rig.root.visible = true;
+        }
       }
       return;
     }
 
     if (player.rig?.root) {
       player.rig.root.visible = false;
+      player.rig.root.traverse(child => {
+        if (child !== player.rig.root) child.visible = false;
+      });
+    }
+    if (player.landingShadowMesh) {
+      player.landingShadowMesh.visible = false;
     }
 
     if (!player.disguiseMesh || player.disguiseMesh.userData?.sceneryType !== player.clonedSceneryType) {
@@ -6196,8 +7255,14 @@ window.GameplayEngine = (() => {
   }
 
   function updateWorldEntities(dt) {
+    if (typeof updateActiveEditDrags === 'function') updateActiveEditDrags(dt, players);
     const nowSec = performance.now() * 0.001;
-    for (const p of players) { syncPlayerDisguiseVisual(p); }
+    for (const p of players) {
+      syncPlayerDisguiseVisual(p);
+      if (p?.disguiseActive && p?.clonedSceneryType && p?.rig?.root) {
+        p.rig.root.visible = false;
+      }
+    }
 
     // Only animate fire meshes that are non-batched (avoid full blocksMap scan every frame)
     const worldChildren = WorldEngine.worldGroup.children;
@@ -6210,6 +7275,11 @@ window.GameplayEngine = (() => {
       }
     }
 
+    for (const car of driveableCars) {
+      if (car?.mesh && typeof car.scale === 'number') {
+        car.mesh.scale.setScalar(car.scale);
+      }
+    }
     // Animate and collect Coins & Apples
     for (let i = collectibles.length - 1; i >= 0; i--) {
       const c = collectibles[i];
@@ -6929,6 +7999,14 @@ window.GameplayEngine = (() => {
   }
 
   return {
+    getSpecialRayCastTargets,
+    getAimedSpecialObject: findAimedSpecialObject,
+    syncSpecialObjectsVisibilityInEditMode,
+    handleSpecialEditGunAction,
+    setEditDragFireHeld,
+    resetEditDragForPlayer,
+    hasActiveEditDragForPlayer,
+    updateActiveEditDrags,
     setLatestActivePads,
     clearDynamicEntities,
     spawnAnimal,
@@ -6952,6 +8030,13 @@ window.GameplayEngine = (() => {
     performKickBlock,
     performPickupOrDropBlock,
     performPrimaryAction,
+    syncPlayerWeaponsForCurrentMode,
+    syncAllPlayersWeaponsForCurrentMode,
+    rotateAimedTileLeft10,
+    rotateAimedTileRight10,
+    decreaseAimedTileScale,
+    increaseAimedTileScale,
+    resetMassSelectionForPlayer,
     cancelJetpackForPlayer,
     performPlaceAction,
     performRemoveAction,

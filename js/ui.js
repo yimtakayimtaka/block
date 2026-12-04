@@ -80,7 +80,7 @@ window.UIEngine = (() => {
     // Position right next to the player in world space
     entry.sprite.position.set(p.pos.x + 0.95, p.pos.y + 1.55, p.pos.z);
 
-    if (Math.abs(fuel - entry.lastRenderedFuel) > 0.001) {
+    if (Math.abs(fuel - entry.lastRenderedFuel) > 0.0001) {
       entry.lastRenderedFuel = fuel;
       const pct = fuel / maxFuel;
       const { ctx, canvas, tex } = entry;
@@ -569,6 +569,38 @@ function updatePlayerCamera(cam, player, aspect) {
           }
         }
       }
+      if (state.screen === 'edit' && !state.isPreviewingEdit && WorldEngine.hoverBox && players[0]) {
+        const spTarget = window.GameplayEngine?.getAimedSpecialObject?.(players[0]);
+        if (spTarget) {
+          if (WorldEngine.hoverBox.material?.color) WorldEngine.hoverBox.material.color.setHex(0xfef08a);
+          if (spTarget.kind === 'car' && spTarget.car?.pos) {
+            const sc = spTarget.car.scale || 1.0;
+            WorldEngine.hoverBox.position.set(spTarget.car.pos.x, (spTarget.car.pos.y || 0) + 0.65 * sc, spTarget.car.pos.z);
+            WorldEngine.hoverBox.scale.set(2.0 * sc, 1.3 * sc, 3.2 * sc);
+            WorldEngine.hoverBox.visible = true;
+          } else if (spTarget.kind === 'swing' && spTarget.swing?.pos) {
+            const sc = spTarget.swing.scale || 1.0;
+            WorldEngine.hoverBox.position.set(spTarget.swing.pos.x, (spTarget.swing.pos.y || 0) + 1.6 * sc, spTarget.swing.pos.z);
+            WorldEngine.hoverBox.scale.set(2.5 * sc, 3.2 * sc, 2.2 * sc);
+            WorldEngine.hoverBox.visible = true;
+          } else if (spTarget.kind === 'slide' && spTarget.slide?.pos) {
+            const sc = spTarget.slide.scale || 1.0;
+            WorldEngine.hoverBox.position.set(spTarget.slide.pos.x, (spTarget.slide.pos.y || 0) + 1.4 * sc, spTarget.slide.pos.z);
+            WorldEngine.hoverBox.scale.set(2.0 * sc, 2.8 * sc, 4.6 * sc);
+            WorldEngine.hoverBox.visible = true;
+          } else if (spTarget.kind === 'collectible' && spTarget.collectible?.pos) {
+            const sc = spTarget.collectible.scale || 1.0;
+            WorldEngine.hoverBox.position.set(spTarget.collectible.pos.x, spTarget.collectible.pos.y, spTarget.collectible.pos.z);
+            WorldEngine.hoverBox.scale.setScalar(sc);
+            WorldEngine.hoverBox.visible = true;
+          } else if (spTarget.kind === 'block' && spTarget.block) {
+            const sc = spTarget.block.tileScale || 1.0;
+            WorldEngine.hoverBox.position.set(spTarget.block.x, spTarget.block.y, spTarget.block.z);
+            WorldEngine.hoverBox.scale.setScalar(sc);
+            WorldEngine.hoverBox.visible = true;
+          }
+        }
+      }
       const primaryRoom = players[0]?.roomName || window.LevelEngine?.getCurrentRoomName?.() || 'frontier';
       for (const otherP of players) {
         if (otherP?.rig?.root) {
@@ -754,7 +786,23 @@ function updatePlayerCamera(cam, player, aspect) {
       p1.inventory.push('shield');
     }
 
-    container.innerHTML = p1.inventory.map((itemId, idx) => {
+    const isEditModeNow = (state.screen === 'edit' && !state.isPreviewingEdit);
+    const allDefIds = Object.keys(GameConfig.ITEM_DEFS || {});
+    const shieldDefIdx = allDefIds.indexOf('shield');
+    const filteredInv = p1.inventory.filter(id => {
+      const def = GameConfig.ITEM_DEFS[id];
+      if (!def) return false;
+      if (isEditModeNow) return !!def.editOnly;
+      if (def.editOnly) return false;
+      const defIdx = allDefIds.indexOf(id);
+      if (shieldDefIdx >= 0 && defIdx > shieldDefIdx) return false;
+      return true;
+    });
+    if (filteredInv.length > 0 && !filteredInv.includes(p1.inventory[p1.selectedSlotIndex || 0])) {
+      p1.selectedSlotIndex = p1.inventory.indexOf(filteredInv[0]);
+    }
+    container.innerHTML = filteredInv.map((itemId) => {
+      const idx = p1.inventory.indexOf(itemId);
       const item = GameConfig.ITEM_DEFS[itemId] || GameConfig.ITEM_DEFS.punch;
       const active = idx === p1.selectedSlotIndex;
       return `
@@ -778,7 +826,19 @@ function updatePlayerCamera(cam, player, aspect) {
     });
   }
 
+  function syncSpecialEditToggleUI() {
+    const spBtn = document.getElementById('btn-edit-toggle-special');
+    if (!spBtn) return;
+    const isEditActive = (state.screen === 'edit' && !state.isPreviewingEdit);
+    spBtn.classList.toggle('hidden', !isEditActive);
+    const isOn = state.editSpecialObjectsVisible !== false;
+    const lbl = document.getElementById('hud-special-label');
+    if (lbl) lbl.textContent = isOn ? 'ON' : 'OFF';
+    else spBtn.textContent = isOn ? '✨ Special: ON' : '✨ Special: OFF';
+  }
+
   function renderEditPalette() {
+    syncSpecialEditToggleUI();
     const container = document.getElementById('edit-block-buttons');
     if (!container) return;
 
@@ -1095,6 +1155,7 @@ function updatePlayerCamera(cam, player, aspect) {
     const previewBtn = document.getElementById('btn-toggle-preview');
     const localViewBtn = document.getElementById('btn-toggle-local-view');
     const isSplit = state.playerCount > 1 && state.localLayout === 'split';
+    window.GameplayEngine?.syncAllPlayersWeaponsForCurrentMode?.();
 
     if (mode === 'menu') {
       startMenu.classList.remove('hidden');
@@ -1141,7 +1202,22 @@ function updatePlayerCamera(cam, player, aspect) {
         renderEditPalette();
     const resizeBtn = document.getElementById('btn-edit-resize-map');
     const resizePanel = document.getElementById('edit-resize-panel');
-    const clearBtn = document.getElementById('btn-edit-clear-map');
+    const specialToggleBtn = document.getElementById('btn-edit-toggle-special');
+    syncSpecialEditToggleUI();
+    if (specialToggleBtn && !specialToggleBtn.dataset.boundSpecialToggle) {
+      specialToggleBtn.dataset.boundSpecialToggle = '1';
+      specialToggleBtn.addEventListener('click', () => {
+        state.editSpecialObjectsVisible = !(state.editSpecialObjectsVisible !== false);
+        syncSpecialEditToggleUI();
+        window.GameplayEngine?.syncSpecialObjectsVisibilityInEditMode?.();
+        showToast(
+          state.editSpecialObjectsVisible
+            ? 'Special objects shown normally'
+            : 'Special objects set to wireframe (20% face opacity)'
+        );
+      });
+    }
+        const clearBtn = document.getElementById('btn-edit-clear-map');
     const readout = document.getElementById('resize-bounds-readout');
     const refreshBoundsLabel = () => {
       const mb = state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 };
@@ -1177,6 +1253,7 @@ function updatePlayerCamera(cam, player, aspect) {
       }
 
       renderHotbar();
+    if (typeof syncSpecialEditToggleUI === 'function') syncSpecialEditToggleUI();
       updateMaterialsHUD();
       updateHudStats();
       canvas.focus();

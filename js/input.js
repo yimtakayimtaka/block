@@ -222,6 +222,10 @@ window.InputEngine = (() => {
         if (getEquippedItemForPlayer(p1)?.id === 'boomerang') {
           window.GameplayEngine?.setBoomerangFireHeld?.(p1, true);
         }
+        const eqP1 = getEquippedItemForPlayer(p1);
+        if (eqP1?.id === 'edit_drag_gun' || eqP1?.id === 'edit_special_drag_gun') {
+          updateRaycastTarget(null);
+        }
         performPrimaryAction(p1);
       } else if (e.code === state.controls.placeItem.p1Key) {
         performPlaceAction(p1);
@@ -297,6 +301,15 @@ window.InputEngine = (() => {
           if (hit) removeBlock(hit.x, hit.y, hit.z, true);
         } else if (state.cameraMode !== 'mouse') {
           performPrimaryAction(p1);
+        } else {
+          const eqM = getEquippedItemForPlayer(p1);
+          if (eqM?.id === 'edit_drag_gun' || eqM?.id === 'edit_special_drag_gun') {
+            if (window.GameplayEngine?.hasActiveEditDragForPlayer?.(p1)) {
+              window.GameplayEngine.endEditDragForPlayer(p1);
+            } else {
+              performPrimaryAction(p1);
+            }
+          }
         }
       } else if (e.button === 2) {
         if (state.screen === 'edit' && !state.isPreviewingEdit) {
@@ -337,6 +350,7 @@ window.InputEngine = (() => {
     if (state.cameraMode === 'mouse') return;
     const p1 = players[0];
     if (!p1 || state.screen === 'menu') return;
+
 
     if (isPointerLocked() && (state.cameraMode === 'fps' || p1.sniperZoomActive)) {
         const adsScale = p1.sniperZoomActive ? 0.42 : (p1.crouching ? 0.72 : 1.0);
@@ -435,7 +449,40 @@ window.InputEngine = (() => {
     const gp = getAimedBlock();
     const isEditActive = (state.screen === 'edit' && !state.isPreviewingEdit);
     const faceMesh = WorldEngine.hoverFaceHighlight;
-    if (gp && (isEditActive || state.cameraMode === 'mouse')) {
+    const pMain = (typeof players !== 'undefined' && Array.isArray(players) && players[0])
+      ? players[0]
+      : (Array.isArray(window.players) ? window.players[0] : null);
+    const aimedSpecial = (isEditActive && pMain)
+      ? window.GameplayEngine?.getAimedSpecialObject?.(pMain)
+      : null;
+    if (aimedSpecial && isEditActive) {
+      if (hoverBox.material?.color) hoverBox.material.color.setHex(0xfef08a);
+      if (aimedSpecial.kind === 'car' && aimedSpecial.car?.pos) {
+        hoverBox.position.set(aimedSpecial.car.pos.x, (aimedSpecial.car.pos.y || 0) + 0.65, aimedSpecial.car.pos.z);
+        hoverBox.scale.set(2.0, 1.3, 3.2);
+        hoverBox.visible = true;
+      } else if (aimedSpecial.kind === 'swing' && aimedSpecial.swing?.pos) {
+        const sc = aimedSpecial.swing.scale || 1.0;
+        hoverBox.position.set(aimedSpecial.swing.pos.x, (aimedSpecial.swing.pos.y || 0) + 1.6 * sc, aimedSpecial.swing.pos.z);
+        hoverBox.scale.set(2.5 * sc, 3.2 * sc, 2.2 * sc);
+        hoverBox.visible = true;
+      } else if (aimedSpecial.kind === 'slide' && aimedSpecial.slide?.pos) {
+        const sc = aimedSpecial.slide.scale || 1.0;
+        hoverBox.position.set(aimedSpecial.slide.pos.x, (aimedSpecial.slide.pos.y || 0) + 1.4 * sc, aimedSpecial.slide.pos.z);
+        hoverBox.scale.set(2.0 * sc, 2.8 * sc, 4.6 * sc);
+        hoverBox.visible = true;
+      } else if (aimedSpecial.kind === 'collectible' && aimedSpecial.collectible?.pos) {
+        hoverBox.position.set(aimedSpecial.collectible.pos.x, aimedSpecial.collectible.pos.y, aimedSpecial.collectible.pos.z);
+        hoverBox.scale.setScalar(aimedSpecial.collectible.scale || 1.0);
+        hoverBox.visible = true;
+      } else if (aimedSpecial.kind === 'block' && aimedSpecial.block) {
+        hoverBox.position.set(aimedSpecial.block.x, aimedSpecial.block.y, aimedSpecial.block.z);
+        hoverBox.scale.setScalar(aimedSpecial.block.tileScale || 1.0);
+        hoverBox.visible = true;
+      }
+      if (faceMesh) faceMesh.visible = false;
+    } else if (gp && (isEditActive || state.cameraMode === 'mouse')) {
+      hoverBox.scale.set(1, 1, 1);
       hoverBox.position.set(gp.x, gp.y, gp.z);
       if (hoverBox.material?.color) hoverBox.material.color.setHex(0xfef08a);
       hoverBox.visible = true;
@@ -459,6 +506,10 @@ window.InputEngine = (() => {
       hoverBox.visible = false;
       if (faceMesh) faceMesh.visible = false;
     }
+  }
+
+  function getAimedIntersection() {
+    return aimedIntersection;
   }
 
   function getAimedBlock() {
@@ -603,7 +654,9 @@ window.InputEngine = (() => {
       const isSniper = eqItem?.id === 'sniper';
       const isCloneWand = eqItem?.id === 'clone';
       if (justPressed(1)) {
-        if (player.tripWireAnchor && window.GameplayEngine?.cancelTripWireForPlayer?.(player)) {
+        if ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && window.GameplayEngine?.hasActiveEditDragForPlayer?.(player)) {
+          window.GameplayEngine.resetEditDragForPlayer(player);
+        } else if (player.tripWireAnchor && window.GameplayEngine?.cancelTripWireForPlayer?.(player)) {
           // Canceled pending Trip Wire anchor
         } else if (player.activeTeleportTile && (player.teleportCooldown || 0) <= 0 && !player.teleportState) {
           if (['teleportA', 'teleportB', 'teleportC', 'teleportD', 'teleportE'].includes(player.activeTeleportTile.type)) {
@@ -621,13 +674,13 @@ window.InputEngine = (() => {
         window.GameplayEngine?.performPriorityAction?.(player);
       }
       if (justPressed(state.controls.crouch?.padBtn)) toggleCrouchMode(player);
-      if (justPressed(state.controls.prevItem?.padBtn)) cycleEquippedItem(player, -1);
-      if (justPressed(state.controls.nextItem?.padBtn)) cycleEquippedItem(player, 1);
+      // L1/R1 handled below with edit-mode gun overrides
       const useBtnIdx = state.controls?.useAction?.padBtn;
       if (typeof useBtnIdx === 'number' && pad.buttons[useBtnIdx]) {
         const isUseHeld = !!pad.buttons[useBtnIdx].pressed;
         const wasUseHeld = !!prevPadButtons[idx]?.[useBtnIdx];
-        if (getEquippedItemForPlayer(player)?.id === 'boomerang') {
+        const eqNowId = getEquippedItemForPlayer(player)?.id;
+        if (eqNowId === 'boomerang') {
           if (isUseHeld && !wasUseHeld) {
             window.GameplayEngine?.setBoomerangFireHeld?.(player, true);
           } else if (!isUseHeld && wasUseHeld) {
@@ -635,8 +688,40 @@ window.InputEngine = (() => {
           }
         }
       }
-      if (justPressed(state.controls.useAction.padBtn)) performPrimaryAction(player);
-      if (!player.drivingCarId && justPressed(state.controls.placeItem.padBtn)) performPlaceAction(player);
+      const l1Btn = typeof state.controls.prevItem?.padBtn === 'number' ? state.controls.prevItem.padBtn : 4;
+      const r1Btn = typeof state.controls.nextItem?.padBtn === 'number' ? state.controls.nextItem.padBtn : 5;
+      if (justPressed(l1Btn) || (l1Btn !== 4 && justPressed(4))) cycleEquippedItem(player, -1);
+      if (justPressed(r1Btn) || (r1Btn !== 5 && justPressed(5))) cycleEquippedItem(player, 1);
+
+      const isEditModeNow = (state.screen === 'edit' && !state.isPreviewingEdit);
+      let suppressPlaceActionForEditGun = !!(isEditModeNow && eqItem && (eqItem.editOnly || String(eqItem.id || '').startsWith('edit_')));
+      if (isEditModeNow) {
+        if (eqItem?.id === 'edit_rotate_gun' && justPressed(3)) {
+          window.GameplayEngine?.rotateAimedTileRight10?.(player);
+          suppressPlaceActionForEditGun = true;
+        } else if (eqItem?.id === 'edit_scale_gun' && justPressed(3)) {
+          window.GameplayEngine?.increaseAimedTileScale?.(player);
+          suppressPlaceActionForEditGun = true;
+        } else if (eqItem?.id === 'edit_mass_select_gun' && justPressed(1)) {
+          window.GameplayEngine?.resetMassSelectionForPlayer?.(player);
+        } else if (eqItem?.id === 'edit_special_rotate_gun' && justPressed(3)) {
+          window.GameplayEngine?.handleSpecialEditGunAction?.(player, 'edit_special_rotate_gun', 15, 0.15);
+          suppressPlaceActionForEditGun = true;
+        } else if (eqItem?.id === 'edit_special_scale_gun' && justPressed(3)) {
+          window.GameplayEngine?.handleSpecialEditGunAction?.(player, 'edit_special_scale_gun', 15, 0.15);
+          suppressPlaceActionForEditGun = true;
+        }
+      }
+
+      if (justPressed(state.controls.useAction.padBtn)) {
+        if ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && player.id === 0) {
+          updateRaycastTarget(null);
+        }
+        performPrimaryAction(player);
+      }
+      if (!suppressPlaceActionForEditGun && !player.drivingCarId && justPressed(state.controls.placeItem.padBtn)) {
+        performPlaceAction(player);
+      }
       if (isSniper && player.sniperZoomActive) {
         const zoomRate = 45;
         if (pad.buttons[6]?.pressed) {
@@ -816,7 +901,11 @@ window.InputEngine = (() => {
     if (!p1) return;
     updateRaycastTarget(e);
     if (btn === 0) {
-      if (state.screen === 'edit' && !state.isPreviewingEdit && state.cameraMode === 'mouse') {
+      const eqMouse = getEquippedItemForPlayer(p1);
+      if (state.cameraMode === 'mouse' && (eqMouse?.id === 'edit_drag_gun' || eqMouse?.id === 'edit_special_drag_gun')) {
+        performPrimaryAction(p1);
+        window.WorldEngine?.rebuildDirtyBatches?.();
+      } else if (state.screen === 'edit' && !state.isPreviewingEdit && state.cameraMode === 'mouse') {
         const placePos = getMouseGroundOrAimedPlacePos(e) || getAimedBlock() || {
           x: Math.round(p1.pos?.x || 0),
           y: 1,
@@ -857,6 +946,7 @@ window.InputEngine = (() => {
     requestCanvasPointerLock,
     updateRaycastTarget,
     getAimedBlock,
+    getAimedIntersection,
     getAimedPlacePosition,
     shapeStickAxis,
     pollJoypads,

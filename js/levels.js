@@ -627,6 +627,8 @@ window.LevelEngine = (() => {
         z: b.z,
         type: b.type,
         facingDir: b.facingDir || null,
+        rotationDeg: typeof b.rotationDeg === 'number' ? b.rotationDeg : 0,
+        tileScale: typeof b.tileScale === 'number' ? b.tileScale : 1.0,
         meta: clonedMeta
       });
       if (b.type === 'door' && clonedMeta && clonedMeta.targetLevel) {
@@ -649,7 +651,8 @@ window.LevelEngine = (() => {
           x: c.pos?.x ?? 0,
           y: c.pos?.y ?? 1,
           z: c.pos?.z ?? 0,
-          yaw: c.yaw ?? 0
+          yaw: c.yaw ?? 0,
+          scale: typeof c.scale === 'number' ? c.scale : ((c.group || c.mesh)?.scale?.x ?? 1.0)
         }))
       : [];
     const exportedSwings = (typeof swingProps !== 'undefined' && Array.isArray(swingProps))
@@ -657,7 +660,9 @@ window.LevelEngine = (() => {
           x: sw.pos?.x ?? 0,
           y: sw.pos?.y ?? 1,
           z: sw.pos?.z ?? 0,
-          rotationY: sw.group?.rotation?.y ?? 0,
+          yaw: typeof sw.yaw === 'number' ? sw.yaw : (sw.group?.rotation?.y ?? 0),
+          rotationY: typeof sw.yaw === 'number' ? sw.yaw : (sw.group?.rotation?.y ?? 0),
+          scale: typeof sw.scale === 'number' ? sw.scale : (sw.group?.scale?.x ?? 1.0),
           phase: sw.phase ?? 0
         }))
       : [];
@@ -666,7 +671,9 @@ window.LevelEngine = (() => {
           x: sl.pos?.x ?? 0,
           y: sl.pos?.y ?? 1,
           z: sl.pos?.z ?? 0,
-          rotationY: sl.group?.rotation?.y ?? 0
+          yaw: typeof sl.yaw === 'number' ? sl.yaw : (sl.group?.rotation?.y ?? 0),
+          rotationY: typeof sl.yaw === 'number' ? sl.yaw : (sl.group?.rotation?.y ?? 0),
+          scale: typeof sl.scale === 'number' ? sl.scale : (sl.group?.scale?.x ?? 1.0)
         }))
       : [];
     return {
@@ -716,12 +723,15 @@ window.LevelEngine = (() => {
 
     for (const b of data.blocks) {
       setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null, b.meta || null);
-      if (b.type === 'door') {
-        const blk = WorldEngine.getBlock(b.x, b.y, b.z);
-        if (blk) {
+      const blk = WorldEngine.getBlock(b.x, b.y, b.z);
+      if (blk) {
+        if (typeof b.rotationDeg === 'number') blk.rotationDeg = b.rotationDeg;
+        if (typeof b.tileScale === 'number') blk.tileScale = b.tileScale;
+        if (b.type === 'door') {
           blk.meta = Object.assign({ isOpen: false }, blk.meta || {}, b.meta || {});
           WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
         }
+        WorldEngine.applyBlockTransform?.(blk);
       }
     }
     if (Array.isArray(data.traps)) {
@@ -745,8 +755,10 @@ window.LevelEngine = (() => {
         const cy = carData.y ?? 1;
         const cz = carData.z ?? 0;
         const cyaw = carData.yaw ?? 0;
+        const cscale = typeof carData.scale === 'number' ? carData.scale : 1.0;
         built.group.position.set(cx, cy, cz);
         built.group.rotation.y = cyaw;
+        built.group.scale.setScalar(cscale);
         scene.add(built.group);
         driveableCars.push({
           id: (typeof nextCarId !== 'undefined' ? nextCarId++ : driveableCars.length + 1),
@@ -754,6 +766,7 @@ window.LevelEngine = (() => {
           spawnPos: new THREE.Vector3(cx, cy, cz),
           pos: new THREE.Vector3(cx, cy, cz),
           yaw: cyaw,
+          scale: cscale,
           speed: 0,
           maxSpeed: 19.5,
           accel: 14.0,
@@ -762,6 +775,7 @@ window.LevelEngine = (() => {
           driverId: null,
           hitCooldowns: new Map(),
           group: built.group,
+          mesh: built.group,
           wheels: built.wheels,
           promptSprite: built.promptSprite
         });
@@ -775,9 +789,14 @@ window.LevelEngine = (() => {
       for (const swData of data.swings) {
         const created = addSwingAt(swData.x ?? 0, swData.z ?? 0, swData.y ?? 1);
         if (created) {
+          const rotY = typeof swData.yaw === 'number' ? swData.yaw : (typeof swData.rotationY === 'number' ? swData.rotationY : 0);
+          const scVal = typeof swData.scale === 'number' ? swData.scale : 1.0;
           created.phase = swData.phase ?? 0;
-          if (created.group && typeof swData.rotationY === 'number') {
-            created.group.rotation.y = swData.rotationY;
+          created.yaw = rotY;
+          created.scale = scVal;
+          if (created.group) {
+            created.group.rotation.y = rotY;
+            created.group.scale.setScalar(scVal);
           }
         }
       }
@@ -789,8 +808,15 @@ window.LevelEngine = (() => {
       slideProps.length = 0;
       for (const slData of data.slides) {
         const created = addSlideAt(slData.x ?? 0, slData.z ?? 0, slData.y ?? 1);
-        if (created && created.group && typeof slData.rotationY === 'number') {
-          created.group.rotation.y = slData.rotationY;
+        if (created) {
+          const rotY = typeof slData.yaw === 'number' ? slData.yaw : (typeof slData.rotationY === 'number' ? slData.rotationY : 0);
+          const scVal = typeof slData.scale === 'number' ? slData.scale : 1.0;
+          created.yaw = rotY;
+          created.scale = scVal;
+          if (created.group) {
+            created.group.rotation.y = rotY;
+            created.group.scale.setScalar(scVal);
+          }
         }
       }
     }
