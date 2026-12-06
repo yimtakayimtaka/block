@@ -632,24 +632,28 @@ window.CharacterEngine = (() => {
     pivot.add(jetpackGroup);
 
     // Front-mounted shield mesh shown when holding fire with shield equipped
+    // Sized so its bottom rim reaches the bottom of the player (y = 0)
     const shieldGroup = new THREE.Group();
     shieldGroup.name = 'playerShield';
     shieldGroup.visible = false;
-    shieldGroup.position.set(0, 0.92, 0.68);
+    shieldGroup.position.set(0, 0.90, 0.74);
+    shieldGroup.userData.basePos = shieldGroup.position.clone();
 
     const shFaceMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
     const shRimMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
     const shBossMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
 
-    const shFace = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.18, 0.11), shFaceMat);
+    const shieldHeight = 1.80;
+    const shieldWidth = 1.24;
+    const shFace = new THREE.Mesh(new THREE.BoxGeometry(shieldWidth, shieldHeight, 0.12), shFaceMat);
     shFace.castShadow = true;
-    const shTopRim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.10, 0.14), shRimMat);
-    shTopRim.position.set(0, 0.56, 0);
-    const shBotRim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.10, 0.14), shRimMat);
-    shBotRim.position.set(0, -0.56, 0);
-    const shBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.14, 12), shBossMat);
+    const shTopRim = new THREE.Mesh(new THREE.BoxGeometry(shieldWidth + 0.06, 0.11, 0.15), shRimMat);
+    shTopRim.position.set(0, shieldHeight * 0.5 - 0.03, 0);
+    const shBotRim = new THREE.Mesh(new THREE.BoxGeometry(shieldWidth + 0.06, 0.11, 0.15), shRimMat);
+    shBotRim.position.set(0, -shieldHeight * 0.5 + 0.03, 0);
+    const shBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, 0.15, 12), shBossMat);
     shBoss.rotation.x = Math.PI / 2;
-    shBoss.position.set(0, 0, 0.09);
+    shBoss.position.set(0, 0, 0.10);
 
     shieldGroup.add(shFace, shTopRim, shBotRim, shBoss);
     pivot.add(shieldGroup);
@@ -694,18 +698,39 @@ window.CharacterEngine = (() => {
   const fpsShieldGroup = new THREE.Group();
   fpsShieldGroup.name = 'fpsShield';
   fpsShieldGroup.visible = false;
-  fpsShieldGroup.position.set(-0.22, 0.22, -0.35);
-  const fpsShFace = new THREE.Mesh(
-    new THREE.BoxGeometry(0.68, 0.85, 0.08),
-    new THREE.MeshLambertMaterial({ color: 0x2563eb })
-  );
-  const fpsShRim = new THREE.Mesh(
-    new THREE.BoxGeometry(0.72, 0.09, 0.11),
-    new THREE.MeshLambertMaterial({ color: 0xf59e0b })
-  );
-  fpsShRim.position.y = 0.40;
-  fpsShieldGroup.add(fpsShFace, fpsShRim);
   fpsViewModel.add(fpsShieldGroup);
+
+  function setFpsShieldVisible(_visible) {
+    // Only the larger playerShield is used so it stays transparent and rotates with the user in FPS mode.
+    fpsShieldGroup.visible = false;
+  }
+
+  function setPlayerShieldFpsTransparency(player, isTransparentInFps) {
+    const sh = player?.rig?.shieldGroup;
+    if (!sh) return;
+    const makeTrans = !!isTransparentInFps;
+    sh.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((m) => {
+        if (typeof m.userData._origOpacity !== 'number') {
+          m.userData._origOpacity = typeof m.opacity === 'number' ? m.opacity : 1.0;
+          m.userData._origTransparent = !!m.transparent;
+          m.userData._origDepthWrite = m.depthWrite !== false;
+        }
+        if (makeTrans) {
+          m.transparent = true;
+          m.opacity = Math.min(m.userData._origOpacity, 0.28);
+          m.depthWrite = false;
+        } else {
+          m.transparent = m.userData._origTransparent;
+          m.opacity = m.userData._origOpacity;
+          m.depthWrite = m.userData._origDepthWrite;
+        }
+        m.needsUpdate = true;
+      });
+    });
+  }
 
   function syncFpsViewModel(itemId) {
     if (fpsEquippedId === itemId) return;
@@ -937,6 +962,8 @@ window.CharacterEngine = (() => {
     buildHeldToolMesh,
     buildBlockyCharacterRig,
     updatePlayerHeldToolVisual,
+    setFpsShieldVisible,
+    setPlayerShieldFpsTransparency,
     syncFpsViewModel,
     createTrajectoryPreviewVisual,
     computeBombLaunchState,

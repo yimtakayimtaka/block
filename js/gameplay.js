@@ -1477,6 +1477,8 @@ window.GameplayEngine = (() => {
     return {
       id: nextCarId++,
       slot: cfg.slot,
+      isCustomPlaced: false,
+      scale: 1.0,
       spawnPos: new THREE.Vector3(sx, sy, sz),
       pos: new THREE.Vector3(sx, sy, sz),
       yaw: cfg.yaw,
@@ -1488,6 +1490,7 @@ window.GameplayEngine = (() => {
       driverId: null,
       hitCooldowns: new Map(),
       group: built.group,
+      mesh: built.group,
       wheels: built.wheels,
       promptSprite: built.promptSprite
     };
@@ -1513,12 +1516,51 @@ window.GameplayEngine = (() => {
       spawnExplosionEffect(car.pos.clone(), 3.2);
     }
     window.SoundEngine?.playExplosion?.();
+    if (car.isCustomPlaced && car.spawnPos && scene) {
+      const cfg = CAR_SPAWN_CONFIGS[(car.slot ?? 0) % CAR_SPAWN_CONFIGS.length];
+      const useAmber = (car.slot === 1) || (car.meta?.carVariant === 'amber');
+      const built = createCarMesh(
+        useAmber ? 0xf59e0b : (cfg?.bodyColor ?? 0xe11d48),
+        useAmber ? 0xa78bfa : (cfg?.cabinColor ?? 0x38bdf8)
+      );
+      const sx = Number(car.spawnPos.x ?? 0);
+      const sy = Number(car.spawnPos.y ?? 1);
+      const sz = Number(car.spawnPos.z ?? 0);
+      const syaw = Number(typeof car.yaw === 'number' ? car.yaw : (cfg?.yaw ?? 0));
+      const sscale = Number(typeof car.scale === 'number' ? car.scale : 1.0);
+      built.group.position.set(sx, sy, sz);
+      built.group.rotation.y = syaw;
+      built.group.scale.setScalar(sscale);
+      scene.add(built.group);
+      return {
+        id: nextCarId++,
+        slot: car.slot ?? 0,
+        isCustomPlaced: true,
+        spawnPos: new THREE.Vector3(sx, sy, sz),
+        pos: new THREE.Vector3(sx, sy, sz),
+        yaw: syaw,
+        scale: sscale,
+        meta: car.meta ? JSON.parse(JSON.stringify(car.meta)) : null,
+        speed: 0,
+        maxSpeed: 19.5,
+        accel: 14.0,
+        brakeDecel: 26.0,
+        coastDecel: 5.5,
+        driverId: null,
+        hitCooldowns: new Map(),
+        group: built.group,
+        mesh: built.group,
+        wheels: built.wheels,
+        promptSprite: built.promptSprite
+      };
+    }
     const fresh = spawnCarAtSlot(car.slot ?? 0);
     return fresh;
   }
 
   function ensureCarSpawned() {
     if (mapClearedFlag || !scene) return;
+    if (driveableCars.some(c => c && c.isCustomPlaced)) return;
     const presentSlots = new Set(driveableCars.map(c => c.slot));
     for (let i = 0; i < CAR_SPAWN_CONFIGS.length; i++) {
       if (!presentSlots.has(i)) {
@@ -1602,9 +1644,17 @@ window.GameplayEngine = (() => {
     return true;
   }
 
+  function isSquareShieldHeldForPlayer(player, pad) {
+    if (!player) return false;
+    if (player.shieldSquareHeld) return true;
+    if (pad?.buttons?.[2]?.pressed) return true;
+    return false;
+  }
+
   function isFireHeldForPlayer(player, pad, keysDown, ctrl) {
     if (!player) return false;
     if (player.boomerangFireHeld) return true;
+    if (isSquareShieldHeldForPlayer(player, pad)) return true;
     if (player.id === 0 && ctrl?.useAction?.p1Key && keysDown.has(ctrl.useAction.p1Key)) return true;
     if (player.id === 1 && ctrl?.useAction?.p2Key && keysDown.has(ctrl.useAction.p2Key)) return true;
     const useBtnIdx = ctrl?.useAction?.padBtn;
@@ -1829,9 +1879,10 @@ window.GameplayEngine = (() => {
     return false;
   }
 
-  function isDirectionalTravelClear(cx, curGroundY, cz, yaw, travelSign) {
-    const halfW = 0.86;
-    const halfL = 1.55;
+  function isDirectionalTravelClear(cx, curGroundY, cz, yaw, travelSign, carScale = 1.0) {
+    const sc = (typeof carScale === 'number' && Number.isFinite(carScale) && carScale > 0) ? carScale : 1.0;
+    const halfW = 0.86 * sc;
+    const halfL = 1.55 * sc;
     const cosY = Math.cos(yaw);
     const sinY = Math.sin(yaw);
     const edgeZ = travelSign >= 0 ? halfL : -halfL;
@@ -1852,9 +1903,10 @@ window.GameplayEngine = (() => {
     return true;
   }
 
-  function getCarGroundHeight(cx, cz, yaw) {
-    const halfW = 0.80;
-    const halfL = 1.40;
+  function getCarGroundHeight(cx, cz, yaw, carScale = 1.0) {
+    const sc = (typeof carScale === 'number' && Number.isFinite(carScale) && carScale > 0) ? carScale : 1.0;
+    const halfW = 0.80 * sc;
+    const halfL = 1.40 * sc;
     const cosY = Math.cos(yaw);
     const sinY = Math.sin(yaw);
     const sampleLocals = [
@@ -1916,6 +1968,7 @@ window.GameplayEngine = (() => {
       const brakeRate = 32.0;
 
       if (driver) {
+        car._loadedTransformLock = false;
         const pad = pads[driver.id] || null;
         const circlePressed = !!(pad && pad.buttons && pad.buttons[1] && pad.buttons[1].pressed);
         if (circlePressed) {
@@ -1948,7 +2001,7 @@ window.GameplayEngine = (() => {
         if (Math.abs(car.speed) > 0.15 && Math.abs(steerInput) > 0.05) {
           const reverseSign = car.speed >= 0 ? 1 : -1;
           const candYaw = car.yaw + steerInput * 2.35 * dt * reverseSign;
-          if (isDirectionalTravelClear(car.pos.x, car.pos.y, car.pos.z, candYaw, intendedSign)) {
+          if (isDirectionalTravelClear(car.pos.x, car.pos.y, car.pos.z, candYaw, intendedSign, car.scale)) {
             car.yaw = candYaw;
           }
         }
@@ -1992,7 +2045,7 @@ window.GameplayEngine = (() => {
         const clampedZ = Math.max(-43.6, Math.min(43.6, nextZ));
         const travelSign = Math.abs(car.speed) > 0.01 ? Math.sign(car.speed) : intendedSign;
 
-        if (!isDirectionalTravelClear(clampedX, car.pos.y, clampedZ, car.yaw, travelSign)) {
+        if (!isDirectionalTravelClear(clampedX, car.pos.y, clampedZ, car.yaw, travelSign, car.scale)) {
           if (Math.abs(car.speed) > 0.6) {
             triggerCarImpactFeedback(car, driver, Math.min(1.8, Math.abs(car.speed) / 9));
           }
@@ -2000,7 +2053,7 @@ window.GameplayEngine = (() => {
         } else {
           car.pos.x = clampedX;
           car.pos.z = clampedZ;
-          const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw);
+          const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw, car.scale);
           if (floorY <= car.pos.y + 0.35) {
             car.pos.y = floorY;
           }
@@ -2030,16 +2083,22 @@ window.GameplayEngine = (() => {
             if (respawned) driveableCars[idx] = respawned;
             continue;
           }
-          if (!isDirectionalTravelClear(nextX, car.pos.y, nextZ, car.yaw, coastSign)) {
+          if (!isDirectionalTravelClear(nextX, car.pos.y, nextZ, car.yaw, coastSign, car.scale)) {
             car.speed = 0;
           } else {
             car.pos.x = nextX;
             car.pos.z = nextZ;
           }
         }
-        const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw);
-        if (floorY <= car.pos.y + 0.35) {
-          car.pos.y = floorY;
+        const isBeingDragged = activeEditDrags && Array.from(activeEditDrags.values()).some(d => d && d.kind === 'car' && d.car === car);
+        if (isBeingDragged) {
+          car._loadedTransformLock = false;
+        }
+        if (!isBeingDragged && !car._loadedTransformLock) {
+          const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw, car.scale);
+          if (floorY <= car.pos.y + 0.35) {
+            car.pos.y = floorY;
+          }
         }
       }
 
@@ -2174,6 +2233,7 @@ window.GameplayEngine = (() => {
     if (!player || !player.pos) return null;
       if (state.screen === 'edit' && !state.isPreviewingEdit && ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && player.id === 0)) {
     	if (typeof updateActiveEditDrags === 'function') updateActiveEditDrags(dt, playersList);
+    if (typeof updateActiveObjBuilders === 'function') updateActiveObjBuilders(playersList);
 	}
         if (!mapClearedFlag) ensureSwingSpawned();
     let best = null;
@@ -3265,6 +3325,70 @@ window.GameplayEngine = (() => {
     return best;
   }
 
+  const SPRINT_MAX_ENERGY = 100;
+  const SPRINT_DRAIN_PER_SEC = 20;
+  const SPRINT_RECHARGE_PER_SEC = 10;
+
+  function ensurePlayerSprintState(player) {
+    if (!player) return;
+    if (typeof player.sprintEnergy !== 'number' || Number.isNaN(player.sprintEnergy)) {
+      player.sprintEnergy = SPRINT_MAX_ENERGY;
+    }
+    if (typeof player.sprinting !== 'boolean') {
+      player.sprinting = false;
+    }
+    if (typeof player.sprintDepletedLock !== 'boolean') {
+      player.sprintDepletedLock = false;
+    }
+  }
+
+  function startSprintForPlayer(player) {
+    if (!player) return false;
+    ensurePlayerSprintState(player);
+    if (player.sprintDepletedLock || player.sprintEnergy <= 0) {
+      player.sprinting = false;
+      player.sprintDepletedLock = true;
+      window.UIEngine?.showToast?.(`Sprint energy depleted (${Math.round(player.sprintEnergy)}/${SPRINT_MAX_ENERGY}) — wait for full recharge`);
+      return false;
+    }
+    player.sprinting = true;
+    player.crouching = false;
+    window.UIEngine?.showToast?.(`Sprinting (${Math.round(player.sprintEnergy)}/${SPRINT_MAX_ENERGY} energy)`);
+    return true;
+  }
+
+  function updateSprintEnergyForPlayer(player, dt, isMoving) {
+    if (!player) return;
+    ensurePlayerSprintState(player);
+
+    if (player.sprintDepletedLock) {
+      player.sprinting = false;
+      player.sprintEnergy = Math.min(SPRINT_MAX_ENERGY, player.sprintEnergy + SPRINT_RECHARGE_PER_SEC * dt);
+      if (player.sprintEnergy >= SPRINT_MAX_ENERGY - 1e-6) {
+        player.sprintEnergy = SPRINT_MAX_ENERGY;
+        player.sprintDepletedLock = false;
+      }
+      return;
+    }
+
+    if (player.sprinting && !player.crouching && isMoving && player.sprintEnergy > 0) {
+      player.sprintEnergy = Math.max(0, player.sprintEnergy - SPRINT_DRAIN_PER_SEC * dt);
+      if (player.sprintEnergy <= 0) {
+        player.sprintEnergy = 0;
+        player.sprinting = false;
+        player.sprintDepletedLock = true;
+        window.UIEngine?.showToast?.('Sprint energy depleted! Recharging to 100...');
+      }
+    } else {
+      if (player.sprintEnergy < SPRINT_MAX_ENERGY) {
+        player.sprintEnergy = Math.min(SPRINT_MAX_ENERGY, player.sprintEnergy + SPRINT_RECHARGE_PER_SEC * dt);
+      }
+      if (!isMoving || player.crouching || player.sprintEnergy <= 0) {
+        player.sprinting = false;
+      }
+    }
+  }
+
   function toggleCrouchMode(player) {
     if (!player) return;
     const gx = Math.round(player.pos.x);
@@ -3817,18 +3941,48 @@ window.GameplayEngine = (() => {
     syncJetpackVisuals(player, dt);
   }
 
+ function applyShieldPitchOrientation(player, sh, isFpsShieldView) {
+    if (!sh) return;
+    const basePos = sh.userData?.basePos || new THREE.Vector3(0, 0.90, 0.74);
+    const halfShieldHeight = 0.90;
+    if (isFpsShieldView) {
+      const pitch = typeof player?.pitch === 'number' ? Math.max(-1.38, Math.min(1.38, player.pitch)) : 0;
+      const dist = 0.88;
+      const minCenterYForBottom = halfShieldHeight * Math.abs(Math.cos(pitch));
+      const rawCenterY = 0.96 + Math.sin(pitch) * dist * 0.65;
+      sh.position.set(
+        0,
+        Math.max(minCenterYForBottom, rawCenterY),
+        Math.max(0.45, Math.cos(pitch) * dist)
+      );
+      sh.rotation.order = 'YXZ';
+      sh.rotation.y = 0;
+      sh.rotation.x = -pitch;
+      sh.rotation.z = 0;
+    } else {
+      sh.position.copy(basePos);
+      sh.rotation.order = 'YXZ';
+      sh.rotation.set(0, 0, 0);
+    }
+  }
+
  function syncShieldVisual(player) {
     if (!player) return;
     const active = !!player.shieldActive;
+    const isFpsShieldView = !!(active && state.cameraMode === 'fps');
     const sh = player.rig?.shieldGroup;
     if (sh) {
       sh.visible = active;
+      applyShieldPitchOrientation(player, sh, isFpsShieldView);
     }
     if (player.rig?.root && typeof player.yaw === 'number') {
       player.rig.root.rotation.y = player.yaw;
     }
+    if (window.CharacterEngine?.setPlayerShieldFpsTransparency) {
+      window.CharacterEngine.setPlayerShieldFpsTransparency(player, active && isFpsShieldView);
+    }
     if (player.id === 0 && window.CharacterEngine?.setFpsShieldVisible) {
-      window.CharacterEngine.setFpsShieldVisible(active);
+      window.CharacterEngine.setFpsShieldVisible(false);
     }
   }
 
@@ -3897,18 +4051,11 @@ window.GameplayEngine = (() => {
   }
 
   const EDIT_MODE_WEAPON_IDS = [
-    'edit_create_gun',
-    'edit_delete_gun',
-    'edit_rotate_gun',
-    'edit_scale_gun',
-    'edit_replace_gun',
-    'edit_mass_delete_gun',
-    'edit_mass_select_gun',
-    'edit_special_rotate_gun',
-    'edit_special_scale_gun',
-    'edit_special_replace_gun',
-    'edit_drag_gun',
-    'edit_special_drag_gun'
+    'edit_block_gun',
+    'edit_special_block_gun',
+    'edit_mass_block_gun',
+    'edit_obj_make',
+    'edit_obj_break'
   ];
 
   function isInActiveEditMode() {
@@ -4173,10 +4320,41 @@ window.GameplayEngine = (() => {
     return null;
   }
 
+  function resolveSpecialTargetObject(player) {
+    let target = findAimedSpecialObject(player);
+    if (!target && player?.pos) {
+      let bestDist = 8.0;
+      for (const c of (driveableCars || [])) {
+        if (!c?.pos) continue;
+        const d = c.pos.distanceTo(player.pos);
+        if (d < bestDist) { bestDist = d; target = { kind: 'car', car: c }; }
+      }
+      for (const sw of (swingProps || [])) {
+        const p = sw?.group?.position;
+        if (!p) continue;
+        const d = p.distanceTo(player.pos);
+        if (d < bestDist) { bestDist = d; target = { kind: 'swing', swing: sw }; }
+      }
+      for (const sl of (slideProps || [])) {
+        const p = sl?.group?.position;
+        if (!p) continue;
+        const d = p.distanceTo(player.pos);
+        if (d < bestDist) { bestDist = d; target = { kind: 'slide', slide: sl }; }
+      }
+      for (const col of (collectibles || [])) {
+        const p = col?.mesh?.position;
+        if (!p) continue;
+        const d = p.distanceTo(player.pos);
+        if (d < bestDist) { bestDist = d; target = { kind: 'collectible', collectible: col }; }
+      }
+    }
+    return target;
+  }
+
   function handleSpecialEditGunAction(player, itemId, deltaDeg = -15, deltaScale = -0.15) {
-    const target = findAimedSpecialObject(player);
+    const target = resolveSpecialTargetObject(player);
     if (!target) {
-      window.UIEngine?.showToast?.('Aim at a special object (car, swing, slide, door, chair, coin, apple, scenery)');
+      window.UIEngine?.showToast?.('Aim at a special object (car, swing, slide, coin, apple)');
       return true;
     }
     const selectedType = getSelectedEditTileType(player);
@@ -4237,6 +4415,7 @@ window.GameplayEngine = (() => {
         driveableCars.push({
           id: nextCarId++,
           slot: slotVal ?? 0,
+          isCustomPlaced: true,
           spawnPos: posVec.clone(),
           pos: posVec.clone(),
           vel: new THREE.Vector3(),
@@ -4250,6 +4429,7 @@ window.GameplayEngine = (() => {
           driverId: null,
           hitCooldowns: new Map(),
           group: built.group,
+          mesh: built.group,
           wheels: built.wheels,
           promptSprite: built.promptSprite,
           scale: scaleVal || 1.0
@@ -4383,11 +4563,285 @@ window.GameplayEngine = (() => {
     return false;
   }
 
+  function resolveEditTargetBlock(player) {
+    const aimed = getAimedWorldTile(player);
+    if (aimed && getBlock(aimed.x, aimed.y, aimed.z)) return aimed;
+    const placePos = getAimedFaceCreatePos(player);
+    if (placePos) {
+      for (const dy of [0, -1, 1]) {
+        if (getBlock(placePos.x, placePos.y + dy, placePos.z)) {
+          return { x: placePos.x, y: placePos.y + dy, z: placePos.z };
+        }
+      }
+    }
+    if (player?.pos) {
+      const yaw = typeof player.yaw === 'number' ? player.yaw : 0;
+      const fx = Math.round(player.pos.x + Math.sin(yaw) * 2.0);
+      const fz = Math.round(player.pos.z + Math.cos(yaw) * 2.0);
+      for (const dy of [-1, 0, 1]) {
+        if (getBlock(fx, Math.round(player.pos.y) + dy, fz)) {
+          return { x: fx, y: Math.round(player.pos.y) + dy, z: fz };
+        }
+      }
+    }
+    return aimed || null;
+  }
+
+  function spawnSpecialTileAtPos(player, tileType, targetPos) {
+    if (!targetPos) return false;
+    if (tileType === 'spawn_car_red' || tileType === 'spawn_car_amber') {
+      const useAmber = tileType === 'spawn_car_amber';
+      const built = createCarMesh(useAmber ? 0xf59e0b : 0xe11d48, useAmber ? 0xa78bfa : 0x38bdf8);
+      const posVec = new THREE.Vector3(targetPos.x, targetPos.y, targetPos.z);
+      built.group.position.set(posVec.x, posVec.y, posVec.z);
+      built.group.rotation.y = player.yaw || 0;
+      scene.add(built.group);
+      driveableCars.push({
+        id: nextCarId++,
+        slot: useAmber ? 1 : 0,
+        variant: useAmber ? 'amber' : 'red',
+        isCustomPlaced: true,
+        spawnPos: posVec.clone(),
+        pos: posVec.clone(),
+        vel: new THREE.Vector3(),
+        speed: 0,
+        maxSpeed: 19.5,
+        accel: 14.0,
+        brakeDecel: 26.0,
+        coastDecel: 5.5,
+        yaw: player.yaw || 0,
+        steerAngle: 0,
+        driverId: null,
+        hitCooldowns: new Map(),
+        group: built.group,
+        mesh: built.group,
+        wheels: built.wheels,
+        promptSprite: built.promptSprite,
+        scale: 1.0
+      });
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showToast?.(`Created ${useAmber ? 'Amber Car' : 'Crimson Car'}`);
+      return true;
+    }
+    if (tileType === 'spawn_slide') {
+      const sl = addSlideAt(targetPos.x, targetPos.z, targetPos.y);
+      if (sl && sl.group) {
+        sl.yaw = player.yaw || 0;
+        sl.group.rotation.y = sl.yaw;
+      }
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showToast?.('Created Slide');
+      return true;
+    }
+    if (tileType === 'spawn_swing') {
+      const sw = addSwingAt(targetPos.x, targetPos.z, targetPos.y);
+      if (sw && sw.group) {
+        sw.yaw = player.yaw || 0;
+        sw.group.rotation.y = sw.yaw;
+      }
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showToast?.('Created Swing');
+      return true;
+    }
+    if (tileType === 'collect_coin' || tileType === 'collect_apple') {
+      const cType = tileType === 'collect_coin' ? 'coin' : 'apple';
+      spawnCollectible(cType, targetPos.x, targetPos.y + 0.5, targetPos.z);
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showToast?.(`Created ${cType}`);
+      return true;
+    }
+    window.UIEngine?.showToast?.('Select a special tile (Car, Slide, Swing, Coin, Apple)');
+    return true;
+  }
+
+  function deleteAimedSpecialObject(player) {
+    if (!player || !isInActiveEditMode()) return false;
+    let target = findAimedSpecialObject(player);
+    if (!target && player.pos) {
+      let bestDist = 8.0;
+      for (const c of (driveableCars || [])) {
+        if (!c?.pos) continue;
+        const d = c.pos.distanceTo(player.pos);
+        if (d < bestDist) { bestDist = d; target = { kind: 'car', car: c }; }
+      }
+      for (const sw of (swingProps || [])) {
+        const p = sw?.group?.position;
+        if (!p) continue;
+        const d = p.distanceTo(player.pos);
+        if (d < bestDist) { bestDist = d; target = { kind: 'swing', swing: sw }; }
+      }
+      for (const sl of (slideProps || [])) {
+        const p = sl?.group?.position;
+        if (!p) continue;
+        const d = p.distanceTo(player.pos);
+        if (d < bestDist) { bestDist = d; target = { kind: 'slide', slide: sl }; }
+      }
+      for (const col of (collectibles || [])) {
+        const p = col?.mesh?.position;
+        if (!p) continue;
+        const d = p.distanceTo(player.pos);
+        if (d < bestDist) { bestDist = d; target = { kind: 'collectible', collectible: col }; }
+      }
+    }
+    if (!target) {
+      window.UIEngine?.showToast?.('No special object in range to delete');
+      return false;
+    }
+    if (target.kind === 'car') {
+      const idx = driveableCars.indexOf(target.car);
+      if (idx >= 0) {
+        const cObj = target.car.group || target.car.mesh;
+        if (cObj?.parent) cObj.parent.remove(cObj);
+        if (target.car.promptSprite?.parent) target.car.promptSprite.parent.remove(target.car.promptSprite);
+        driveableCars.splice(idx, 1);
+      }
+    } else if (target.kind === 'swing') {
+      const idx = swingProps.indexOf(target.swing);
+      if (idx >= 0) {
+        if (target.swing.group?.parent) target.swing.group.parent.remove(target.swing.group);
+        if (target.swing.pivotGroup?.parent) target.swing.pivotGroup.parent.remove(target.swing.pivotGroup);
+        if (target.swing.promptSprite?.parent) target.swing.promptSprite.parent.remove(target.swing.promptSprite);
+        swingProps.splice(idx, 1);
+      }
+    } else if (target.kind === 'slide') {
+      const idx = slideProps.indexOf(target.slide);
+      if (idx >= 0) {
+        if (target.slide.group?.parent) target.slide.group.parent.remove(target.slide.group);
+        if (target.slide.promptSprite?.parent) target.slide.promptSprite.parent.remove(target.slide.promptSprite);
+        slideProps.splice(idx, 1);
+      }
+    } else if (target.kind === 'collectible') {
+      const idx = collectibles.indexOf(target.collectible);
+      if (idx >= 0) {
+        if (target.collectible.mesh?.parent) target.collectible.mesh.parent.remove(target.collectible.mesh);
+        collectibles.splice(idx, 1);
+      }
+    }
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showToast?.(`Deleted ${target.kind}`);
+    return true;
+  }
+
+  function deleteSelectedOrAimedBlock(player) {
+    if (!player || !isInActiveEditMode()) return false;
+    const targetTile = resolveEditTargetBlock(player);
+    if (!targetTile) return false;
+    removeBlock(targetTile.x, targetTile.y, targetTile.z, true);
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showToast?.(`Deleted block (${targetTile.x}, ${targetTile.y}, ${targetTile.z})`);
+    return true;
+  }
+
+  function rotateAimedBlockForPlayer(player, deltaDeg) {
+    if (!player || !isInActiveEditMode()) return false;
+    const targetTile = resolveEditTargetBlock(player);
+    if (!targetTile) {
+      window.UIEngine?.showToast?.('Aim at a block to rotate');
+      return false;
+    }
+    const updated = window.WorldEngine?.rotateBlockByDegrees?.(targetTile.x, targetTile.y, targetTile.z, deltaDeg);
+    window.SoundEngine?.playUseWeapon?.();
+    if (updated) {
+      window.UIEngine?.showToast?.(`Rotated block: ${updated.rotationDeg || 0}°`);
+    }
+    return true;
+  }
+
+  function scaleAimedBlockForPlayer(player, deltaScale) {
+    if (!player || !isInActiveEditMode()) return false;
+    const targetTile = resolveEditTargetBlock(player);
+    if (!targetTile) {
+      window.UIEngine?.showToast?.('Aim at a block to scale');
+      return false;
+    }
+    const updated = window.WorldEngine?.scaleBlockByDelta?.(targetTile.x, targetTile.y, targetTile.z, deltaScale);
+    window.SoundEngine?.playUseWeapon?.();
+    if (updated) {
+      window.UIEngine?.showToast?.(`Scaled block: ${(updated.tileScale || 1).toFixed(2)}x`);
+    }
+    return true;
+  }
+
+  function replaceAimedSingleBlock(player) {
+    if (!player || !isInActiveEditMode()) return false;
+    const targetTile = resolveEditTargetBlock(player);
+    const tileType = getSelectedEditTileType(player);
+    if (!targetTile || !tileType) return false;
+    const existing = getBlock(targetTile.x, targetTile.y, targetTile.z);
+    const extraMeta = existing ? { rotationDeg: existing.rotationDeg || 0, tileScale: existing.tileScale || 1.0 } : null;
+    setBlock(targetTile.x, targetTile.y, targetTile.z, tileType, true, existing?.facingDir || null, extraMeta);
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showToast?.(`Replaced block with ${tileType}`);
+    return true;
+  }
+
+  function toggleEditGunDragForPlayer(player, dragKind = 'block') {
+    if (!player || !isInActiveEditMode()) return false;
+    if (activeEditDrags.has(player.id)) {
+      endEditDragForPlayer(player);
+      return true;
+    }
+    if (player.id === 0 && state.cameraMode === 'fps') {
+      window.InputEngine?.updateRaycastTarget?.(null);
+    }
+    return beginEditDragForPlayer(player, dragKind === 'special' ? 'edit_special_drag_gun' : 'edit_drag_gun');
+  }
+
+  function fillConnectedEmptyForPlayer(player) {
+    if (!player || !isInActiveEditMode()) return false;
+    const targetPos = getAimedFaceCreatePos(player);
+    const tileType = getSelectedEditTileType(player);
+    if (!targetPos || !tileType) return false;
+    const count = window.WorldEngine?.fillConnectedEmptySpace?.(targetPos.x, targetPos.y, targetPos.z, tileType) || 0;
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showToast?.(count > 0 ? `Filled ${count} connected empty tile(s)` : 'No empty connected space to fill');
+    return true;
+  }
+
+  function massDeleteConnectedForPlayer(player) {
+    if (!player || !isInActiveEditMode()) return false;
+    const targetTile = resolveEditTargetBlock(player);
+    if (!targetTile) return false;
+    const count = window.WorldEngine?.massDeleteConnectedTiles?.(targetTile.x, targetTile.y, targetTile.z) || 0;
+    window.SoundEngine?.playUseWeapon?.();
+    if (count > 0) {
+      window.UIEngine?.showToast?.(`Mass deleted ${count} connected tile(s)`);
+    }
+    return true;
+  }
+
+  function massReplaceConnectedForPlayer(player) {
+    if (!player || !isInActiveEditMode()) return false;
+    const targetTile = resolveEditTargetBlock(player);
+    const tileType = getSelectedEditTileType(player);
+    if (!targetTile || !tileType) return false;
+    const count = window.WorldEngine?.replaceConnectedTiles?.(targetTile.x, targetTile.y, targetTile.z, tileType) || 0;
+    window.SoundEngine?.playUseWeapon?.();
+    if (count > 0) {
+      window.UIEngine?.showToast?.(`Replaced ${count} connected tile(s)`);
+    }
+    return true;
+  }
+
+  function massSelectTileForPlayer(player) {
+    if (!player || !isInActiveEditMode()) return false;
+    const targetTile = resolveEditTargetBlock(player);
+    if (!targetTile) return false;
+    const res = window.WorldEngine?.toggleSelectTile?.(targetTile.x, targetTile.y, targetTile.z);
+    window.SoundEngine?.playUseWeapon?.();
+    if (res) {
+      window.UIEngine?.showToast?.(
+        res.selected ? `Selected tile (${res.count} selected)` : `Deselected tile (${res.count} selected)`
+      );
+    }
+    return true;
+  }
+
   function handleEditGunPrimaryAction(player, itemId) {
     if (!player || !isInActiveEditMode()) return false;
     const tileType = getSelectedEditTileType(player);
 
-    if (itemId === 'edit_create_gun') {
+    if (itemId === 'edit_block_gun' || itemId === 'edit_create_gun') {
       const targetPos = getAimedFaceCreatePos(player);
       if (!targetPos) return true;
       setBlock(targetPos.x, targetPos.y, targetPos.z, tileType, true);
@@ -4395,63 +4849,42 @@ window.GameplayEngine = (() => {
       return true;
     }
 
+    if (itemId === 'edit_special_block_gun') {
+      const targetPos = getAimedFaceCreatePos(player);
+      if (!targetPos) return true;
+      return spawnSpecialTileAtPos(player, tileType, targetPos);
+    }
+
+    if (itemId === 'edit_mass_block_gun') {
+      return massReplaceConnectedForPlayer(player);
+    }
+
+    if (itemId === 'edit_obj_make' || itemId === 'edit_obj_break') {
+      return addObjBuilderPointForPlayer(player, itemId);
+    }
+
     if (itemId === 'edit_delete_gun') {
-      const targetTile = getAimedWorldTile(player);
-      if (!targetTile) return true;
-      removeBlock(targetTile.x, targetTile.y, targetTile.z, true);
-      window.SoundEngine?.playUseWeapon?.();
-      return true;
+      return deleteSelectedOrAimedBlock(player);
     }
 
     if (itemId === 'edit_rotate_gun') {
-      const targetTile = getAimedWorldTile(player);
-      if (!targetTile) return true;
-      window.WorldEngine?.rotateBlockByDegrees?.(targetTile.x, targetTile.y, targetTile.z, -10);
-      window.SoundEngine?.playUseWeapon?.();
-      return true;
+      return rotateAimedBlockForPlayer(player, -10);
     }
 
     if (itemId === 'edit_scale_gun') {
-      const targetTile = getAimedWorldTile(player);
-      if (!targetTile) return true;
-      window.WorldEngine?.scaleBlockByDelta?.(targetTile.x, targetTile.y, targetTile.z, -0.15);
-      window.SoundEngine?.playUseWeapon?.();
-      return true;
+      return scaleAimedBlockForPlayer(player, -0.15);
     }
 
     if (itemId === 'edit_replace_gun') {
-      const targetTile = getAimedWorldTile(player);
-      if (!targetTile) return true;
-      const count = window.WorldEngine?.replaceConnectedTiles?.(targetTile.x, targetTile.y, targetTile.z, tileType) || 0;
-      window.SoundEngine?.playUseWeapon?.();
-      if (count > 0) {
-        window.UIEngine?.showToast?.(`Replaced ${count} connected tile(s)`);
-      }
-      return true;
+      return massReplaceConnectedForPlayer(player);
     }
 
     if (itemId === 'edit_mass_delete_gun') {
-      const targetTile = getAimedWorldTile(player);
-      if (!targetTile) return true;
-      const count = window.WorldEngine?.massDeleteConnectedTiles?.(targetTile.x, targetTile.y, targetTile.z) || 0;
-      window.SoundEngine?.playUseWeapon?.();
-      if (count > 0) {
-        window.UIEngine?.showToast?.(`Mass deleted ${count} connected tile(s)`);
-      }
-      return true;
+      return massDeleteConnectedForPlayer(player);
     }
 
     if (itemId === 'edit_mass_select_gun') {
-      const targetTile = getAimedWorldTile(player);
-      if (!targetTile) return true;
-      const res = window.WorldEngine?.toggleSelectTile?.(targetTile.x, targetTile.y, targetTile.z);
-      window.SoundEngine?.playUseWeapon?.();
-      if (res) {
-        window.UIEngine?.showToast?.(
-          res.selected ? `Selected tile (${res.count} selected)` : `Deselected tile (${res.count} selected)`
-        );
-      }
-      return true;
+      return massSelectTileForPlayer(player);
     }
 
     if (itemId === 'edit_special_rotate_gun' || itemId === 'edit_special_scale_gun' || itemId === 'edit_special_replace_gun') {
@@ -4716,6 +5149,411 @@ window.GameplayEngine = (() => {
     }
 
     return false;
+  }
+
+  const activeObjBuilders = new Map();
+
+  function clearObjBuilderMeshes(builder) {
+    if (!builder || !Array.isArray(builder.shadowMeshes)) return;
+    for (const m of builder.shadowMeshes) {
+      if (m?.parent) m.parent.remove(m);
+    }
+    builder.shadowMeshes = [];
+  }
+
+  function getOrCreateBuilderForPlayer(player, itemId) {
+    let builder = activeObjBuilders.get(player.id);
+    if (!builder || (itemId && builder.mode !== itemId)) {
+      if (builder) clearObjBuilderMeshes(builder);
+      builder = {
+        mode: itemId || 'edit_obj_make',
+        storedPoints: [],
+        heightOffset: 0,
+        lateralOffset: 0,
+        shadowMeshes: [],
+        lastSig: ''
+      };
+      activeObjBuilders.set(player.id, builder);
+    }
+    if (!Array.isArray(builder.storedPoints)) builder.storedPoints = [];
+    if (typeof builder.heightOffset !== 'number') builder.heightOffset = 0;
+    if (typeof builder.lateralOffset !== 'number') builder.lateralOffset = 0;
+    return builder;
+  }
+
+  function getPlayerScreenRightAxis(player) {
+    // Player forward vector is (sin(yaw), cos(yaw)) in XZ; right vector is (cos(yaw), -sin(yaw))
+    const yaw = typeof player?.yaw === 'number' ? player.yaw : 0;
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    if (Math.abs(rx) >= Math.abs(rz)) {
+      return { x: rx >= 0 ? 1 : -1, z: 0 };
+    }
+    return { x: 0, z: rz >= 0 ? 1 : -1 };
+  }
+
+  function adjustObjBuilderHeightForPlayer(player, deltaY) {
+    if (!player || !isInActiveEditMode()) return false;
+    const eq = getEquippedItemForPlayer(player);
+    const modeId = (eq?.id === 'edit_obj_make' || eq?.id === 'edit_obj_break') ? eq.id : 'edit_obj_make';
+    const builder = getOrCreateBuilderForPlayer(player, modeId);
+    const step = deltaY >= 0 ? 1 : -1;
+    builder.heightOffset = Math.max(-32, Math.min(32, (builder.heightOffset || 0) + step));
+    builder.lastSig = '';
+    window.SoundEngine?.playUseWeapon?.();
+    const totalHeight = Math.abs(builder.heightOffset) + 1;
+    window.UIEngine?.showToast?.(`Tile height: ${totalHeight} block(s) (Y ${builder.heightOffset >= 0 ? '+' : ''}${builder.heightOffset})`);
+    return true;
+  }
+
+  function adjustObjBuilderLateralForPlayer(player, deltaSide) {
+    if (!player || !isInActiveEditMode()) return false;
+    const eq = getEquippedItemForPlayer(player);
+    const modeId = (eq?.id === 'edit_obj_make' || eq?.id === 'edit_obj_break') ? eq.id : 'edit_obj_make';
+    const builder = getOrCreateBuilderForPlayer(player, modeId);
+    const step = deltaSide >= 0 ? -1 : 1;
+    builder.lateralOffset = Math.max(-32, Math.min(32, (builder.lateralOffset || 0) + step));
+    builder.lastSig = '';
+    window.SoundEngine?.playUseWeapon?.();
+    const dirLabel = builder.lateralOffset > 0 ? `Right +${builder.lateralOffset}` : builder.lateralOffset < 0 ? `Left ${builder.lateralOffset}` : 'Center 0';
+    window.UIEngine?.showToast?.(`Tile side offset: ${dirLabel}`);
+    return true;
+  }
+
+  function resetObjBuilderForPlayer(player, silent = false) {
+    if (!player) return false;
+    const b = activeObjBuilders.get(player.id);
+    if (b) {
+      clearObjBuilderMeshes(b);
+      activeObjBuilders.delete(player.id);
+    }
+    if (!silent) {
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showToast?.('Obj tool reset');
+    }
+    return true;
+  }
+
+  function getObjBuilderCursorCell(player, heightOffset = 0, isBreakMode = false, lateralOffset = 0) {
+    if (!player) return null;
+    if (player.id === 0 && window.InputEngine) {
+      window.InputEngine.updateRaycastTarget?.(null);
+    }
+    const placePos = window.InputEngine?.getAimedPlacePosition?.();
+    const aimedBlock = resolveEditTargetBlock(player);
+
+    let baseCell = null;
+    if (isBreakMode) {
+      if (aimedBlock) {
+        baseCell = { x: Math.round(aimedBlock.x), y: Math.round(aimedBlock.y), z: Math.round(aimedBlock.z) };
+      } else if (placePos) {
+        baseCell = { x: Math.round(placePos.x), y: Math.round(placePos.y), z: Math.round(placePos.z) };
+      }
+    } else {
+      if (placePos && Number.isFinite(placePos.x) && Number.isFinite(placePos.y) && Number.isFinite(placePos.z)) {
+        baseCell = { x: Math.round(placePos.x), y: Math.round(placePos.y), z: Math.round(placePos.z) };
+      } else if (aimedBlock) {
+        baseCell = { x: Math.round(aimedBlock.x), y: Math.round(aimedBlock.y) + 1, z: Math.round(aimedBlock.z) };
+      } else {
+        const fallbackPlace = getAimedFaceCreatePos(player);
+        if (fallbackPlace) {
+          baseCell = { x: Math.round(fallbackPlace.x), y: Math.round(fallbackPlace.y), z: Math.round(fallbackPlace.z) };
+        }
+      }
+    }
+
+    if (!baseCell) return null;
+
+    const rightAxis = getPlayerScreenRightAxis(player);
+    const lat = Math.round(lateralOffset || 0);
+    return {
+      x: baseCell.x + rightAxis.x * lat,
+      y: baseCell.y + Math.round(heightOffset || 0),
+      z: baseCell.z + rightAxis.z * lat
+    };
+  }
+
+  function computeLineCells(p1, p2) {
+    const cells = [];
+    const seen = new Set();
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const dz = p2.z - p1.z;
+    const steps = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz), 1);
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const cx = Math.round(p1.x + dx * t);
+      const cy = Math.round(p1.y + dy * t);
+      const cz = Math.round(p1.z + dz * t);
+      const key = `${cx},${cy},${cz}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        cells.push({ x: cx, y: cy, z: cz });
+      }
+    }
+    return cells;
+  }
+
+  function computeRectangleFaceCells(p1, p2, p3) {
+    const v12 = { x: p2.x - p1.x, y: p2.y - p1.y, z: p2.z - p1.z };
+    const v23 = { x: p3.x - p2.x, y: p3.y - p2.y, z: p3.z - p2.z };
+    const v13 = { x: p3.x - p1.x, y: p3.y - p1.y, z: p3.z - p1.z };
+
+    const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+    const d1 = Math.abs(dot(v12, v13));
+    const d2 = Math.abs(dot({ x: -v12.x, y: -v12.y, z: -v12.z }, v23));
+    const d3 = Math.abs(dot({ x: -v13.x, y: -v13.y, z: -v13.z }, { x: -v23.x, y: -v23.y, z: -v23.z }));
+
+    let origin = p1;
+    let uVec = v12;
+    let wVec = v13;
+    if (d2 <= d1 && d2 <= d3) {
+      origin = p2;
+      uVec = { x: -v12.x, y: -v12.y, z: -v12.z };
+      wVec = v23;
+    } else if (d3 <= d1 && d3 <= d2) {
+      origin = p3;
+      uVec = { x: -v13.x, y: -v13.y, z: -v13.z };
+      wVec = { x: -v23.x, y: -v23.y, z: -v23.z };
+    }
+
+    const uSteps = Math.max(Math.abs(uVec.x), Math.abs(uVec.y), Math.abs(uVec.z), 1);
+    const wSteps = Math.max(Math.abs(wVec.x), Math.abs(wVec.y), Math.abs(wVec.z), 1);
+    const cells = [];
+    const seen = new Set();
+
+    for (let i = 0; i <= uSteps; i++) {
+      const tu = i / uSteps;
+      for (let j = 0; j <= wSteps; j++) {
+        const tw = j / wSteps;
+        const cx = Math.round(origin.x + uVec.x * tu + wVec.x * tw);
+        const cy = Math.round(origin.y + uVec.y * tu + wVec.y * tw);
+        const cz = Math.round(origin.z + uVec.z * tu + wVec.z * tw);
+        const key = `${cx},${cy},${cz}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          cells.push({ x: cx, y: cy, z: cz });
+        }
+      }
+    }
+    return cells;
+  }
+
+  function computeBoxCellsFromFaceAndP4(p1, p2, p3, p4, extraHeightOffset = 0) {
+    const faceCells = computeRectangleFaceCells(p1, p2, p3);
+    const dy = Math.round((p4.y + (extraHeightOffset || 0)) - p1.y);
+    const stepY = dy >= 0 ? 1 : -1;
+    const absY = Math.abs(dy);
+    const cells = [];
+    const seen = new Set();
+    for (let h = 0; h <= absY; h++) {
+      const offsetY = h * stepY;
+      for (const fc of faceCells) {
+        const cx = fc.x;
+        const cy = fc.y + offsetY;
+        const cz = fc.z;
+        const key = `${cx},${cy},${cz}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          cells.push({ x: cx, y: cy, z: cz });
+        }
+      }
+    }
+    return cells;
+  }
+
+  function resolveEffectivePointsAndCells(builder, cursorCell) {
+    const stored = builder?.storedPoints || [];
+    if (stored.length === 0) {
+      return { activeCount: 0, cells: [], anchors: [] };
+    }
+    if (stored.length === 1) {
+      const p1 = { x: stored[0].x, y: stored[0].y, z: stored[0].z };
+      const p2 = cursorCell || p1;
+      return {
+        activeCount: 2,
+        cells: computeLineCells(p1, p2),
+        anchors: [p1]
+      };
+    }
+    if (stored.length === 2) {
+      const p1 = { x: stored[0].x, y: stored[0].y, z: stored[0].z };
+      const p2 = { x: stored[1].x, y: stored[1].y, z: stored[1].z };
+      const p3 = cursorCell || p2;
+      return {
+        activeCount: 3,
+        cells: computeRectangleFaceCells(p1, p2, p3),
+        anchors: [p1, p2]
+      };
+    }
+    const p1 = stored[0];
+    const p2 = stored[1];
+    const p3 = stored[2];
+    if (!cursorCell) {
+      return {
+        activeCount: 3,
+        cells: computeRectangleFaceCells(p1, p2, p3),
+        anchors: [p1, p2, p3]
+      };
+    }
+    const p4 = cursorCell;
+    return {
+      activeCount: 4,
+      cells: computeBoxCellsFromFaceAndP4(p1, p2, p3, p4, 0),
+      anchors: [p1, p2, p3]
+    };
+  }
+
+  function addObjBuilderPointForPlayer(player, itemId) {
+    if (!player || !isInActiveEditMode()) return false;
+    const builder = getOrCreateBuilderForPlayer(player, itemId);
+    const cell = getObjBuilderCursorCell(player, builder.heightOffset || 0, itemId === 'edit_obj_break', builder.lateralOffset || 0);
+    if (!cell) {
+      window.UIEngine?.showToast?.('Aim at a block to select point');
+      return true;
+    }
+    if (builder.storedPoints.length >= 3) {
+      builder.storedPoints = [cell];
+    } else {
+      builder.storedPoints.push(cell);
+    }
+    builder.heightOffset = 0;
+    builder.lateralOffset = 0;
+    builder.lastSig = '';
+    window.SoundEngine?.playUseWeapon?.();
+    const n = builder.storedPoints.length;
+    const msg = n === 1
+      ? 'P1 stored (P2 is current selection -> Line)'
+      : n === 2
+        ? 'P2 stored (P3 is current selection -> Face)'
+        : 'P3 stored (P4 is current selection -> Box)';
+    window.UIEngine?.showToast?.(msg);
+    return true;
+  }
+
+  function commitObjBuilderForPlayer(player, itemId) {
+    if (!player || !isInActiveEditMode()) return false;
+    const builder = activeObjBuilders.get(player.id);
+    if (!builder || !Array.isArray(builder.storedPoints) || builder.storedPoints.length < 1) {
+      window.UIEngine?.showToast?.('Select P1 with Square first');
+      return true;
+    }
+    const cursorCell = getObjBuilderCursorCell(player, builder.heightOffset || 0, itemId === 'edit_obj_break', builder.lateralOffset || 0);
+    const resolved = resolveEffectivePointsAndCells(builder, cursorCell);
+    const cells = resolved.cells || [];
+    if (cells.length === 0) {
+      window.UIEngine?.showToast?.('No target blocks in selection');
+      return true;
+    }
+
+    const isBreak = (itemId === 'edit_obj_break');
+    if (isBreak) {
+      let deleted = 0;
+      for (const c of cells) {
+        if (getBlock(c.x, c.y, c.z)) {
+          removeBlock(c.x, c.y, c.z, true);
+          deleted++;
+        }
+      }
+      window.WorldEngine?.rebuildDirtyBatches?.();
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showToast?.(`Obj Break: deleted ${deleted} block(s)`);
+    } else {
+      const tileType = getSelectedEditTileType(player);
+      let created = 0;
+      for (const c of cells) {
+        if (setBlock(c.x, c.y, c.z, tileType, true)) {
+          created++;
+        }
+      }
+      window.WorldEngine?.rebuildDirtyBatches?.();
+      window.SoundEngine?.playUseWeapon?.();
+      const shapeName = resolved.activeCount === 2 ? 'Line' : resolved.activeCount === 3 ? 'Face' : 'Box';
+      window.UIEngine?.showToast?.(`Obj Make (${shapeName}): created ${created} ${tileType} block(s)`);
+    }
+
+    resetObjBuilderForPlayer(player, true);
+    return true;
+  }
+
+  let sharedObjMakeShadowGeo = null;
+  let sharedObjMakeShadowMat = null;
+  let sharedObjBreakShadowMat = null;
+  let sharedObjAnchorMat = null;
+
+  function ensureObjShadowAssets() {
+    if (typeof THREE === 'undefined') return;
+    if (!sharedObjMakeShadowGeo) {
+      sharedObjMakeShadowGeo = new THREE.BoxGeometry(1.01, 1.01, 1.01);
+    }
+    if (!sharedObjMakeShadowMat) {
+      sharedObjMakeShadowMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false
+      });
+    }
+    if (!sharedObjBreakShadowMat) {
+      sharedObjBreakShadowMat = new THREE.MeshBasicMaterial({
+        color: 0xf43f5e,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false
+      });
+    }
+    if (!sharedObjAnchorMat) {
+      sharedObjAnchorMat = new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false
+      });
+    }
+  }
+
+  function updateActiveObjBuilders(playersList) {
+    if (!activeObjBuilders || activeObjBuilders.size === 0) return;
+    if (!isInActiveEditMode()) {
+      for (const b of activeObjBuilders.values()) clearObjBuilderMeshes(b);
+      activeObjBuilders.clear();
+      return;
+    }
+    ensureObjShadowAssets();
+    if (!sharedObjMakeShadowGeo || typeof scene === 'undefined' || !scene) return;
+
+    const list = Array.isArray(playersList) ? playersList : (typeof players !== 'undefined' ? players : []);
+    for (const [pid, builder] of Array.from(activeObjBuilders.entries())) {
+      const p = list.find(pl => pl && pl.id === pid) || null;
+      const eq = p ? getEquippedItemForPlayer(p) : null;
+      if (!p || !eq || (eq.id !== 'edit_obj_make' && eq.id !== 'edit_obj_break')) {
+        clearObjBuilderMeshes(builder);
+        activeObjBuilders.delete(pid);
+        continue;
+      }
+
+      const hOff = builder.heightOffset || 0;
+      const lOff = builder.lateralOffset || 0;
+      const cursorCell = getObjBuilderCursorCell(p, hOff, builder.mode === 'edit_obj_break', lOff);
+      const sig = `${builder.mode}|h:${hOff}|l:${lOff}|${builder.storedPoints.map(pt => `${pt.x},${pt.y},${pt.z}`).join(';')}|${cursorCell ? `${cursorCell.x},${cursorCell.y},${cursorCell.z}` : 'none'}`;
+      if (sig === builder.lastSig) continue;
+      builder.lastSig = sig;
+
+      clearObjBuilderMeshes(builder);
+      const resolved = resolveEffectivePointsAndCells(builder, cursorCell);
+      const previewCells = (resolved.cells || []).slice(0, 1600);
+      const anchorKeys = new Set((resolved.anchors || []).map(pt => `${pt.x},${pt.y},${pt.z}`));
+      const baseMat = builder.mode === 'edit_obj_break' ? sharedObjBreakShadowMat : sharedObjMakeShadowMat;
+
+      for (const cell of previewCells) {
+        const k = `${cell.x},${cell.y},${cell.z}`;
+        const mat = anchorKeys.has(k) ? sharedObjAnchorMat : baseMat;
+        const m = new THREE.Mesh(sharedObjMakeShadowGeo, mat);
+        m.position.set(cell.x, cell.y, cell.z);
+        scene.add(m);
+        builder.shadowMeshes.push(m);
+      }
+    }
   }
 
   function updateActiveEditDrags(dt, playersList) {
@@ -5298,14 +6136,18 @@ window.GameplayEngine = (() => {
       if (sel === 'spawn_car_red' || sel === 'spawn_car_amber') {
         if (scene) {
           const isRed = sel === 'spawn_car_red';
-          const gy = Math.max(1, getCarGroundHeight(pos.x, pos.z, player.yaw || 0));
+          const gy = Math.max(1, getCarGroundHeight(pos.x, pos.z, player.yaw || 0, 1.0));
           const built = createCarMesh(isRed ? 0xe11d48 : 0xf59e0b, isRed ? 0x38bdf8 : 0xa78bfa);
           built.group.position.set(pos.x, gy, pos.z);
           built.group.rotation.y = player.yaw || 0;
+          built.group.scale.setScalar(1.0);
           scene.add(built.group);
           driveableCars.push({
             id: nextCarId++,
             slot: isRed ? 0 : 1,
+            variant: isRed ? 'red' : 'amber',
+            isCustomPlaced: true,
+            scale: 1.0,
             spawnPos: new THREE.Vector3(pos.x, gy, pos.z),
             pos: new THREE.Vector3(pos.x, gy, pos.z),
             yaw: player.yaw || 0,
@@ -5317,6 +6159,7 @@ window.GameplayEngine = (() => {
             driverId: null,
             hitCooldowns: new Map(),
             group: built.group,
+            mesh: built.group,
             wheels: built.wheels,
             promptSprite: built.promptSprite
           });
@@ -5480,6 +6323,9 @@ window.GameplayEngine = (() => {
       const cfg = getPlayerCharacterConfig(i);
       const ent = createPlayerEntity(i, sp.x, sp.z, cfg, sp.y);
       initPlayerMatchStats(ent);
+      ent.sprintEnergy = SPRINT_MAX_ENERGY;
+      ent.sprinting = false;
+      ent.sprintDepletedLock = false;
       ent.stickyTimer = 0;
       ent.stickyTileKey = null;
       ent.lastStickyTileKey = null;
@@ -5776,15 +6622,42 @@ window.GameplayEngine = (() => {
       }
     }
 
+    const squareShieldHeldNow = !!(
+      equipped?.id === 'shield' &&
+      isSquareShieldHeldForPlayer(player, pad)
+    );
+    const isFpsShieldSquareCombo = !!(
+      state.cameraMode === 'fps' &&
+      equipped?.id === 'shield' &&
+      (squareShieldHeldNow || player.shieldActive)
+    );
+
     if (pad) {
       const axX = shapeStickAxis(pad.axes[0], 0.16);
       const axY = -shapeStickAxis(pad.axes[1], 0.16);
-      moveRight += axX;
-      moveForward += axY;
-      if (pad.buttons[ctrl.forward.padBtn]?.pressed) moveForward += 1;
-      if (pad.buttons[ctrl.backward.padBtn]?.pressed) moveForward -= 1;
-      if (pad.buttons[ctrl.right.padBtn]?.pressed) moveRight += 1;
-      if (pad.buttons[ctrl.left.padBtn]?.pressed) moveRight -= 1;
+      if (isFpsShieldSquareCombo) {
+        if (axX !== 0 || axY !== 0) {
+          const shieldStickYawSpeed = 2.65;
+          const shieldStickPitchSpeed = 1.85;
+          player.yaw -= axX * shieldStickYawSpeed * dt;
+          player.pitch = Math.max(-1.38, Math.min(1.38, player.pitch + axY * shieldStickPitchSpeed * dt));
+        }
+        moveRight = 0;
+        moveForward = 0;
+      } else {
+        moveRight += axX;
+        moveForward += axY;
+      }
+      const inEditNoMoveDpad = (state.screen === 'edit' && !state.isPreviewingEdit && !player.blockPickerOpen);
+      const isMoveBtnPressed = (bIdx) => {
+        if (typeof bIdx !== 'number') return false;
+        if (inEditNoMoveDpad && (bIdx === 12 || bIdx === 13 || bIdx === 14 || bIdx === 15)) return false;
+        return !!(pad.buttons[bIdx]?.pressed);
+      };
+      if (isMoveBtnPressed(ctrl.forward.padBtn)) moveForward += 1;
+      if (isMoveBtnPressed(ctrl.backward.padBtn)) moveForward -= 1;
+      if (isMoveBtnPressed(ctrl.right.padBtn)) moveRight += 1;
+      if (isMoveBtnPressed(ctrl.left.padBtn)) moveRight -= 1;
       if (pad.buttons[ctrl.jump.padBtn]?.pressed) wantJump = true;
     }
 
@@ -5830,51 +6703,58 @@ window.GameplayEngine = (() => {
     const fireHeldNow = isFireHeldForPlayer(player, pad, keysDown, ctrl);
     if (equippedNow?.id === 'shield' && fireHeldNow && !inTileSelect) {
       player.shieldActive = true;
-      let aimF = moveForward;
-      let aimR = moveRight;
-      if (pad) {
-        const lsX = shapeStickAxis(pad.axes?.[0], 0.14);
-        const lsY = shapeStickAxis(pad.axes?.[1], 0.14);
-        if (Math.hypot(lsX, lsY) > 0.15) {
-          aimF = -lsY;
-          aimR = lsX;
+      if (!(state.cameraMode === 'fps' && isSquareShieldHeldForPlayer(player, pad))) {
+        let aimF = moveForward;
+        let aimR = moveRight;
+        if (pad) {
+          const lsX = shapeStickAxis(pad.axes?.[0], 0.14);
+          const lsY = shapeStickAxis(pad.axes?.[1], 0.14);
+          if (Math.hypot(lsX, lsY) > 0.15) {
+            aimF = -lsY;
+            aimR = lsX;
+          }
         }
-      }
-      if (Math.hypot(aimF, aimR) > 0.12) {
-        const lenAim = Math.hypot(aimF, aimR);
-        const nfAim = aimF / lenAim;
-        const nrAim = aimR / lenAim;
-        let aimDirX = 0;
-        let aimDirZ = 0;
-        if (state.cameraMode === 'overhead') {
-          aimDirX = nrAim;
-          aimDirZ = -nfAim;
-        } else if (state.cameraMode === 'fps') {
-          const fwdX = Math.sin(player.yaw);
-          const fwdZ = Math.cos(player.yaw);
-          const rgtX = -Math.cos(player.yaw);
-          const rgtZ = Math.sin(player.yaw);
-          aimDirX = fwdX * nfAim + rgtX * nrAim;
-          aimDirZ = fwdZ * nfAim + rgtZ * nrAim;
-        } else {
-          const camYaw = typeof player.orbitYaw === 'number' ? player.orbitYaw : 0;
-          const fwdX = -Math.sin(camYaw);
-          const fwdZ = -Math.cos(camYaw);
-          const rgtX = Math.cos(camYaw);
-          const rgtZ = -Math.sin(camYaw);
-          aimDirX = fwdX * nfAim + rgtX * nrAim;
-          aimDirZ = fwdZ * nfAim + rgtZ * nrAim;
-        }
-        if (Math.hypot(aimDirX, aimDirZ) > 0.01) {
-          player.yaw = Math.atan2(aimDirX, aimDirZ);
+        if (Math.hypot(aimF, aimR) > 0.12) {
+          const lenAim = Math.hypot(aimF, aimR);
+          const nfAim = aimF / lenAim;
+          const nrAim = aimR / lenAim;
+          let aimDirX = 0;
+          let aimDirZ = 0;
+          if (state.cameraMode === 'overhead') {
+            aimDirX = nrAim;
+            aimDirZ = -nfAim;
+          } else if (state.cameraMode === 'fps') {
+            const fwdX = Math.sin(player.yaw);
+            const fwdZ = Math.cos(player.yaw);
+            const rgtX = -Math.cos(player.yaw);
+            const rgtZ = Math.sin(player.yaw);
+            aimDirX = fwdX * nfAim + rgtX * nrAim;
+            aimDirZ = fwdZ * nfAim + rgtZ * nrAim;
+          } else {
+            const camYaw = typeof player.orbitYaw === 'number' ? player.orbitYaw : 0;
+            const fwdX = -Math.sin(camYaw);
+            const fwdZ = -Math.cos(camYaw);
+            const rgtX = Math.cos(camYaw);
+            const rgtZ = -Math.sin(camYaw);
+            aimDirX = fwdX * nfAim + rgtX * nrAim;
+            aimDirZ = fwdZ * nfAim + rgtZ * nrAim;
+          }
+          if (Math.hypot(aimDirX, aimDirZ) > 0.01) {
+            player.yaw = Math.atan2(aimDirX, aimDirZ);
+          }
         }
       }
       moveForward = 0;
       moveRight = 0;
       player.vel.x = 0;
       player.vel.z = 0;
-    } else if (player.shieldActive) {
-      player.shieldActive = false;
+    } else {
+      if (player.shieldActive) {
+        player.shieldActive = false;
+      }
+      if (!isSquareShieldHeldForPlayer(player, pad)) {
+        player.shieldSquareHeld = false;
+      }
     }
     syncShieldVisual(player);
 
@@ -6120,7 +7000,10 @@ window.GameplayEngine = (() => {
         }
       }
 
-      let baseSpeed = player.crouching ? 2.65 : (player.inWater ? 4.3 : 6.6);
+      const hasMoveInput = (Math.abs(dirX) > 0.05 || Math.abs(dirZ) > 0.05);
+      updateSprintEnergyForPlayer(player, dt, hasMoveInput);
+      const isActivelySprinting = !!(player.sprinting && !player.crouching && !player.sprintDepletedLock && player.sprintEnergy > 0 && hasMoveInput);
+      let baseSpeed = player.crouching ? 2.65 : (player.inWater ? 4.3 : (isActivelySprinting ? 10.6 : 6.6));
       if (player.isBot && !pad) baseSpeed *= 0.72;
       if (player.floorSurface === 'mud') {
         baseSpeed *= 0.42;
@@ -6470,7 +7353,21 @@ window.GameplayEngine = (() => {
       //player.rig.headGroup.visible = !isOwnFpsCamera;
     }
     const isDisguisedNow = !!(player.disguiseActive && player.clonedSceneryType);
-    player.rig.root.visible = !isDisguisedNow && !(isP1 && (state.cameraMode === 'fps' || player.sniperZoomActive) && (state.playerCount === 1 || state.localLayout === 'same'));
+    const showShieldInOwnFps = !!(isP1 && state.cameraMode === 'fps' && player.shieldActive);
+    player.rig.root.visible = !isDisguisedNow && (
+      showShieldInOwnFps ||
+      !(isP1 && (state.cameraMode === 'fps' || player.sniperZoomActive) && (state.playerCount === 1 || state.localLayout === 'same'))
+    );
+    if (showShieldInOwnFps && player.rig.headGroup) {
+      player.rig.headGroup.visible = false;
+    }
+    if (player.rig?.shieldGroup) {
+      player.rig.shieldGroup.visible = !!player.shieldActive;
+      applyShieldPitchOrientation(player, player.rig.shieldGroup, !!(player.shieldActive && state.cameraMode === 'fps'));
+    }
+    if (window.CharacterEngine?.setPlayerShieldFpsTransparency) {
+      window.CharacterEngine.setPlayerShieldFpsTransparency(player, showShieldInOwnFps);
+    }
     if (isDisguisedNow) {
       player.rig.root.visible = false;
       syncPlayerDisguiseVisual(player);
@@ -7258,6 +8155,7 @@ window.GameplayEngine = (() => {
 
   function updateWorldEntities(dt) {
     if (typeof updateActiveEditDrags === 'function') updateActiveEditDrags(dt, players);
+    if (typeof updateActiveObjBuilders === 'function') updateActiveObjBuilders(players);
     const nowSec = performance.now() * 0.001;
     for (const p of players) {
       syncPlayerDisguiseVisual(p);
@@ -7734,14 +8632,17 @@ window.GameplayEngine = (() => {
     if (sel === 'spawn_car_red' || sel === 'spawn_car_amber') {
       if (scene) {
         const isRed = sel === 'spawn_car_red';
-        const gy = Math.max(1, getCarGroundHeight(pos.x, pos.z, player.yaw || 0));
+        const gy = Math.max(1, getCarGroundHeight(pos.x, pos.z, player.yaw || 0, 1.0));
         const built = createCarMesh(isRed ? 0xe11d48 : 0xf59e0b, isRed ? 0x38bdf8 : 0xa78bfa);
         built.group.position.set(pos.x, gy, pos.z);
         built.group.rotation.y = player.yaw || 0;
+        built.group.scale.setScalar(1.0);
         scene.add(built.group);
         driveableCars.push({
           id: nextCarId++,
           slot: isRed ? 0 : 1,
+          isCustomPlaced: true,
+          scale: 1.0,
           spawnPos: new THREE.Vector3(pos.x, gy, pos.z),
           pos: new THREE.Vector3(pos.x, gy, pos.z),
           yaw: player.yaw || 0,
@@ -7753,6 +8654,7 @@ window.GameplayEngine = (() => {
           driverId: null,
           hitCooldowns: new Map(),
           group: built.group,
+          mesh: built.group,
           wheels: built.wheels,
           promptSprite: built.promptSprite
         });
@@ -8016,6 +8918,8 @@ window.GameplayEngine = (() => {
     spawnDroppedMaterial,
     placeTrapInWorld,
     toggleCrouchMode,
+    syncShieldVisual,
+    startSprintForPlayer,
     toggleClimbMode,
     getEquippedItemForPlayer,
     selectPlayerWeaponSlot,
@@ -8039,6 +8943,21 @@ window.GameplayEngine = (() => {
     decreaseAimedTileScale,
     increaseAimedTileScale,
     resetMassSelectionForPlayer,
+    deleteAimedSpecialObject,
+    deleteSelectedOrAimedBlock,
+    rotateAimedBlockForPlayer,
+    scaleAimedBlockForPlayer,
+    replaceAimedSingleBlock,
+    toggleEditGunDragForPlayer,
+    fillConnectedEmptyForPlayer,
+    massDeleteConnectedForPlayer,
+    massReplaceConnectedForPlayer,
+    massSelectTileForPlayer,
+    addObjBuilderPointForPlayer,
+    commitObjBuilderForPlayer,
+    resetObjBuilderForPlayer,
+    adjustObjBuilderHeightForPlayer,
+    adjustObjBuilderLateralForPlayer,
     cancelJetpackForPlayer,
     performPlaceAction,
     performRemoveAction,
@@ -8188,6 +9107,12 @@ window.GameplayEngine = (() => {
     updateBombsAndExplosions,
     resetMatchStatsAndTimer,
     updateMatchTimer,
-    getMatchScoreboard
+    getMatchScoreboard,
+    driveableCars,
+    swingProps,
+    slideProps,
+    createCarMesh,
+    addSwingAt,
+    addSlideAt
   };
 })();

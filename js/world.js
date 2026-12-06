@@ -116,6 +116,10 @@ window.WorldEngine = (() => {
       entry.mesh.rotation.y = rotRad;
       entry.mesh.scale.setScalar(sc);
     }
+    if (entry.isBatched) {
+      markBatchDirty(entry.type);
+      rebuildDirtyBatches();
+    }
     syncSelectedTileOutlines();
   }
 
@@ -124,6 +128,13 @@ window.WorldEngine = (() => {
     if (!b) return null;
     b.rotationDeg = (((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) + deltaDeg) % 360 + 360) % 360;
     applyBlockTransform(b);
+    if (b.type) {
+      markBatchDirty(b.type);
+      rebuildDirtyBatches();
+    }
+    if (b.mesh) {
+      b.mesh.rotation.y = (b.rotationDeg * Math.PI) / 180;
+    }
     return b;
   }
 
@@ -133,6 +144,13 @@ window.WorldEngine = (() => {
     const cur = typeof b.tileScale === 'number' ? b.tileScale : 1.0;
     b.tileScale = Math.max(0.25, Math.min(3.0, Number((cur + deltaScale).toFixed(2))));
     applyBlockTransform(b);
+    if (b.type) {
+      markBatchDirty(b.type);
+      rebuildDirtyBatches();
+    }
+    if (b.mesh) {
+      b.mesh.scale.setScalar(b.tileScale);
+    }
     return b;
   }
 
@@ -248,6 +266,41 @@ window.WorldEngine = (() => {
     return prevCount;
   }
 
+  function fillConnectedEmptySpace(startX, startY, startZ, newType, maxFill = 400) {
+    const sx = Math.round(startX);
+    const sy = Math.round(startY);
+    const sz = Math.round(startZ);
+    if (!newType || getBlock(sx, sy, sz)) return 0;
+    const bounds = StateStore.state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 };
+    const queue = [{ x: sx, y: sy, z: sz }];
+    const visited = new Set([blockKey(sx, sy, sz)]);
+    let filled = 0;
+
+    while (queue.length > 0 && filled < maxFill) {
+      const cur = queue.shift();
+      if (getBlock(cur.x, cur.y, cur.z)) continue;
+      if (setBlock(cur.x, cur.y, cur.z, newType, true)) {
+        filled++;
+      }
+      const neighbors = [
+        { x: cur.x + 1, y: cur.y, z: cur.z },
+        { x: cur.x - 1, y: cur.y, z: cur.z },
+        { x: cur.x, y: cur.y, z: cur.z + 1 },
+        { x: cur.x, y: cur.y, z: cur.z - 1 }
+      ];
+      for (const n of neighbors) {
+        if (n.x < bounds.minX || n.x > bounds.maxX || n.z < bounds.minZ || n.z > bounds.maxZ) continue;
+        const k = blockKey(n.x, n.y, n.z);
+        if (!visited.has(k) && !getBlock(n.x, n.y, n.z)) {
+          visited.add(k);
+          queue.push(n);
+        }
+      }
+    }
+    if (filled > 0) rebuildDirtyBatches();
+    return filled;
+  }
+
 
   const _floorGridMat = new THREE.LineBasicMaterial({
     color: 0xfacc15,
@@ -332,7 +385,9 @@ window.WorldEngine = (() => {
   const MAX_INSTANCES_PER_TYPE = 8000;
   const SIMPLE_BATCH_TYPES = new Set([
     'grass', 'dirt', 'ice', 'mud', 'stone', 'building',
-    'wood', 'leaves', 'ladder', 'water', 'crate', 'bin', 'iron', 'lava'
+    'wood', 'leaves', 'ladder', 'water', 'crate', 'bin', 'iron', 'lava',
+    'glass_clear', 'glass_red', 'glass_blue', 'glass_green',
+    'glass_yellow', 'glass_purple', 'glass_orange', 'glass_pink'
   ]);
 
   const materialCache = new Map();
@@ -347,6 +402,10 @@ window.WorldEngine = (() => {
     if (type === 'water') {
       mat = new THREE.MeshLambertMaterial({
         color: def.color, transparent: true, opacity: 0.65
+      });
+    } else if (def?.glass || /^glass_/.test(type)) {
+      mat = new THREE.MeshLambertMaterial({
+        color: def.color, transparent: true, opacity: 0.42, depthWrite: false
       });
     } else if (type === 'ice') {
       mat = new THREE.MeshLambertMaterial({
@@ -470,12 +529,18 @@ window.WorldEngine = (() => {
         if (b.type !== type || !b.isBatched) continue;
         if (type !== 'water' && isBlockOccluded(b.x, b.y, b.z)) continue;
         if (count >= MAX_INSTANCES_PER_TYPE) break;
+        const rotDeg = typeof b.rotationDeg === 'number' ? b.rotationDeg : 0;
+        const sc = typeof b.tileScale === 'number' ? b.tileScale : 1.0;
         dummyObj.position.set(b.x, b.y, b.z);
+        dummyObj.rotation.set(0, (rotDeg * Math.PI) / 180, 0);
+        dummyObj.scale.setScalar(sc);
         dummyObj.updateMatrix();
         im.setMatrixAt(count, dummyObj.matrix);
         im.userData.indexToBlock[count] = b;
         count++;
       }
+      dummyObj.rotation.set(0, 0, 0);
+      dummyObj.scale.setScalar(1);
       im.count = count;
       im.instanceMatrix.needsUpdate = true;
     }
@@ -1309,6 +1374,7 @@ window.WorldEngine = (() => {
     massDeleteConnectedTiles,
     toggleSelectTile,
     resetSelectedTiles,
+    fillConnectedEmptySpace,
     syncSelectedTileOutlines,
     clearAllBlocks,
     rebuildDirtyBatches,

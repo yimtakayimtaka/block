@@ -24,6 +24,7 @@ function animate(now) {
   const players = WorldEngine.players;
 
   if (state.screen === 'menu') {
+    InputEngine.pollJoypads(dt);
     const t = now * 0.00025;
     WorldEngine.camera.position.set(Math.cos(t) * 28, 18, Math.sin(t) * 28);
     WorldEngine.camera.lookAt(0, 1, 0);
@@ -34,6 +35,11 @@ function animate(now) {
   }
 
   const activePads = InputEngine.pollJoypads(dt);
+
+  if (state.matchEnded || state.matchSummaryOpen) {
+    UIEngine.renderScene();
+    return;
+  }
 
   if (!state.matchEnded && !state.matchSummaryOpen) {
     GameplayEngine.updateMatchTimer(dt);

@@ -124,8 +124,44 @@ window.InputEngine = (() => {
       return;
     }
 
-    if (document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+    const activeTag = document.activeElement ? document.activeElement.tagName : '';
+    const isTextInputFocused = ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeTag) &&
+      !(document.activeElement.type === 'checkbox' || document.activeElement.type === 'radio' || document.activeElement.type === 'button');
+    if (isTextInputFocused) {
+      if (e.code === 'KeyB' || e.code === 'Escape') {
+        e.preventDefault();
+        window.UIEngine?.cancelOrCloseActiveUi?.();
+      }
       return;
+    }
+
+    const menuNavActive = (state.screen === 'menu' || isAnyModalOpen() || !!state.showPerfMetrics);
+    if (menuNavActive && !isRepeat) {
+      const fireP1Key = state.controls?.fire?.p1Key || 'KeyF';
+      const useP1Key = state.controls?.useAction?.p1Key || 'KeyE';
+      const isSelectKey = (e.code === 'Space' || e.code === 'Enter' || e.code === fireP1Key || e.code === useP1Key);
+      const isCancelKey = (e.code === 'KeyB' || (isAnyModalOpen() && e.code === 'Escape'));
+      const navDir = (e.code === 'ArrowUp' || e.code === 'KeyW') ? { up: true }
+        : (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'Tab') ? { down: true }
+        : (e.code === 'ArrowLeft' || e.code === 'KeyA') ? { left: true }
+        : (e.code === 'ArrowRight' || e.code === 'KeyD') ? { right: true }
+        : null;
+
+      if (navDir) {
+        e.preventDefault();
+        window.UIEngine?.navigateUiWithJoypad?.(navDir);
+        return;
+      }
+      if (isSelectKey) {
+        e.preventDefault();
+        window.UIEngine?.activateFocusedUiElement?.();
+        return;
+      }
+      if (isCancelKey) {
+        e.preventDefault();
+        window.UIEngine?.cancelOrCloseActiveUi?.();
+        return;
+      }
     }
 
     if (state.screen !== 'menu' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F3', 'KeyH'].includes(e.code)) {
@@ -574,11 +610,69 @@ window.InputEngine = (() => {
     }
 
     activePads.forEach((pad, idx) => {
-      const player = players[idx];
-      if (!player || state.screen === 'menu') return;
-      window.SoundEngine?.unlock?.();
       const prevBtns = prevPadButtons[idx] || [];
-      const justPressed = (btnIdx) => !!(pad.buttons[btnIdx]?.pressed && !prevBtns[btnIdx]);
+      const blockDpadMoveInEdit = (state.screen === 'edit' && !state.isPreviewingEdit && !players[idx]?.blockPickerOpen);
+      const isPadBtnPressed = (btnIdx) => {
+        if (blockDpadMoveInEdit && (btnIdx === 12 || btnIdx === 13 || btnIdx === 14 || btnIdx === 15)) return false;
+        return !!(pad.buttons[btnIdx]?.pressed);
+      };
+      const justPressed = (btnIdx) => !!(isPadBtnPressed(btnIdx) && !prevBtns[btnIdx]);
+      const dpadJustPressed = (btnIdx) => !!(pad.buttons[btnIdx]?.pressed && !prevBtns[btnIdx]);
+      window.SoundEngine?.unlock?.();
+
+      const modalOpenNow = isAnyModalOpen();
+      const rematchOpenNow = !!(state.matchEnded || state.matchSummaryOpen);
+      const menuUiActive = (idx === 0) && (state.screen === 'menu' || modalOpenNow || rematchOpenNow || !!state.showPerfMetrics);
+      if (menuUiActive) {
+        const firePadBtn = typeof state.controls?.fire?.padBtn === 'number' ? state.controls.fire.padBtn : 0;
+        const usePadBtn = typeof state.controls?.useAction?.padBtn === 'number' ? state.controls.useAction.padBtn : null;
+        const lx = pad.axes && typeof pad.axes[0] === 'number' ? pad.axes[0] : 0;
+        const ly = pad.axes && typeof pad.axes[1] === 'number' ? pad.axes[1] : 0;
+        const prevLx = (prevPadButtons[idx] && typeof prevPadButtons[idx]._stickX === 'number') ? prevPadButtons[idx]._stickX : 0;
+        const prevLy = (prevPadButtons[idx] && typeof prevPadButtons[idx]._stickY === 'number') ? prevPadButtons[idx]._stickY : 0;
+
+        const stickLeft = (lx < -0.55 && prevLx >= -0.55);
+        const stickRight = (lx > 0.55 && prevLx <= 0.55);
+        const stickUp = (ly < -0.55 && prevLy >= -0.55);
+        const stickDown = (ly > 0.55 && prevLy <= 0.55);
+
+        const dUp = justPressed(12) || stickUp;
+        const dDown = justPressed(13) || stickDown;
+        const dLeft = justPressed(14) || stickLeft;
+        const dRight = justPressed(15) || stickRight;
+        const btnConfirm = justPressed(0) || justPressed(firePadBtn) || (usePadBtn !== null && justPressed(usePadBtn));
+        const btnCancel = justPressed(1); // PSX Circle button
+
+        if (dUp || dDown || dLeft || dRight) {
+          window.UIEngine?.navigateUiWithJoypad?.({ up: dUp, down: dDown, left: dLeft, right: dRight });
+        }
+        const rematchBtnEl = document.getElementById('btn-match-rematch');
+        const rematchLocked = !!(rematchOpenNow && rematchBtnEl && rematchBtnEl.disabled);
+        if (!rematchLocked) {
+          if (btnConfirm) {
+            window.UIEngine?.activateFocusedUiElement?.();
+          } else if (btnCancel) {
+            window.UIEngine?.cancelOrCloseActiveUi?.();
+          }
+        }
+
+        if (state.screen === 'menu' || modalOpenNow || rematchOpenNow) {
+          const nextState = pad.buttons.map(b => !!(b && b.pressed));
+          nextState._stickX = lx;
+          nextState._stickY = ly;
+          prevPadButtons[idx] = nextState;
+          return;
+        }
+      }
+
+      const player = players[idx];
+      if (!player || state.screen === 'menu') {
+        const nextState = pad.buttons.map(b => !!(b && b.pressed));
+        nextState._stickX = pad.axes && typeof pad.axes[0] === 'number' ? pad.axes[0] : 0;
+        nextState._stickY = pad.axes && typeof pad.axes[1] === 'number' ? pad.axes[1] : 0;
+        prevPadButtons[idx] = nextState;
+        return;
+      }
       if (player.jetpackActive && (justPressed(1) || pad.buttons[1]?.pressed)) {
         window.GameplayEngine?.cancelJetpackForPlayer?.(player);
       }
@@ -654,7 +748,15 @@ window.InputEngine = (() => {
       const isSniper = eqItem?.id === 'sniper';
       const isCloneWand = eqItem?.id === 'clone';
       if (justPressed(1)) {
-        if ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && window.GameplayEngine?.hasActiveEditDragForPlayer?.(player)) {
+        if (state.screen === 'edit' && !state.isPreviewingEdit && (
+          eqItem?.id === 'edit_block_gun' ||
+          eqItem?.id === 'edit_special_block_gun' ||
+          eqItem?.id === 'edit_mass_block_gun' ||
+          eqItem?.id === 'edit_obj_make' ||
+          eqItem?.id === 'edit_obj_break'
+        )) {
+          // Handled in edit mode tool block below
+        } else if ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && window.GameplayEngine?.hasActiveEditDragForPlayer?.(player)) {
           window.GameplayEngine.resetEditDragForPlayer(player);
         } else if (player.tripWireAnchor && window.GameplayEngine?.cancelTripWireForPlayer?.(player)) {
           // Canceled pending Trip Wire anchor
@@ -673,20 +775,53 @@ window.InputEngine = (() => {
       } else if (justPressed(state.controls.climb?.padBtn)) {
         window.GameplayEngine?.performPriorityAction?.(player);
       }
-      if (justPressed(state.controls.crouch?.padBtn)) toggleCrouchMode(player);
+      const l3Btn = 10;
+      const r3Btn = 11;
+      const crouchBindingBtn = state.controls.crouch?.padBtn;
+      if (justPressed(l3Btn)) {
+        window.GameplayEngine?.startSprintForPlayer?.(player);
+      } else if (crouchBindingBtn === l3Btn && justPressed(crouchBindingBtn)) {
+        window.GameplayEngine?.startSprintForPlayer?.(player);
+      }
+      if (justPressed(r3Btn)) {
+        toggleCrouchMode(player);
+      } else if (typeof crouchBindingBtn === 'number' && crouchBindingBtn !== l3Btn && justPressed(crouchBindingBtn)) {
+        toggleCrouchMode(player);
+      }
       // L1/R1 handled below with edit-mode gun overrides
       const useBtnIdx = state.controls?.useAction?.padBtn;
-      if (typeof useBtnIdx === 'number' && pad.buttons[useBtnIdx]) {
-        const isUseHeld = !!pad.buttons[useBtnIdx].pressed;
-        const wasUseHeld = !!prevPadButtons[idx]?.[useBtnIdx];
-        const eqNowId = getEquippedItemForPlayer(player)?.id;
-        if (eqNowId === 'boomerang') {
-          if (isUseHeld && !wasUseHeld) {
-            window.GameplayEngine?.setBoomerangFireHeld?.(player, true);
-          } else if (!isUseHeld && wasUseHeld) {
-            window.GameplayEngine?.setBoomerangFireHeld?.(player, false);
-          }
+      const squareBtnIdx = 2;
+      const isSquareHeld = !!(pad.buttons[squareBtnIdx] && pad.buttons[squareBtnIdx].pressed);
+      const wasSquareHeld = !!prevPadButtons[idx]?.[squareBtnIdx];
+      const isUseHeld = !!(
+        (typeof useBtnIdx === 'number' && pad.buttons[useBtnIdx]?.pressed) ||
+        isSquareHeld
+      );
+      const wasUseHeld = !!(
+        (typeof useBtnIdx === 'number' && prevPadButtons[idx]?.[useBtnIdx]) ||
+        wasSquareHeld
+      );
+      const eqNowId = getEquippedItemForPlayer(player)?.id;
+      if (eqNowId === 'boomerang') {
+        if (isUseHeld && !wasUseHeld) {
+          window.GameplayEngine?.setBoomerangFireHeld?.(player, true);
+        } else if (!isUseHeld && wasUseHeld) {
+          window.GameplayEngine?.setBoomerangFireHeld?.(player, false);
         }
+      }
+      if (eqNowId === 'shield') {
+        player.shieldSquareHeld = isSquareHeld;
+        if (isSquareHeld) {
+          player.shieldActive = true;
+          window.GameplayEngine?.syncShieldVisual?.(player);
+        } else if (wasSquareHeld && !isSquareHeld) {
+          player.shieldActive = false;
+          window.GameplayEngine?.syncShieldVisual?.(player);
+        }
+      } else if (player.shieldSquareHeld) {
+        player.shieldSquareHeld = false;
+        player.shieldActive = false;
+        window.GameplayEngine?.syncShieldVisual?.(player);
       }
       const l1Btn = typeof state.controls.prevItem?.padBtn === 'number' ? state.controls.prevItem.padBtn : 4;
       const r1Btn = typeof state.controls.nextItem?.padBtn === 'number' ? state.controls.nextItem.padBtn : 5;
@@ -695,21 +830,61 @@ window.InputEngine = (() => {
 
       const isEditModeNow = (state.screen === 'edit' && !state.isPreviewingEdit);
       let suppressPlaceActionForEditGun = !!(isEditModeNow && eqItem && (eqItem.editOnly || String(eqItem.id || '').startsWith('edit_')));
-      if (isEditModeNow) {
-        if (eqItem?.id === 'edit_rotate_gun' && justPressed(3)) {
-          window.GameplayEngine?.rotateAimedTileRight10?.(player);
-          suppressPlaceActionForEditGun = true;
-        } else if (eqItem?.id === 'edit_scale_gun' && justPressed(3)) {
-          window.GameplayEngine?.increaseAimedTileScale?.(player);
-          suppressPlaceActionForEditGun = true;
-        } else if (eqItem?.id === 'edit_mass_select_gun' && justPressed(1)) {
-          window.GameplayEngine?.resetMassSelectionForPlayer?.(player);
-        } else if (eqItem?.id === 'edit_special_rotate_gun' && justPressed(3)) {
-          window.GameplayEngine?.handleSpecialEditGunAction?.(player, 'edit_special_rotate_gun', 15, 0.15);
-          suppressPlaceActionForEditGun = true;
-        } else if (eqItem?.id === 'edit_special_scale_gun' && justPressed(3)) {
-          window.GameplayEngine?.handleSpecialEditGunAction?.(player, 'edit_special_scale_gun', 15, 0.15);
-          suppressPlaceActionForEditGun = true;
+      if (isEditModeNow && eqItem) {
+        if (eqItem.id === 'edit_block_gun') {
+          if (justPressed(3)) {
+            window.GameplayEngine?.deleteSelectedOrAimedBlock?.(player);
+          } else if (justPressed(1)) {
+            window.GameplayEngine?.toggleEditGunDragForPlayer?.(player, 'block');
+          } else if (dpadJustPressed(14)) {
+            window.GameplayEngine?.rotateAimedBlockForPlayer?.(player, -15);
+          } else if (dpadJustPressed(15)) {
+            window.GameplayEngine?.rotateAimedBlockForPlayer?.(player, 15);
+          } else if (dpadJustPressed(12)) {
+            window.GameplayEngine?.scaleAimedBlockForPlayer?.(player, 0.2);
+          } else if (dpadJustPressed(13)) {
+            window.GameplayEngine?.scaleAimedBlockForPlayer?.(player, -0.2);
+          } else if (justPressed(7)) {
+            window.GameplayEngine?.replaceAimedSingleBlock?.(player);
+          }
+        } else if (eqItem.id === 'edit_special_block_gun') {
+          if (justPressed(3)) {
+            window.GameplayEngine?.deleteAimedSpecialObject?.(player);
+          } else if (justPressed(1)) {
+            window.GameplayEngine?.toggleEditGunDragForPlayer?.(player, 'special');
+          } else if (dpadJustPressed(14)) {
+            window.GameplayEngine?.handleSpecialEditGunAction?.(player, 'edit_special_rotate_gun', -15, 0);
+          } else if (dpadJustPressed(15)) {
+            window.GameplayEngine?.handleSpecialEditGunAction?.(player, 'edit_special_rotate_gun', 15, 0);
+          } else if (dpadJustPressed(12)) {
+            window.GameplayEngine?.handleSpecialEditGunAction?.(player, 'edit_special_scale_gun', 0, 0.2);
+          } else if (dpadJustPressed(13)) {
+            window.GameplayEngine?.handleSpecialEditGunAction?.(player, 'edit_special_scale_gun', 0, -0.2);
+          } else if (justPressed(7)) {
+            window.GameplayEngine?.handleSpecialEditGunAction?.(player, 'edit_special_replace_gun', 0, 0);
+          }
+        } else if (eqItem.id === 'edit_mass_block_gun') {
+          if (justPressed(1)) {
+            window.GameplayEngine?.fillConnectedEmptyForPlayer?.(player);
+          } else if (justPressed(3)) {
+            window.GameplayEngine?.massDeleteConnectedForPlayer?.(player);
+          } else if (justPressed(7)) {
+            window.GameplayEngine?.massSelectTileForPlayer?.(player);
+          }
+        } else if (eqItem.id === 'edit_obj_make' || eqItem.id === 'edit_obj_break') {
+          if (justPressed(3)) {
+            window.GameplayEngine?.commitObjBuilderForPlayer?.(player, eqItem.id);
+          } else if (justPressed(1)) {
+            window.GameplayEngine?.resetObjBuilderForPlayer?.(player, false);
+          } else if (dpadJustPressed(12)) {
+            window.GameplayEngine?.adjustObjBuilderHeightForPlayer?.(player, 1);
+          } else if (dpadJustPressed(13)) {
+            window.GameplayEngine?.adjustObjBuilderHeightForPlayer?.(player, -1);
+          } else if (dpadJustPressed(14)) {
+            window.GameplayEngine?.adjustObjBuilderLateralForPlayer?.(player, -1);
+          } else if (dpadJustPressed(15)) {
+            window.GameplayEngine?.adjustObjBuilderLateralForPlayer?.(player, 1);
+          }
         }
       }
 
@@ -790,7 +965,10 @@ window.InputEngine = (() => {
         }
       }
 
-      prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed));
+      const nextButtonsState = pad.buttons.map(b => !!(b && b.pressed));
+      nextButtonsState._stickX = pad.axes && typeof pad.axes[0] === 'number' ? pad.axes[0] : 0;
+      nextButtonsState._stickY = pad.axes && typeof pad.axes[1] === 'number' ? pad.axes[1] : 0;
+      prevPadButtons[idx] = nextButtonsState;
     });
 
     return activePads;

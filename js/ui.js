@@ -48,70 +48,13 @@ window.UIEngine = (() => {
     const playerJetpackFuelBars = new Map();
 
   function updatePlayerJetpackFuelBar(p) {
-    if (!p || !p.pos) return;
-    const equipped = window.GameplayEngine?.getEquippedItemForPlayer?.(p);
-    const hasJetpackEquipped = equipped?.id === 'jetpack';
-    const maxFuel = 100;
-    const fuel = typeof p.jetpackFuel === 'number' ? Math.max(0, Math.min(maxFuel, p.jetpackFuel)) : maxFuel;
-    const isVisible = !!(hasJetpackEquipped && state.screen !== 'menu');
-
-    let entry = playerJetpackFuelBars.get(p.id);
-    if (!entry && typeof WorldEngine !== 'undefined' && WorldEngine.scene) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 200;
-      canvas.height = 42;
-      const ctx = canvas.getContext('2d');
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.minFilter = THREE.LinearFilter;
-      tex.magFilter = THREE.LinearFilter;
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
-      const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(1.55, 0.32, 1);
-      sprite.renderOrder = 999;
-      WorldEngine.scene.add(sprite);
-      entry = { canvas, ctx, tex, mat, sprite, lastRenderedFuel: -999 };
-      playerJetpackFuelBars.set(p.id, entry);
-    }
-
-    if (!entry) return;
-    entry.sprite.visible = isVisible;
-    if (!isVisible) return;
-
-    // Position right next to the player in world space
-    entry.sprite.position.set(p.pos.x + 0.95, p.pos.y + 1.55, p.pos.z);
-
-    if (Math.abs(fuel - entry.lastRenderedFuel) > 0.0001) {
-      entry.lastRenderedFuel = fuel;
-      const pct = fuel / maxFuel;
-      const { ctx, canvas, tex } = entry;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Dark backing panel
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-      ctx.fillRect(2, 4, canvas.width - 4, canvas.height - 8);
-
-      // Border
-      ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(2, 4, canvas.width - 4, canvas.height - 8);
-
-      // Inner fuel track
-      ctx.fillStyle = 'rgba(51, 65, 85, 0.85)';
-      ctx.fillRect(6, 8, canvas.width - 12, canvas.height - 16);
-
-      // Dynamic fuel fill
-      const barFill = pct > 0.35 ? '#f97316' : '#ef4444';
-      ctx.fillStyle = barFill;
-      ctx.fillRect(6, 8, Math.max(0, (canvas.width - 12) * pct), canvas.height - 16);
-
-      // Fuel numeric label
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 14px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`FUEL ${fuel.toFixed(1)} / 100`, canvas.width / 2, canvas.height / 2 + 1);
-
-      tex.needsUpdate = true;
+    if (!p) return;
+    const entry = playerJetpackFuelBars.get(p.id);
+    if (entry?.sprite) {
+      entry.sprite.visible = false;
+      if (entry.sprite.parent) {
+        entry.sprite.parent.remove(entry.sprite);
+      }
     }
   }
 
@@ -227,6 +170,31 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   let lastSplitSignature = '';
+  function isPlayerUsingJetpack(player) {
+    if (!player) return false;
+    const eq = typeof getEquippedItemForPlayer === 'function' ? getEquippedItemForPlayer(player) : null;
+    return !!(eq?.id === 'jetpack' || player.jetpackActive || player.jetpackOpen);
+  }
+
+  function renderJetpackFuelSquareHtml(player, idAttr = '') {
+    if (!isPlayerUsingJetpack(player)) return '';
+    const maxF = typeof player?.jetpackMaxFuel === 'number' && player.jetpackMaxFuel > 0 ? player.jetpackMaxFuel : 100;
+    const rawF = typeof player?.jetpackFuel === 'number' ? Math.max(0, Math.min(maxF, player.jetpackFuel)) : maxF;
+    const pct = Math.max(0, Math.min(100, (rawF / maxF) * 100));
+    const fillColor = pct <= 20 ? '#ef4444' : (player?.jetpackActive || player?.jetpackOpen ? '#c084fc' : '#a855f7');
+    const idPart = idAttr ? ` id="${idAttr}"` : '';
+    return `<span title="Jetpack Fuel (${Math.round(pct)}%)" style="display:inline-flex;align-items:flex-end;vertical-align:middle;width:12px;height:12px;border:2px solid #000000;background:#0f172a;overflow:hidden;border-radius:1px;flex-shrink:0;"><span${idPart} style="display:block;width:100%;height:${pct}%;background:${fillColor};transition:height 80ms linear;"></span></span>`;
+  }
+
+  function renderSprintSquareHtml(player, idAttr = '', jetpackIdAttr = '') {
+    const curE = Math.max(0, Math.min(100, typeof player?.sprintEnergy === 'number' ? player.sprintEnergy : 100));
+    const pct = Math.max(0, Math.min(100, curE));
+    const fillColor = player?.sprintDepletedLock ? '#f59e0b' : (pct <= 20 ? '#f43f5e' : '#22d3ee');
+    const idPart = idAttr ? ` id="${idAttr}"` : '';
+    const sprintSq = `<span title="Sprint Energy (${Math.round(curE)}%)" style="display:inline-flex;align-items:flex-end;vertical-align:middle;width:12px;height:12px;border:2px solid #000000;background:#0f172a;overflow:hidden;border-radius:1px;flex-shrink:0;"><span${idPart} style="display:block;width:100%;height:${pct}%;background:${fillColor};transition:height 80ms linear;"></span></span>`;
+    return sprintSq + renderJetpackFuelSquareHtml(player, jetpackIdAttr);
+  }
+
   function updateSplitScreenOverlays(forceRebuild = false) {
     const overlay = document.getElementById('split-grid-overlay');
     const crossContainer = document.getElementById('split-crosshairs-container');
@@ -444,6 +412,7 @@ function updatePlayerCamera(cam, player, aspect) {
             <span id="split-wep-${i}">${eq.icon} ${eq.name}</span>
             <span>K:<span id="split-kills-${i}">${p.kills || 0}</span></span>
             <span>D:<span id="split-deaths-${i}">${p.deaths || 0}</span></span>
+            ${renderSprintSquareHtml(p, `split-sprint-sq-${i}`, `split-jetpack-sq-${i}`)}
           </div>
           ${pickerHtml}
           <div class="mb-2 mx-2 self-center flex flex-col items-center gap-1 pointer-events-none">
@@ -894,6 +863,114 @@ function updatePlayerCamera(cam, player, aspect) {
     });
   }
 
+  function updateEditGunHelperGraphic() {
+    let helperEl = document.getElementById('edit-gun-helper-card');
+    if (!helperEl) {
+      helperEl = document.createElement('div');
+      helperEl.id = 'edit-gun-helper-card';
+      helperEl.style.position = 'fixed';
+      helperEl.style.top = '136px';
+      helperEl.style.left = '16px';
+      helperEl.style.zIndex = '25';
+      helperEl.style.pointerEvents = 'none';
+      document.body.appendChild(helperEl);
+    }
+
+    const p1 = players[0];
+    const inEdit = !!(state.screen === 'edit' && !state.isPreviewingEdit && p1 && !isAnyModalOpen());
+    if (!inEdit) {
+      helperEl.classList.add('hidden');
+      helperEl.innerHTML = '';
+      return;
+    }
+
+    const eq = getEquippedItemForPlayer(p1);
+    const id = eq?.id || '';
+    const guides = {
+      edit_block_gun: {
+        title: '🧱 BLOCK GUN',
+        accent: 'border-amber-400/80 text-amber-200',
+        badgeBg: 'bg-amber-500/20 border-amber-400/50 text-amber-100',
+        rows: [
+          ['▢ Square', 'Create Block'],
+          ['△ Triangle', 'Delete Block'],
+          ['◯ Circle', 'Start / End Drag'],
+          ['◀ ▶ D-Pad', 'Rotate L / R'],
+          ['▲ ▼ D-Pad', 'Scale Up / Down'],
+          ['R2', 'Replace Block']
+        ]
+      },
+      edit_special_block_gun: {
+        title: '🚗 SPECIAL BLOCK GUN',
+        accent: 'border-cyan-400/80 text-cyan-200',
+        badgeBg: 'bg-cyan-500/20 border-cyan-400/50 text-cyan-100',
+        rows: [
+          ['▢ Square', 'Create Special'],
+          ['△ Triangle', 'Delete Special'],
+          ['◯ Circle', 'Start / Set Drag'],
+          ['◀ ▶ D-Pad', 'Rotate L / R'],
+          ['▲ ▼ D-Pad', 'Scale Up / Down'],
+          ['R2', 'Replace Special']
+        ]
+      },
+      edit_mass_block_gun: {
+        title: '💥 MASS BLOCK GUN',
+        accent: 'border-rose-400/80 text-rose-200',
+        badgeBg: 'bg-rose-500/20 border-rose-400/50 text-rose-100',
+        rows: [
+          ['◯ Circle', 'Fill Empty Space'],
+          ['△ Triangle', 'Mass Delete Same'],
+          ['▢ Square', 'Mass Replace Same'],
+          ['R2', 'Mass Select']
+        ]
+      },
+      edit_obj_make: {
+        title: '📐 OBJ MAKE',
+        accent: 'border-emerald-400/80 text-emerald-200',
+        badgeBg: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100',
+        rows: [
+          ['▢ Square', 'Set P1 / P2 / P3 / P4'],
+          ['D-Pad', 'Up/Down Height, L/R Move'],
+          ['△ Triangle', 'Create Line/Face/Box'],
+          ['◯ Circle', 'Reset Selection']
+        ]
+      },
+      edit_obj_break: {
+        title: '🧨 OBJ BREAK',
+        accent: 'border-orange-400/80 text-orange-200',
+        badgeBg: 'bg-orange-500/20 border-orange-400/50 text-orange-100',
+        rows: [
+          ['▢ Square', 'Set P1 / P2 / P3 / P4'],
+          ['D-Pad', 'Up/Down Height, L/R Move'],
+          ['△ Triangle', 'Delete Line/Face/Box'],
+          ['◯ Circle', 'Reset Selection']
+        ]
+      }
+    };
+
+    const g = guides[id];
+    if (!g) {
+      helperEl.classList.add('hidden');
+      helperEl.innerHTML = '';
+      return;
+    }
+
+    helperEl.classList.remove('hidden');
+    helperEl.innerHTML = `
+      <div class="glass-panel rounded-lg border ${g.accent} px-2.5 py-2 shadow-lg backdrop-blur-md text-[10px] font-mono-code w-[232px]">
+        <div class="font-extrabold tracking-wide mb-1">${g.title}</div>
+        <div class="grid grid-cols-1 gap-0.5">
+          ${g.rows.map(([btn, desc]) => `
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-1.5 py-0.5 rounded border ${g.badgeBg} font-bold text-[9px] shrink-0">${btn}</span>
+              <span class="text-slate-200 text-right truncate">${desc}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
   function updateHudStats() {
     const p1 = players[0];
     if (!p1) return;
@@ -915,8 +992,60 @@ function updatePlayerCamera(cam, player, aspect) {
       slotEl.textContent = `${it.icon} ${it.name}`;
     }
     if (surfEl) {
-      const surfLabel = p1.isClimbing ? 'Climbing' : (p1.crouching ? 'Crawling' : p1.floorSurface.toUpperCase());
+      const surfLabel = p1.isClimbing ? 'Climbing' : (p1.crouching ? 'Crawling' : (p1.sprinting ? 'Sprinting' : p1.floorSurface.toUpperCase()));
       surfEl.textContent = `State: ${surfLabel}`;
+    }
+    const curENum = Math.max(0, Math.min(100, typeof p1.sprintEnergy === 'number' ? p1.sprintEnergy : 100));
+    const curE = Math.round(curENum);
+    const lockSuffix = p1.sprintDepletedLock ? ' (Recharging)' : '';
+    const energyEl = document.getElementById('hud-sprint-energy-badge');
+    if (energyEl) {
+      energyEl.textContent = `Energy: ${curE}/100${lockSuffix}`;
+    }
+    const squareFillEl = document.getElementById('hud-p1-sprint-square-fill');
+    if (squareFillEl) {
+      const pct = Math.max(0, Math.min(100, curENum));
+      squareFillEl.style.height = `${pct}%`;
+      squareFillEl.style.background = p1.sprintDepletedLock ? '#f59e0b' : (pct <= 20 ? '#f43f5e' : '#22d3ee');
+    }
+    const p1JpWrap = document.getElementById('hud-p1-jetpack-square-wrap');
+    const p1JpFill = document.getElementById('hud-p1-jetpack-square-fill');
+    const p1HasJp = isPlayerUsingJetpack(p1);
+    if (p1JpWrap) {
+      p1JpWrap.classList.toggle('hidden', !p1HasJp);
+    }
+    if (p1JpFill && p1HasJp) {
+      const maxF1 = typeof p1.jetpackMaxFuel === 'number' && p1.jetpackMaxFuel > 0 ? p1.jetpackMaxFuel : 100;
+      const fuel1 = typeof p1.jetpackFuel === 'number' ? Math.max(0, Math.min(maxF1, p1.jetpackFuel)) : maxF1;
+      const pct1 = Math.max(0, Math.min(100, (fuel1 / maxF1) * 100));
+      p1JpFill.style.height = `${pct1}%`;
+      p1JpFill.style.background = pct1 <= 20 ? '#ef4444' : (p1.jetpackActive || p1.jetpackOpen ? '#c084fc' : '#a855f7');
+    }
+    if (Array.isArray(players)) {
+      for (let idx = 0; idx < players.length; idx++) {
+        const pl = players[idx];
+        if (!pl) continue;
+        const pEnergy = Math.max(0, Math.min(100, typeof pl.sprintEnergy === 'number' ? pl.sprintEnergy : 100));
+        const pColor = pl.sprintDepletedLock ? '#f59e0b' : (pEnergy <= 20 ? '#f43f5e' : '#22d3ee');
+        for (const prefix of ['split-sprint-sq-', 'bar-sprint-sq-']) {
+          const el = document.getElementById(`${prefix}${idx}`);
+          if (el) {
+            el.style.height = `${pEnergy}%`;
+            el.style.background = pColor;
+          }
+        }
+        const maxFp = typeof pl.jetpackMaxFuel === 'number' && pl.jetpackMaxFuel > 0 ? pl.jetpackMaxFuel : 100;
+        const fuelp = typeof pl.jetpackFuel === 'number' ? Math.max(0, Math.min(maxFp, pl.jetpackFuel)) : maxFp;
+        const pctp = Math.max(0, Math.min(100, (fuelp / maxFp) * 100));
+        const colorp = pctp <= 20 ? '#ef4444' : (pl.jetpackActive || pl.jetpackOpen ? '#c084fc' : '#a855f7');
+        for (const jpPrefix of ['split-jetpack-sq-', 'bar-jetpack-sq-']) {
+          const jEl = document.getElementById(`${jpPrefix}${idx}`);
+          if (jEl) {
+            jEl.style.height = `${pctp}%`;
+            jEl.style.background = colorp;
+          }
+        }
+      }
     }
 
     const p2Wrap = document.getElementById('hud-p2-wrap');
@@ -988,6 +1117,7 @@ function updatePlayerCamera(cam, player, aspect) {
     updateSameScreenRoster();
     syncTouchControlsVisibility();
     updateSplitScreenOverlays(false);
+    updateEditGunHelperGraphic();
   }
 
   function updateSameScreenRoster() {
@@ -1061,7 +1191,7 @@ function updatePlayerCamera(cam, player, aspect) {
 
       const playerInfoRowHtml = `
         <div style="max-width:100%;" class="w-fit px-2 py-0.5 border font-mono-code text-center truncate ${compactScale} ${pal.badgeClass}">
-          <strong>P${i + 1}</strong> &#10084;${Math.round(p.hp)} &bull; &#9733;${p.points || 0} &bull; ${eq.icon} ${eq.name} &bull; K:${p.kills || 0} &bull; D:${p.deaths || 0}
+          <strong>P${i + 1}</strong> &#10084;${Math.round(p.hp)} &bull; &#9733;${p.points || 0} &bull; ${eq.icon} ${eq.name} &bull; K:${p.kills || 0} &bull; D:${p.deaths || 0} ${renderSprintSquareHtml(p, `bar-sprint-sq-${i}`, `bar-jetpack-sq-${i}`)}
         </div>
       `;
 
@@ -1167,6 +1297,14 @@ function updatePlayerCamera(cam, player, aspect) {
       if (isPointerLocked()) {
         try { document.exitPointerLock(); } catch {}
       }
+      setTimeout(() => {
+        if (state.screen === 'menu' && !isAnyModalOpen()) {
+          const items = getVisibleInteractiveElements();
+          if (items.length > 0 && !items.includes(joypadFocusedEl)) {
+            setJoypadFocus(items[0]);
+          }
+        }
+      }, 25);
     } else {
       startMenu.classList.add('hidden');
       hudTop.classList.remove('hidden');
@@ -1262,6 +1400,7 @@ function updatePlayerCamera(cam, player, aspect) {
     updatePointerLockHint();
     updateClimbBanner();
     updateSplitScreenOverlays(true);
+    syncTouchControlsVisibility();
   }
 
   function syncMouseModeHudPointerEvents() {
@@ -1343,6 +1482,13 @@ function updatePlayerCamera(cam, player, aspect) {
     if (id === 'modal-craft') renderCraftingModal();
     if (id === 'modal-controls') renderControlsTable();
     if (id === 'modal-world') renderWorldModal();
+    syncTouchControlsVisibility();
+    setTimeout(() => {
+      const items = getVisibleInteractiveElements();
+      if (items.length > 0) {
+        setJoypadFocus(items[0]);
+      }
+    }, 25);
   }
 
   function closeModal(id) {
@@ -1351,6 +1497,7 @@ function updatePlayerCamera(cam, player, aspect) {
     el.classList.add('hidden');
     el.classList.remove('flex');
     setListeningBinding(null);
+    syncTouchControlsVisibility();
   }
 
   function renderCraftingModal() {
@@ -1616,15 +1763,43 @@ function updatePlayerCamera(cam, player, aspect) {
 
   let joypadFocusedEl = null;
 
-  function getVisibleInteractiveElements() {
-    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character']
+  function isAnyModalOpen() {
+    if (typeof window.InputEngine?.isAnyModalOpen === 'function') {
+      return !!window.InputEngine.isAnyModalOpen();
+    }
+    return ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-match-summary']
+      .some(id => {
+        const el = document.getElementById(id);
+        return !!(el && !el.classList.contains('hidden'));
+      });
+  }
+
+  function getActiveUiRoot() {
+    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-match-summary']
       .map(id => document.getElementById(id))
       .find(el => el && !el.classList.contains('hidden'));
-    const root = openModal || document.getElementById('hud-top');
+    if (openModal) return openModal;
+    if (state.screen === 'menu') {
+      const startMenu = document.getElementById('start-menu');
+      if (startMenu && !startMenu.classList.contains('hidden')) return startMenu;
+    }
+    if (state.showPerfMetrics) {
+      const hudTop = document.getElementById('hud-top');
+      if (hudTop && !hudTop.classList.contains('hidden')) return hudTop;
+    }
+    return null;
+  }
+
+  function getVisibleInteractiveElements() {
+    const root = getActiveUiRoot();
     if (!root) return [];
     return Array.from(
       root.querySelectorAll('button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled])')
-    ).filter(el => el.offsetParent !== null);
+    ).filter(el => {
+      if (el.offsetParent === null) return false;
+      const style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      return !style || (style.display !== 'none' && style.visibility !== 'hidden');
+    });
   }
 
   function setJoypadFocus(el) {
@@ -1665,28 +1840,97 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   function activateFocusedUiElement() {
-    const el = joypadFocusedEl || document.activeElement;
-    if (!el) return;
-    el.click();
+    if (matchSummaryButtonsLocked) return;
+    const items = getVisibleInteractiveElements();
+    const candidate = (joypadFocusedEl && items.includes(joypadFocusedEl))
+      ? joypadFocusedEl
+      : ((document.activeElement && items.includes(document.activeElement)) ? document.activeElement : items[0]);
+    if (!candidate) return;
+    if (candidate.tagName === 'SELECT') {
+      const opts = candidate.options || [];
+      if (opts.length > 0) {
+        candidate.selectedIndex = (candidate.selectedIndex + 1) % opts.length;
+        candidate.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      return;
+    }
+    if (candidate.tagName === 'INPUT' && candidate.type === 'checkbox') {
+      candidate.checked = !candidate.checked;
+      candidate.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    if (candidate.tagName === 'INPUT' && (candidate.type === 'text' || candidate.type === 'number' || candidate.type === 'search')) {
+      candidate.focus();
+      return;
+    }
+    if (candidate.tagName === 'INPUT' && candidate.type === 'color') {
+      candidate.click();
+      return;
+    }
+    candidate.click();
     setTimeout(() => {
-      const items = getVisibleInteractiveElements();
-      if (items.length > 0 && !items.includes(joypadFocusedEl)) {
-        setJoypadFocus(items[0]);
+      syncTouchControlsVisibility();
+      const nextItems = getVisibleInteractiveElements();
+      if (nextItems.length > 0 && !nextItems.includes(joypadFocusedEl)) {
+        setJoypadFocus(nextItems[0]);
       }
     }, 35);
+  }
+
+  function cancelOrCloseActiveUi() {
+    if (matchSummaryButtonsLocked) return false;
+    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-match-summary']
+      .map(id => document.getElementById(id))
+      .find(el => el && !el.classList.contains('hidden'));
+    if (openModal) {
+      if (openModal.id === 'modal-match-summary') {
+        closeMatchSummaryModal();
+      } else {
+        closeModal(openModal.id);
+      }
+      setTimeout(() => {
+        const items = getVisibleInteractiveElements();
+        if (items.length > 0) setJoypadFocus(items[0]);
+      }, 25);
+      return true;
+    }
+    const active = document.activeElement;
+    if (active && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName)) {
+      active.blur();
+      return true;
+    }
+    return false;
   }
 
   function syncTouchControlsVisibility() {
     const enabled = !!state.touchControlsEnabled;
     const overlay = document.getElementById('touch-controls-overlay');
+    const menuNavBar = document.getElementById('touch-menu-nav-bar');
+    const moveZone = document.getElementById('touch-move-zone');
+    const lookZone = document.getElementById('touch-look-zone');
+    const f3Btn = document.getElementById('btn-touch-f3');
+    const actionPad = document.querySelector('#touch-controls-overlay .grid');
     const labels = document.querySelectorAll('.touch-status-label');
-    const showOverlay = enabled && state.screen !== 'menu';
-    if (overlay) overlay.classList.toggle('hidden', !showOverlay);
+    const modalOpen = isAnyModalOpen();
+    const inMenuOrModal = state.screen === 'menu' || modalOpen;
+
+    if (overlay) overlay.classList.toggle('hidden', !enabled);
+    if (menuNavBar) {
+      menuNavBar.classList.toggle('hidden', !(enabled && inMenuOrModal));
+      menuNavBar.classList.toggle('flex', !!(enabled && inMenuOrModal));
+    }
+    const showGameplaySticks = enabled && !inMenuOrModal;
+    if (moveZone) moveZone.classList.toggle('hidden', !showGameplaySticks);
+    if (lookZone) lookZone.classList.toggle('hidden', !showGameplaySticks);
+    if (f3Btn) f3Btn.classList.toggle('hidden', !showGameplaySticks);
+    if (actionPad) actionPad.classList.toggle('hidden', !showGameplaySticks);
+
     labels.forEach(lbl => {
       lbl.textContent = enabled ? 'ON' : 'OFF';
     });
-    if (!enabled) {
+    if (!enabled || inMenuOrModal) {
       window.InputEngine?.setTouchMoveVector?.(0, 0);
+      window.InputEngine?.setTouchLookVector?.(0, 0);
     }
   }
 
@@ -1702,6 +1946,18 @@ function updatePlayerCamera(cam, player, aspect) {
     touchControlsBound = true;
     document.querySelectorAll('.btn-toggle-touch-controls').forEach(btn => {
       btn.addEventListener('click', () => toggleTouchControls());
+    });
+    document.getElementById('btn-touch-ui-prev')?.addEventListener('click', () => {
+      navigateUiWithJoypad({ left: true });
+    });
+    document.getElementById('btn-touch-ui-next')?.addEventListener('click', () => {
+      navigateUiWithJoypad({ right: true });
+    });
+    document.getElementById('btn-touch-ui-select')?.addEventListener('click', () => {
+      activateFocusedUiElement();
+    });
+    document.getElementById('btn-touch-ui-cancel')?.addEventListener('click', () => {
+      cancelOrCloseActiveUi();
     });
 
     const moveZone = document.getElementById('touch-move-zone');
@@ -2042,21 +2298,29 @@ function updatePlayerCamera(cam, player, aspect) {
 
     document.getElementById('btn-save-level-slot').addEventListener('click', () => {
       const name = document.getElementById('level-slot-name').value.trim() || `Level ${state.savedLevels.length + 1}`;
-      state.savedLevels.push({ name, data: serializeWorldSnapshot() });
+      const snapshot = serializeWorldSnapshot(name);
+      const existingIdx = state.savedLevels.findIndex(l => l && l.name === name);
+      if (existingIdx >= 0) {
+        state.savedLevels[existingIdx] = { name, data: snapshot };
+      } else {
+        state.savedLevels.push({ name, data: snapshot });
+      }
       saveAllSettings();
       renderWorldModal();
       showToast(`Saved world "${name}"`);
     });
 
     document.getElementById('btn-export-level-json').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(serializeWorldSnapshot(), null, 2)], { type: 'application/json' });
+      const slotName = document.getElementById('level-slot-name')?.value.trim() || '';
+      const fileBase = LevelEngine.sanitizeLevelFileName(slotName) || `blockforge-world-${Date.now()}`;
+      const blob = new Blob([JSON.stringify(serializeWorldSnapshot(fileBase), null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `blockforge-world-${Date.now()}.json`;
+      a.download = `${fileBase}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Exported world JSON file');
+      showToast(`Exported ${fileBase}.json`);
     });
 
     document.getElementById('input-import-level').addEventListener('change', (e) => {
@@ -2075,6 +2339,8 @@ function updatePlayerCamera(cam, player, aspect) {
           }
         } catch {
           showToast('Could not parse level JSON');
+        } finally {
+          e.target.value = '';
         }
       };
       reader.readAsText(file);
@@ -2183,6 +2449,57 @@ function updatePlayerCamera(cam, player, aspect) {
     });
   }
 
+  let matchSummaryUnlockTimer = null;
+  let matchSummaryButtonsLocked = false;
+
+  function setMatchSummaryButtonsLocked(locked, remainingSec = 0) {
+    matchSummaryButtonsLocked = !!locked;
+    const btns = ['btn-match-rematch', 'btn-match-menu']
+      .map(id => document.getElementById(id))
+      .filter(Boolean);
+    btns.forEach(btn => {
+      if (!btn.dataset.origLabel) {
+        btn.dataset.origLabel = btn.textContent;
+      }
+      btn.disabled = !!locked;
+      btn.setAttribute('aria-disabled', locked ? 'true' : 'false');
+      btn.classList.toggle('opacity-45', !!locked);
+      btn.classList.toggle('cursor-not-allowed', !!locked);
+      btn.classList.toggle('pointer-events-none', !!locked);
+      if (locked && remainingSec > 0) {
+        btn.textContent = `${btn.dataset.origLabel} (${remainingSec}s)`;
+      } else {
+        btn.textContent = btn.dataset.origLabel;
+      }
+    });
+  }
+
+  function armMatchSummaryDelay() {
+    if (matchSummaryUnlockTimer) {
+      clearInterval(matchSummaryUnlockTimer);
+      matchSummaryUnlockTimer = null;
+    }
+    const unlockAt = performance.now() + 3000;
+    const tickLock = () => {
+      const remMs = Math.max(0, unlockAt - performance.now());
+      const remSec = Math.ceil(remMs / 1000);
+      if (remMs <= 0) {
+        if (matchSummaryUnlockTimer) {
+          clearInterval(matchSummaryUnlockTimer);
+          matchSummaryUnlockTimer = null;
+        }
+        setMatchSummaryButtonsLocked(false, 0);
+        const rematchBtn = document.getElementById('btn-match-rematch');
+        const items = getVisibleInteractiveElements();
+        setJoypadFocus(rematchBtn && items.includes(rematchBtn) ? rematchBtn : (items[0] || null));
+      } else {
+        setMatchSummaryButtonsLocked(true, remSec);
+      }
+    };
+    tickLock();
+    matchSummaryUnlockTimer = setInterval(tickLock, 100);
+  }
+
   function formatMatchClock(seconds) {
     const safe = Math.max(0, Math.ceil(seconds));
     const mins = Math.floor(safe / 60);
@@ -2244,15 +2561,23 @@ function updatePlayerCamera(cam, player, aspect) {
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
+    armMatchSummaryDelay();
+    syncTouchControlsVisibility();
   }
 
   function closeMatchSummaryModal() {
+    if (matchSummaryUnlockTimer) {
+      clearInterval(matchSummaryUnlockTimer);
+      matchSummaryUnlockTimer = null;
+    }
+    setMatchSummaryButtonsLocked(false, 0);
     const modal = document.getElementById('modal-match-summary');
     if (modal) {
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
     StateStore.state.matchSummaryOpen = false;
+    syncTouchControlsVisibility();
   }
 
   return {
@@ -2287,6 +2612,8 @@ function updatePlayerCamera(cam, player, aspect) {
     updatePerfMetricsOverlay,
     openMatchSummaryModal,
     closeMatchSummaryModal,
+    getActiveUiRoot,
+    cancelOrCloseActiveUi,
     bindUIEvents
   };
 })();

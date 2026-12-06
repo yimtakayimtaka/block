@@ -114,7 +114,7 @@ window.LevelEngine = (() => {
     }
 
     if (Array.isArray(lvl.blocks)) {
-      for (const b of lvl.blocks) setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null, b.meta || null);
+      for (const b of lvl.blocks) applyBlockEntryData(b);
     }
 
     if (Array.isArray(lvl.traps)) {
@@ -134,20 +134,165 @@ window.LevelEngine = (() => {
   const roomPlayerRosters = new Map();
   let currentRoomName = 'frontier';
 
+  function normalizeBlockMeta(rawBlock) {
+    if (!rawBlock || typeof rawBlock !== 'object') return null;
+    const rawMeta = rawBlock.meta ?? rawBlock.metacode ?? rawBlock.metadata ?? null;
+    const cloned = (rawMeta && typeof rawMeta === 'object')
+      ? JSON.parse(JSON.stringify(rawMeta))
+      : {};
+
+    const rot = Number.isFinite(Number(rawBlock.rotationDeg))
+      ? Number(rawBlock.rotationDeg)
+      : (Number.isFinite(Number(rawBlock.rotation))
+        ? Number(rawBlock.rotation)
+        : (Number.isFinite(Number(cloned.rotationDeg)) ? Number(cloned.rotationDeg) : 0));
+
+    const sc = Number.isFinite(Number(rawBlock.tileScale))
+      ? Number(rawBlock.tileScale)
+      : (Number.isFinite(Number(rawBlock.scale))
+        ? Number(rawBlock.scale)
+        : (Number.isFinite(Number(cloned.tileScale)) ? Number(cloned.tileScale) : 1.0));
+
+    cloned.rotationDeg = ((rot % 360) + 360) % 360;
+    cloned.tileScale = Math.max(0.25, Math.min(3.0, Number(sc.toFixed(3))));
+    return cloned;
+  }
+
+  function applyBlockEntryData(rawBlock) {
+    if (!rawBlock || typeof rawBlock !== 'object' || !rawBlock.type) return null;
+    const bx = Math.round(Number(rawBlock.x ?? 0));
+    const by = Math.round(Number(rawBlock.y ?? 0));
+    const bz = Math.round(Number(rawBlock.z ?? 0));
+    if (!Number.isFinite(bx) || !Number.isFinite(by) || !Number.isFinite(bz)) return null;
+
+    const facing = (rawBlock.facingDir && typeof rawBlock.facingDir === 'object')
+      ? { x: Number(rawBlock.facingDir.x ?? 0), z: Number(rawBlock.facingDir.z ?? 0) }
+      : null;
+
+    const mergedMeta = normalizeBlockMeta(rawBlock);
+    setBlock(bx, by, bz, rawBlock.type, false, facing, mergedMeta);
+
+    const blk = WorldEngine.getBlock(bx, by, bz);
+    if (blk) {
+      blk.rotationDeg = mergedMeta.rotationDeg;
+      blk.tileScale = mergedMeta.tileScale;
+      if (rawBlock.type === 'door') {
+        blk.meta = Object.assign({ isOpen: false }, blk.meta || {}, mergedMeta);
+        WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
+      }
+      WorldEngine.applyBlockTransform?.(blk);
+    }
+    return blk;
+  }
+
+  function serializeBlockEntry(b) {
+    const clonedMeta = b.meta ? JSON.parse(JSON.stringify(b.meta)) : {};
+    const rotDeg = typeof b.rotationDeg === 'number'
+      ? ((b.rotationDeg % 360) + 360) % 360
+      : (typeof clonedMeta.rotationDeg === 'number' ? clonedMeta.rotationDeg : 0);
+    const tileScale = typeof b.tileScale === 'number'
+      ? b.tileScale
+      : (typeof clonedMeta.tileScale === 'number' ? clonedMeta.tileScale : 1.0);
+
+    clonedMeta.rotationDeg = rotDeg;
+    clonedMeta.tileScale = tileScale;
+
+    return {
+      x: b.x,
+      y: b.y,
+      z: b.z,
+      type: b.type,
+      facingDir: b.facingDir ? { x: b.facingDir.x, z: b.facingDir.z } : null,
+      rotationDeg: rotDeg,
+      tileScale,
+      meta: clonedMeta
+    };
+  }
+
   function serializeCurrentRoomState() {
     const blocks = [];
     for (const b of blocksMap.values()) {
       if (!b || !b.type) continue;
-      blocks.push({
-        x: b.x,
-        y: b.y,
-        z: b.z,
-        type: b.type,
-        facingDir: b.facingDir ? { x: b.facingDir.x, z: b.facingDir.z } : null,
-        meta: b.meta ? JSON.parse(JSON.stringify(b.meta)) : null
+      blocks.push(serializeBlockEntry(b));
+    }
+    const carsList = (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars))
+      ? driveableCars
+      : (GameplayEngine.driveableCars || []);
+    const cars = carsList.map(c => ({
+      slot: c.slot ?? 0,
+      variant: c.variant || c.meta?.carVariant || ((c.slot === 1) ? 'amber' : 'red'),
+      isCustomPlaced: !!c.isCustomPlaced,
+      x: Number(c.pos?.x ?? 0),
+      y: Number(c.pos?.y ?? 1),
+      z: Number(c.pos?.z ?? 0),
+      yaw: Number(typeof c.yaw === 'number' ? c.yaw : ((c.group || c.mesh)?.rotation?.y ?? 0)),
+      rotationY: Number(typeof c.yaw === 'number' ? c.yaw : ((c.group || c.mesh)?.rotation?.y ?? 0)),
+      scale: Number(typeof c.scale === 'number' ? c.scale : ((c.group || c.mesh)?.scale?.x ?? 1.0)),
+      meta: c.meta ? JSON.parse(JSON.stringify(c.meta)) : null
+    }));
+    return { blocks, cars };
+  }
+
+  function restoreCarsFromList(carEntries) {
+    const carsList = (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars))
+      ? driveableCars
+      : GameplayEngine.driveableCars;
+    const createCarFn = typeof createCarMesh === 'function' ? createCarMesh : GameplayEngine.createCarMesh;
+    const targetScene = (typeof scene !== 'undefined' && scene) ? scene : WorldEngine.scene;
+    if (!Array.isArray(carEntries) || !Array.isArray(carsList) || typeof createCarFn !== 'function' || !targetScene) {
+      return;
+    }
+    for (const c of carsList) {
+      if (c?.group) targetScene.remove(c.group);
+      if (c?.promptSprite) targetScene.remove(c.promptSprite);
+    }
+    carsList.length = 0;
+    for (let i = 0; i < carEntries.length; i++) {
+      const carData = carEntries[i];
+      if (!carData) continue;
+      const metaObj = (carData.meta ?? carData.metacode) ? JSON.parse(JSON.stringify(carData.meta ?? carData.metacode)) : null;
+      const isAmber = (carData.variant === 'amber') || (carData.slot === 1) || (metaObj?.carVariant === 'amber');
+      const built = createCarFn(isAmber ? 0xf59e0b : 0xe11d48, isAmber ? 0xa78bfa : 0x38bdf8);
+      const rawX = carData.x ?? carData.pos?.x ?? 0;
+      const rawY = carData.y ?? carData.pos?.y ?? 1;
+      const rawZ = carData.z ?? carData.pos?.z ?? 0;
+      const cx = Number.isFinite(Number(rawX)) ? Number(rawX) : 0;
+      const cy = Number.isFinite(Number(rawY)) ? Number(rawY) : 1;
+      const cz = Number.isFinite(Number(rawZ)) ? Number(rawZ) : 0;
+      const rawYaw = carData.yaw ?? carData.rotationY ?? carData.rotation ?? (typeof carData.rotationDeg === 'number' ? (carData.rotationDeg * Math.PI) / 180 : 0);
+      const cyaw = Number.isFinite(Number(rawYaw)) ? Number(rawYaw) : 0;
+      const rawScale = carData.scale ?? carData.tileScale ?? 1.0;
+      const cscale = (Number.isFinite(Number(rawScale)) && Number(rawScale) > 0) ? Number(rawScale) : 1.0;
+      built.group.position.set(cx, cy, cz);
+      built.group.rotation.y = cyaw;
+      built.group.scale.setScalar(cscale);
+      targetScene.add(built.group);
+      carsList.push({
+        id: (typeof nextCarId !== 'undefined' ? nextCarId++ : i + 1),
+        slot: carData.slot ?? (isAmber ? 1 : 0),
+        variant: isAmber ? 'amber' : 'red',
+        isCustomPlaced: true,
+        _loadedTransformLock: true,
+        spawnPos: new THREE.Vector3(cx, cy, cz),
+        pos: new THREE.Vector3(cx, cy, cz),
+        vel: new THREE.Vector3(),
+        steerAngle: 0,
+        yaw: cyaw,
+        scale: cscale,
+        meta: metaObj,
+        speed: 0,
+        maxSpeed: 19.5,
+        accel: 14.0,
+        brakeDecel: 26.0,
+        coastDecel: 5.5,
+        driverId: null,
+        hitCooldowns: new Map(),
+        group: built.group,
+        mesh: built.group,
+        wheels: built.wheels,
+        promptSprite: built.promptSprite
       });
     }
-    return { blocks };
   }
 
   function saveCurrentRoomSnapshot(roomName = currentRoomName) {
@@ -161,14 +306,10 @@ window.LevelEngine = (() => {
     WorldEngine.clearAllBlocks();
     clearDynamicEntities();
     for (const b of snap.blocks) {
-      setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null, b.meta || null);
-      if (b.type === 'door') {
-        const blk = WorldEngine.getBlock(b.x, b.y, b.z);
-        if (blk) {
-          blk.meta = Object.assign({ isOpen: false }, blk.meta || {}, b.meta || {});
-          WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
-        }
-      }
+      applyBlockEntryData(b);
+    }
+    if (Array.isArray(snap.cars)) {
+      restoreCarsFromList(snap.cars);
     }
     WorldEngine.rebuildDirtyBatches();
     return true;
@@ -209,13 +350,10 @@ window.LevelEngine = (() => {
     WorldEngine.clearAllBlocks();
     clearDynamicEntities();
     for (const b of snap.blocks) {
-      setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null, b.meta || null);
-      if (b.type === 'door') {
-        const blk = WorldEngine.getBlock(b.x, b.y, b.z);
-        if (blk) {
-          blk.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 9.8 }, blk.meta || {}, b.meta || {});
-          WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
-        }
+      const blk = applyBlockEntryData(b);
+      if (blk && blk.type === 'door') {
+        blk.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 9.8 }, blk.meta || {});
+        WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
       }
     }
     WorldEngine.rebuildDirtyBatches();
@@ -620,17 +758,10 @@ window.LevelEngine = (() => {
     const exportedBlocks = [];
     const linkedRooms = [];
     for (const b of blocksMap.values()) {
-      const clonedMeta = b.meta ? JSON.parse(JSON.stringify(b.meta)) : null;
-      exportedBlocks.push({
-        x: b.x,
-        y: b.y,
-        z: b.z,
-        type: b.type,
-        facingDir: b.facingDir || null,
-        rotationDeg: typeof b.rotationDeg === 'number' ? b.rotationDeg : 0,
-        tileScale: typeof b.tileScale === 'number' ? b.tileScale : 1.0,
-        meta: clonedMeta
-      });
+      if (!b || !b.type) continue;
+      const serialized = serializeBlockEntry(b);
+      exportedBlocks.push(serialized);
+      const clonedMeta = serialized.meta;
       if (b.type === 'door' && clonedMeta && clonedMeta.targetLevel) {
         linkedRooms.push({
           doorId: clonedMeta.doorId || null,
@@ -645,39 +776,49 @@ window.LevelEngine = (() => {
         });
       }
     }
-    const exportedCars = (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars))
-      ? driveableCars.map(c => ({
-          slot: c.slot ?? 0,
-          x: c.pos?.x ?? 0,
-          y: c.pos?.y ?? 1,
-          z: c.pos?.z ?? 0,
-          yaw: c.yaw ?? 0,
-          scale: typeof c.scale === 'number' ? c.scale : ((c.group || c.mesh)?.scale?.x ?? 1.0)
-        }))
-      : [];
-    const exportedSwings = (typeof swingProps !== 'undefined' && Array.isArray(swingProps))
-      ? swingProps.map(sw => ({
-          x: sw.pos?.x ?? 0,
-          y: sw.pos?.y ?? 1,
-          z: sw.pos?.z ?? 0,
-          yaw: typeof sw.yaw === 'number' ? sw.yaw : (sw.group?.rotation?.y ?? 0),
-          rotationY: typeof sw.yaw === 'number' ? sw.yaw : (sw.group?.rotation?.y ?? 0),
-          scale: typeof sw.scale === 'number' ? sw.scale : (sw.group?.scale?.x ?? 1.0),
-          phase: sw.phase ?? 0
-        }))
-      : [];
-    const exportedSlides = (typeof slideProps !== 'undefined' && Array.isArray(slideProps))
-      ? slideProps.map(sl => ({
-          x: sl.pos?.x ?? 0,
-          y: sl.pos?.y ?? 1,
-          z: sl.pos?.z ?? 0,
-          yaw: typeof sl.yaw === 'number' ? sl.yaw : (sl.group?.rotation?.y ?? 0),
-          rotationY: typeof sl.yaw === 'number' ? sl.yaw : (sl.group?.rotation?.y ?? 0),
-          scale: typeof sl.scale === 'number' ? sl.scale : (sl.group?.scale?.x ?? 1.0)
-        }))
-      : [];
+    const carsList = (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars))
+      ? driveableCars
+      : (GameplayEngine.driveableCars || []);
+    const swingsList = (typeof swingProps !== 'undefined' && Array.isArray(swingProps))
+      ? swingProps
+      : (GameplayEngine.swingProps || []);
+    const slidesList = (typeof slideProps !== 'undefined' && Array.isArray(slideProps))
+      ? slideProps
+      : (GameplayEngine.slideProps || []);
+
+    const exportedCars = carsList.map(c => ({
+      slot: c.slot ?? 0,
+      variant: c.variant || c.meta?.carVariant || ((c.slot === 1) ? 'amber' : 'red'),
+      isCustomPlaced: true,
+      x: Number(c.pos?.x ?? 0),
+      y: Number(c.pos?.y ?? 1),
+      z: Number(c.pos?.z ?? 0),
+      yaw: Number(typeof c.yaw === 'number' ? c.yaw : ((c.group || c.mesh)?.rotation?.y ?? 0)),
+      rotationY: Number(typeof c.yaw === 'number' ? c.yaw : ((c.group || c.mesh)?.rotation?.y ?? 0)),
+      scale: Number(typeof c.scale === 'number' ? c.scale : ((c.group || c.mesh)?.scale?.x ?? 1.0)),
+      meta: c.meta ? JSON.parse(JSON.stringify(c.meta)) : null
+    }));
+    const exportedSwings = swingsList.map(sw => ({
+      x: Number(sw.pos?.x ?? 0),
+      y: Number(sw.pos?.y ?? 1),
+      z: Number(sw.pos?.z ?? 0),
+      yaw: Number(typeof sw.yaw === 'number' ? sw.yaw : (sw.group?.rotation?.y ?? 0)),
+      rotationY: Number(typeof sw.yaw === 'number' ? sw.yaw : (sw.group?.rotation?.y ?? 0)),
+      scale: Number(typeof sw.scale === 'number' ? sw.scale : (sw.group?.scale?.x ?? 1.0)),
+      phase: Number(sw.phase ?? 0),
+      meta: sw.meta ? JSON.parse(JSON.stringify(sw.meta)) : null
+    }));
+    const exportedSlides = slidesList.map(sl => ({
+      x: Number(sl.pos?.x ?? 0),
+      y: Number(sl.pos?.y ?? 1),
+      z: Number(sl.pos?.z ?? 0),
+      yaw: Number(typeof sl.yaw === 'number' ? sl.yaw : (sl.group?.rotation?.y ?? 0)),
+      rotationY: Number(typeof sl.yaw === 'number' ? sl.yaw : (sl.group?.rotation?.y ?? 0)),
+      scale: Number(typeof sl.scale === 'number' ? sl.scale : (sl.group?.scale?.x ?? 1.0)),
+      meta: sl.meta ? JSON.parse(JSON.stringify(sl.meta)) : null
+    }));
     return {
-      version: 9,
+      version: 10,
       name: sanitizeLevelFileName(levelName) || currentRoomName || 'custom_level',
       roomName: currentRoomName,
       linkedRooms,
@@ -685,9 +826,25 @@ window.LevelEngine = (() => {
       timestamp: Date.now(),
       mapBounds: state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 },
       blocks: exportedBlocks,
-      traps: traps.map(t => ({ type: t.type, x: t.pos.x, y: t.pos.y - 0.56, z: t.pos.z })),
-      collectibles: collectibles.map(c => ({ type: c.type, x: c.pos.x, y: c.baseY - 0.45, z: c.pos.z })),
-      animals: animals.map(a => ({ kind: a.kind, waypoints: a.waypoints })),
+      traps: traps.map(t => ({
+        type: t.type,
+        x: Number(t.pos.x),
+        y: Number(t.pos.y - 0.56),
+        z: Number(t.pos.z),
+        meta: t.meta ? JSON.parse(JSON.stringify(t.meta)) : null
+      })),
+      collectibles: collectibles.map(c => ({
+        type: c.type,
+        x: Number(c.pos.x),
+        y: Number(c.baseY - 0.45),
+        z: Number(c.pos.z),
+        meta: c.meta ? JSON.parse(JSON.stringify(c.meta)) : null
+      })),
+      animals: animals.map(a => ({
+        kind: a.kind,
+        waypoints: Array.isArray(a.waypoints) ? JSON.parse(JSON.stringify(a.waypoints)) : [],
+        meta: a.meta ? JSON.parse(JSON.stringify(a.meta)) : null
+      })),
       cars: exportedCars,
       swings: exportedSwings,
       slides: exportedSlides
@@ -714,114 +871,175 @@ window.LevelEngine = (() => {
     clearDynamicEntities();
     if (data.mapBounds && typeof data.mapBounds === 'object') {
       state.mapBounds = {
-        minX: data.mapBounds.minX ?? -43,
-        maxX: data.mapBounds.maxX ?? 43,
-        minZ: data.mapBounds.minZ ?? -43,
-        maxZ: data.mapBounds.maxZ ?? 43
+        minX: Number(data.mapBounds.minX ?? -43),
+        maxX: Number(data.mapBounds.maxX ?? 43),
+        minZ: Number(data.mapBounds.minZ ?? -43),
+        maxZ: Number(data.mapBounds.maxZ ?? 43)
       };
     }
 
     for (const b of data.blocks) {
-      setBlock(b.x, b.y, b.z, b.type, false, b.facingDir || null, b.meta || null);
-      const blk = WorldEngine.getBlock(b.x, b.y, b.z);
-      if (blk) {
-        if (typeof b.rotationDeg === 'number') blk.rotationDeg = b.rotationDeg;
-        if (typeof b.tileScale === 'number') blk.tileScale = b.tileScale;
-        if (b.type === 'door') {
-          blk.meta = Object.assign({ isOpen: false }, blk.meta || {}, b.meta || {});
-          WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
-        }
-        WorldEngine.applyBlockTransform?.(blk);
-      }
+      applyBlockEntryData(b);
     }
     if (Array.isArray(data.traps)) {
-      for (const t of data.traps) placeTrapInWorld(t.type, t.x, t.y, t.z);
+      for (const t of data.traps) {
+        if (t && t.type) placeTrapInWorld(t.type, Number(t.x ?? 0), Number(t.y ?? 1), Number(t.z ?? 0));
+      }
     }
     if (Array.isArray(data.collectibles)) {
-      for (const c of data.collectibles) spawnCollectible(c.type, c.x, c.y, c.z);
+      for (const c of data.collectibles) {
+        if (c && c.type) spawnCollectible(c.type, Number(c.x ?? 0), Number(c.y ?? 1), Number(c.z ?? 0));
+      }
     }
     if (Array.isArray(data.animals)) {
-      for (const a of data.animals) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }]);
-    }
-    if (Array.isArray(data.cars) && typeof driveableCars !== 'undefined' && typeof createCarMesh === 'function' && scene) {
-      for (const c of driveableCars) {
-        if (c?.group) scene.remove(c.group);
-      }
-      driveableCars.length = 0;
-      for (const carData of data.cars) {
-        const isAmber = (carData.slot === 1);
-        const built = createCarMesh(isAmber ? 0xf59e0b : 0xe11d48, isAmber ? 0xa78bfa : 0x38bdf8);
-        const cx = carData.x ?? 0;
-        const cy = carData.y ?? 1;
-        const cz = carData.z ?? 0;
-        const cyaw = carData.yaw ?? 0;
-        const cscale = typeof carData.scale === 'number' ? carData.scale : 1.0;
-        built.group.position.set(cx, cy, cz);
-        built.group.rotation.y = cyaw;
-        built.group.scale.setScalar(cscale);
-        scene.add(built.group);
-        driveableCars.push({
-          id: (typeof nextCarId !== 'undefined' ? nextCarId++ : driveableCars.length + 1),
-          slot: carData.slot ?? 0,
-          spawnPos: new THREE.Vector3(cx, cy, cz),
-          pos: new THREE.Vector3(cx, cy, cz),
-          yaw: cyaw,
-          scale: cscale,
-          speed: 0,
-          maxSpeed: 19.5,
-          accel: 14.0,
-          brakeDecel: 26.0,
-          coastDecel: 5.5,
-          driverId: null,
-          hitCooldowns: new Map(),
-          group: built.group,
-          mesh: built.group,
-          wheels: built.wheels,
-          promptSprite: built.promptSprite
-        });
+      for (const a of data.animals) {
+        if (a && a.kind) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }]);
       }
     }
-    if (Array.isArray(data.swings) && typeof swingProps !== 'undefined' && typeof addSwingAt === 'function') {
-      for (const sw of swingProps) {
-        if (sw?.group && scene) scene.remove(sw.group);
+    const targetScene = (typeof scene !== 'undefined' && scene) ? scene : WorldEngine.scene;
+    if (Array.isArray(data.cars)) {
+      restoreCarsFromList(data.cars);
+    }
+    const swingsList = (typeof swingProps !== 'undefined' && Array.isArray(swingProps))
+      ? swingProps
+      : GameplayEngine.swingProps;
+    const addSwingFn = typeof addSwingAt === 'function' ? addSwingAt : GameplayEngine.addSwingAt;
+    if (Array.isArray(data.swings) && Array.isArray(swingsList) && typeof addSwingFn === 'function') {
+      for (const sw of swingsList) {
+        if (sw?.group && targetScene) targetScene.remove(sw.group);
       }
-      swingProps.length = 0;
+      swingsList.length = 0;
       for (const swData of data.swings) {
-        const created = addSwingAt(swData.x ?? 0, swData.z ?? 0, swData.y ?? 1);
+        const sx = Number(swData.x ?? 0);
+        const sy = Number(swData.y ?? 1);
+        const sz = Number(swData.z ?? 0);
+        const created = addSwingFn(sx, sz, sy);
         if (created) {
-          const rotY = typeof swData.yaw === 'number' ? swData.yaw : (typeof swData.rotationY === 'number' ? swData.rotationY : 0);
-          const scVal = typeof swData.scale === 'number' ? swData.scale : 1.0;
-          created.phase = swData.phase ?? 0;
+          const rotY = Number(swData.yaw ?? swData.rotationY ?? swData.rotation ?? 0);
+          const scVal = Number(typeof swData.scale === 'number' ? swData.scale : 1.0);
+          created.phase = Number(swData.phase ?? 0);
           created.yaw = rotY;
           created.scale = scVal;
+          created.meta = (swData.meta ?? swData.metacode) ? JSON.parse(JSON.stringify(swData.meta ?? swData.metacode)) : null;
           if (created.group) {
+            created.group.position.set(sx, sy, sz);
             created.group.rotation.y = rotY;
             created.group.scale.setScalar(scVal);
           }
         }
       }
     }
-    if (Array.isArray(data.slides) && typeof slideProps !== 'undefined' && typeof addSlideAt === 'function') {
-      for (const sl of slideProps) {
-        if (sl?.group && scene) scene.remove(sl.group);
+    const slidesList = (typeof slideProps !== 'undefined' && Array.isArray(slideProps))
+      ? slideProps
+      : GameplayEngine.slideProps;
+    const addSlideFn = typeof addSlideAt === 'function' ? addSlideAt : GameplayEngine.addSlideAt;
+    if (Array.isArray(data.slides) && Array.isArray(slidesList) && typeof addSlideFn === 'function') {
+      for (const sl of slidesList) {
+        if (sl?.group && targetScene) targetScene.remove(sl.group);
       }
-      slideProps.length = 0;
+      slidesList.length = 0;
       for (const slData of data.slides) {
-        const created = addSlideAt(slData.x ?? 0, slData.z ?? 0, slData.y ?? 1);
+        const sx = Number(slData.x ?? 0);
+        const sy = Number(slData.y ?? 1);
+        const sz = Number(slData.z ?? 0);
+        const created = addSlideFn(sx, sz, sy);
         if (created) {
-          const rotY = typeof slData.yaw === 'number' ? slData.yaw : (typeof slData.rotationY === 'number' ? slData.rotationY : 0);
-          const scVal = typeof slData.scale === 'number' ? slData.scale : 1.0;
+          const rotY = Number(slData.yaw ?? slData.rotationY ?? slData.rotation ?? 0);
+          const scVal = Number(typeof slData.scale === 'number' ? slData.scale : 1.0);
           created.yaw = rotY;
           created.scale = scVal;
+          created.meta = (slData.meta ?? slData.metacode) ? JSON.parse(JSON.stringify(slData.meta ?? slData.metacode)) : null;
           if (created.group) {
+            created.group.position.set(sx, sy, sz);
             created.group.rotation.y = rotY;
             created.group.scale.setScalar(scVal);
           }
         }
       }
     }
+    const targetRoom = sanitizeLevelFileName(data.roomName || data.name) || currentRoomName || 'frontier';
+    currentRoomName = targetRoom;
+    state.currentLevelName = targetRoom;
     WorldEngine.rebuildDirtyBatches();
     resetPlayers();
+
+    // Final enforcement pass for all blocks, cars, swings, slides, traps, and collectibles
+    for (const b of blocksMap.values()) {
+      if (!b) continue;
+      if (b.type === 'door') {
+        WorldEngine.setDoorOpenVisual?.(b, !!(b.meta && b.meta.isOpen));
+      }
+      WorldEngine.applyBlockTransform?.(b);
+    }
+    WorldEngine.rebuildDirtyBatches();
+
+    if (Array.isArray(carsList)) {
+      for (const c of carsList) {
+        if (!c) continue;
+        const cx = Number(c.pos?.x ?? c.spawnPos?.x ?? 0);
+        const cy = Number(c.pos?.y ?? c.spawnPos?.y ?? 1);
+        const cz = Number(c.pos?.z ?? c.spawnPos?.z ?? 0);
+        const cyaw = Number(typeof c.yaw === 'number' ? c.yaw : ((c.group || c.mesh)?.rotation?.y ?? 0));
+        const cscale = (typeof c.scale === 'number' && Number.isFinite(c.scale) && c.scale > 0) ? c.scale : 1.0;
+        c.pos = c.pos || new THREE.Vector3(cx, cy, cz);
+        c.pos.set(cx, cy, cz);
+        c.spawnPos = c.spawnPos || new THREE.Vector3(cx, cy, cz);
+        c.spawnPos.set(cx, cy, cz);
+        c.yaw = cyaw;
+        c.scale = cscale;
+        const cObj = c.group || c.mesh;
+        if (cObj) {
+          cObj.position.set(cx, cy, cz);
+          cObj.rotation.y = cyaw;
+          cObj.scale.setScalar(cscale);
+        }
+      }
+    }
+
+    if (Array.isArray(swingsList)) {
+      for (const sw of swingsList) {
+        if (!sw) continue;
+        const sx = Number(sw.pos?.x ?? 0);
+        const sy = Number(sw.pos?.y ?? 1);
+        const sz = Number(sw.pos?.z ?? 0);
+        const syaw = Number(typeof sw.yaw === 'number' ? sw.yaw : (sw.group?.rotation?.y ?? 0));
+        const sscale = (typeof sw.scale === 'number' && Number.isFinite(sw.scale) && sw.scale > 0) ? sw.scale : 1.0;
+        sw.pos = sw.pos || new THREE.Vector3(sx, sy, sz);
+        sw.pos.set(sx, sy, sz);
+        sw.yaw = syaw;
+        sw.scale = sscale;
+        if (sw.group) {
+          sw.group.position.set(sx, sy, sz);
+          sw.group.rotation.y = syaw;
+          sw.group.scale.setScalar(sscale);
+        }
+      }
+    }
+
+    if (Array.isArray(slidesList)) {
+      for (const sl of slidesList) {
+        if (!sl) continue;
+        const sx = Number(sl.pos?.x ?? 0);
+        const sy = Number(sl.pos?.y ?? 1);
+        const sz = Number(sl.pos?.z ?? 0);
+        const syaw = Number(typeof sl.yaw === 'number' ? sl.yaw : (sl.group?.rotation?.y ?? 0));
+        const sscale = (typeof sl.scale === 'number' && Number.isFinite(sl.scale) && sl.scale > 0) ? sl.scale : 1.0;
+        sl.pos = sl.pos || new THREE.Vector3(sx, sy, sz);
+        sl.pos.set(sx, sy, sz);
+        sl.topPos = new THREE.Vector3(sx, sy + 2.65 * sscale, sz - 1.9 * sscale);
+        sl.bottomPos = new THREE.Vector3(sx, sy + 0.1 * sscale, sz + 2.3 * sscale);
+        sl.ladderPos = new THREE.Vector3(sx, sy, sz - 2.2 * sscale);
+        sl.yaw = syaw;
+        sl.scale = sscale;
+        if (sl.group) {
+          sl.group.position.set(sx, sy, sz);
+          sl.group.rotation.y = syaw;
+          sl.group.scale.setScalar(sscale);
+        }
+      }
+    }
+
+    saveCurrentRoomSnapshot(targetRoom);
     return true;
   }
 
