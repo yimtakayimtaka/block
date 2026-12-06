@@ -4055,7 +4055,9 @@ window.GameplayEngine = (() => {
     'edit_special_block_gun',
     'edit_mass_block_gun',
     'edit_obj_make',
-    'edit_obj_break'
+    'edit_obj_break',
+    'edit_obj_copy',
+    'edit_obj_paste'
   ];
 
   function isInActiveEditMode() {
@@ -4859,7 +4861,7 @@ window.GameplayEngine = (() => {
       return massReplaceConnectedForPlayer(player);
     }
 
-    if (itemId === 'edit_obj_make' || itemId === 'edit_obj_break') {
+    if (itemId === 'edit_obj_make' || itemId === 'edit_obj_break' || itemId === 'edit_obj_copy' || itemId === 'edit_obj_paste') {
       return addObjBuilderPointForPlayer(player, itemId);
     }
 
@@ -5161,6 +5163,23 @@ window.GameplayEngine = (() => {
     builder.shadowMeshes = [];
   }
 
+  let pendingCopiedObjDraft = null;
+  let activeSelectedMultiObject = null;
+  let multiObjectDismissed = false;
+
+  function isObjBuilderToolId(itemId) {
+    return itemId === 'edit_obj_make' || itemId === 'edit_obj_break' || itemId === 'edit_obj_copy' || itemId === 'edit_obj_paste';
+  }
+
+  function isNewObjUiBlockingPlayer() {
+    if (window.UIEngine?.isObjSelectionMenuOpen?.()) return true;
+    if (typeof document !== 'undefined') {
+      const ov = document.getElementById('obj-selection-overlay');
+      if (ov && !ov.classList.contains('hidden') && ov.style.display !== 'none') return true;
+    }
+    return false;
+  }
+
   function getOrCreateBuilderForPlayer(player, itemId) {
     let builder = activeObjBuilders.get(player.id);
     if (!builder || (itemId && builder.mode !== itemId)) {
@@ -5171,14 +5190,77 @@ window.GameplayEngine = (() => {
         heightOffset: 0,
         lateralOffset: 0,
         shadowMeshes: [],
-        lastSig: ''
+        lastSig: '',
+        pasteDismissed: false,
+        connectedTraceActive: false,
+        connectedTraceCells: [],
+        connectedTraceMinY: null
       };
       activeObjBuilders.set(player.id, builder);
     }
     if (!Array.isArray(builder.storedPoints)) builder.storedPoints = [];
+    if (!Array.isArray(builder.connectedTraceCells)) builder.connectedTraceCells = [];
     if (typeof builder.heightOffset !== 'number') builder.heightOffset = 0;
     if (typeof builder.lateralOffset !== 'number') builder.lateralOffset = 0;
     return builder;
+  }
+
+  function resolveSeedTileBlockForCopy(player, cell) {
+    const candidates = [];
+    if (cell) {
+      candidates.push({ x: Math.round(cell.x), y: Math.round(cell.y), z: Math.round(cell.z) });
+    }
+    const aimed = (typeof resolveEditTargetBlock === 'function') ? resolveEditTargetBlock(player) : null;
+    if (aimed) {
+      candidates.push({ x: Math.round(aimed.x), y: Math.round(aimed.y), z: Math.round(aimed.z) });
+    }
+    for (const c of candidates) {
+      const blk = getBlock(c.x, c.y, c.z);
+      if (blk && blk.type) {
+        return { x: c.x, y: c.y, z: c.z, block: blk };
+      }
+    }
+    return null;
+  }
+
+  function traceConnectedBlocksAtOrAboveY(seed) {
+    if (!seed || !Number.isFinite(seed.x) || !Number.isFinite(seed.y) || !Number.isFinite(seed.z)) return [];
+    const minY = Math.round(seed.y);
+    const sx = Math.round(seed.x);
+    const sz = Math.round(seed.z);
+    const startBlk = getBlock(sx, minY, sz);
+    if (!startBlk || !startBlk.type) return [];
+
+    const visited = new Set([`${sx},${minY},${sz}`]);
+    const queue = [{ x: sx, y: minY, z: sz }];
+    const result = [];
+    const dirs = [
+      [1, 0, 0], [-1, 0, 0],
+      [0, 1, 0], [0, -1, 0],
+      [0, 0, 1], [0, 0, -1]
+    ];
+
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      const blk = getBlock(cur.x, cur.y, cur.z);
+      if (!blk || !blk.type || cur.y < minY) continue;
+      result.push({ x: cur.x, y: cur.y, z: cur.z });
+
+      for (const [dx, dy, dz] of dirs) {
+        const nx = cur.x + dx;
+        const ny = cur.y + dy;
+        const nz = cur.z + dz;
+        if (ny < minY) continue;
+        const nKey = `${nx},${ny},${nz}`;
+        if (visited.has(nKey)) continue;
+        const nBlk = getBlock(nx, ny, nz);
+        if (!nBlk || !nBlk.type) continue;
+        visited.add(nKey);
+        queue.push({ x: nx, y: ny, z: nz });
+      }
+      if (result.length >= 4096) break;
+    }
+    return result;
   }
 
   function getPlayerScreenRightAxis(player) {
@@ -5195,8 +5277,10 @@ window.GameplayEngine = (() => {
   function adjustObjBuilderHeightForPlayer(player, deltaY) {
     if (!player || !isInActiveEditMode()) return false;
     const eq = getEquippedItemForPlayer(player);
-    const modeId = (eq?.id === 'edit_obj_make' || eq?.id === 'edit_obj_break') ? eq.id : 'edit_obj_make';
+    const modeId = isObjBuilderToolId(eq?.id) ? eq.id : 'edit_obj_make';
     const builder = getOrCreateBuilderForPlayer(player, modeId);
+    builder.pasteDismissed = false;
+    multiObjectDismissed = false;
     const step = deltaY >= 0 ? 1 : -1;
     builder.heightOffset = Math.max(-32, Math.min(32, (builder.heightOffset || 0) + step));
     builder.lastSig = '';
@@ -5209,8 +5293,10 @@ window.GameplayEngine = (() => {
   function adjustObjBuilderLateralForPlayer(player, deltaSide) {
     if (!player || !isInActiveEditMode()) return false;
     const eq = getEquippedItemForPlayer(player);
-    const modeId = (eq?.id === 'edit_obj_make' || eq?.id === 'edit_obj_break') ? eq.id : 'edit_obj_make';
+    const modeId = isObjBuilderToolId(eq?.id) ? eq.id : 'edit_obj_make';
     const builder = getOrCreateBuilderForPlayer(player, modeId);
+    builder.pasteDismissed = false;
+    multiObjectDismissed = false;
     const step = deltaSide >= 0 ? -1 : 1;
     builder.lateralOffset = Math.max(-32, Math.min(32, (builder.lateralOffset || 0) + step));
     builder.lastSig = '';
@@ -5412,10 +5498,59 @@ window.GameplayEngine = (() => {
       window.UIEngine?.showToast?.('Aim at a block to select point');
       return true;
     }
+
+    if (itemId === 'edit_obj_copy' && builder.storedPoints.length === 1) {
+      const p1 = builder.storedPoints[0];
+      const aimedNow = (typeof resolveEditTargetBlock === 'function') ? resolveEditTargetBlock(player) : null;
+      const aimedCoord = aimedNow
+        ? { x: Math.round(aimedNow.x), y: Math.round(aimedNow.y), z: Math.round(aimedNow.z) }
+        : null;
+      const prevAimedCoord = builder.lastCopyAimedCoord || null;
+      const sameCursorCell = (
+        Math.round(p1.x) === Math.round(cell.x) &&
+        Math.round(p1.y) === Math.round(cell.y) &&
+        Math.round(p1.z) === Math.round(cell.z)
+      );
+      const sameAimedBlock = !!(
+        aimedCoord && prevAimedCoord &&
+        aimedCoord.x === prevAimedCoord.x &&
+        aimedCoord.y === prevAimedCoord.y &&
+        aimedCoord.z === prevAimedCoord.z
+      );
+      const sameTile = !!(sameCursorCell && (!aimedCoord || !prevAimedCoord || sameAimedBlock));
+      if (sameTile) {
+        const seed1 = resolveSeedTileBlockForCopy(player, p1);
+        const seed2 = resolveSeedTileBlockForCopy(player, cell);
+        const anchorSeed = seed1 || seed2 || aimedCoord || { x: Math.round(cell.x), y: Math.round(cell.y), z: Math.round(cell.z) };
+        const traced = traceConnectedBlocksAtOrAboveY(anchorSeed);
+        if (traced.length > 0) {
+          builder.connectedTraceActive = true;
+          builder.connectedTraceCells = traced;
+          builder.connectedTraceMinY = anchorSeed.y;
+          builder.lastSig = '';
+          window.SoundEngine?.playUseWeapon?.();
+          window.UIEngine?.showToast?.(`Traced ${traced.length} connected block(s) at Y>=${anchorSeed.y} — Triangle: Save Obj, Circle: Cancel`);
+          return true;
+        }
+      }
+    }
+
+    builder.connectedTraceActive = false;
+    builder.connectedTraceCells = [];
+    builder.connectedTraceMinY = null;
+
     if (builder.storedPoints.length >= 3) {
       builder.storedPoints = [cell];
     } else {
       builder.storedPoints.push(cell);
+    }
+    if (itemId === 'edit_obj_copy') {
+      const aimedFirst = (typeof resolveEditTargetBlock === 'function') ? resolveEditTargetBlock(player) : null;
+      builder.lastCopyAimedCoord = aimedFirst
+        ? { x: Math.round(aimedFirst.x), y: Math.round(aimedFirst.y), z: Math.round(aimedFirst.z) }
+        : { x: Math.round(cell.x), y: Math.round(cell.y), z: Math.round(cell.z) };
+    } else {
+      builder.lastCopyAimedCoord = null;
     }
     builder.heightOffset = 0;
     builder.lateralOffset = 0;
@@ -5423,7 +5558,7 @@ window.GameplayEngine = (() => {
     window.SoundEngine?.playUseWeapon?.();
     const n = builder.storedPoints.length;
     const msg = n === 1
-      ? 'P1 stored (P2 is current selection -> Line)'
+      ? 'P1 stored (click same block with Square for connected Y>= selection, or P2 -> Line)'
       : n === 2
         ? 'P2 stored (P3 is current selection -> Face)'
         : 'P3 stored (P4 is current selection -> Box)';
@@ -5431,9 +5566,219 @@ window.GameplayEngine = (() => {
     return true;
   }
 
+  function buildCopiedObjectFromCells(cells, shapeName) {
+    const blocks = [];
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const c of cells) {
+      const blk = getBlock(c.x, c.y, c.z);
+      if (!blk || !blk.type) continue;
+      const gx = Math.round(c.x);
+      const gy = Math.round(c.y);
+      const gz = Math.round(c.z);
+      blocks.push({
+        x: gx,
+        y: gy,
+        z: gz,
+        type: blk.type,
+        facingDir: blk.facingDir || null,
+        extraMeta: blk.extraMeta ? structuredClone(blk.extraMeta) : null
+      });
+      minX = Math.min(minX, gx);
+      minY = Math.min(minY, gy);
+      minZ = Math.min(minZ, gz);
+      maxX = Math.max(maxX, gx);
+      maxY = Math.max(maxY, gy);
+      maxZ = Math.max(maxZ, gz);
+    }
+    if (blocks.length === 0) return null;
+    return {
+      shapeName: shapeName || 'Box',
+      bounds: {
+        min: { x: minX, y: minY, z: minZ },
+        max: { x: maxX, y: maxY, z: maxZ },
+        sizeX: maxX - minX + 1,
+        sizeY: maxY - minY + 1,
+        sizeZ: maxZ - minZ + 1
+      },
+      blocks: blocks.map(b => ({
+        dx: b.x - minX,
+        dy: b.y - minY,
+        dz: b.z - minZ,
+        type: b.type,
+        facingDir: b.facingDir,
+        extraMeta: b.extraMeta
+      }))
+    };
+  }
+
+  function resolveMultiObjectForPaste() {
+    if (multiObjectDismissed) return null;
+    if (activeSelectedMultiObject && Array.isArray(activeSelectedMultiObject.blocks) && activeSelectedMultiObject.blocks.length > 0) {
+      return activeSelectedMultiObject;
+    }
+    const saved = Array.isArray(StateStore?.state?.savedObjects) ? StateStore.state.savedObjects : [];
+    const selId = StateStore?.state?.selectedMultiObjectId;
+    if (selId) {
+      const found = saved.find(o => o && o.id === selId);
+      if (found && Array.isArray(found.blocks) && found.blocks.length > 0) {
+        activeSelectedMultiObject = structuredClone(found);
+        return activeSelectedMultiObject;
+      }
+    }
+    if (saved.length > 0) {
+      const last = saved[saved.length - 1];
+      if (last && Array.isArray(last.blocks) && last.blocks.length > 0) {
+        activeSelectedMultiObject = structuredClone(last);
+        return activeSelectedMultiObject;
+      }
+    }
+    return null;
+  }
+
+  function setSelectedMultiObject(obj) {
+    if (!obj || !Array.isArray(obj.blocks) || obj.blocks.length === 0) {
+      activeSelectedMultiObject = null;
+      if (StateStore?.state) StateStore.state.selectedMultiObjectId = null;
+      for (const b of activeObjBuilders.values()) b.lastSig = '';
+      return null;
+    }
+    multiObjectDismissed = false;
+    activeSelectedMultiObject = structuredClone(obj);
+    if (StateStore?.state) {
+      StateStore.state.selectedMultiObjectId = obj.id || null;
+    }
+    for (const b of activeObjBuilders.values()) {
+      b.pasteDismissed = false;
+      b.lastSig = '';
+    }
+    return activeSelectedMultiObject;
+  }
+
+  function clearSelectedMultiObjectForPlayer(player) {
+    activeSelectedMultiObject = null;
+    multiObjectDismissed = true;
+    if (StateStore?.state) {
+      StateStore.state.selectedMultiObjectId = null;
+    }
+    if (player) {
+      const b = activeObjBuilders.get(player.id);
+      if (b) {
+        clearObjBuilderMeshes(b);
+        b.pasteDismissed = true;
+        b.storedPoints = [];
+        b.connectedTraceActive = false;
+        b.connectedTraceCells = [];
+        b.connectedTraceMinY = null;
+        b.lastSig = '';
+      }
+    } else {
+      for (const b of activeObjBuilders.values()) {
+        clearObjBuilderMeshes(b);
+        b.pasteDismissed = true;
+        b.storedPoints = [];
+        b.connectedTraceActive = false;
+        b.connectedTraceCells = [];
+        b.connectedTraceMinY = null;
+        b.lastSig = '';
+      }
+    }
+  }
+
+  function getSelectedMultiObject() {
+    return resolveMultiObjectForPaste();
+  }
+
+  function pasteMultiObjectAtOrigin(originCell, multiObj) {
+    const obj = multiObj || resolveMultiObjectForPaste();
+    if (!obj || !Array.isArray(obj.blocks) || obj.blocks.length === 0) return 0;
+    const baseX = Math.round(originCell?.x ?? 0);
+    const baseY = Math.round(originCell?.y ?? 0);
+    const baseZ = Math.round(originCell?.z ?? 0);
+    let created = 0;
+    for (const b of obj.blocks) {
+      const tx = baseX + Math.round(b.dx || 0);
+      const ty = baseY + Math.round(b.dy || 0);
+      const tz = baseZ + Math.round(b.dz || 0);
+      if (setBlock(tx, ty, tz, b.type, true)) {
+        const blk = getBlock(tx, ty, tz);
+        if (blk) {
+          if (b.facingDir) blk.facingDir = b.facingDir;
+          if (b.extraMeta) blk.extraMeta = structuredClone(b.extraMeta);
+        }
+        created++;
+      }
+    }
+    return created;
+  }
+
+  function getPasteOriginCellForPlayer(player, builder) {
+    const hOff = builder?.heightOffset || 0;
+    const lOff = builder?.lateralOffset || 0;
+    const cursorCell = getObjBuilderCursorCell(player, hOff, false, lOff);
+    if (cursorCell) return cursorCell;
+    if (builder && Array.isArray(builder.storedPoints) && builder.storedPoints.length > 0) {
+      const p0 = builder.storedPoints[0];
+      return { x: Math.round(p0.x), y: Math.round(p0.y), z: Math.round(p0.z) };
+    }
+    if (player) {
+      return {
+        x: Math.round(player.x || 0),
+        y: Math.round(player.y || 0),
+        z: Math.round((player.z || 0) + 2)
+      };
+    }
+    return null;
+  }
+
   function commitObjBuilderForPlayer(player, itemId) {
     if (!player || !isInActiveEditMode()) return false;
-    const builder = activeObjBuilders.get(player.id);
+    const builder = getOrCreateBuilderForPlayer(player, itemId);
+
+    if (itemId === 'edit_obj_paste') {
+      const multiObj = resolveMultiObjectForPaste();
+      if (!multiObj) {
+        window.UIEngine?.showToast?.('No multiObject stored for Obj Paste — copy one with Obj Copy first');
+        return true;
+      }
+      const origin = getPasteOriginCellForPlayer(player, builder);
+      if (!origin) {
+        window.UIEngine?.showToast?.('Move cursor/tile to set Obj Paste position');
+        return true;
+      }
+      const created = pasteMultiObjectAtOrigin(origin, multiObj);
+      window.WorldEngine?.rebuildDirtyBatches?.();
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showToast?.(`Obj Paste ("${multiObj.name || 'Object'}"): placed ${created} block(s)`);
+      builder.storedPoints = [];
+      builder.heightOffset = 0;
+      builder.lateralOffset = 0;
+      builder.lastSig = '';
+      return true;
+    }
+
+    if (itemId === 'edit_obj_copy' && builder.connectedTraceActive && Array.isArray(builder.connectedTraceCells) && builder.connectedTraceCells.length > 0) {
+      const copied = buildCopiedObjectFromCells(builder.connectedTraceCells, 'Connected');
+      if (!copied || copied.blocks.length === 0) {
+        window.UIEngine?.showToast?.('No blocks in connected selection to copy');
+        return true;
+      }
+      pendingCopiedObjDraft = copied;
+      setSelectedMultiObject({
+        ...copied,
+        name: copied.name || 'Copied Selection'
+      });
+      resetObjBuilderForPlayer(player, true);
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.openObjSelectionMenu?.({
+        player,
+        toolId: itemId,
+        hasCopiedSelection: true,
+        defaultActionFocus: 'new'
+      });
+      return true;
+    }
+
     if (!builder || !Array.isArray(builder.storedPoints) || builder.storedPoints.length < 1) {
       window.UIEngine?.showToast?.('Select P1 with Square first');
       return true;
@@ -5443,6 +5788,29 @@ window.GameplayEngine = (() => {
     const cells = resolved.cells || [];
     if (cells.length === 0) {
       window.UIEngine?.showToast?.('No target blocks in selection');
+      return true;
+    }
+
+    if (itemId === 'edit_obj_copy') {
+      const shapeName = resolved.activeCount === 2 ? 'Line' : resolved.activeCount === 3 ? 'Face' : 'Box';
+      const copied = buildCopiedObjectFromCells(cells, shapeName);
+      if (!copied || copied.blocks.length === 0) {
+        window.UIEngine?.showToast?.(`No blocks in ${shapeName} selection to copy`);
+        return true;
+      }
+      pendingCopiedObjDraft = copied;
+      setSelectedMultiObject({
+        ...copied,
+        name: copied.name || 'Copied Selection'
+      });
+      resetObjBuilderForPlayer(player, true);
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.openObjSelectionMenu?.({
+        player,
+        toolId: itemId,
+        hasCopiedSelection: true,
+        defaultActionFocus: 'new'
+      });
       return true;
     }
 
@@ -5476,15 +5844,59 @@ window.GameplayEngine = (() => {
     return true;
   }
 
+  function getCurrentCopyOrPasteSelectionDraft(player) {
+    if (pendingCopiedObjDraft && Array.isArray(pendingCopiedObjDraft.blocks) && pendingCopiedObjDraft.blocks.length > 0) {
+      return structuredClone(pendingCopiedObjDraft);
+    }
+    const p = player || (typeof players !== 'undefined' ? players[0] : null);
+    if (p) {
+      const builder = activeObjBuilders.get(p.id);
+      if (builder) {
+        if (builder.connectedTraceActive && Array.isArray(builder.connectedTraceCells) && builder.connectedTraceCells.length > 0) {
+          const tracedCopy = buildCopiedObjectFromCells(builder.connectedTraceCells, 'Connected');
+          if (tracedCopy && tracedCopy.blocks.length > 0) return tracedCopy;
+        }
+        if (Array.isArray(builder.storedPoints) && builder.storedPoints.length > 0) {
+          const cursorCell = getObjBuilderCursorCell(p, builder.heightOffset || 0, false, builder.lateralOffset || 0);
+          const resolved = resolveEffectivePointsAndCells(builder, cursorCell);
+          const cells = resolved.cells || [];
+          if (cells.length > 0) {
+            const shapeName = resolved.activeCount === 2 ? 'Line' : resolved.activeCount === 3 ? 'Face' : 'Box';
+            const selCopy = buildCopiedObjectFromCells(cells, shapeName);
+            if (selCopy && selCopy.blocks.length > 0) return selCopy;
+          }
+        }
+      }
+    }
+    const multi = resolveMultiObjectForPaste();
+    if (multi && Array.isArray(multi.blocks) && multi.blocks.length > 0) {
+      return structuredClone(multi);
+    }
+    return null;
+  }
+
+  function getPendingCopiedObjectDraft() {
+    return getCurrentCopyOrPasteSelectionDraft(null);
+  }
+
+  function clearPendingCopiedObjectDraft() {
+    pendingCopiedObjDraft = null;
+  }
+
   let sharedObjMakeShadowGeo = null;
+  let sharedObjThickYellowGeo = null;
   let sharedObjMakeShadowMat = null;
   let sharedObjBreakShadowMat = null;
   let sharedObjAnchorMat = null;
+  let sharedObjThickYellowMat = null;
 
   function ensureObjShadowAssets() {
     if (typeof THREE === 'undefined') return;
     if (!sharedObjMakeShadowGeo) {
       sharedObjMakeShadowGeo = new THREE.BoxGeometry(1.01, 1.01, 1.01);
+    }
+    if (!sharedObjThickYellowGeo) {
+      sharedObjThickYellowGeo = new THREE.BoxGeometry(1.06, 1.06, 1.06);
     }
     if (!sharedObjMakeShadowMat) {
       sharedObjMakeShadowMat = new THREE.MeshBasicMaterial({
@@ -5510,23 +5922,49 @@ window.GameplayEngine = (() => {
         depthWrite: false
       });
     }
+    if (!sharedObjThickYellowMat) {
+      sharedObjThickYellowMat = new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false
+      });
+    }
   }
 
   function updateActiveObjBuilders(playersList) {
-    if (!activeObjBuilders || activeObjBuilders.size === 0) return;
     if (!isInActiveEditMode()) {
-      for (const b of activeObjBuilders.values()) clearObjBuilderMeshes(b);
-      activeObjBuilders.clear();
+      if (activeObjBuilders && activeObjBuilders.size > 0) {
+        for (const b of activeObjBuilders.values()) clearObjBuilderMeshes(b);
+        activeObjBuilders.clear();
+      }
       return;
     }
+
+    const list = Array.isArray(playersList) ? playersList : (typeof players !== 'undefined' ? players : []);
+    const activeMulti = resolveMultiObjectForPaste();
+
+    if (activeMulti && Array.isArray(activeMulti.blocks) && activeMulti.blocks.length > 0) {
+      for (const p of list) {
+        if (!p) continue;
+        const eq = getEquippedItemForPlayer(p);
+        if (eq && eq.id === 'edit_obj_paste') {
+          const existing = activeObjBuilders.get(p.id);
+          if (!existing || !existing.pasteDismissed) {
+            getOrCreateBuilderForPlayer(p, 'edit_obj_paste');
+          }
+        }
+      }
+    }
+
+    if (!activeObjBuilders || activeObjBuilders.size === 0) return;
     ensureObjShadowAssets();
     if (!sharedObjMakeShadowGeo || typeof scene === 'undefined' || !scene) return;
 
-    const list = Array.isArray(playersList) ? playersList : (typeof players !== 'undefined' ? players : []);
     for (const [pid, builder] of Array.from(activeObjBuilders.entries())) {
       const p = list.find(pl => pl && pl.id === pid) || null;
       const eq = p ? getEquippedItemForPlayer(p) : null;
-      if (!p || !eq || (eq.id !== 'edit_obj_make' && eq.id !== 'edit_obj_break')) {
+      if (!p || !eq || !isObjBuilderToolId(eq.id)) {
         clearObjBuilderMeshes(builder);
         activeObjBuilders.delete(pid);
         continue;
@@ -5534,6 +5972,53 @@ window.GameplayEngine = (() => {
 
       const hOff = builder.heightOffset || 0;
       const lOff = builder.lateralOffset || 0;
+
+      if (builder.mode === 'edit_obj_paste') {
+        const multiObj = builder.pasteDismissed ? null : resolveMultiObjectForPaste();
+        if (!multiObj || !Array.isArray(multiObj.blocks) || multiObj.blocks.length === 0) {
+          clearObjBuilderMeshes(builder);
+          builder.lastSig = '';
+          continue;
+        }
+        const origin = getPasteOriginCellForPlayer(p, builder);
+        const sig = `paste|${multiObj.id || multiObj.name || 'obj'}|h:${hOff}|l:${lOff}|${origin ? `${origin.x},${origin.y},${origin.z}` : 'none'}`;
+        if (sig === builder.lastSig) continue;
+        builder.lastSig = sig;
+        clearObjBuilderMeshes(builder);
+        if (origin) {
+          const previewBlocks = multiObj.blocks.slice(0, 1600);
+          for (let i = 0; i < previewBlocks.length; i++) {
+            const b = previewBlocks[i];
+            const isOrigin = (Math.round(b.dx || 0) === 0 && Math.round(b.dy || 0) === 0 && Math.round(b.dz || 0) === 0);
+            const mat = isOrigin ? sharedObjAnchorMat : sharedObjMakeShadowMat;
+            const m = new THREE.Mesh(sharedObjMakeShadowGeo, mat);
+            m.position.set(
+              Math.round(origin.x) + Math.round(b.dx || 0),
+              Math.round(origin.y) + Math.round(b.dy || 0),
+              Math.round(origin.z) + Math.round(b.dz || 0)
+            );
+            scene.add(m);
+            builder.shadowMeshes.push(m);
+          }
+        }
+        continue;
+      }
+
+      if (builder.mode === 'edit_obj_copy' && builder.connectedTraceActive && Array.isArray(builder.connectedTraceCells) && builder.connectedTraceCells.length > 0) {
+        const sig = `trace|${builder.connectedTraceMinY}|${builder.connectedTraceCells.length}`;
+        if (sig === builder.lastSig) continue;
+        builder.lastSig = sig;
+        clearObjBuilderMeshes(builder);
+        const tracePreview = builder.connectedTraceCells.slice(0, 1600);
+        for (const cell of tracePreview) {
+          const m = new THREE.Mesh(sharedObjThickYellowGeo, sharedObjThickYellowMat);
+          m.position.set(cell.x, cell.y, cell.z);
+          scene.add(m);
+          builder.shadowMeshes.push(m);
+        }
+        continue;
+      }
+
       const cursorCell = getObjBuilderCursorCell(p, hOff, builder.mode === 'edit_obj_break', lOff);
       const sig = `${builder.mode}|h:${hOff}|l:${lOff}|${builder.storedPoints.map(pt => `${pt.x},${pt.y},${pt.z}`).join(';')}|${cursorCell ? `${cursorCell.x},${cursorCell.y},${cursorCell.z}` : 'none'}`;
       if (sig === builder.lastSig) continue;
@@ -6632,7 +7117,14 @@ window.GameplayEngine = (() => {
       (squareShieldHeldNow || player.shieldActive)
     );
 
-    if (pad) {
+    const objUiOpen = isNewObjUiBlockingPlayer();
+    if (objUiOpen) {
+      moveForward = 0;
+      moveRight = 0;
+      wantJump = false;
+    }
+
+    if (pad && !objUiOpen) {
       const axX = shapeStickAxis(pad.axes[0], 0.16);
       const axY = -shapeStickAxis(pad.axes[1], 0.16);
       if (isFpsShieldSquareCombo) {
@@ -8958,6 +9450,13 @@ window.GameplayEngine = (() => {
     resetObjBuilderForPlayer,
     adjustObjBuilderHeightForPlayer,
     adjustObjBuilderLateralForPlayer,
+    getPendingCopiedObjectDraft,
+    getCurrentCopyOrPasteSelectionDraft,
+    clearPendingCopiedObjectDraft,
+    setSelectedMultiObject,
+    clearSelectedMultiObjectForPlayer,
+    getSelectedMultiObject,
+    pasteMultiObjectAtOrigin,
     cancelJetpackForPlayer,
     performPlaceAction,
     performRemoveAction,

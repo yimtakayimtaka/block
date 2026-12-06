@@ -1,8 +1,8 @@
 'use strict';
 
 window.addEventListener('resize', () => {
-  WorldEngine.renderer.setSize(window.innerWidth, window.innerHeight);
-  UIEngine.updateSplitScreenOverlays(true);
+  window.WorldEngine?.renderer?.setSize?.(window.innerWidth, window.innerHeight);
+  window.UIEngine?.updateSplitScreenOverlays?.(true);
 });
 
 let lastTime = performance.now();

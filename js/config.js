@@ -35,6 +35,7 @@ window.GameConfig = (() => {
 
   let CHARACTER_PRESETS = [DEFAULT_CHARACTER];
   let LEVEL_DATA = null;
+  let OBJECT_DATA = [];
 
   const BLOCK_DEFS = {
     grass:      { id: 'grass',      label: 'Grass (Normal)',  color: 0x4ade80, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal', tool: 'scythe',  drop: 'fiber', hardness: 0.45 },
@@ -132,6 +133,8 @@ window.GameConfig = (() => {
     edit_mass_block_gun:    { id: 'edit_mass_block_gun',    name: 'Mass Block Gun',    category: 'weapon', icon: '💥', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     edit_obj_make:          { id: 'edit_obj_make',          name: 'Obj Make',          category: 'weapon', icon: '📐', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     edit_obj_break:         { id: 'edit_obj_break',         name: 'Obj Break',         category: 'weapon', icon: '🧨', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
+    edit_obj_copy:          { id: 'edit_obj_copy',          name: 'Obj Copy',          category: 'weapon', icon: '📋', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
+    edit_obj_paste:         { id: 'edit_obj_paste',         name: 'Obj Paste',         category: 'weapon', icon: '📌', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     shield:      { id: 'shield',      name: 'Shield',       category: 'weapon',    icon: '🛡️', damage: 0,  range: 0,   knockback: 0, animType: 'swing' },
     hat:         { id: 'hat',         name: 'Explorer Hat', category: 'wearable',  icon: '🎩', wearSlot: 'hat',  animType: 'swing' },
     tail:        { id: 'tail',        name: 'Crafted Tail', category: 'wearable',  icon: '🦊', wearSlot: 'tail', animType: 'swing' },
@@ -208,9 +211,10 @@ window.GameConfig = (() => {
 
   async function loadExternalData() {
     try {
-      const [charRes, lvlRes] = await Promise.all([
+      const [charRes, lvlRes, objRes] = await Promise.all([
         fetch('data/characters.json'),
-        fetch('data/levels.json')
+        fetch('data/levels.json'),
+        fetch('data/objects.json').catch(() => null)
       ]);
       if (charRes.ok) {
         const cData = await charRes.json();
@@ -230,6 +234,11 @@ window.GameConfig = (() => {
           LEVEL_DATA = Object.keys(validMap).length > 0 ? validMap : null;
         }
       }
+      if (objRes && objRes.ok) {
+        const objParsed = await objRes.json();
+        const rawObjs = Array.isArray(objParsed) ? objParsed : (Array.isArray(objParsed?.objects) ? objParsed.objects : []);
+        OBJECT_DATA = rawObjs.filter(o => o && typeof o === 'object' && Array.isArray(o.blocks) && o.blocks.length > 0);
+      }
     } catch (err) {
       console.warn('External JSON data fallback used (serve over HTTP/local server to load data/*.json):', err);
     }
@@ -246,6 +255,7 @@ window.GameConfig = (() => {
     get DEFAULT_CHARACTER() { return DEFAULT_CHARACTER; },
     get CHARACTER_PRESETS() { return CHARACTER_PRESETS; },
     get LEVEL_DATA() { return LEVEL_DATA; },
+    get OBJECT_DATA() { return OBJECT_DATA; },
     BLOCK_DEFS,
     TRAP_DEFS,
     ITEM_DEFS,

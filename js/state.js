@@ -44,6 +44,8 @@ window.StateStore = (() => {
     savedCharacters: loadArray('bf3d_char_list_v1', GameConfig.CHARACTER_PRESETS),
     controls: loadJSON('bf3d_controls_v5', GameConfig.DEFAULT_CONTROLS),
     savedLevels: loadArray('bf3d_levels_v1', []),
+    savedObjects: loadArray('bf3d_saved_objects_store_v1', loadArray('bf3d_objects_v1', [])),
+    selectedMultiObjectId: null,
     groupEditLog: []
   };
 
@@ -54,6 +56,16 @@ window.StateStore = (() => {
     if (!localStorage.getItem('bf3d_char_list_v1')) {
       state.savedCharacters = structuredClone(GameConfig.CHARACTER_PRESETS);
     }
+    if (Array.isArray(GameConfig.OBJECT_DATA) && GameConfig.OBJECT_DATA.length > 0) {
+      const existingNames = new Set((state.savedObjects || []).map(o => String(o?.name || '').toLowerCase()));
+      for (const extObj of GameConfig.OBJECT_DATA) {
+        const nm = String(extObj?.name || '').toLowerCase();
+        if (nm && !existingNames.has(nm)) {
+          state.savedObjects.push(structuredClone(extObj));
+          existingNames.add(nm);
+        }
+      }
+    }
   }
 
   function saveAllSettings() {
@@ -61,6 +73,7 @@ window.StateStore = (() => {
     localStorage.setItem('bf3d_char_list_v1', JSON.stringify(state.savedCharacters));
     localStorage.setItem('bf3d_controls_v5', JSON.stringify(state.controls));
     localStorage.setItem('bf3d_levels_v1', JSON.stringify(state.savedLevels));
+    localStorage.setItem('bf3d_saved_objects_store_v1', JSON.stringify(state.savedObjects || []));
   }
 
   return { state, saveAllSettings, syncLoadedDefaults };

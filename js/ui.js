@@ -220,7 +220,7 @@ function updatePlayerCamera(cam, player, aspect) {
         overlay.innerHTML = `
           <div style="position:fixed;left:0%;top:0%;width:100%;height:100%;pointer-events:none;display:flex;flex-direction:column;justify-content:center;align-items:center;">
             <div class="mx-4 glass-panel border border-amber-400/70 rounded-xl p-3 text-xs font-mono-code text-slate-100 w-full max-w-2xl max-h-[70vh] flex flex-col pointer-events-auto">
-              <div class="font-bold text-amber-300 mb-2 shrink-0">P1 Choose Tile (${allTiles.length} available • D-Pad/Stick: Move • X: Select • R3: Close)</div>
+              <div class="font-bold text-amber-300 mb-2 shrink-0">P1 Choose Tile (${allTiles.length} available • D-Pad/Stick: Move • X: Select • ○ / R3: Close)</div>
               <div id="solo-tile-picker-scroll" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 overflow-y-auto pr-1" style="max-height:56vh;">
                 ${allTiles.map((tileItem, bIdx) => {
                   const sel = bIdx === pickerIdx;
@@ -393,7 +393,7 @@ function updatePlayerCamera(cam, player, aspect) {
         : 0;
       const pickerHtml = (state.screen === 'edit' && !state.isPreviewingEdit && p.blockPickerOpen)
         ? `<div class="my-auto mx-3 self-center glass-panel border border-amber-400/60 rounded-xl p-2.5 text-[11px] font-mono-code text-slate-100 max-w-[92%] max-h-[55%] flex flex-col pointer-events-auto">
-             <div class="font-bold text-amber-300 mb-1.5 shrink-0">P${i + 1} Choose Tile (${allSplitTiles.length} • D-Pad/Stick: Move • X: Select • R3: Close)</div>
+             <div class="font-bold text-amber-300 mb-1.5 shrink-0">P${i + 1} Choose Tile (${allSplitTiles.length} • D-Pad/Stick: Move • X: Select • ○ / R3: Close)</div>
              <div class="grid grid-cols-3 sm:grid-cols-4 gap-1 overflow-y-auto pr-1" style="max-height:28vh;">
                ${allSplitTiles.map((tileItem, bIdx) => {
                  const sel = bIdx === pickerIdx;
@@ -1492,12 +1492,1471 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   function closeModal(id) {
+    if (id === 'obj-selection-overlay') {
+      closeObjSelectionMenu(false);
+      return;
+    }
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.add('hidden');
     el.classList.remove('flex');
     setListeningBinding(null);
     syncTouchControlsVisibility();
+  }
+
+  function closeTopModal() {
+    if (isObjSelectionMenuOpen()) {
+      closeObjSelectionMenu(false);
+      return true;
+    }
+    return cancelOrCloseActiveUi();
+  }
+
+  const objMenuState = {
+    open: false,
+    player: null,
+    toolId: 'edit_obj_copy',
+    focusZone: 'header', // 'header' | 'list'
+    headerIdx: 0,        // 0: NewObj, 1: Export All, 2: Export Selected, 3: Import All, 4: Import Selected, 5: Close
+    selectedIdx: 0,
+    keyboardOpen: false,
+    keyboardMode: 'create', // 'create' | 'rename'
+    renameTargetIdx: -1,
+    keyboardText: '',
+    keyboardKeyIdx: 0,
+    itemOptionsOpen: false, // Triangle sub-menu on focused object: Square=Rename, Triangle=Delete, Circle=Cancel
+    itemOptionsIdx: 0,      // 0: Rename, 1: Delete, 2: Cancel
+    // Selective Export UI (pick which saved objects to export into .json)
+    exportSelectOpen: false,
+    exportSelectCursorIdx: 0,
+    exportSelectedSet: {},  // map of savedObjects index -> true
+    exportSelectFocusZone: 'list', // 'list' | 'actions'
+    exportSelectActionIdx: 0,      // 0: Confirm Export Selected, 1: Select All / None, 2: Cancel
+    // Selective Import UI (load .json, preview & pick which objects to import before running conflict resolution)
+    importSelectOpen: false,
+    importSelectCandidates: [],
+    importSelectCursorIdx: 0,
+    importSelectedSet: {},  // map of candidate index -> true
+    importSelectFocusZone: 'list', // 'list' | 'actions'
+    importSelectActionIdx: 0,      // 0: Import Selected, 1: Select All / None, 2: Cancel
+    // Duplicate-name conflict prompt during import
+    importConflictOpen: false,
+    importConflictName: '',
+    importConflictIncoming: null,
+    importConflictQueue: [],
+    importConflictSelectedIdx: 0, // 0: Overwrite, 1: Rename (append number), 2: Ignore
+    importConflictPolicy: null,   // null | 'overwrite' | 'rename' | 'ignore'
+    importStats: { added: 0, overwritten: 0, renamed: 0, ignored: 0 },
+    previewYaw: 0.65,
+    previewPitch: 0.45
+  };
+
+  let objPreviewRenderer = null;
+  let objPreviewScene = null;
+  let objPreviewCamera = null;
+  let objPreviewGroup = null;
+  let objPreviewLastSig = '';
+  let objPreviewAnimId = null;
+
+  const ONSCREEN_KEYS = [
+    'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J',
+    'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T',
+    'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3',
+    '4', '5', '6', '7', '8', '9', '-', '_', ' ', 'BACKSPACE',
+    'CLEAR', 'SUBMIT'
+  ];
+
+  function escapeHtmlStr(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function ensureSavedObjectsArray() {
+    if (!Array.isArray(state.savedObjects)) {
+      state.savedObjects = [];
+    }
+    return state.savedObjects;
+  }
+
+  function sanitizeObjName(raw, fallback) {
+    const cleaned = String(raw || '').trim();
+    return cleaned || (fallback || 'Object');
+  }
+
+  function generateUniqueObjectName(baseName, existingList, skipIdx = -1) {
+    const cleanBase = sanitizeObjName(baseName, 'Object');
+    const used = new Set();
+    existingList.forEach((o, i) => {
+      if (i !== skipIdx && o && o.name) {
+        used.add(String(o.name).trim().toLowerCase());
+      }
+    });
+    if (!used.has(cleanBase.toLowerCase())) return cleanBase;
+    let counter = 2;
+    while (used.has(`${cleanBase} ${counter}`.toLowerCase())) {
+      counter++;
+    }
+    return `${cleanBase} ${counter}`;
+  }
+
+  function getActiveSelectionDraftForObjMenu() {
+    const p = objMenuState.player || (typeof players !== 'undefined' ? players[0] : null);
+    if (window.GameplayEngine?.getCurrentCopyOrPasteSelectionDraft) {
+      return window.GameplayEngine.getCurrentCopyOrPasteSelectionDraft(p);
+    }
+    return window.GameplayEngine?.getPendingCopiedObjectDraft?.() || null;
+  }
+
+  function activateSavedObjectEntry(entry, idx) {
+    if (!entry) return;
+    if (typeof idx === 'number') {
+      objMenuState.selectedIdx = idx;
+    }
+    window.GameplayEngine?.setSelectedMultiObject?.(entry);
+    saveAllSettings();
+  }
+
+  function saveSelectionAsObject(nameStr, overwriteIdx) {
+    const draft = getActiveSelectionDraftForObjMenu();
+    if (!draft || !Array.isArray(draft.blocks) || draft.blocks.length === 0) return false;
+    const list = ensureSavedObjectsArray();
+    if (typeof overwriteIdx === 'number' && overwriteIdx >= 0 && overwriteIdx < list.length) {
+      const existing = list[overwriteIdx];
+      const updated = {
+        id: existing && existing.id ? existing.id : ('obj_' + Date.now() + '_' + Math.floor(Math.random() * 1000)),
+        name: existing && existing.name ? existing.name : sanitizeObjName(nameStr, 'Object ' + (overwriteIdx + 1)),
+        updatedAt: Date.now(),
+        shapeName: draft.shapeName || 'Box',
+        bounds: draft.bounds ? structuredClone(draft.bounds) : null,
+        blocks: structuredClone(draft.blocks)
+      };
+      list[overwriteIdx] = updated;
+      window.GameplayEngine?.clearPendingCopiedObjectDraft?.();
+      activateSavedObjectEntry(updated, overwriteIdx);
+      showToast('Overwrote "' + updated.name + '" with current selection & saved');
+      return true;
+    }
+    const finalName = sanitizeObjName(nameStr, 'Object ' + (list.length + 1));
+    const entry = {
+      id: 'obj_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      name: finalName,
+      createdAt: Date.now(),
+      shapeName: draft.shapeName || 'Box',
+      bounds: draft.bounds ? structuredClone(draft.bounds) : null,
+      blocks: structuredClone(draft.blocks)
+    };
+    list.push(entry);
+    window.GameplayEngine?.clearPendingCopiedObjectDraft?.();
+    activateSavedObjectEntry(entry, list.length - 1);
+    showToast('Saved "' + entry.name + '" — selected as multiObject');
+    return true;
+  }
+
+  function downloadObjectsPayloadJson(objectsArr, fileName) {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      objects: structuredClone(objectsArr)
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName || 'blockforge_objects.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+    showToast(`Exported ${objectsArr.length} object(s) to ${fileName || 'blockforge_objects.json'}`);
+  }
+
+  function exportAllSavedObjectsToJson() {
+    const list = ensureSavedObjectsArray();
+    if (list.length === 0) {
+      showToast('No saved objects to export');
+      return;
+    }
+    downloadObjectsPayloadJson(list, 'blockforge_objects.json');
+  }
+
+  function openSelectiveExportDialog() {
+    const list = ensureSavedObjectsArray();
+    if (list.length === 0) {
+      showToast('No saved objects available to select for export');
+      return;
+    }
+    objMenuState.exportSelectOpen = true;
+    objMenuState.exportSelectCursorIdx = Math.max(0, Math.min(objMenuState.selectedIdx || 0, list.length - 1));
+    objMenuState.exportSelectedSet = {};
+    list.forEach((_, idx) => {
+      objMenuState.exportSelectedSet[idx] = true;
+    });
+    objMenuState.exportSelectFocusZone = 'list';
+    objMenuState.exportSelectActionIdx = 0;
+    objMenuState.itemOptionsOpen = false;
+    objMenuState.keyboardOpen = false;
+    objMenuState.importSelectOpen = false;
+    objMenuState.importConflictOpen = false;
+    renderObjSelectionOverlay();
+  }
+
+  function confirmSelectiveExport() {
+    const list = ensureSavedObjectsArray();
+    const chosen = list.filter((_, idx) => !!objMenuState.exportSelectedSet[idx]);
+    if (chosen.length === 0) {
+      showToast('Select at least one object to export');
+      return;
+    }
+    objMenuState.exportSelectOpen = false;
+    downloadObjectsPayloadJson(chosen, 'blockforge_selected_objects.json');
+    renderObjSelectionOverlay();
+  }
+
+  function normalizeImportedObjectRecord(raw, fallbackIdx) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.blocks)) return null;
+    const validBlocks = raw.blocks
+      .filter(b => b && typeof b === 'object' && b.type)
+      .map(b => ({
+        dx: Math.round(Number(b.dx ?? b.x ?? 0)),
+        dy: Math.round(Number(b.dy ?? b.y ?? 0)),
+        dz: Math.round(Number(b.dz ?? b.z ?? 0)),
+        type: String(b.type),
+        facingDir: b.facingDir || null,
+        extraMeta: b.extraMeta ? structuredClone(b.extraMeta) : null
+      }));
+    if (validBlocks.length === 0) return null;
+    let maxX = 0, maxY = 0, maxZ = 0;
+    for (const b of validBlocks) {
+      maxX = Math.max(maxX, b.dx);
+      maxY = Math.max(maxY, b.dy);
+      maxZ = Math.max(maxZ, b.dz);
+    }
+    return {
+      id: 'obj_' + Date.now() + '_' + fallbackIdx + '_' + Math.floor(Math.random() * 10000),
+      name: sanitizeObjName(raw.name, 'Imported Object ' + (fallbackIdx + 1)),
+      createdAt: raw.createdAt || Date.now(),
+      updatedAt: Date.now(),
+      shapeName: raw.shapeName || 'Box',
+      bounds: raw.bounds && typeof raw.bounds === 'object'
+        ? structuredClone(raw.bounds)
+        : { min: { x: 0, y: 0, z: 0 }, max: { x: maxX, y: maxY, z: maxZ }, sizeX: maxX + 1, sizeY: maxY + 1, sizeZ: maxZ + 1 },
+      blocks: validBlocks
+    };
+  }
+
+  function applySingleImportedObject(incomingObj, policy) {
+    const list = ensureSavedObjectsArray();
+    const existingIdx = list.findIndex(o => o && String(o.name || '').trim().toLowerCase() === incomingObj.name.trim().toLowerCase());
+    if (existingIdx === -1) {
+      list.push(incomingObj);
+      objMenuState.importStats.added++;
+      return;
+    }
+    if (policy === 'overwrite') {
+      const preservedId = list[existingIdx].id || incomingObj.id;
+      list[existingIdx] = { ...incomingObj, id: preservedId, name: list[existingIdx].name };
+      objMenuState.importStats.overwritten++;
+    } else if (policy === 'rename') {
+      const uniqueName = generateUniqueObjectName(incomingObj.name, list, -1);
+      list.push({ ...incomingObj, name: uniqueName });
+      objMenuState.importStats.renamed++;
+    } else {
+      objMenuState.importStats.ignored++;
+    }
+  }
+
+  function processNextImportedObjectQueue() {
+    const list = ensureSavedObjectsArray();
+    while (objMenuState.importConflictQueue.length > 0) {
+      const nextObj = objMenuState.importConflictQueue[0];
+      const existingIdx = list.findIndex(o => o && String(o.name || '').trim().toLowerCase() === nextObj.name.trim().toLowerCase());
+      if (existingIdx === -1) {
+        objMenuState.importConflictQueue.shift();
+        list.push(nextObj);
+        objMenuState.importStats.added++;
+        continue;
+      }
+      if (objMenuState.importConflictPolicy) {
+        objMenuState.importConflictQueue.shift();
+        applySingleImportedObject(nextObj, objMenuState.importConflictPolicy);
+        continue;
+      }
+      // Pause and ask the user once for how to resolve duplicate object names
+      objMenuState.importConflictOpen = true;
+      objMenuState.importConflictName = nextObj.name;
+      objMenuState.importConflictIncoming = nextObj;
+      objMenuState.importConflictSelectedIdx = 0;
+      renderObjSelectionOverlay();
+      return;
+    }
+
+    // Finished importing all objects
+    objMenuState.importConflictOpen = false;
+    objMenuState.importConflictIncoming = null;
+    objMenuState.importConflictName = '';
+    saveAllSettings();
+    const st = objMenuState.importStats;
+    if (list.length > 0 && objMenuState.selectedIdx >= list.length) {
+      objMenuState.selectedIdx = list.length - 1;
+    }
+    if (list.length > 0 && objMenuState.focusZone === 'header') {
+      objMenuState.focusZone = 'list';
+    }
+    showToast(`Import complete: +${st.added} added, ${st.overwritten} overwritten, ${st.renamed} renamed, ${st.ignored} ignored`);
+    renderObjSelectionOverlay();
+  }
+
+  function enqueueObjectsForImportWithConflictCheck(objectsList) {
+    if (!Array.isArray(objectsList) || objectsList.length === 0) {
+      showToast('No objects selected to import');
+      return;
+    }
+    objMenuState.importConflictQueue = structuredClone(objectsList);
+    objMenuState.importConflictPolicy = null;
+    objMenuState.importConflictOpen = false;
+    objMenuState.importStats = { added: 0, overwritten: 0, renamed: 0, ignored: 0 };
+    processNextImportedObjectQueue();
+  }
+
+  function confirmSelectiveImport() {
+    const cands = objMenuState.importSelectCandidates || [];
+    const chosen = cands.filter((_, idx) => !!objMenuState.importSelectedSet[idx]);
+    if (chosen.length === 0) {
+      showToast('Select at least one object to import');
+      return;
+    }
+    objMenuState.importSelectOpen = false;
+    objMenuState.importSelectCandidates = [];
+    enqueueObjectsForImportWithConflictCheck(chosen);
+  }
+
+  function startObjectsJsonImportFromText(rawText, selectiveMode) {
+    let parsed = null;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch (err) {
+      showToast('Invalid JSON file: ' + (err?.message || 'parse error'));
+      return;
+    }
+    const rawArr = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed?.objects) ? parsed.objects : (parsed && Array.isArray(parsed.blocks) ? [parsed] : []));
+    const normalized = rawArr
+      .map((item, idx) => normalizeImportedObjectRecord(item, idx))
+      .filter(Boolean);
+    if (normalized.length === 0) {
+      showToast('No valid objects found in imported .json file');
+      return;
+    }
+
+    if (selectiveMode) {
+      objMenuState.importSelectOpen = true;
+      objMenuState.importSelectCandidates = normalized;
+      objMenuState.importSelectCursorIdx = 0;
+      objMenuState.importSelectedSet = {};
+      normalized.forEach((_, idx) => {
+        objMenuState.importSelectedSet[idx] = true;
+      });
+      objMenuState.importSelectFocusZone = 'list';
+      objMenuState.importSelectActionIdx = 0;
+      objMenuState.exportSelectOpen = false;
+      objMenuState.itemOptionsOpen = false;
+      objMenuState.keyboardOpen = false;
+      objMenuState.importConflictOpen = false;
+      renderObjSelectionOverlay();
+      return;
+    }
+
+    enqueueObjectsForImportWithConflictCheck(normalized);
+  }
+
+  function triggerImportObjectsFilePicker(selectiveMode = false) {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.json,application/json';
+    inp.style.display = 'none';
+    inp.addEventListener('change', () => {
+      const file = inp.files && inp.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        startObjectsJsonImportFromText(String(reader.result || ''), selectiveMode);
+      };
+      reader.readAsText(file);
+    });
+    document.body.appendChild(inp);
+    inp.click();
+    setTimeout(() => {
+      if (inp.parentNode) inp.parentNode.removeChild(inp);
+    }, 1000);
+  }
+
+  function openNewObjKeyboard() {
+    const draft = getActiveSelectionDraftForObjMenu();
+    if (!draft || !Array.isArray(draft.blocks) || draft.blocks.length === 0) return;
+    const list = ensureSavedObjectsArray();
+    objMenuState.keyboardOpen = true;
+    objMenuState.keyboardMode = 'create';
+    objMenuState.renameTargetIdx = -1;
+    objMenuState.keyboardText = 'Object ' + (list.length + 1);
+    objMenuState.keyboardKeyIdx = 0;
+    objMenuState.itemOptionsOpen = false;
+    renderObjSelectionOverlay();
+  }
+
+  function openRenameObjKeyboard(targetIdx) {
+    const list = ensureSavedObjectsArray();
+    if (targetIdx < 0 || targetIdx >= list.length) return;
+    objMenuState.keyboardOpen = true;
+    objMenuState.keyboardMode = 'rename';
+    objMenuState.renameTargetIdx = targetIdx;
+    objMenuState.keyboardText = String(list[targetIdx].name || ('Object ' + (targetIdx + 1)));
+    objMenuState.keyboardKeyIdx = 0;
+    objMenuState.itemOptionsOpen = false;
+    renderObjSelectionOverlay();
+  }
+
+  function deleteSavedObjectAtIndex(targetIdx) {
+    const list = ensureSavedObjectsArray();
+    if (targetIdx < 0 || targetIdx >= list.length) return;
+    const removed = list.splice(targetIdx, 1)[0];
+    const activeMulti = window.GameplayEngine?.getSelectedMultiObject?.();
+    if (activeMulti && removed && activeMulti.id === removed.id) {
+      window.GameplayEngine?.setSelectedMultiObject?.(list[0] || null);
+    }
+    if (list.length === 0) {
+      objMenuState.selectedIdx = 0;
+      objMenuState.focusZone = 'header';
+      objMenuState.headerIdx = 5;
+    } else {
+      objMenuState.selectedIdx = Math.max(0, Math.min(targetIdx, list.length - 1));
+    }
+    objMenuState.itemOptionsOpen = false;
+    saveAllSettings();
+    showToast('Deleted "' + (removed?.name || 'Object') + '"');
+    renderObjSelectionOverlay();
+  }
+
+  function disposeObjPreviewRenderer() {
+    if (objPreviewAnimId) {
+      cancelAnimationFrame(objPreviewAnimId);
+      objPreviewAnimId = null;
+    }
+    if (objPreviewRenderer) {
+      try { objPreviewRenderer.dispose(); } catch {}
+      objPreviewRenderer = null;
+    }
+    objPreviewScene = null;
+    objPreviewCamera = null;
+    objPreviewGroup = null;
+    objPreviewLastSig = '';
+  }
+
+  function getBlockPreviewColorHex(blockType) {
+    const key = String(blockType || '');
+    if (GameConfig.BLOCK_DEFS && GameConfig.BLOCK_DEFS[key] && typeof GameConfig.BLOCK_DEFS[key].color === 'number') {
+      return GameConfig.BLOCK_DEFS[key].color;
+    }
+    if (key.startsWith('trap_')) {
+      const tid = key.slice(5);
+      if (GameConfig.TRAP_DEFS && GameConfig.TRAP_DEFS[tid] && typeof GameConfig.TRAP_DEFS[tid].color === 'number') {
+        return GameConfig.TRAP_DEFS[tid].color;
+      }
+    }
+    const fallbackMap = {
+      wood: 0x92400e,
+      leaves: 0x16a34a,
+      grass: 0x22c55e,
+      stone: 0x94a3b8,
+      dirt: 0x78350f,
+      sand: 0xfde047,
+      water: 0x38bdf8,
+      ice: 0xbae6fd,
+      brick: 0xdc2626,
+      glass: 0xe0f2fe
+    };
+    return fallbackMap[key.toLowerCase()] || 0x38bdf8;
+  }
+
+  function getObjectFor3DPreview() {
+    // When Selective Import picker is open, preview the highlighted candidate from the JSON file!
+    if (objMenuState.importSelectOpen && Array.isArray(objMenuState.importSelectCandidates) && objMenuState.importSelectCandidates.length > 0) {
+      const cand = objMenuState.importSelectCandidates[objMenuState.importSelectCursorIdx];
+      if (cand) return cand;
+    }
+    const list = ensureSavedObjectsArray();
+    // When Selective Export picker is open, preview the highlighted saved object!
+    if (objMenuState.exportSelectOpen && list.length > 0 && list[objMenuState.exportSelectCursorIdx]) {
+      return list[objMenuState.exportSelectCursorIdx];
+    }
+    if (objMenuState.focusZone === 'list' && list.length > 0 && list[objMenuState.selectedIdx]) {
+      return list[objMenuState.selectedIdx];
+    }
+    const draft = getActiveSelectionDraftForObjMenu();
+    if (draft && Array.isArray(draft.blocks) && draft.blocks.length > 0) {
+      return { name: draft.name || 'Current Selection', blocks: draft.blocks };
+    }
+    if (list.length > 0 && list[objMenuState.selectedIdx]) {
+      return list[objMenuState.selectedIdx];
+    }
+    const multi = window.GameplayEngine?.getSelectedMultiObject?.();
+    if (multi && Array.isArray(multi.blocks) && multi.blocks.length > 0) {
+      return multi;
+    }
+    return null;
+  }
+
+  function syncObj3DPreviewCanvas() {
+    const canvasEl = document.getElementById('obj-preview-3d-canvas');
+    if (!canvasEl || typeof THREE === 'undefined') return;
+    const previewObj = getObjectFor3DPreview();
+    if (!previewObj || !Array.isArray(previewObj.blocks) || previewObj.blocks.length === 0) {
+      disposeObjPreviewRenderer();
+      return;
+    }
+
+    if (!objPreviewRenderer || objPreviewRenderer.domElement !== canvasEl) {
+      disposeObjPreviewRenderer();
+      try {
+        objPreviewRenderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true });
+        objPreviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        objPreviewRenderer.setSize(220, 220, false);
+        objPreviewScene = new THREE.Scene();
+        objPreviewCamera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+        const amb = new THREE.AmbientLight(0xffffff, 0.8);
+        const dir = new THREE.DirectionalLight(0xffffff, 0.85);
+        dir.position.set(8, 14, 10);
+        objPreviewScene.add(amb);
+        objPreviewScene.add(dir);
+        objPreviewGroup = new THREE.Group();
+        objPreviewScene.add(objPreviewGroup);
+      } catch (e) {
+        return;
+      }
+    }
+
+    const sig = `${previewObj.id || previewObj.name || 'sel'}_${previewObj.blocks.length}_${previewObj.updatedAt || 0}`;
+    if (sig !== objPreviewLastSig && objPreviewGroup) {
+      objPreviewLastSig = sig;
+      while (objPreviewGroup.children.length > 0) {
+        const ch = objPreviewGroup.children[0];
+        objPreviewGroup.remove(ch);
+      }
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      for (const b of previewObj.blocks) {
+        const bx = Number(b.dx || 0);
+        const by = Number(b.dy || 0);
+        const bz = Number(b.dz || 0);
+        minX = Math.min(minX, bx); minY = Math.min(minY, by); minZ = Math.min(minZ, bz);
+        maxX = Math.max(maxX, bx); maxY = Math.max(maxY, by); maxZ = Math.max(maxZ, bz);
+      }
+      const cx = (minX + maxX) * 0.5;
+      const cy = (minY + maxY) * 0.5;
+      const cz = (minZ + maxZ) * 0.5;
+      const span = Math.max(maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1, 1);
+
+      const unitGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
+      const matCache = new Map();
+      const blocksToRender = previewObj.blocks.slice(0, 1500);
+      for (const b of blocksToRender) {
+        const hex = getBlockPreviewColorHex(b.type);
+        let mat = matCache.get(hex);
+        if (!mat) {
+          mat = new THREE.MeshLambertMaterial({ color: hex });
+          matCache.set(hex, mat);
+        }
+        const mesh = new THREE.Mesh(unitGeo, mat);
+        mesh.position.set(Number(b.dx || 0) - cx, Number(b.dy || 0) - cy, Number(b.dz || 0) - cz);
+        objPreviewGroup.add(mesh);
+      }
+      const dist = Math.max(3.2, span * 1.85);
+      objPreviewCamera.position.set(0, 0, dist);
+      objPreviewCamera.lookAt(0, 0, 0);
+    }
+
+    if (objPreviewGroup && objPreviewRenderer && objPreviewScene && objPreviewCamera) {
+      objPreviewGroup.rotation.y = objMenuState.previewYaw;
+      objPreviewGroup.rotation.x = objMenuState.previewPitch;
+      objPreviewRenderer.render(objPreviewScene, objPreviewCamera);
+    }
+  }
+
+  function removeAllObjSelectionOverlays() {
+    disposeObjPreviewRenderer();
+    const overlays = document.querySelectorAll('#obj-selection-overlay');
+    overlays.forEach(el => {
+      el.classList.add('hidden');
+      el.style.display = 'none';
+      el.style.background = 'transparent';
+      el.innerHTML = '';
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+
+  function closeObjSelectionMenu(clearDraft) {
+    const draft = window.GameplayEngine?.getPendingCopiedObjectDraft?.();
+    if (draft && Array.isArray(draft.blocks) && draft.blocks.length > 0) {
+      window.GameplayEngine?.setSelectedMultiObject?.({
+        ...draft,
+        name: draft.name || 'Copied Selection'
+      });
+    }
+    objMenuState.open = false;
+    objMenuState.keyboardOpen = false;
+    objMenuState.itemOptionsOpen = false;
+    objMenuState.exportSelectOpen = false;
+    objMenuState.importSelectOpen = false;
+    objMenuState.importSelectCandidates = [];
+    objMenuState.importConflictOpen = false;
+    if (clearDraft) {
+      window.GameplayEngine?.clearPendingCopiedObjectDraft?.();
+    }
+    removeAllObjSelectionOverlays();
+    window.InputEngine?.resetPadEdgeState?.();
+  }
+
+  function openObjSelectionMenu(opts) {
+    if (state.screen !== 'edit' || state.isPreviewingEdit) return;
+    const o = opts || {};
+    const list = ensureSavedObjectsArray();
+    objMenuState.open = true;
+    objMenuState.player = o.player || (typeof players !== 'undefined' ? players[0] : null);
+    objMenuState.toolId = o.toolId || 'edit_obj_copy';
+    objMenuState.selectedIdx = Math.max(0, Math.min(objMenuState.selectedIdx || 0, Math.max(0, list.length - 1)));
+    objMenuState.keyboardOpen = false;
+    objMenuState.itemOptionsOpen = false;
+    objMenuState.exportSelectOpen = false;
+    objMenuState.importSelectOpen = false;
+    objMenuState.importSelectCandidates = [];
+    objMenuState.importConflictOpen = false;
+
+    const draft = getActiveSelectionDraftForObjMenu();
+    const hasDraft = !!(draft && Array.isArray(draft.blocks) && draft.blocks.length > 0);
+    if (o.defaultActionFocus === 'list' && list.length > 0) {
+      objMenuState.focusZone = 'list';
+    } else if (hasDraft || o.defaultActionFocus === 'new') {
+      objMenuState.focusZone = 'header';
+      objMenuState.headerIdx = 0;
+    } else if (list.length > 0) {
+      objMenuState.focusZone = 'list';
+    } else {
+      objMenuState.focusZone = 'header';
+      objMenuState.headerIdx = 3; // Import All when empty & no draft
+    }
+    renderObjSelectionOverlay();
+  }
+
+  function activateOnscreenKeyAtIndex(kIdx) {
+    const key = ONSCREEN_KEYS[kIdx];
+    if (!key) return;
+    if (key === 'BACKSPACE') {
+      objMenuState.keyboardText = (objMenuState.keyboardText || '').slice(0, -1);
+      renderObjSelectionOverlay();
+    } else if (key === 'CLEAR') {
+      objMenuState.keyboardText = '';
+      renderObjSelectionOverlay();
+    } else if (key === 'SUBMIT') {
+      const list = ensureSavedObjectsArray();
+      if (objMenuState.keyboardMode === 'rename' && objMenuState.renameTargetIdx >= 0 && objMenuState.renameTargetIdx < list.length) {
+        const newName = sanitizeObjName(objMenuState.keyboardText, list[objMenuState.renameTargetIdx].name || 'Object');
+        list[objMenuState.renameTargetIdx].name = newName;
+        list[objMenuState.renameTargetIdx].updatedAt = Date.now();
+        const activeMulti = window.GameplayEngine?.getSelectedMultiObject?.();
+        if (activeMulti && activeMulti.id === list[objMenuState.renameTargetIdx].id) {
+          activateSavedObjectEntry(list[objMenuState.renameTargetIdx], objMenuState.renameTargetIdx);
+        } else {
+          saveAllSettings();
+        }
+        objMenuState.keyboardOpen = false;
+        showToast('Renamed object to "' + newName + '"');
+        renderObjSelectionOverlay();
+      } else {
+        const text = sanitizeObjName(objMenuState.keyboardText, 'Object ' + (list.length + 1));
+        saveSelectionAsObject(text, -1);
+        closeObjSelectionMenu(false);
+      }
+    } else {
+      objMenuState.keyboardText = (objMenuState.keyboardText || '') + key;
+      renderObjSelectionOverlay();
+    }
+  }
+
+  function renderObjSelectionOverlay() {
+    if (!objMenuState.open || state.screen !== 'edit' || state.isPreviewingEdit) {
+      closeObjSelectionMenu(false);
+      return;
+    }
+    let container = document.getElementById('obj-selection-overlay');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'obj-selection-overlay';
+      container.style.cssText = 'position:fixed;inset:0;z-index:95;background:rgba(2,6,23,0.84);display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:auto;';
+      document.body.appendChild(container);
+    }
+    container.classList.remove('hidden');
+    container.style.display = 'flex';
+    container.style.background = 'rgba(2,6,23,0.84)';
+
+    const list = ensureSavedObjectsArray();
+    const draft = getActiveSelectionDraftForObjMenu();
+    const hasDraft = !!(draft && Array.isArray(draft.blocks) && draft.blocks.length > 0);
+    const activeMulti = window.GameplayEngine?.getSelectedMultiObject?.();
+    const activeMultiId = activeMulti?.id || null;
+
+    const subModalActive = objMenuState.keyboardOpen || objMenuState.itemOptionsOpen || objMenuState.importConflictOpen || objMenuState.exportSelectOpen || objMenuState.importSelectOpen;
+    const hZone = !subModalActive && objMenuState.focusZone === 'header';
+
+    const newSelected = hZone && objMenuState.headerIdx === 0 && hasDraft;
+    const exportAllSelected = hZone && objMenuState.headerIdx === 1;
+    const exportSelSelected = hZone && objMenuState.headerIdx === 2;
+    const importAllSelected = hZone && objMenuState.headerIdx === 3;
+    const importSelSelected = hZone && objMenuState.headerIdx === 4;
+    const closeSelected = hZone && objMenuState.headerIdx === 5;
+
+    let keyboardHtml = '';
+    if (objMenuState.keyboardOpen) {
+      const keyButtons = ONSCREEN_KEYS.map((k, kIdx) => {
+        const isSel = kIdx === objMenuState.keyboardKeyIdx;
+        const label = k === ' ' ? 'SPACE' : k;
+        const baseTone = k === 'SUBMIT'
+          ? 'bg-emerald-700 hover:bg-emerald-600 text-white border-emerald-400'
+          : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-600';
+        const activeTone = isSel ? 'bg-emerald-400 text-slate-950 border-white ring-2 ring-emerald-300' : baseTone;
+        return '<button type="button" data-osk-idx="' + kIdx + '" class="osk-key px-1.5 py-1.5 rounded border text-[11px] font-mono-code font-bold cursor-pointer ' + activeTone + '">' + label + '</button>';
+      }).join('');
+
+      const kbTitle = objMenuState.keyboardMode === 'rename'
+        ? 'Rename Object (D-Pad/Stick + Cross, Circle: Cancel)'
+        : 'Name New Object (D-Pad/Stick + Cross, SUBMIT to save)';
+
+      keyboardHtml =
+        '<div class="mb-3 p-3 rounded-xl border border-emerald-400/80 bg-slate-900/95 text-slate-100">' +
+          '<div class="flex items-center justify-between gap-2 mb-2">' +
+            '<span class="font-bold text-emerald-300 text-xs">' + kbTitle + '</span>' +
+            '<span class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/50 font-mono-code text-xs text-emerald-200">' + escapeHtmlStr(objMenuState.keyboardText || '_') + '</span>' +
+          '</div>' +
+          '<div id="obj-onscreen-keyboard-grid" class="grid grid-cols-10 gap-1">' + keyButtons + '</div>' +
+        '</div>';
+    }
+
+    let itemOptionsHtml = '';
+    if (objMenuState.itemOptionsOpen && list[objMenuState.selectedIdx]) {
+      const targetItem = list[objMenuState.selectedIdx];
+      const optDefs = [
+        { idx: 0, label: 'Square: Rename', cls: 'bg-sky-500/25 border-sky-300 text-sky-100' },
+        { idx: 1, label: 'Triangle: Delete', cls: 'bg-rose-500/25 border-rose-300 text-rose-100' },
+        { idx: 2, label: 'Circle: Cancel', cls: 'bg-slate-700/70 border-slate-500 text-slate-200' }
+      ];
+      const optBtns = optDefs.map(od => {
+        const focused = objMenuState.itemOptionsIdx === od.idx;
+        return '<button type="button" data-item-opt="' + od.idx + '" class="obj-item-opt-btn px-3 py-1.5 rounded-lg border font-bold cursor-pointer ' + od.cls + (focused ? ' ring-2 ring-white scale-[1.02]' : '') + '">' + od.label + '</button>';
+      }).join('');
+
+      itemOptionsHtml =
+        '<div class="mb-3 p-3 rounded-xl border border-amber-400/80 bg-slate-900/95 text-slate-100 flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="font-bold text-amber-300">Object Options for "' + escapeHtmlStr(targetItem.name || 'Object') + '"</div>' +
+          '<div class="flex flex-wrap items-center gap-2">' + optBtns + '</div>' +
+        '</div>';
+    }
+
+    let conflictHtml = '';
+    if (objMenuState.importConflictOpen) {
+      const cChoices = [
+        { idx: 0, policy: 'overwrite', label: 'Overwrite objects with same name' },
+        { idx: 1, policy: 'rename', label: 'Rename objects with same name (append number)' },
+        { idx: 2, policy: 'ignore', label: 'Ignore objects with same name' }
+      ];
+      const cBtns = cChoices.map(cc => {
+        const sel = objMenuState.importConflictSelectedIdx === cc.idx;
+        return '<button type="button" data-conflict-policy="' + cc.policy + '" data-conflict-idx="' + cc.idx + '" class="obj-conflict-btn w-full text-left px-3 py-2 rounded-lg border font-bold cursor-pointer ' + (sel ? 'bg-amber-400 text-slate-950 border-white ring-2 ring-amber-200' : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-600') + '">' + cc.label + '</button>';
+      }).join('');
+
+      conflictHtml =
+        '<div class="mb-3 p-3.5 rounded-xl border-2 border-amber-400 bg-slate-900 text-slate-100">' +
+          '<div class="font-black text-amber-300 text-xs mb-1">Duplicate Object Name Found: "' + escapeHtmlStr(objMenuState.importConflictName) + '"</div>' +
+          '<div class="text-[11px] text-slate-300 mb-2.5">Choose once how to handle objects with the same name for the rest of this imported file (D-Pad + Cross):</div>' +
+          '<div class="flex flex-col gap-1.5">' + cBtns + '</div>' +
+        '</div>';
+    }
+
+    // Selective Export UI panel (choose which saved objects to include in the .json)
+    let selectivePanelHtml = '';
+    if (objMenuState.exportSelectOpen) {
+      const checkedCount = list.filter((_, idx) => !!objMenuState.exportSelectedSet[idx]).length;
+      const allChecked = checkedCount === list.length && list.length > 0;
+      const rowsHtml = list.map((obj, idx) => {
+        const isChecked = !!objMenuState.exportSelectedSet[idx];
+        const isCur = objMenuState.exportSelectFocusZone === 'list' && objMenuState.exportSelectCursorIdx === idx;
+        const bCount = Array.isArray(obj.blocks) ? obj.blocks.length : 0;
+        const rowCls = isCur
+          ? 'bg-cyan-500/25 border-cyan-300 text-white ring-2 ring-cyan-300'
+          : (isChecked ? 'bg-emerald-900/30 border-emerald-500/60 text-emerald-100' : 'bg-slate-950/85 border-slate-800 text-slate-400');
+        return '<div data-exp-sel-row="' + idx + '" class="obj-exp-sel-row flex items-center justify-between gap-2 px-3 py-2 rounded-lg border cursor-pointer ' + rowCls + '">' +
+          '<div class="flex items-center gap-2.5 min-w-0">' +
+            '<span class="w-4 h-4 rounded border flex items-center justify-center text-[11px] font-black ' + (isChecked ? 'bg-emerald-400 text-slate-950 border-emerald-200' : 'bg-slate-900 text-slate-500 border-slate-600') + '">' + (isChecked ? '✓' : '') + '</span>' +
+            '<div class="min-w-0">' +
+              '<div class="font-bold truncate">' + escapeHtmlStr(obj.name || ('Object ' + (idx + 1))) + '</div>' +
+              '<div class="text-[10px] text-slate-400">' + bCount + ' block(s)</div>' +
+            '</div>' +
+          '</div>' +
+          '<span class="text-[10px] font-bold shrink-0 ' + (isChecked ? 'text-emerald-300' : 'text-slate-500') + '">' + (isChecked ? 'Included' : 'Excluded') + '</span>' +
+        '</div>';
+      }).join('');
+
+      const aZone = objMenuState.exportSelectFocusZone === 'actions';
+      const btnConfirmCls = (aZone && objMenuState.exportSelectActionIdx === 0)
+        ? 'bg-cyan-300 text-slate-950 ring-2 ring-white border-white'
+        : 'bg-cyan-600 hover:bg-cyan-500 text-white border-cyan-400/60';
+      const btnToggleAllCls = (aZone && objMenuState.exportSelectActionIdx === 1)
+        ? 'bg-amber-300 text-slate-950 ring-2 ring-white border-white'
+        : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-600';
+      const btnCancelCls = (aZone && objMenuState.exportSelectActionIdx === 2)
+        ? 'bg-rose-400 text-slate-950 ring-2 ring-white border-white'
+        : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600';
+
+      selectivePanelHtml =
+        '<div class="mb-3 p-3 rounded-xl border-2 border-cyan-400 bg-slate-900/95 text-slate-100">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+            '<div>' +
+              '<div class="font-black text-cyan-300 text-xs">Select Objects to Export to .json (' + checkedCount + ' / ' + list.length + ' selected)</div>' +
+              '<div class="text-[10px] text-slate-400">D-Pad/Stick: Move • Cross: Toggle • Square: Toggle All • Right Stick: Rotate Preview • Circle: Cancel</div>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<button type="button" id="btn-exp-sel-confirm" class="px-2.5 py-1 rounded border font-bold cursor-pointer ' + btnConfirmCls + '">Export Selected (' + checkedCount + ')</button>' +
+              '<button type="button" id="btn-exp-sel-toggle-all" class="px-2.5 py-1 rounded border font-bold cursor-pointer ' + btnToggleAllCls + '">' + (allChecked ? 'Deselect All' : 'Select All') + '</button>' +
+              '<button type="button" id="btn-exp-sel-cancel" class="px-2.5 py-1 rounded border font-bold cursor-pointer ' + btnCancelCls + '">Cancel (○)</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex flex-col gap-1 max-h-44 overflow-y-auto pr-1">' + rowsHtml + '</div>' +
+        '</div>';
+    }
+
+    // Selective Import UI panel (shows objects loaded from .json so user can select which ones to import)
+    if (objMenuState.importSelectOpen) {
+      const cands = objMenuState.importSelectCandidates || [];
+      const checkedCount = cands.filter((_, idx) => !!objMenuState.importSelectedSet[idx]).length;
+      const allChecked = checkedCount === cands.length && cands.length > 0;
+      const existingLower = new Set(list.map(o => String(o?.name || '').trim().toLowerCase()));
+
+      const rowsHtml = cands.map((cand, idx) => {
+        const isChecked = !!objMenuState.importSelectedSet[idx];
+        const isCur = objMenuState.importSelectFocusZone === 'list' && objMenuState.importSelectCursorIdx === idx;
+        const bCount = Array.isArray(cand.blocks) ? cand.blocks.length : 0;
+        const hasSameName = existingLower.has(String(cand.name || '').trim().toLowerCase());
+        const rowCls = isCur
+          ? 'bg-indigo-500/30 border-indigo-300 text-white ring-2 ring-indigo-300'
+          : (isChecked ? 'bg-emerald-900/30 border-emerald-500/60 text-emerald-100' : 'bg-slate-950/85 border-slate-800 text-slate-400');
+        return '<div data-imp-sel-row="' + idx + '" class="obj-imp-sel-row flex items-center justify-between gap-2 px-3 py-2 rounded-lg border cursor-pointer ' + rowCls + '">' +
+          '<div class="flex items-center gap-2.5 min-w-0">' +
+            '<span class="w-4 h-4 rounded border flex items-center justify-center text-[11px] font-black ' + (isChecked ? 'bg-emerald-400 text-slate-950 border-emerald-200' : 'bg-slate-900 text-slate-500 border-slate-600') + '">' + (isChecked ? '✓' : '') + '</span>' +
+            '<div class="min-w-0">' +
+              '<div class="font-bold truncate">' + escapeHtmlStr(cand.name || ('Object ' + (idx + 1))) + (hasSameName ? ' <span class="text-[10px] text-amber-300">(Same name exists)</span>' : '') + '</div>' +
+              '<div class="text-[10px] text-slate-400">' + bCount + ' block(s)</div>' +
+            '</div>' +
+          '</div>' +
+          '<span class="text-[10px] font-bold shrink-0 ' + (isChecked ? 'text-emerald-300' : 'text-slate-500') + '">' + (isChecked ? 'Will Import' : 'Skip') + '</span>' +
+        '</div>';
+      }).join('');
+
+      const aZone = objMenuState.importSelectFocusZone === 'actions';
+      const btnConfirmCls = (aZone && objMenuState.importSelectActionIdx === 0)
+        ? 'bg-indigo-300 text-slate-950 ring-2 ring-white border-white'
+        : 'bg-indigo-600 hover:bg-indigo-500 text-white border-indigo-400/60';
+      const btnToggleAllCls = (aZone && objMenuState.importSelectActionIdx === 1)
+        ? 'bg-amber-300 text-slate-950 ring-2 ring-white border-white'
+        : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-600';
+      const btnCancelCls = (aZone && objMenuState.importSelectActionIdx === 2)
+        ? 'bg-rose-400 text-slate-950 ring-2 ring-white border-white'
+        : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600';
+
+      selectivePanelHtml =
+        '<div class="mb-3 p-3 rounded-xl border-2 border-indigo-400 bg-slate-900/95 text-slate-100">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+            '<div>' +
+              '<div class="font-black text-indigo-300 text-xs">Select Objects to Import from .json (' + checkedCount + ' / ' + cands.length + ' selected)</div>' +
+              '<div class="text-[10px] text-slate-400">D-Pad/Stick: Move • Cross: Toggle • Square: Toggle All • Right Stick: Rotate 3D Preview • Circle: Cancel</div>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<button type="button" id="btn-imp-sel-confirm" class="px-2.5 py-1 rounded border font-bold cursor-pointer ' + btnConfirmCls + '">Import Selected (' + checkedCount + ')</button>' +
+              '<button type="button" id="btn-imp-sel-toggle-all" class="px-2.5 py-1 rounded border font-bold cursor-pointer ' + btnToggleAllCls + '">' + (allChecked ? 'Deselect All' : 'Select All') + '</button>' +
+              '<button type="button" id="btn-imp-sel-cancel" class="px-2.5 py-1 rounded border font-bold cursor-pointer ' + btnCancelCls + '">Cancel (○)</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex flex-col gap-1 max-h-44 overflow-y-auto pr-1">' + rowsHtml + '</div>' +
+        '</div>';
+    }
+
+    const listHtml = list.length === 0
+      ? '<div class="p-6 rounded-xl bg-slate-900/70 border border-slate-800 text-center text-slate-400">No saved objects yet' + (hasDraft ? ' — press Cross on NewObj to name & save, or Import JSON.' : ' — copy an object or Import JSON.') + '</div>'
+      : list.map((obj, idx) => {
+          const isFocused = !subModalActive && objMenuState.focusZone === 'list' && idx === objMenuState.selectedIdx;
+          const isCurrentMulti = !!(activeMultiId && obj.id === activeMultiId);
+          const bCount = Array.isArray(obj.blocks) ? obj.blocks.length : 0;
+          const rowCls = isFocused
+            ? 'bg-cyan-500/25 border-cyan-300 text-white ring-2 ring-cyan-300'
+            : (isCurrentMulti ? 'bg-emerald-900/35 border-emerald-500/70 text-emerald-100' : 'bg-slate-900/85 border-slate-800 text-slate-300 hover:bg-slate-800/90');
+          const badge = hasDraft
+            ? 'Cross: Overwrite & Save | △: Options'
+            : (isCurrentMulti ? 'Active | △: Options' : 'Cross: Select | △: Options');
+          return '<div data-obj-row="' + idx + '" class="obj-list-row flex items-center justify-between gap-2 px-3 py-2 rounded-xl border cursor-pointer ' + rowCls + '">' +
+            '<div class="min-w-0">' +
+              '<div class="font-bold truncate">' + escapeHtmlStr(obj.name || ('Object ' + (idx + 1))) + '</div>' +
+              '<div class="text-[10px] text-slate-400">' + bCount + ' block(s)</div>' +
+            '</div>' +
+            '<span class="text-[10px] text-cyan-300 font-bold shrink-0">' + badge + '</span>' +
+          '</div>';
+        }).join('');
+
+    const titleTool = objMenuState.toolId === 'edit_obj_paste' ? 'Obj Paste' : 'Obj Copy';
+    const activeLabel = activeMulti ? (' | Active: ' + (activeMulti.name || 'Object')) : '';
+    const subPrompt = hasDraft
+      ? ('Selection ready (' + draft.blocks.length + ' blocks): Cross on NewObj to save new, or Cross on any saved object to overwrite & save')
+      : ('D-Pad/Left Stick: Move • Cross: Select • △: Options • Right Stick: Rotate 3D Preview • ○: Close' + activeLabel);
+
+    const previewObj = getObjectFor3DPreview();
+    const previewTitle = previewObj ? escapeHtmlStr(previewObj.name || 'Preview') : 'No Object Selected';
+    const previewCount = previewObj && Array.isArray(previewObj.blocks) ? `${previewObj.blocks.length} block(s)` : '0 blocks';
+
+    const newBtnDisabled = hasDraft ? '' : 'opacity-50 pointer-events-none';
+    const newBtnCls = newSelected
+      ? 'bg-emerald-400 text-slate-950 ring-2 ring-white border border-emerald-200'
+      : 'bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500/50';
+    const exportAllBtnCls = exportAllSelected
+      ? 'bg-cyan-400 text-slate-950 ring-2 ring-white border border-cyan-200'
+      : 'bg-cyan-700 hover:bg-cyan-600 text-white border-cyan-500/50';
+    const exportSelBtnCls = exportSelSelected
+      ? 'bg-teal-300 text-slate-950 ring-2 ring-white border border-teal-100'
+      : 'bg-teal-700 hover:bg-teal-600 text-white border-teal-500/50';
+    const importAllBtnCls = importAllSelected
+      ? 'bg-indigo-400 text-slate-950 ring-2 ring-white border border-indigo-200'
+      : 'bg-indigo-700 hover:bg-indigo-600 text-white border-indigo-500/50';
+    const importSelBtnCls = importSelSelected
+      ? 'bg-violet-300 text-slate-950 ring-2 ring-white border border-violet-100'
+      : 'bg-violet-700 hover:bg-violet-600 text-white border-violet-500/50';
+    const closeBtnCls = closeSelected
+      ? 'bg-amber-400 text-slate-950 ring-2 ring-white border border-amber-200'
+      : 'bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600';
+
+    container.innerHTML =
+      '<div class="glass-panel border border-cyan-400/60 rounded-2xl p-4 w-full max-w-5xl max-h-[90vh] flex flex-col text-xs font-mono-code text-slate-100">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-700/80">' +
+          '<div class="min-w-0 flex-1">' +
+            '<div class="text-sm font-black text-cyan-300">Saved Objects Menu (' + titleTool + ')</div>' +
+            '<div class="text-[11px] text-slate-400">' + escapeHtmlStr(subPrompt) + '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
+            '<button type="button" id="btn-obj-new" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + newBtnCls + ' ' + newBtnDisabled + '">NewObj</button>' +
+            '<button type="button" id="btn-obj-export-json" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + exportAllBtnCls + '">Export All .json</button>' +
+            '<button type="button" id="btn-obj-export-selected" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + exportSelBtnCls + '">Export Selected .json</button>' +
+            '<button type="button" id="btn-obj-import-json" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + importAllBtnCls + '">Import All .json</button>' +
+            '<button type="button" id="btn-obj-import-selected" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + importSelBtnCls + '">Import Selected .json</button>' +
+            '<button type="button" id="btn-obj-menu-close" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + closeBtnCls + '">Close (○)</button>' +
+          '</div>' +
+        '</div>' +
+        conflictHtml +
+        selectivePanelHtml +
+        itemOptionsHtml +
+        keyboardHtml +
+        '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 flex-1 min-h-0 overflow-hidden">' +
+          '<div class="md:col-span-2 flex flex-col gap-1.5 overflow-y-auto pr-1 min-h-[180px]">' + listHtml + '</div>' +
+          '<div class="rounded-xl bg-slate-950/90 border border-slate-800 p-2.5 flex flex-col items-center justify-between">' +
+            '<div class="w-full flex items-center justify-between text-[11px]">' +
+              '<span class="font-bold text-cyan-300 truncate">' + previewTitle + '</span>' +
+              '<span class="text-slate-400 shrink-0">' + previewCount + '</span>' +
+            '</div>' +
+            '<canvas id="obj-preview-3d-canvas" width="220" height="220" class="my-1 rounded-lg bg-slate-900/90 border border-slate-800/90 cursor-grab"></canvas>' +
+            '<div class="text-[10px] text-slate-400 text-center">Right Stick / Drag: Rotate 3D Preview</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    const closeBtn = document.getElementById('btn-obj-menu-close');
+    if (closeBtn) closeBtn.addEventListener('click', () => closeObjSelectionMenu(false));
+
+    const newBtn = document.getElementById('btn-obj-new');
+    if (newBtn) {
+      newBtn.addEventListener('click', () => {
+        if (!hasDraft) return;
+        openNewObjKeyboard();
+      });
+    }
+
+    const exportAllBtn = document.getElementById('btn-obj-export-json');
+    if (exportAllBtn) {
+      exportAllBtn.addEventListener('click', () => exportAllSavedObjectsToJson());
+    }
+
+    const exportSelBtn = document.getElementById('btn-obj-export-selected');
+    if (exportSelBtn) {
+      exportSelBtn.addEventListener('click', () => openSelectiveExportDialog());
+    }
+
+    const importAllBtn = document.getElementById('btn-obj-import-json');
+    if (importAllBtn) {
+      importAllBtn.addEventListener('click', () => triggerImportObjectsFilePicker(false));
+    }
+
+    const importSelBtn = document.getElementById('btn-obj-import-selected');
+    if (importSelBtn) {
+      importSelBtn.addEventListener('click', () => triggerImportObjectsFilePicker(true));
+    }
+
+    // Selective Export handlers
+    container.querySelectorAll('.obj-exp-sel-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const rIdx = parseInt(row.dataset.expSelRow || '0', 10) || 0;
+        objMenuState.exportSelectCursorIdx = rIdx;
+        objMenuState.exportSelectFocusZone = 'list';
+        objMenuState.exportSelectedSet[rIdx] = !objMenuState.exportSelectedSet[rIdx];
+        renderObjSelectionOverlay();
+      });
+    });
+    const expSelConfirmBtn = document.getElementById('btn-exp-sel-confirm');
+    if (expSelConfirmBtn) expSelConfirmBtn.addEventListener('click', () => confirmSelectiveExport());
+    const expSelToggleAllBtn = document.getElementById('btn-exp-sel-toggle-all');
+    if (expSelToggleAllBtn) {
+      expSelToggleAllBtn.addEventListener('click', () => {
+        const allOn = list.length > 0 && list.every((_, idx) => !!objMenuState.exportSelectedSet[idx]);
+        list.forEach((_, idx) => { objMenuState.exportSelectedSet[idx] = !allOn; });
+        renderObjSelectionOverlay();
+      });
+    }
+    const expSelCancelBtn = document.getElementById('btn-exp-sel-cancel');
+    if (expSelCancelBtn) {
+      expSelCancelBtn.addEventListener('click', () => {
+        objMenuState.exportSelectOpen = false;
+        renderObjSelectionOverlay();
+      });
+    }
+
+    // Selective Import handlers
+    container.querySelectorAll('.obj-imp-sel-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const rIdx = parseInt(row.dataset.impSelRow || '0', 10) || 0;
+        objMenuState.importSelectCursorIdx = rIdx;
+        objMenuState.importSelectFocusZone = 'list';
+        objMenuState.importSelectedSet[rIdx] = !objMenuState.importSelectedSet[rIdx];
+        renderObjSelectionOverlay();
+      });
+    });
+    const impSelConfirmBtn = document.getElementById('btn-imp-sel-confirm');
+    if (impSelConfirmBtn) impSelConfirmBtn.addEventListener('click', () => confirmSelectiveImport());
+    const impSelToggleAllBtn = document.getElementById('btn-imp-sel-toggle-all');
+    if (impSelToggleAllBtn) {
+      impSelToggleAllBtn.addEventListener('click', () => {
+        const cands = objMenuState.importSelectCandidates || [];
+        const allOn = cands.length > 0 && cands.every((_, idx) => !!objMenuState.importSelectedSet[idx]);
+        cands.forEach((_, idx) => { objMenuState.importSelectedSet[idx] = !allOn; });
+        renderObjSelectionOverlay();
+      });
+    }
+    const impSelCancelBtn = document.getElementById('btn-imp-sel-cancel');
+    if (impSelCancelBtn) {
+      impSelCancelBtn.addEventListener('click', () => {
+        objMenuState.importSelectOpen = false;
+        objMenuState.importSelectCandidates = [];
+        renderObjSelectionOverlay();
+      });
+    }
+
+    container.querySelectorAll('.osk-key').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const kIdx = parseInt(btn.dataset.oskIdx || '0', 10) || 0;
+        objMenuState.keyboardKeyIdx = kIdx;
+        activateOnscreenKeyAtIndex(kIdx);
+      });
+    });
+
+    container.querySelectorAll('.obj-item-opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const opt = parseInt(btn.dataset.itemOpt || '2', 10);
+        if (opt === 0) {
+          openRenameObjKeyboard(objMenuState.selectedIdx);
+        } else if (opt === 1) {
+          deleteSavedObjectAtIndex(objMenuState.selectedIdx);
+        } else {
+          objMenuState.itemOptionsOpen = false;
+          renderObjSelectionOverlay();
+        }
+      });
+    });
+
+    container.querySelectorAll('.obj-conflict-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pol = btn.dataset.conflictPolicy || 'ignore';
+        objMenuState.importConflictPolicy = pol;
+        objMenuState.importConflictOpen = false;
+        processNextImportedObjectQueue();
+      });
+    });
+
+    container.querySelectorAll('.obj-list-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const rIdx = parseInt(row.dataset.objRow || '0', 10) || 0;
+        objMenuState.selectedIdx = rIdx;
+        objMenuState.focusZone = 'list';
+        if (hasDraft) {
+          const targetName = (list[rIdx] && list[rIdx].name) ? list[rIdx].name : ('Object ' + (rIdx + 1));
+          saveSelectionAsObject(targetName, rIdx);
+          closeObjSelectionMenu(false);
+        } else {
+          activateSavedObjectEntry(list[rIdx], rIdx);
+          showToast('Selected "' + ((list[rIdx] && list[rIdx].name) || ('Object ' + (rIdx + 1))) + '" as multiObject for Obj Paste');
+          closeObjSelectionMenu(false);
+        }
+      });
+    });
+
+    const previewCanvas = document.getElementById('obj-preview-3d-canvas');
+    if (previewCanvas) {
+      let dragging = false;
+      let lastX = 0;
+      let lastY = 0;
+      previewCanvas.addEventListener('pointerdown', (ev) => {
+        dragging = true;
+        lastX = ev.clientX;
+        lastY = ev.clientY;
+        try { previewCanvas.setPointerCapture(ev.pointerId); } catch {}
+      });
+      previewCanvas.addEventListener('pointermove', (ev) => {
+        if (!dragging) return;
+        const dx = ev.clientX - lastX;
+        const dy = ev.clientY - lastY;
+        lastX = ev.clientX;
+        lastY = ev.clientY;
+        objMenuState.previewYaw += dx * 0.015;
+        objMenuState.previewPitch = Math.max(-1.45, Math.min(1.45, objMenuState.previewPitch + dy * 0.015));
+        syncObj3DPreviewCanvas();
+      });
+      previewCanvas.addEventListener('pointerup', () => { dragging = false; });
+      previewCanvas.addEventListener('pointercancel', () => { dragging = false; });
+    }
+
+    syncObj3DPreviewCanvas();
+  }
+
+  function isObjSelectionMenuOpen() {
+    return !!(objMenuState.open && state.screen === 'edit' && !state.isPreviewingEdit);
+  }
+
+  function handleJoypadInObjSelectionMenu(pad, prevBtns) {
+    if (!isObjSelectionMenuOpen()) return false;
+    const pButtons = (pad && pad.buttons) ? pad.buttons : [];
+    const prev = prevBtns || [];
+    const justPressed = (b) => !!(pButtons[b] && pButtons[b].pressed && !prev[b]);
+    const lx = (pad && pad.axes && typeof pad.axes[0] === 'number') ? pad.axes[0] : 0;
+    const ly = (pad && pad.axes && typeof pad.axes[1] === 'number') ? pad.axes[1] : 0;
+    const rx = (pad && pad.axes && typeof pad.axes[2] === 'number') ? pad.axes[2] : 0;
+    const ry = (pad && pad.axes && typeof pad.axes[3] === 'number') ? pad.axes[3] : 0;
+    const prevLx = typeof prev._stickX === 'number' ? prev._stickX : 0;
+    const prevLy = typeof prev._stickY === 'number' ? prev._stickY : 0;
+    const dUp = justPressed(12) || (ly < -0.55 && prevLy >= -0.55);
+    const dDown = justPressed(13) || (ly > 0.55 && prevLy <= 0.55);
+    const dLeft = justPressed(14) || (lx < -0.55 && prevLx >= -0.55);
+    const dRight = justPressed(15) || (lx > 0.55 && prevLx <= 0.55);
+
+    // Right analog stick continuously rotates the 3D render preview of the selected object
+    if (Math.abs(rx) > 0.14 || Math.abs(ry) > 0.14) {
+      objMenuState.previewYaw += (Math.abs(rx) > 0.14 ? rx * 0.055 : 0);
+      objMenuState.previewPitch = Math.max(
+        -1.45,
+        Math.min(1.45, objMenuState.previewPitch + (Math.abs(ry) > 0.14 ? ry * 0.045 : 0))
+      );
+      syncObj3DPreviewCanvas();
+    }
+
+    // 1. Import duplicate-name conflict dialog active
+    if (objMenuState.importConflictOpen) {
+      const policies = ['overwrite', 'rename', 'ignore'];
+      if (dUp) {
+        objMenuState.importConflictSelectedIdx = (objMenuState.importConflictSelectedIdx + 2) % 3;
+        renderObjSelectionOverlay();
+      } else if (dDown) {
+        objMenuState.importConflictSelectedIdx = (objMenuState.importConflictSelectedIdx + 1) % 3;
+        renderObjSelectionOverlay();
+      } else if (justPressed(0)) {
+        objMenuState.importConflictPolicy = policies[objMenuState.importConflictSelectedIdx] || 'ignore';
+        objMenuState.importConflictOpen = false;
+        processNextImportedObjectQueue();
+      } else if (justPressed(1)) {
+        objMenuState.importConflictPolicy = 'ignore';
+        objMenuState.importConflictOpen = false;
+        processNextImportedObjectQueue();
+      }
+      return true;
+    }
+
+    // 2. Selective Export UI active
+    if (objMenuState.exportSelectOpen) {
+      const list = ensureSavedObjectsArray();
+      if (dUp) {
+        if (objMenuState.exportSelectFocusZone === 'actions') {
+          objMenuState.exportSelectFocusZone = 'list';
+          objMenuState.exportSelectCursorIdx = Math.max(0, list.length - 1);
+        } else if (objMenuState.exportSelectCursorIdx === 0) {
+          objMenuState.exportSelectFocusZone = 'actions';
+          objMenuState.exportSelectActionIdx = 0;
+        } else {
+          objMenuState.exportSelectCursorIdx = (objMenuState.exportSelectCursorIdx - 1 + list.length) % list.length;
+        }
+        renderObjSelectionOverlay();
+      } else if (dDown) {
+        if (objMenuState.exportSelectFocusZone === 'actions') {
+          objMenuState.exportSelectFocusZone = 'list';
+          objMenuState.exportSelectCursorIdx = 0;
+        } else if (objMenuState.exportSelectCursorIdx === list.length - 1) {
+          objMenuState.exportSelectFocusZone = 'actions';
+          objMenuState.exportSelectActionIdx = 0;
+        } else {
+          objMenuState.exportSelectCursorIdx = (objMenuState.exportSelectCursorIdx + 1) % list.length;
+        }
+        renderObjSelectionOverlay();
+      } else if (dLeft) {
+        if (objMenuState.exportSelectFocusZone === 'actions') {
+          objMenuState.exportSelectActionIdx = (objMenuState.exportSelectActionIdx + 2) % 3;
+          renderObjSelectionOverlay();
+        }
+      } else if (dRight) {
+        if (objMenuState.exportSelectFocusZone === 'actions') {
+          objMenuState.exportSelectActionIdx = (objMenuState.exportSelectActionIdx + 1) % 3;
+          renderObjSelectionOverlay();
+        }
+      } else if (justPressed(2)) {
+        // Square toggles Select All / Deselect All
+        const allOn = list.length > 0 && list.every((_, idx) => !!objMenuState.exportSelectedSet[idx]);
+        list.forEach((_, idx) => { objMenuState.exportSelectedSet[idx] = !allOn; });
+        renderObjSelectionOverlay();
+      } else if (justPressed(0)) {
+        if (objMenuState.exportSelectFocusZone === 'list') {
+          const cIdx = objMenuState.exportSelectCursorIdx;
+          objMenuState.exportSelectedSet[cIdx] = !objMenuState.exportSelectedSet[cIdx];
+          renderObjSelectionOverlay();
+        } else if (objMenuState.exportSelectActionIdx === 0) {
+          confirmSelectiveExport();
+        } else if (objMenuState.exportSelectActionIdx === 1) {
+          const allOn = list.length > 0 && list.every((_, idx) => !!objMenuState.exportSelectedSet[idx]);
+          list.forEach((_, idx) => { objMenuState.exportSelectedSet[idx] = !allOn; });
+          renderObjSelectionOverlay();
+        } else {
+          objMenuState.exportSelectOpen = false;
+          renderObjSelectionOverlay();
+        }
+      } else if (justPressed(1)) {
+        objMenuState.exportSelectOpen = false;
+        renderObjSelectionOverlay();
+      }
+      return true;
+    }
+
+    // 3. Selective Import UI active
+    if (objMenuState.importSelectOpen) {
+      const cands = objMenuState.importSelectCandidates || [];
+      if (dUp) {
+        if (objMenuState.importSelectFocusZone === 'actions') {
+          objMenuState.importSelectFocusZone = 'list';
+          objMenuState.importSelectCursorIdx = Math.max(0, cands.length - 1);
+        } else if (objMenuState.importSelectCursorIdx === 0) {
+          objMenuState.importSelectFocusZone = 'actions';
+          objMenuState.importSelectActionIdx = 0;
+        } else {
+          objMenuState.importSelectCursorIdx = (objMenuState.importSelectCursorIdx - 1 + cands.length) % cands.length;
+        }
+        renderObjSelectionOverlay();
+      } else if (dDown) {
+        if (objMenuState.importSelectFocusZone === 'actions') {
+          objMenuState.importSelectFocusZone = 'list';
+          objMenuState.importSelectCursorIdx = 0;
+        } else if (objMenuState.importSelectCursorIdx === cands.length - 1) {
+          objMenuState.importSelectFocusZone = 'actions';
+          objMenuState.importSelectActionIdx = 0;
+        } else {
+          objMenuState.importSelectCursorIdx = (objMenuState.importSelectCursorIdx + 1) % cands.length;
+        }
+        renderObjSelectionOverlay();
+      } else if (dLeft) {
+        if (objMenuState.importSelectFocusZone === 'actions') {
+          objMenuState.importSelectActionIdx = (objMenuState.importSelectActionIdx + 2) % 3;
+          renderObjSelectionOverlay();
+        }
+      } else if (dRight) {
+        if (objMenuState.importSelectFocusZone === 'actions') {
+          objMenuState.importSelectActionIdx = (objMenuState.importSelectActionIdx + 1) % 3;
+          renderObjSelectionOverlay();
+        }
+      } else if (justPressed(2)) {
+        // Square toggles Select All / Deselect All
+        const allOn = cands.length > 0 && cands.every((_, idx) => !!objMenuState.importSelectedSet[idx]);
+        cands.forEach((_, idx) => { objMenuState.importSelectedSet[idx] = !allOn; });
+        renderObjSelectionOverlay();
+      } else if (justPressed(0)) {
+        if (objMenuState.importSelectFocusZone === 'list') {
+          const cIdx = objMenuState.importSelectCursorIdx;
+          objMenuState.importSelectedSet[cIdx] = !objMenuState.importSelectedSet[cIdx];
+          renderObjSelectionOverlay();
+        } else if (objMenuState.importSelectActionIdx === 0) {
+          confirmSelectiveImport();
+        } else if (objMenuState.importSelectActionIdx === 1) {
+          const allOn = cands.length > 0 && cands.every((_, idx) => !!objMenuState.importSelectedSet[idx]);
+          cands.forEach((_, idx) => { objMenuState.importSelectedSet[idx] = !allOn; });
+          renderObjSelectionOverlay();
+        } else {
+          objMenuState.importSelectOpen = false;
+          objMenuState.importSelectCandidates = [];
+          renderObjSelectionOverlay();
+        }
+      } else if (justPressed(1)) {
+        objMenuState.importSelectOpen = false;
+        objMenuState.importSelectCandidates = [];
+        renderObjSelectionOverlay();
+      }
+      return true;
+    }
+
+    // 4. Onscreen keyboard active (Create NewObj or Rename)
+    if (objMenuState.keyboardOpen) {
+      const cols = 10;
+      let delta = 0;
+      if (dLeft) delta = -1;
+      else if (dRight) delta = 1;
+      else if (dUp) delta = -cols;
+      else if (dDown) delta = cols;
+      if (delta !== 0) {
+        objMenuState.keyboardKeyIdx = (objMenuState.keyboardKeyIdx + delta + ONSCREEN_KEYS.length * 4) % ONSCREEN_KEYS.length;
+        renderObjSelectionOverlay();
+      }
+      if (justPressed(0)) {
+        activateOnscreenKeyAtIndex(objMenuState.keyboardKeyIdx);
+      } else if (justPressed(1)) {
+        objMenuState.keyboardOpen = false;
+        renderObjSelectionOverlay();
+      }
+      return true;
+    }
+
+    // 5. Triangle item options sub-menu active (Square=Rename, Triangle=Delete, Circle=Cancel)
+    if (objMenuState.itemOptionsOpen) {
+      if (dLeft || dUp) {
+        objMenuState.itemOptionsIdx = (objMenuState.itemOptionsIdx + 2) % 3;
+        renderObjSelectionOverlay();
+      } else if (dRight || dDown) {
+        objMenuState.itemOptionsIdx = (objMenuState.itemOptionsIdx + 1) % 3;
+        renderObjSelectionOverlay();
+      } else if (justPressed(2)) {
+        // Square -> Rename
+        openRenameObjKeyboard(objMenuState.selectedIdx);
+      } else if (justPressed(3)) {
+        // Triangle -> Delete
+        deleteSavedObjectAtIndex(objMenuState.selectedIdx);
+      } else if (justPressed(1)) {
+        // Circle -> Cancel from this options menu
+        objMenuState.itemOptionsOpen = false;
+        renderObjSelectionOverlay();
+      } else if (justPressed(0)) {
+        // Cross activates currently highlighted option button
+        if (objMenuState.itemOptionsIdx === 0) {
+          openRenameObjKeyboard(objMenuState.selectedIdx);
+        } else if (objMenuState.itemOptionsIdx === 1) {
+          deleteSavedObjectAtIndex(objMenuState.selectedIdx);
+        } else {
+          objMenuState.itemOptionsOpen = false;
+          renderObjSelectionOverlay();
+        }
+      }
+      return true;
+    }
+
+    // 6. Main Saved Objects Selection Menu navigation
+    const list = ensureSavedObjectsArray();
+    const draft = getActiveSelectionDraftForObjMenu();
+    const hasDraft = !!(draft && Array.isArray(draft.blocks) && draft.blocks.length > 0);
+    const minHeaderIdx = hasDraft ? 0 : 1;
+    const maxHeaderIdx = 5;
+
+    if (dLeft) {
+      if (objMenuState.focusZone === 'header') {
+        objMenuState.headerIdx = objMenuState.headerIdx <= minHeaderIdx ? maxHeaderIdx : (objMenuState.headerIdx - 1);
+        renderObjSelectionOverlay();
+      } else if (list.length > 0) {
+        objMenuState.selectedIdx = (objMenuState.selectedIdx - 1 + list.length) % list.length;
+        renderObjSelectionOverlay();
+      }
+    } else if (dRight) {
+      if (objMenuState.focusZone === 'header') {
+        objMenuState.headerIdx = objMenuState.headerIdx >= maxHeaderIdx ? minHeaderIdx : (objMenuState.headerIdx + 1);
+        renderObjSelectionOverlay();
+      } else if (list.length > 0) {
+        objMenuState.selectedIdx = (objMenuState.selectedIdx + 1) % list.length;
+        renderObjSelectionOverlay();
+      }
+    } else if (dDown) {
+      if (objMenuState.focusZone === 'header') {
+        if (list.length > 0) {
+          objMenuState.focusZone = 'list';
+          objMenuState.selectedIdx = Math.max(0, Math.min(objMenuState.selectedIdx, list.length - 1));
+          renderObjSelectionOverlay();
+        }
+      } else if (list.length > 0) {
+        objMenuState.selectedIdx = (objMenuState.selectedIdx + 1) % list.length;
+        renderObjSelectionOverlay();
+      }
+    } else if (dUp) {
+      if (objMenuState.focusZone === 'list') {
+        if (objMenuState.selectedIdx === 0) {
+          objMenuState.focusZone = 'header';
+          objMenuState.headerIdx = hasDraft ? 0 : 1;
+        } else {
+          objMenuState.selectedIdx = (objMenuState.selectedIdx - 1 + list.length) % list.length;
+        }
+        renderObjSelectionOverlay();
+      } else {
+        objMenuState.focusZone = 'header';
+        objMenuState.headerIdx = hasDraft ? 0 : 1;
+        renderObjSelectionOverlay();
+      }
+    } else if (justPressed(3)) {
+      // Triangle while focused on a saved object opens the Rename / Delete / Cancel sub-menu
+      if (objMenuState.focusZone === 'list' && list.length > 0 && list[objMenuState.selectedIdx]) {
+        objMenuState.itemOptionsOpen = true;
+        objMenuState.itemOptionsIdx = 0;
+        renderObjSelectionOverlay();
+      }
+    } else if (justPressed(0)) {
+      if (objMenuState.focusZone === 'header') {
+        if (objMenuState.headerIdx === 0 && hasDraft) {
+          openNewObjKeyboard();
+        } else if (objMenuState.headerIdx === 1) {
+          exportAllSavedObjectsToJson();
+        } else if (objMenuState.headerIdx === 2) {
+          openSelectiveExportDialog();
+        } else if (objMenuState.headerIdx === 3) {
+          triggerImportObjectsFilePicker(false);
+        } else if (objMenuState.headerIdx === 4) {
+          triggerImportObjectsFilePicker(true);
+        } else {
+          closeObjSelectionMenu(false);
+        }
+      } else if (list.length > 0) {
+        const targetObj = list[objMenuState.selectedIdx];
+        if (hasDraft) {
+          const targetName = (targetObj && targetObj.name) ? targetObj.name : ('Object ' + (objMenuState.selectedIdx + 1));
+          saveSelectionAsObject(targetName, objMenuState.selectedIdx);
+          closeObjSelectionMenu(false);
+        } else if (targetObj) {
+          activateSavedObjectEntry(targetObj, objMenuState.selectedIdx);
+          showToast('Selected "' + (targetObj.name || ('Object ' + (objMenuState.selectedIdx + 1))) + '" as multiObject for Obj Paste');
+          closeObjSelectionMenu(false);
+        }
+      }
+    } else if (justPressed(1) || justPressed(11)) {
+      // Circle or R3 closes the Saved Objects Menu without clearing current selection
+      closeObjSelectionMenu(false);
+    }
+    return true;
   }
 
   function renderCraftingModal() {
@@ -2614,6 +4073,11 @@ function updatePlayerCamera(cam, player, aspect) {
     closeMatchSummaryModal,
     getActiveUiRoot,
     cancelOrCloseActiveUi,
+    closeTopModal,
+    openObjSelectionMenu,
+    closeObjSelectionMenu,
+    isObjSelectionMenuOpen,
+    handleJoypadInObjSelectionMenu,
     bindUIEvents
   };
 })();

@@ -88,7 +88,19 @@ window.InputEngine = (() => {
   function setListeningBinding(val) { listeningBinding = val; }
   function getListeningBinding() { return listeningBinding; }
 
+  function isObjMenuBlockingWorld() {
+    if (window.UIEngine?.isObjSelectionMenuOpen?.()) return true;
+    const ov = document.getElementById('obj-selection-overlay');
+    if (ov && !ov.classList.contains('hidden') && ov.style.display !== 'none') return true;
+    return false;
+  }
+
+  function resetPadEdgeState() {
+    prevPadButtons.clear();
+  }
+
   function isAnyModalOpen() {
+    if (isObjMenuBlockingWorld()) return true;
     return ['modal-character', 'modal-craft', 'modal-controls', 'modal-world'].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
@@ -114,6 +126,7 @@ window.InputEngine = (() => {
 
   window.addEventListener('keydown', (e) => {
     window.SoundEngine?.unlock?.();
+    if (isObjMenuBlockingWorld()) return;
     if (listeningBinding && listeningBinding.field !== 'padBtn') {
       e.preventDefault();
       state.controls[listeningBinding.actionKey][listeningBinding.field] = e.code;
@@ -214,7 +227,13 @@ window.InputEngine = (() => {
           window.UIEngine?.updateHudStats?.();
         }
       } else if (e.code === 'Escape') {
-        window.UIEngine?.closeTopModal?.();
+        const p1Now = players[0];
+        if (p1Now && p1Now.blockPickerOpen) {
+          p1Now.blockPickerOpen = false;
+          window.UIEngine?.updateSplitScreenOverlays?.(true);
+        } else {
+          window.UIEngine?.closeTopModal?.();
+        }
       }
       return;
     }
@@ -316,6 +335,7 @@ window.InputEngine = (() => {
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
   canvas.addEventListener('mousedown', (e) => {
+    if (isObjMenuBlockingWorld()) return;
     if (state.cameraMode === 'mouse') return;
     window.SoundEngine?.unlock?.();
     if (state.screen === 'menu') return;
@@ -620,6 +640,19 @@ window.InputEngine = (() => {
       const dpadJustPressed = (btnIdx) => !!(pad.buttons[btnIdx]?.pressed && !prevBtns[btnIdx]);
       window.SoundEngine?.unlock?.();
 
+      if (isObjMenuBlockingWorld()) {
+        if (idx === 0 && window.UIEngine?.handleJoypadInObjSelectionMenu) {
+          window.UIEngine.handleJoypadInObjSelectionMenu(pad, prevBtns);
+        }
+        const nextState = pad.buttons.map(b => !!(b && b.pressed));
+        nextState._stickX = pad.axes && typeof pad.axes[0] === 'number' ? pad.axes[0] : 0;
+        nextState._stickY = pad.axes && typeof pad.axes[1] === 'number' ? pad.axes[1] : 0;
+        nextState._rStickX = pad.axes && typeof pad.axes[2] === 'number' ? pad.axes[2] : 0;
+        nextState._rStickY = pad.axes && typeof pad.axes[3] === 'number' ? pad.axes[3] : 0;
+        prevPadButtons[idx] = nextState;
+        return;
+      }
+
       const modalOpenNow = isAnyModalOpen();
       const rematchOpenNow = !!(state.matchEnded || state.matchSummaryOpen);
       const menuUiActive = (idx === 0) && (state.screen === 'menu' || modalOpenNow || rematchOpenNow || !!state.showPerfMetrics);
@@ -686,6 +719,27 @@ window.InputEngine = (() => {
             { id: 'collect_coin', label: '🪙 Gold Coin' }
           ];
       const blockKeys = pickerTiles.map(t => t.id);
+      const eqItemForR3 = getEquippedItemForPlayer(player);
+      const isObjCopyOrPasteEquipped = (
+        state.screen === 'edit' &&
+        !state.isPreviewingEdit &&
+        (eqItemForR3?.id === 'edit_obj_copy' || eqItemForR3?.id === 'edit_obj_paste')
+      );
+
+      if (isObjCopyOrPasteEquipped && justPressed(11)) {
+        player.blockPickerOpen = false;
+        window.SoundEngine?.playUseWeapon?.();
+        const draftNow = window.GameplayEngine?.getCurrentCopyOrPasteSelectionDraft?.(player);
+        window.UIEngine?.openObjSelectionMenu?.({
+          player,
+          toolId: eqItemForR3.id,
+          hasCopiedSelection: !!(draftNow && Array.isArray(draftNow.blocks) && draftNow.blocks.length > 0),
+          defaultActionFocus: (draftNow && Array.isArray(draftNow.blocks) && draftNow.blocks.length > 0) ? 'new' : 'list'
+        });
+        prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed));
+        return;
+      }
+
       if (state.screen === 'edit' && !state.isPreviewingEdit && blockKeys.length > 0) {
         if (typeof player.blockPickerIndex !== 'number') {
           const curTileId = player.editBlockType || state.editSelectedBlock || 'grass';
@@ -704,6 +758,13 @@ window.InputEngine = (() => {
           return;
         }
         if (player.blockPickerOpen) {
+          if (justPressed(1)) {
+            player.blockPickerOpen = false;
+            window.SoundEngine?.playUseWeapon?.();
+            window.UIEngine?.updateSplitScreenOverlays(true);
+            prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed));
+            return;
+          }
           let delta = 0;
           if (justPressed(14)) delta = -1; // Left
           else if (justPressed(15)) delta = 1; // Right
@@ -753,7 +814,9 @@ window.InputEngine = (() => {
           eqItem?.id === 'edit_special_block_gun' ||
           eqItem?.id === 'edit_mass_block_gun' ||
           eqItem?.id === 'edit_obj_make' ||
-          eqItem?.id === 'edit_obj_break'
+          eqItem?.id === 'edit_obj_break' ||
+          eqItem?.id === 'edit_obj_copy' ||
+          eqItem?.id === 'edit_obj_paste'
         )) {
           // Handled in edit mode tool block below
         } else if ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && window.GameplayEngine?.hasActiveEditDragForPlayer?.(player)) {
@@ -871,11 +934,21 @@ window.InputEngine = (() => {
           } else if (justPressed(7)) {
             window.GameplayEngine?.massSelectTileForPlayer?.(player);
           }
-        } else if (eqItem.id === 'edit_obj_make' || eqItem.id === 'edit_obj_break') {
+        } else if (eqItem.id === 'edit_obj_make' || eqItem.id === 'edit_obj_break' || eqItem.id === 'edit_obj_copy' || eqItem.id === 'edit_obj_paste') {
           if (justPressed(3)) {
             window.GameplayEngine?.commitObjBuilderForPlayer?.(player, eqItem.id);
           } else if (justPressed(1)) {
-            window.GameplayEngine?.resetObjBuilderForPlayer?.(player, false);
+            if (eqItem.id === 'edit_obj_paste') {
+              window.GameplayEngine?.clearPendingCopiedObjectDraft?.();
+              window.GameplayEngine?.clearSelectedMultiObjectForPlayer?.(player);
+              window.SoundEngine?.playUseWeapon?.();
+              window.UIEngine?.showToast?.('Cleared multiObject and hid Obj Paste shadow box');
+            } else {
+              if (eqItem.id === 'edit_obj_copy') {
+                window.GameplayEngine?.clearPendingCopiedObjectDraft?.();
+              }
+              window.GameplayEngine?.resetObjBuilderForPlayer?.(player, false);
+            }
           } else if (dpadJustPressed(12)) {
             window.GameplayEngine?.adjustObjBuilderHeightForPlayer?.(player, 1);
           } else if (dpadJustPressed(13)) {
@@ -1018,7 +1091,8 @@ window.InputEngine = (() => {
     if (state.screen === 'menu' || isAnyModalOpen()) return;
     if (state.cameraMode !== 'mouse') return;
     const tgt = e.target;
-    if (tgt && tgt !== canvas && tgt.closest && tgt.closest('button, input, select, textarea, label, [role="button"], #edit-palette, .modal-card')) {
+    if (isObjMenuBlockingWorld()) return;
+    if (tgt && tgt !== canvas && tgt.closest && tgt.closest('button, input, select, textarea, label, [role="button"], #edit-palette, #obj-selection-overlay, .modal-card')) {
       return;
     }
     window.SoundEngine?.unlock?.();
@@ -1116,6 +1190,7 @@ window.InputEngine = (() => {
   }, { passive: true });
 
   return {
+    resetPadEdgeState,
     keysDown,
     setListeningBinding,
     getListeningBinding,
