@@ -318,6 +318,17 @@ function updatePlayerCamera(cam, player, aspect) {
           const dEl = document.getElementById(`split-deaths-${idx}`);
           if (dEl) dEl.textContent = deathsVal;
         }
+        const liveToast = (p._editToastBanner && p._editToastBanner.text && Date.now() < (p._editToastBanner.expiresAt || 0))
+          ? p._editToastBanner.text
+          : '';
+        if (p._uiEditToast !== liveToast) {
+          p._uiEditToast = liveToast;
+          const toastEl = document.getElementById(`split-toast-${idx}`);
+          if (toastEl) {
+            toastEl.textContent = liveToast;
+            toastEl.style.display = liveToast ? '' : 'none';
+          }
+        }
         const liveMsg = getPlayerActionMessage(p);
         if (p._uiActionMsg !== liveMsg) {
           p._uiActionMsg = liveMsg;
@@ -416,6 +427,9 @@ function updatePlayerCamera(cam, player, aspect) {
           </div>
           ${pickerHtml}
           <div class="mb-2 mx-2 self-center flex flex-col items-center gap-1 pointer-events-none">
+            <div id="split-toast-${i}" style="${(p._editToastBanner && p._editToastBanner.text && Date.now() < (p._editToastBanner.expiresAt || 0)) ? '' : 'display:none;'}" class="px-2.5 py-0.5 rounded-md border border-amber-400/70 bg-slate-950/95 text-amber-200 font-mono-code text-[10px] font-bold shadow">
+              ${(p._editToastBanner && p._editToastBanner.text && Date.now() < (p._editToastBanner.expiresAt || 0)) ? escapeHtmlStr(p._editToastBanner.text) : ''}
+            </div>
             <div id="split-msg-${i}" style="${getPlayerActionMessage(p) ? '' : 'display:none;'}" class="px-2.5 py-0.5 rounded-md border border-cyan-400/60 bg-slate-950/90 text-cyan-200 font-mono-code text-[10px] font-bold shadow">
               ${getPlayerActionMessage(p)}
             </div>
@@ -478,6 +492,7 @@ function updatePlayerCamera(cam, player, aspect) {
     }
     try {
       if (Array.isArray(players)) { for (const pl of players) updatePlayerJetpackFuelBar(pl); }
+      window.WorldEngine?.setActiveViewerSelectionVisibility?.(viewerPlayer?.id ?? 0);
       renderer.render(scene, targetCam);
     } finally {
       partsToHide.forEach((obj, idx) => {
@@ -529,10 +544,11 @@ function updatePlayerCamera(cam, player, aspect) {
           } else if (state.cameraMode === 'fps' && state.screen === 'edit' && !state.isPreviewingEdit && window.InputEngine) {
             window.InputEngine.updateRaycastTarget();
             const aimedBlock = window.InputEngine.getAimedBlock();
-            const placeCell = window.InputEngine.getAimedPlacePosition();
-            const targetCube = placeCell || aimedBlock;
+            const targetCube = aimedBlock || window.InputEngine.getAimedPlacePosition();
             if (targetCube) {
+              WorldEngine.hoverBox.scale.set(1, 1, 1);
               WorldEngine.hoverBox.position.set(targetCube.x, targetCube.y, targetCube.z);
+              if (WorldEngine.hoverBox.material?.color) WorldEngine.hoverBox.material.color.setHex(0xfef08a);
               WorldEngine.hoverBox.visible = true;
             }
           }
@@ -615,12 +631,16 @@ function updatePlayerCamera(cam, player, aspect) {
             otherP.rig.root.visible = ((otherP.roomName || 'frontier') === roomName);
           }
         }
+        const isEditActiveSplit = (state.screen === 'edit' && !state.isPreviewingEdit);
+        WorldEngine?.updateEditFloorGrid?.(isEditActiveSplit, state.mapBounds);
         for (const { p, cam, vx, vy } of entries) {
           renderer.setViewport(vx, vy, cellW, cellH);
           renderer.setScissor(vx, vy, cellW, cellH);
           updatePlayerCamera(cam, p, cellW / Math.max(1, cellH));
-          //renderer.render(scene, cam);
-		renderForPlayerView(cam, p);
+          if (state.screen !== 'menu' && WorldEngine.hoverBox) {
+            window.InputEngine?.computePlayerViewportHighlight?.(p, cam, isEditActiveSplit);
+          }
+          renderForPlayerView(cam, p);
         }
       }
       renderer.setScissorTest(false);
@@ -672,6 +692,9 @@ function updatePlayerCamera(cam, player, aspect) {
     if (player._actionBanner && player._actionBanner.text && now < (player._actionBanner.expiresAt || 0)) {
       return player._actionBanner.text;
     }
+    if ((player.stickyTimer || 0) > 0 && state.playerCount > 1 && state.localLayout === 'split') {
+      return `STUCK: ${player.stickyTimer.toFixed(1)}s — Wiggle stick or mash buttons!`;
+    }
     if (player.zipState) {
       return `P${player.id + 1} ZIP WIRE (${player.zipState.zipType.toUpperCase()}): Sliding down • Jump to leap off • Circle/X to disconnect`;
     }
@@ -712,27 +735,97 @@ function updatePlayerCamera(cam, player, aspect) {
   function showPlayerToast(playerIdx, msg, durationMs = 2400) {
     const idx = typeof playerIdx === 'number' ? playerIdx : 0;
     const p = players[idx];
+    const cleanText = String(msg || '');
     if (p) {
+      const expiresAt = Date.now() + durationMs;
       p._actionBanner = {
-        text: String(msg || ''),
-        expiresAt: Date.now() + durationMs
+        text: cleanText,
+        expiresAt
+      };
+      p._editToastBanner = {
+        text: cleanText,
+        expiresAt
       };
       updateHudStats();
+      const splitToastEl = document.getElementById(`split-toast-${idx}`);
+      if (splitToastEl) {
+        splitToastEl.textContent = cleanText;
+        splitToastEl.style.display = cleanText ? '' : 'none';
+      }
+      if (state.screen !== 'menu' && state.playerCount > 1 && state.localLayout === 'split') {
+        updateSplitScreenOverlays(false);
+      }
     } else {
-      showToast(msg);
+      const el = document.getElementById('toast-banner');
+      if (!el) return;
+      el.textContent = cleanText;
+      el.style.opacity = '1';
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.style.opacity = '0';
+      }, 2200);
     }
   }
 
-  function showToast(msg) {
-    const lower = String(msg || '').toLowerCase();
-    const isPlayerActionMsg = lower.includes('teleport') || lower.includes('climb') || lower.includes('clone') || lower.includes('disguis') || lower.includes('zip');
-    if (isPlayerActionMsg && players[0]) {
-      showPlayerToast(0, msg, 2400);
+  // The player whose update/input is currently running; lets player-specific messages find their own screen
+  let toastActor = null;
+  function setToastActor(playerOrNull) {
+    toastActor = playerOrNull || null;
+  }
+
+  function isSplitScreenActive() {
+    return state.screen !== 'menu' && (state.playerCount || 1) > 1 && state.localLayout === 'split';
+  }
+
+  function showToast(msg, playerOrId = null) {
+    const cleanText = String(msg || '');
+    const splitNow = isSplitScreenActive();
+    const maxIdx = (Array.isArray(players) ? players.length : 1) - 1;
+    if (playerOrId !== null && playerOrId !== undefined) {
+      const pid = (typeof playerOrId === 'object' && playerOrId !== null)
+        ? (typeof playerOrId.id === 'number' ? playerOrId.id : 0)
+        : (typeof playerOrId === 'number' ? playerOrId : 0);
+      showPlayerToast(pid, cleanText, 2400);
+      return;
+    }
+    const pMatch = cleanText.match(/\bP(?:layer )?([1-8])\b/i);
+    if (pMatch) {
+      const pIdx = Math.max(0, Math.min(maxIdx, parseInt(pMatch[1], 10) - 1));
+      if (players[pIdx]) {
+        showPlayerToast(pIdx, cleanText, 2400);
+        return;
+      }
+    }
+    // Message raised while a specific player was being updated: show it on that player's own screen
+    if (toastActor && typeof toastActor.id === 'number' && players[toastActor.id] && (splitNow || (state.playerCount || 1) > 1)) {
+      showPlayerToast(toastActor.id, cleanText, 2400);
+      return;
+    }
+    const lower = cleanText.toLowerCase();
+    const isPlayerActionMsg =
+      lower.includes('teleport') ||
+      lower.includes('climb') ||
+      lower.includes('clone') ||
+      lower.includes('disguis') ||
+      lower.includes('zip') ||
+      lower.includes('double jump') ||
+      lower.includes('kickable') ||
+      lower.includes('no kickable');
+    if (isPlayerActionMsg && Array.isArray(players) && players[0]) {
+      showPlayerToast(0, cleanText, 2400);
+      return;
+    }
+    // Split screen: never put messages in the middle of the whole display; show on every player's window
+    if (splitNow) {
+      const n = Math.min(players.length, state.playerCount || 1);
+      for (let i = 0; i < n; i++) {
+        if (players[i]) showPlayerToast(i, cleanText, 2400);
+      }
       return;
     }
     const el = document.getElementById('toast-banner');
     if (!el) return;
-    el.textContent = msg;
+    el.textContent = cleanText;
     el.style.opacity = '1';
     clearTimeout(toastTimeout);
     toastTimeout = setTimeout(() => {
@@ -1093,9 +1186,10 @@ function updatePlayerCamera(cam, player, aspect) {
       promptEl.innerHTML = '';
     } else {
       const banners = [];
+      const splitHere = state.playerCount > 1 && state.localLayout === 'split';
       for (let idx = 0; idx < Math.min(players.length, state.playerCount || 1); idx++) {
         const pl = players[idx];
-        if (!pl) continue;
+        if (!pl || splitHere) continue; // split screen shows this inside each player's own window
         if ((pl.stickyTimer || 0) > 0) {
           banners.push(
             `<div class="px-3 py-1 rounded-lg border border-lime-300 bg-slate-950/90 text-lime-200 font-mono-code text-xs font-bold shadow">
@@ -1299,10 +1393,7 @@ function updatePlayerCamera(cam, player, aspect) {
       }
       setTimeout(() => {
         if (state.screen === 'menu' && !isAnyModalOpen()) {
-          const items = getVisibleInteractiveElements();
-          if (items.length > 0 && !items.includes(joypadFocusedEl)) {
-            setJoypadFocus(items[0]);
-          }
+          focusDefaultMenuButton();
         }
       }, 25);
     } else {
@@ -1517,7 +1608,7 @@ function updatePlayerCamera(cam, player, aspect) {
     player: null,
     toolId: 'edit_obj_copy',
     focusZone: 'header', // 'header' | 'list'
-    headerIdx: 0,        // 0: NewObj, 1: Export All, 2: Export Selected, 3: Import All, 4: Import Selected, 5: Close
+    headerIdx: 0,        // 0: NewObj, 1: Delete Selection, 2: Export All, 3: Export Selected, 4: Import All, 5: Import Selected, 6: Close
     selectedIdx: 0,
     keyboardOpen: false,
     keyboardMode: 'create', // 'create' | 'rename'
@@ -1611,11 +1702,36 @@ function updatePlayerCamera(cam, player, aspect) {
     return window.GameplayEngine?.getPendingCopiedObjectDraft?.() || null;
   }
 
+  function deleteCurrentSelectionTiles() {
+    if (!window.GameplayEngine?.hasPendingSelectionToDelete?.()) return false;
+    const n = window.GameplayEngine.deletePendingSelectionBlocks?.() || 0;
+    showToast('Deleted ' + n + ' selected tile(s)');
+    closeObjSelectionMenu(false);
+    return true;
+  }
+
+  function loadSavedObjectIntoPasteMemory(entry, idx) {
+    if (!entry) return;
+    if (typeof idx === 'number') {
+      objMenuState.selectedIdx = idx;
+    }
+    const cloned = structuredClone(entry);
+    window.GameplayEngine?.clearPendingCopiedObjectDraft?.();
+    window.GameplayEngine?.setSelectedMultiObject?.(cloned);
+    if (typeof window.GameplayEngine?.setPasteMemoryObject === 'function') {
+      window.GameplayEngine.setPasteMemoryObject(cloned);
+    }
+    saveAllSettings();
+    window.GameplayEngine?.refreshObjPastePreviews?.();
+  }
+
   function activateSavedObjectEntry(entry, idx) {
     if (!entry) return;
     if (typeof idx === 'number') {
       objMenuState.selectedIdx = idx;
     }
+    // A chosen saved object supersedes any stale copy draft so it is not overwritten on menu close
+    window.GameplayEngine?.clearPendingCopiedObjectDraft?.();
     window.GameplayEngine?.setSelectedMultiObject?.(entry);
     saveAllSettings();
   }
@@ -1931,7 +2047,7 @@ function updatePlayerCamera(cam, player, aspect) {
     if (list.length === 0) {
       objMenuState.selectedIdx = 0;
       objMenuState.focusZone = 'header';
-      objMenuState.headerIdx = 5;
+      objMenuState.headerIdx = 6;
     } else {
       objMenuState.selectedIdx = Math.max(0, Math.min(targetIdx, list.length - 1));
     }
@@ -2101,10 +2217,14 @@ function updatePlayerCamera(cam, player, aspect) {
   function closeObjSelectionMenu(clearDraft) {
     const draft = window.GameplayEngine?.getPendingCopiedObjectDraft?.();
     if (draft && Array.isArray(draft.blocks) && draft.blocks.length > 0) {
-      window.GameplayEngine?.setSelectedMultiObject?.({
-        ...draft,
-        name: draft.name || 'Copied Selection'
-      });
+      const cur = window.GameplayEngine?.getSelectedMultiObject?.();
+      // Keep the already-selected object (and its id) unless a new copy draft differs
+      if (!(cur && cur.id && draft.id === cur.id)) {
+        window.GameplayEngine?.setSelectedMultiObject?.({
+          ...draft,
+          name: draft.name || 'Copied Selection'
+        });
+      }
     }
     objMenuState.open = false;
     objMenuState.keyboardOpen = false;
@@ -2118,6 +2238,8 @@ function updatePlayerCamera(cam, player, aspect) {
     }
     removeAllObjSelectionOverlays();
     window.InputEngine?.resetPadEdgeState?.();
+    // Immediately refresh Obj Paste shadow-block preview for the newly loaded object
+    window.GameplayEngine?.refreshObjPastePreviews?.();
   }
 
   function openObjSelectionMenu(opts) {
@@ -2146,7 +2268,7 @@ function updatePlayerCamera(cam, player, aspect) {
       objMenuState.focusZone = 'list';
     } else {
       objMenuState.focusZone = 'header';
-      objMenuState.headerIdx = 3; // Import All when empty & no draft
+      objMenuState.headerIdx = 4; // Import All when empty & no draft
     }
     renderObjSelectionOverlay();
   }
@@ -2191,6 +2313,9 @@ function updatePlayerCamera(cam, player, aspect) {
       closeObjSelectionMenu(false);
       return;
     }
+    const menuPlayer = objMenuState.player || (typeof players !== 'undefined' ? players[0] : null);
+    const menuPlayerIdx = Math.max(0, (Array.isArray(players) ? players.indexOf(menuPlayer) : -1));
+    const isSplitForMenu = state.screen !== 'menu' && state.playerCount > 1 && state.localLayout === 'split';
     let container = document.getElementById('obj-selection-overlay');
     if (!container) {
       container = document.createElement('div');
@@ -2200,7 +2325,32 @@ function updatePlayerCamera(cam, player, aspect) {
     }
     container.classList.remove('hidden');
     container.style.display = 'flex';
-    container.style.background = 'rgba(2,6,23,0.84)';
+    if (isSplitForMenu && menuPlayer) {
+      const { cols, rows } = computeSplitGrid(state.playerCount);
+      const col = menuPlayerIdx % cols;
+      const row = Math.floor(menuPlayerIdx / cols);
+      const leftPct = (col / cols) * 100;
+      const topPct = (row / rows) * 100;
+      const wPct = 100 / cols;
+      const hPct = 100 / rows;
+      container.style.position = 'fixed';
+      container.style.left = `${leftPct}%`;
+      container.style.top = `${topPct}%`;
+      container.style.width = `${wPct}%`;
+      container.style.height = `${hPct}%`;
+      container.style.inset = 'auto';
+      container.style.padding = '8px';
+      container.style.background = 'rgba(2,6,23,0.78)';
+    } else {
+      container.style.position = 'fixed';
+      container.style.inset = '0';
+      container.style.left = '0';
+      container.style.top = '0';
+      container.style.width = '100%';
+      container.style.height = '100%';
+      container.style.padding = '16px';
+      container.style.background = 'rgba(2,6,23,0.84)';
+    }
 
     const list = ensureSavedObjectsArray();
     const draft = getActiveSelectionDraftForObjMenu();
@@ -2212,11 +2362,13 @@ function updatePlayerCamera(cam, player, aspect) {
     const hZone = !subModalActive && objMenuState.focusZone === 'header';
 
     const newSelected = hZone && objMenuState.headerIdx === 0 && hasDraft;
-    const exportAllSelected = hZone && objMenuState.headerIdx === 1;
-    const exportSelSelected = hZone && objMenuState.headerIdx === 2;
-    const importAllSelected = hZone && objMenuState.headerIdx === 3;
-    const importSelSelected = hZone && objMenuState.headerIdx === 4;
-    const closeSelected = hZone && objMenuState.headerIdx === 5;
+    const hasPendingSel = !!window.GameplayEngine?.hasPendingSelectionToDelete?.();
+    const delSelected = hZone && objMenuState.headerIdx === 1 && hasPendingSel;
+    const exportAllSelected = hZone && objMenuState.headerIdx === 2;
+    const exportSelSelected = hZone && objMenuState.headerIdx === 3;
+    const importAllSelected = hZone && objMenuState.headerIdx === 4;
+    const importSelSelected = hZone && objMenuState.headerIdx === 5;
+    const closeSelected = hZone && objMenuState.headerIdx === 6;
 
     let keyboardHtml = '';
     if (objMenuState.keyboardOpen) {
@@ -2400,9 +2552,10 @@ function updatePlayerCamera(cam, player, aspect) {
           const rowCls = isFocused
             ? 'bg-cyan-500/25 border-cyan-300 text-white ring-2 ring-cyan-300'
             : (isCurrentMulti ? 'bg-emerald-900/35 border-emerald-500/70 text-emerald-100' : 'bg-slate-900/85 border-slate-800 text-slate-300 hover:bg-slate-800/90');
-          const badge = hasDraft
-            ? 'Cross: Overwrite & Save | △: Options'
-            : (isCurrentMulti ? 'Active | △: Options' : 'Cross: Select | △: Options');
+          const isPasteGun = objMenuState.toolId === 'edit_obj_paste';
+          const badge = isPasteGun
+            ? (isCurrentMulti ? 'In Paste Memory (×: Reload)' : '× (Cross): Load to Paste')
+            : (hasDraft ? '× (Cross): Overwrite' : (isCurrentMulti ? 'Active (×: Select)' : '× (Cross): Select'));
           return '<div data-obj-row="' + idx + '" class="obj-list-row flex items-center justify-between gap-2 px-3 py-2 rounded-xl border cursor-pointer ' + rowCls + '">' +
             '<div class="min-w-0">' +
               '<div class="font-bold truncate">' + escapeHtmlStr(obj.name || ('Object ' + (idx + 1))) + '</div>' +
@@ -2412,11 +2565,14 @@ function updatePlayerCamera(cam, player, aspect) {
           '</div>';
         }).join('');
 
-    const titleTool = objMenuState.toolId === 'edit_obj_paste' ? 'Obj Paste' : 'Obj Copy';
-    const activeLabel = activeMulti ? (' | Active: ' + (activeMulti.name || 'Object')) : '';
-    const subPrompt = hasDraft
-      ? ('Selection ready (' + draft.blocks.length + ' blocks): Cross on NewObj to save new, or Cross on any saved object to overwrite & save')
-      : ('D-Pad/Left Stick: Move • Cross: Select • △: Options • Right Stick: Rotate 3D Preview • ○: Close' + activeLabel);
+    const isPasteGun = objMenuState.toolId === 'edit_obj_paste';
+    const titleTool = isPasteGun ? 'Obj Paste' : 'Obj Copy';
+    const activeLabel = activeMulti ? (' | Paste Memory: ' + (activeMulti.name || 'Object')) : '';
+    const subPrompt = isPasteGun
+      ? ('Obj Paste: × (Cross) loads item into paste memory • △: Options • R-Stick: Rotate • ○: Close' + activeLabel)
+      : (hasDraft
+          ? ('Obj Copy (' + draft.blocks.length + ' blocks): × on NewObj = save new • × on item = overwrite • △: Options')
+          : ('Obj Copy: × (Cross) on item = select • △: Options • R-Stick: Rotate • ○: Close' + activeLabel));
 
     const previewObj = getObjectFor3DPreview();
     const previewTitle = previewObj ? escapeHtmlStr(previewObj.name || 'Preview') : 'No Object Selected';
@@ -2438,24 +2594,31 @@ function updatePlayerCamera(cam, player, aspect) {
     const importSelBtnCls = importSelSelected
       ? 'bg-violet-300 text-slate-950 ring-2 ring-white border border-violet-100'
       : 'bg-violet-700 hover:bg-violet-600 text-white border-violet-500/50';
+    const delBtnCls = delSelected
+      ? 'bg-rose-400 text-slate-950 ring-2 ring-white border border-rose-200'
+      : 'bg-rose-700 hover:bg-rose-600 text-white border border-rose-500/50';
+    const delBtnDisabled = hasPendingSel ? '' : 'opacity-50 pointer-events-none';
     const closeBtnCls = closeSelected
       ? 'bg-amber-400 text-slate-950 ring-2 ring-white border border-amber-200'
       : 'bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600';
 
     container.innerHTML =
       '<div class="glass-panel border border-cyan-400/60 rounded-2xl p-4 w-full max-w-5xl max-h-[90vh] flex flex-col text-xs font-mono-code text-slate-100">' +
-        '<div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-700/80">' +
-          '<div class="min-w-0 flex-1">' +
-            '<div class="text-sm font-black text-cyan-300">Saved Objects Menu (' + titleTool + ')</div>' +
-            '<div class="text-[11px] text-slate-400">' + escapeHtmlStr(subPrompt) + '</div>' +
+        '<div class="flex flex-col gap-2.5 pb-3 mb-3 border-b border-slate-700/80">' +
+          '<div class="flex items-center justify-between gap-3">' +
+            '<div class="min-w-0">' +
+              '<div class="text-sm font-black text-cyan-300 tracking-wide">Saved Objects Menu (' + titleTool + ')</div>' +
+              '<div class="text-[11px] text-slate-300 truncate">' + escapeHtmlStr(subPrompt) + '</div>' +
+            '</div>' +
           '</div>' +
-          '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
-            '<button type="button" id="btn-obj-new" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + newBtnCls + ' ' + newBtnDisabled + '">NewObj</button>' +
-            '<button type="button" id="btn-obj-export-json" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + exportAllBtnCls + '">Export All .json</button>' +
-            '<button type="button" id="btn-obj-export-selected" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + exportSelBtnCls + '">Export Selected .json</button>' +
-            '<button type="button" id="btn-obj-import-json" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + importAllBtnCls + '">Import All .json</button>' +
-            '<button type="button" id="btn-obj-import-selected" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + importSelBtnCls + '">Import Selected .json</button>' +
-            '<button type="button" id="btn-obj-menu-close" class="px-2.5 py-1 rounded font-bold cursor-pointer ' + closeBtnCls + '">Close (○)</button>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 items-stretch">' +
+            '<button type="button" id="btn-obj-new" class="px-2 py-1.5 rounded font-bold cursor-pointer text-center whitespace-nowrap ' + newBtnCls + ' ' + newBtnDisabled + '">NewObj</button>' +
+            '<button type="button" id="btn-obj-delete-selection" class="px-2 py-1.5 rounded font-bold cursor-pointer text-center whitespace-nowrap ' + delBtnCls + ' ' + delBtnDisabled + '">Delete Sel</button>' +
+            '<button type="button" id="btn-obj-export-json" class="px-2 py-1.5 rounded font-bold cursor-pointer text-center whitespace-nowrap ' + exportAllBtnCls + '">Export All</button>' +
+            '<button type="button" id="btn-obj-export-selected" class="px-2 py-1.5 rounded font-bold cursor-pointer text-center whitespace-nowrap ' + exportSelBtnCls + '">Export Sel</button>' +
+            '<button type="button" id="btn-obj-import-json" class="px-2 py-1.5 rounded font-bold cursor-pointer text-center whitespace-nowrap ' + importAllBtnCls + '">Import All</button>' +
+            '<button type="button" id="btn-obj-import-selected" class="px-2 py-1.5 rounded font-bold cursor-pointer text-center whitespace-nowrap ' + importSelBtnCls + '">Import Sel</button>' +
+            '<button type="button" id="btn-obj-menu-close" class="px-2 py-1.5 rounded font-bold cursor-pointer text-center whitespace-nowrap ' + closeBtnCls + '">Close (○)</button>' +
           '</div>' +
         '</div>' +
         conflictHtml +
@@ -2484,6 +2647,11 @@ function updatePlayerCamera(cam, player, aspect) {
         if (!hasDraft) return;
         openNewObjKeyboard();
       });
+    }
+
+    const delSelBtn = document.getElementById('btn-obj-delete-selection');
+    if (delSelBtn) {
+      delSelBtn.addEventListener('click', () => deleteCurrentSelectionTiles());
     }
 
     const exportAllBtn = document.getElementById('btn-obj-export-json');
@@ -2600,13 +2768,18 @@ function updatePlayerCamera(cam, player, aspect) {
         const rIdx = parseInt(row.dataset.objRow || '0', 10) || 0;
         objMenuState.selectedIdx = rIdx;
         objMenuState.focusZone = 'list';
-        if (hasDraft) {
-          const targetName = (list[rIdx] && list[rIdx].name) ? list[rIdx].name : ('Object ' + (rIdx + 1));
+        const chosen = list[rIdx];
+        const targetName = (chosen && chosen.name) ? chosen.name : ('Object ' + (rIdx + 1));
+        if (objMenuState.toolId === 'edit_obj_paste') {
+          loadSavedObjectIntoPasteMemory(chosen, rIdx);
+          showToast('Loaded "' + targetName + '" into paste memory');
+          closeObjSelectionMenu(false);
+        } else if (hasDraft) {
           saveSelectionAsObject(targetName, rIdx);
           closeObjSelectionMenu(false);
         } else {
-          activateSavedObjectEntry(list[rIdx], rIdx);
-          showToast('Selected "' + ((list[rIdx] && list[rIdx].name) || ('Object ' + (rIdx + 1))) + '" as multiObject for Obj Paste');
+          activateSavedObjectEntry(chosen, rIdx);
+          showToast('Selected "' + targetName + '" as multiObject for Obj Paste');
           closeObjSelectionMenu(false);
         }
       });
@@ -2874,12 +3047,14 @@ function updatePlayerCamera(cam, player, aspect) {
     const list = ensureSavedObjectsArray();
     const draft = getActiveSelectionDraftForObjMenu();
     const hasDraft = !!(draft && Array.isArray(draft.blocks) && draft.blocks.length > 0);
-    const minHeaderIdx = hasDraft ? 0 : 1;
-    const maxHeaderIdx = 5;
+    const hasPendingSelNav = !!window.GameplayEngine?.hasPendingSelectionToDelete?.();
+    const minHeaderIdx = hasDraft ? 0 : 2;
+    const maxHeaderIdx = 6;
+    const skipDel = (idx, dir) => (idx === 1 && !hasPendingSelNav) ? (dir > 0 ? 2 : (hasDraft ? 0 : 6)) : idx;
 
     if (dLeft) {
       if (objMenuState.focusZone === 'header') {
-        objMenuState.headerIdx = objMenuState.headerIdx <= minHeaderIdx ? maxHeaderIdx : (objMenuState.headerIdx - 1);
+        objMenuState.headerIdx = skipDel(objMenuState.headerIdx <= minHeaderIdx ? maxHeaderIdx : (objMenuState.headerIdx - 1), -1);
         renderObjSelectionOverlay();
       } else if (list.length > 0) {
         objMenuState.selectedIdx = (objMenuState.selectedIdx - 1 + list.length) % list.length;
@@ -2887,7 +3062,7 @@ function updatePlayerCamera(cam, player, aspect) {
       }
     } else if (dRight) {
       if (objMenuState.focusZone === 'header') {
-        objMenuState.headerIdx = objMenuState.headerIdx >= maxHeaderIdx ? minHeaderIdx : (objMenuState.headerIdx + 1);
+        objMenuState.headerIdx = skipDel(objMenuState.headerIdx >= maxHeaderIdx ? minHeaderIdx : (objMenuState.headerIdx + 1), 1);
         renderObjSelectionOverlay();
       } else if (list.length > 0) {
         objMenuState.selectedIdx = (objMenuState.selectedIdx + 1) % list.length;
@@ -2908,14 +3083,14 @@ function updatePlayerCamera(cam, player, aspect) {
       if (objMenuState.focusZone === 'list') {
         if (objMenuState.selectedIdx === 0) {
           objMenuState.focusZone = 'header';
-          objMenuState.headerIdx = hasDraft ? 0 : 1;
+          objMenuState.headerIdx = hasDraft ? 0 : 2;
         } else {
           objMenuState.selectedIdx = (objMenuState.selectedIdx - 1 + list.length) % list.length;
         }
         renderObjSelectionOverlay();
       } else {
         objMenuState.focusZone = 'header';
-        objMenuState.headerIdx = hasDraft ? 0 : 1;
+        objMenuState.headerIdx = hasDraft ? 0 : 2;
         renderObjSelectionOverlay();
       }
     } else if (justPressed(3)) {
@@ -2930,25 +3105,31 @@ function updatePlayerCamera(cam, player, aspect) {
         if (objMenuState.headerIdx === 0 && hasDraft) {
           openNewObjKeyboard();
         } else if (objMenuState.headerIdx === 1) {
-          exportAllSavedObjectsToJson();
+          deleteCurrentSelectionTiles();
         } else if (objMenuState.headerIdx === 2) {
-          openSelectiveExportDialog();
+          exportAllSavedObjectsToJson();
         } else if (objMenuState.headerIdx === 3) {
-          triggerImportObjectsFilePicker(false);
+          openSelectiveExportDialog();
         } else if (objMenuState.headerIdx === 4) {
+          triggerImportObjectsFilePicker(false);
+        } else if (objMenuState.headerIdx === 5) {
           triggerImportObjectsFilePicker(true);
         } else {
           closeObjSelectionMenu(false);
         }
       } else if (list.length > 0) {
         const targetObj = list[objMenuState.selectedIdx];
-        if (hasDraft) {
-          const targetName = (targetObj && targetObj.name) ? targetObj.name : ('Object ' + (objMenuState.selectedIdx + 1));
+        const targetName = (targetObj && targetObj.name) ? targetObj.name : ('Object ' + (objMenuState.selectedIdx + 1));
+        if (objMenuState.toolId === 'edit_obj_paste' && targetObj) {
+          loadSavedObjectIntoPasteMemory(targetObj, objMenuState.selectedIdx);
+          showToast('Loaded "' + targetName + '" into paste memory');
+          closeObjSelectionMenu(false);
+        } else if (hasDraft) {
           saveSelectionAsObject(targetName, objMenuState.selectedIdx);
           closeObjSelectionMenu(false);
         } else if (targetObj) {
           activateSavedObjectEntry(targetObj, objMenuState.selectedIdx);
-          showToast('Selected "' + (targetObj.name || ('Object ' + (objMenuState.selectedIdx + 1))) + '" as multiObject for Obj Paste');
+          showToast('Selected "' + targetName + '" as multiObject for Obj Paste');
           closeObjSelectionMenu(false);
         }
       }
@@ -3271,6 +3452,16 @@ function updatePlayerCamera(cam, player, aspect) {
       joypadFocusedEl.focus({ preventScroll: false });
       joypadFocusedEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
+  }
+
+  function focusDefaultMenuButton() {
+    const playBtn = document.getElementById('menu-btn-play');
+    if (playBtn && playBtn.offsetParent !== null) {
+      setJoypadFocus(playBtn);
+      return;
+    }
+    const items = getVisibleInteractiveElements();
+    if (items.length > 0) setJoypadFocus(items[0]);
   }
 
   function focusFirstHudMenuButton() {
@@ -4043,6 +4234,7 @@ function updatePlayerCamera(cam, player, aspect) {
     renderScene,
     showToast,
     showPlayerToast,
+    setToastActor,
     getAllEditSelectableTiles,
     updateMaterialsHUD,
     renderHotbar,
@@ -4064,6 +4256,7 @@ function updatePlayerCamera(cam, player, aspect) {
     updateMenuBadgeCanvas,
     togglePerfMetrics,
     focusFirstHudMenuButton,
+    focusDefaultMenuButton,
     navigateUiWithJoypad,
     activateFocusedUiElement,
     toggleTouchControls,

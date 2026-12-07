@@ -466,6 +466,102 @@ window.InputEngine = (() => {
   let aimedIntersection = null;
   let lastPointerClientX = null;
   let lastPointerClientY = null;
+  const playerRaycastMap = new Map();
+
+  function extractBlockFromHit(hit) {
+    if (!hit || !hit.object) return null;
+    if (hit.object.isInstancedMesh && typeof hit.instanceId === 'number') {
+      const b = hit.object.userData.indexToBlock?.[hit.instanceId];
+      return b ? { x: b.x, y: b.y, z: b.z } : null;
+    }
+    return hit.object.userData.gridPos || null;
+  }
+
+  function computePlayerRaycastFromCam(player, targetCam, ndcVec) {
+    if (!targetCam || typeof THREE === 'undefined') {
+      return { hit: null, block: null, placePos: null, normal: null };
+    }
+    targetCam.updateMatrixWorld(true);
+    targetCam.updateProjectionMatrix();
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(ndcVec || new THREE.Vector2(0, 0), targetCam);
+    const targets = WorldEngine.getRayCastTargets ? WorldEngine.getRayCastTargets() : [];
+    const hits = Array.isArray(targets) && targets.length > 0 ? rc.intersectObjects(targets, true) : [];
+    const hit = hits.length > 0 ? hits[0] : null;
+    const blk = extractBlockFromHit(hit);
+    let placePos = null;
+    let normal = null;
+    if (blk && hit?.face) {
+      normal = { x: hit.face.normal.x, y: hit.face.normal.y, z: hit.face.normal.z };
+      placePos = {
+        x: Math.round(blk.x + hit.face.normal.x),
+        y: Math.round(blk.y + hit.face.normal.y),
+        z: Math.round(blk.z + hit.face.normal.z)
+      };
+    }
+    return { hit, block: blk, placePos, normal };
+  }
+
+  function applyHighlightToWorldMeshes(targetCube, normal, specialObj, isEditActive, showFace) {
+    const faceMesh = WorldEngine.hoverFaceHighlight;
+    if (!hoverBox) return;
+    if (specialObj && isEditActive) {
+      if (hoverBox.material?.color) hoverBox.material.color.setHex(0xfef08a);
+      if (specialObj.kind === 'car' && specialObj.car?.pos) {
+        const sc = specialObj.car.scale || 1.0;
+        hoverBox.position.set(specialObj.car.pos.x, (specialObj.car.pos.y || 0) + 0.65 * sc, specialObj.car.pos.z);
+        hoverBox.scale.set(2.0 * sc, 1.3 * sc, 3.2 * sc);
+        hoverBox.visible = true;
+      } else if (specialObj.kind === 'swing' && specialObj.swing?.pos) {
+        const sc = specialObj.swing.scale || 1.0;
+        hoverBox.position.set(specialObj.swing.pos.x, (specialObj.swing.pos.y || 0) + 1.6 * sc, specialObj.swing.pos.z);
+        hoverBox.scale.set(2.5 * sc, 3.2 * sc, 2.2 * sc);
+        hoverBox.visible = true;
+      } else if (specialObj.kind === 'slide' && specialObj.slide?.pos) {
+        const sc = specialObj.slide.scale || 1.0;
+        hoverBox.position.set(specialObj.slide.pos.x, (specialObj.slide.pos.y || 0) + 1.4 * sc, specialObj.slide.pos.z);
+        hoverBox.scale.set(2.0 * sc, 2.8 * sc, 4.6 * sc);
+        hoverBox.visible = true;
+      } else if (specialObj.kind === 'collectible' && specialObj.collectible?.pos) {
+        const sc = specialObj.collectible.scale || 1.0;
+        hoverBox.position.set(specialObj.collectible.pos.x, specialObj.collectible.pos.y, specialObj.collectible.pos.z);
+        hoverBox.scale.setScalar(sc);
+        hoverBox.visible = true;
+      } else if (specialObj.kind === 'block' && specialObj.block) {
+        const sc = specialObj.block.tileScale || 1.0;
+        hoverBox.position.set(specialObj.block.x, specialObj.block.y, specialObj.block.z);
+        hoverBox.scale.setScalar(sc);
+        hoverBox.visible = true;
+      }
+      if (faceMesh) faceMesh.visible = false;
+      return;
+    }
+
+    if (targetCube) {
+      hoverBox.scale.set(1, 1, 1);
+      hoverBox.position.set(targetCube.x, targetCube.y, targetCube.z);
+      if (hoverBox.material?.color) hoverBox.material.color.setHex(0xfef08a);
+      hoverBox.visible = true;
+      if (faceMesh && showFace && normal && (Math.abs(normal.x) + Math.abs(normal.y) + Math.abs(normal.z)) > 0.01) {
+        faceMesh.position.set(
+          targetCube.x + normal.x * 0.515,
+          targetCube.y + normal.y * 0.515,
+          targetCube.z + normal.z * 0.515
+        );
+        const q = new THREE.Quaternion().setFromUnitVectors(
+          new THREE.Vector3(0, 0, 1),
+          new THREE.Vector3(normal.x, normal.y, normal.z).normalize()
+        );
+        faceMesh.quaternion.copy(q);
+        faceMesh.visible = true;
+      } else if (faceMesh) {
+        faceMesh.visible = false;
+      }
+    } else {
+      hoverBox.visible = false;
+      if (faceMesh) faceMesh.visible = false;
+    }
+  }
 
   function updateRaycastTarget(e) {
     if (!canvas || !camera || typeof THREE === 'undefined') return;
@@ -501,67 +597,102 @@ window.InputEngine = (() => {
       );
     }
     aimedIntersection = hits.length > 0 ? hits[0] : null;
+    if (p1 && typeof p1.id === 'number') {
+      const blk = extractBlockFromHit(aimedIntersection);
+      const nrm = (blk && aimedIntersection?.face)
+        ? { x: aimedIntersection.face.normal.x, y: aimedIntersection.face.normal.y, z: aimedIntersection.face.normal.z }
+        : null;
+      const pPos = (blk && nrm)
+        ? { x: Math.round(blk.x + nrm.x), y: Math.round(blk.y + nrm.y), z: Math.round(blk.z + nrm.z) }
+        : null;
+      playerRaycastMap.set(p1.id, { block: blk, placePos: pPos, normal: nrm });
+    }
 
     const gp = getAimedBlock();
     const isEditActive = (state.screen === 'edit' && !state.isPreviewingEdit);
-    const faceMesh = WorldEngine.hoverFaceHighlight;
     const pMain = (typeof players !== 'undefined' && Array.isArray(players) && players[0])
       ? players[0]
       : (Array.isArray(window.players) ? window.players[0] : null);
     const aimedSpecial = (isEditActive && pMain)
       ? window.GameplayEngine?.getAimedSpecialObject?.(pMain)
       : null;
-    if (aimedSpecial && isEditActive) {
-      if (hoverBox.material?.color) hoverBox.material.color.setHex(0xfef08a);
-      if (aimedSpecial.kind === 'car' && aimedSpecial.car?.pos) {
-        hoverBox.position.set(aimedSpecial.car.pos.x, (aimedSpecial.car.pos.y || 0) + 0.65, aimedSpecial.car.pos.z);
-        hoverBox.scale.set(2.0, 1.3, 3.2);
-        hoverBox.visible = true;
-      } else if (aimedSpecial.kind === 'swing' && aimedSpecial.swing?.pos) {
-        const sc = aimedSpecial.swing.scale || 1.0;
-        hoverBox.position.set(aimedSpecial.swing.pos.x, (aimedSpecial.swing.pos.y || 0) + 1.6 * sc, aimedSpecial.swing.pos.z);
-        hoverBox.scale.set(2.5 * sc, 3.2 * sc, 2.2 * sc);
-        hoverBox.visible = true;
-      } else if (aimedSpecial.kind === 'slide' && aimedSpecial.slide?.pos) {
-        const sc = aimedSpecial.slide.scale || 1.0;
-        hoverBox.position.set(aimedSpecial.slide.pos.x, (aimedSpecial.slide.pos.y || 0) + 1.4 * sc, aimedSpecial.slide.pos.z);
-        hoverBox.scale.set(2.0 * sc, 2.8 * sc, 4.6 * sc);
-        hoverBox.visible = true;
-      } else if (aimedSpecial.kind === 'collectible' && aimedSpecial.collectible?.pos) {
-        hoverBox.position.set(aimedSpecial.collectible.pos.x, aimedSpecial.collectible.pos.y, aimedSpecial.collectible.pos.z);
-        hoverBox.scale.setScalar(aimedSpecial.collectible.scale || 1.0);
-        hoverBox.visible = true;
-      } else if (aimedSpecial.kind === 'block' && aimedSpecial.block) {
-        hoverBox.position.set(aimedSpecial.block.x, aimedSpecial.block.y, aimedSpecial.block.z);
-        hoverBox.scale.setScalar(aimedSpecial.block.tileScale || 1.0);
-        hoverBox.visible = true;
+    const nrm = aimedIntersection?.face ? aimedIntersection.face.normal : null;
+    applyHighlightToWorldMeshes(
+      (gp && (isEditActive || state.cameraMode === 'mouse')) ? gp : null,
+      nrm,
+      aimedSpecial,
+      isEditActive,
+      !!(gp && (isEditActive || state.cameraMode === 'mouse') && nrm)
+    );
+  }
+
+  function computePlayerViewportHighlight(player, targetCam, isEditActiveFrame) {
+    if (!player || !targetCam || typeof THREE === 'undefined') return null;
+    const pid = typeof player.id === 'number' ? player.id : 0;
+    const isSplit = state.screen !== 'menu' && state.playerCount > 1 && state.localLayout === 'split';
+    const centerNdc = new THREE.Vector2(0, 0);
+    const rcResult = computePlayerRaycastFromCam(player, targetCam, centerNdc);
+
+    let blk = rcResult.block;
+    let normal = rcResult.normal;
+    let placePos = rcResult.placePos;
+
+    if (!blk && player.pos) {
+      const yaw = typeof player.yaw === 'number' ? player.yaw : 0;
+      const fx = Math.round(player.pos.x + Math.sin(yaw) * 1.5);
+      const fz = Math.round(player.pos.z + Math.cos(yaw) * 1.5);
+      const py = Math.max(1, Math.round(player.pos.y));
+      for (const dy of [0, -1, 1]) {
+        if (WorldEngine?.getBlock?.(fx, py + dy, fz)) {
+          blk = { x: fx, y: py + dy, z: fz };
+          normal = { x: 0, y: 1, z: 0 };
+          placePos = { x: fx, y: py + dy + 1, z: fz };
+          break;
+        }
       }
-      if (faceMesh) faceMesh.visible = false;
-    } else if (gp && (isEditActive || state.cameraMode === 'mouse')) {
-      hoverBox.scale.set(1, 1, 1);
-      hoverBox.position.set(gp.x, gp.y, gp.z);
-      if (hoverBox.material?.color) hoverBox.material.color.setHex(0xfef08a);
-      hoverBox.visible = true;
-      if (faceMesh && aimedIntersection?.face) {
-        const n = aimedIntersection.face.normal;
-        faceMesh.position.set(
-          gp.x + n.x * 0.515,
-          gp.y + n.y * 0.515,
-          gp.z + n.z * 0.515
-        );
-        const q = new THREE.Quaternion().setFromUnitVectors(
-          new THREE.Vector3(0, 0, 1),
-          new THREE.Vector3(n.x, n.y, n.z).normalize()
-        );
-        faceMesh.quaternion.copy(q);
-        faceMesh.visible = true;
-      } else if (faceMesh) {
-        faceMesh.visible = false;
+      if (!blk && isEditActiveFrame) {
+        blk = { x: fx, y: py, z: fz };
+        normal = { x: 0, y: 1, z: 0 };
+        placePos = { x: fx, y: py + 1, z: fz };
       }
-    } else {
-      hoverBox.visible = false;
-      if (faceMesh) faceMesh.visible = false;
     }
+
+    playerRaycastMap.set(pid, { block: blk, placePos, normal });
+
+    const aimedSpecial = isEditActiveFrame
+      ? window.GameplayEngine?.getAimedSpecialObject?.(player)
+      : null;
+
+    if (isSplit || isEditActiveFrame) {
+      applyHighlightToWorldMeshes(
+        (isEditActiveFrame || state.cameraMode === 'mouse') ? blk : null,
+        normal,
+        aimedSpecial,
+        isEditActiveFrame,
+        !!(blk && isEditActiveFrame && normal)
+      );
+    }
+    return { block: blk, placePos, normal };
+  }
+
+  function getAimedBlockForPlayer(playerOrId) {
+    const pid = (typeof playerOrId === 'object' && playerOrId !== null)
+      ? (typeof playerOrId.id === 'number' ? playerOrId.id : 0)
+      : (typeof playerOrId === 'number' ? playerOrId : 0);
+    const entry = playerRaycastMap.get(pid);
+    if (entry?.block) return { ...entry.block };
+    if (pid === 0) return getAimedBlock();
+    return null;
+  }
+
+  function getAimedPlacePositionForPlayer(playerOrId) {
+    const pid = (typeof playerOrId === 'object' && playerOrId !== null)
+      ? (typeof playerOrId.id === 'number' ? playerOrId.id : 0)
+      : (typeof playerOrId === 'number' ? playerOrId : 0);
+    const entry = playerRaycastMap.get(pid);
+    if (entry?.placePos) return { ...entry.placePos };
+    if (pid === 0) return getAimedPlacePosition();
+    return null;
   }
 
   function getAimedIntersection() {
@@ -699,6 +830,7 @@ window.InputEngine = (() => {
       }
 
       const player = players[idx];
+      window.UIEngine?.setToastActor?.(player);
       if (!player || state.screen === 'menu') {
         const nextState = pad.buttons.map(b => !!(b && b.pressed));
         nextState._stickX = pad.axes && typeof pad.axes[0] === 'number' ? pad.axes[0] : 0;
@@ -1020,13 +1152,17 @@ window.InputEngine = (() => {
         }
       }
 
+      // Right analogue stick camera movement (slower when zoomed in with scope gun)
       const lookX = shapeStickAxis(pad.axes[2], 0.14);
       const lookY = shapeStickAxis(pad.axes[3], 0.14);
       if (lookX !== 0 || lookY !== 0) {
-        const turnSpeed = 2.6;
-        const pitchSpeed = 2.0;
         const item = getEquippedItemForPlayer(player);
-        if (state.cameraMode === 'fps') {
+        const isZoomed = !!(player.sniperZoomActive && item?.id === 'sniper');
+        const zoomPct = Math.max(5, Math.min(80, player.sniperZoomPct || 20));
+        const zoomSpeedScale = isZoomed ? Math.max(0.18, 0.45 * (1 - zoomPct / 120)) : 1.0;
+        const turnSpeed = 2.6 * zoomSpeedScale;
+        const pitchSpeed = 2.0 * zoomSpeedScale;
+        if (state.cameraMode === 'fps' || isZoomed) {
           player.yaw -= lookX * turnSpeed * dt;
           player.pitch = Math.max(-1.38, Math.min(1.38, player.pitch - lookY * pitchSpeed * dt));
         } else if (item && THROWABLE_BOMB_IDS.has(item.id)) {
@@ -1043,6 +1179,7 @@ window.InputEngine = (() => {
       nextButtonsState._stickY = pad.axes && typeof pad.axes[1] === 'number' ? pad.axes[1] : 0;
       prevPadButtons[idx] = nextButtonsState;
     });
+    window.UIEngine?.setToastActor?.(null);
 
     return activePads;
   }
@@ -1198,6 +1335,9 @@ window.InputEngine = (() => {
     isPointerLocked,
     requestCanvasPointerLock,
     updateRaycastTarget,
+    computePlayerViewportHighlight,
+    getAimedBlockForPlayer,
+    getAimedPlacePositionForPlayer,
     getAimedBlock,
     getAimedIntersection,
     getAimedPlacePosition,

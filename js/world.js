@@ -64,25 +64,123 @@ window.WorldEngine = (() => {
   const selectedTileKeys = new Set();
   const _selOutlineGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.06, 1.06, 1.06));
   const _selOutlineMat = new THREE.LineBasicMaterial({ color: 0xfacc15, linewidth: 3 });
+  const _selFillGeo = new THREE.BoxGeometry(1.05, 1.05, 1.05);
+  const _selFillMat = new THREE.MeshBasicMaterial({
+    color: 0xfacc15,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false
+  });
   const selectedOutlinesGroup = new THREE.Group();
   selectedOutlinesGroup.name = 'massSelectOutlines';
   selectedOutlinesGroup.renderOrder = 1000;
   scene.add(selectedOutlinesGroup);
 
-  function syncSelectedTileOutlines() {
-    while (selectedOutlinesGroup.children.length > 0) {
-      selectedOutlinesGroup.remove(selectedOutlinesGroup.children[0]);
+  const playerSelectedTileKeys = new Map();
+  const playerSelectedOutlinesGroup = new Map();
+  const playerFilledSelectionGroup = new Map();
+
+  function normalizePlayerIdForWorld(playerOrId) {
+    if (typeof playerOrId === 'number' && Number.isFinite(playerOrId)) return playerOrId;
+    if (playerOrId && typeof playerOrId.id === 'number') return playerOrId.id;
+    return 0;
+  }
+
+  function getOrCreatePlayerSelectionSet(playerOrId) {
+    const pid = normalizePlayerIdForWorld(playerOrId);
+    if (!playerSelectedTileKeys.has(pid)) {
+      playerSelectedTileKeys.set(pid, new Set());
     }
-    for (const k of selectedTileKeys) {
+    return playerSelectedTileKeys.get(pid);
+  }
+
+  function getOrCreatePlayerOutlineGroup(playerOrId) {
+    const pid = normalizePlayerIdForWorld(playerOrId);
+    if (!playerSelectedOutlinesGroup.has(pid)) {
+      const grp = new THREE.Group();
+      grp.name = `massSelectOutlines_p${pid}`;
+      grp.renderOrder = 1000;
+      scene.add(grp);
+      playerSelectedOutlinesGroup.set(pid, grp);
+    }
+    return playerSelectedOutlinesGroup.get(pid);
+  }
+
+  function getOrCreatePlayerFilledGroup(playerOrId) {
+    const pid = normalizePlayerIdForWorld(playerOrId);
+    if (!playerFilledSelectionGroup.has(pid)) {
+      const grp = new THREE.Group();
+      grp.name = `massSelectFilled_p${pid}`;
+      grp.renderOrder = 998;
+      scene.add(grp);
+      playerFilledSelectionGroup.set(pid, grp);
+    }
+    return playerFilledSelectionGroup.get(pid);
+  }
+
+  function syncPlayerSelectionVisuals(playerOrId = 0) {
+    const pid = normalizePlayerIdForWorld(playerOrId);
+    const keySet = getOrCreatePlayerSelectionSet(pid);
+    const outGrp = getOrCreatePlayerOutlineGroup(pid);
+    const fillGrp = getOrCreatePlayerFilledGroup(pid);
+
+    while (outGrp.children.length > 0) {
+      outGrp.remove(outGrp.children[0]);
+    }
+    while (fillGrp.children.length > 0) {
+      fillGrp.remove(fillGrp.children[0]);
+    }
+
+    for (const k of keySet) {
       const b = blocksMap.get(k);
       if (!b) continue;
       const sc = typeof b.tileScale === 'number' ? b.tileScale : 1.0;
       const rotRad = ((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) * Math.PI) / 180;
+
       const seg = new THREE.LineSegments(_selOutlineGeo, _selOutlineMat);
       seg.position.set(b.x, b.y, b.z);
       seg.rotation.y = rotRad;
       seg.scale.setScalar(sc);
-      selectedOutlinesGroup.add(seg);
+      outGrp.add(seg);
+
+      const fillMesh = new THREE.Mesh(_selFillGeo, _selFillMat);
+      fillMesh.position.set(b.x, b.y, b.z);
+      fillMesh.rotation.y = rotRad;
+      fillMesh.scale.setScalar(sc);
+      fillGrp.add(fillMesh);
+    }
+
+    if (pid === 0) {
+      selectedTileKeys.clear();
+      for (const k of keySet) selectedTileKeys.add(k);
+      while (selectedOutlinesGroup.children.length > 0) {
+        selectedOutlinesGroup.remove(selectedOutlinesGroup.children[0]);
+      }
+      for (const child of outGrp.children) {
+        selectedOutlinesGroup.add(child.clone());
+      }
+    }
+  }
+
+  function setActiveViewerSelectionVisibility(viewerPlayerOrId = 0) {
+    const activePid = normalizePlayerIdForWorld(viewerPlayerOrId);
+    for (const [pid, grp] of playerSelectedOutlinesGroup.entries()) {
+      if (grp) grp.visible = (pid === activePid);
+    }
+    for (const [pid, grp] of playerFilledSelectionGroup.entries()) {
+      if (grp) grp.visible = (pid === activePid);
+    }
+    selectedOutlinesGroup.visible = (activePid === 0);
+  }
+
+  function syncSelectedTileOutlines(playerOrId = null) {
+    if (playerOrId !== null && playerOrId !== undefined) {
+      syncPlayerSelectionVisuals(playerOrId);
+      return;
+    }
+    syncPlayerSelectionVisuals(0);
+    for (const pid of playerSelectedTileKeys.keys()) {
+      if (pid !== 0) syncPlayerSelectionVisuals(pid);
     }
   }
 
@@ -199,27 +297,35 @@ window.WorldEngine = (() => {
     const group = collectConnectedSameType(startX, startY, startZ);
     if (group.length === 0) return 0;
     for (const b of group) {
-      selectedTileKeys.delete(blockKey(b.x, b.y, b.z));
+      const bk = blockKey(b.x, b.y, b.z);
+      selectedTileKeys.delete(bk);
+      for (const s of playerSelectedTileKeys.values()) s.delete(bk);
       removeBlock(b.x, b.y, b.z, true);
     }
     syncSelectedTileOutlines();
     return group.length;
   }
 
-  function toggleSelectTile(x, y, z) {
+  function toggleSelectTile(x, y, z, playerOrId = 0) {
+    const pid = normalizePlayerIdForWorld(playerOrId);
+    const keySet = getOrCreatePlayerSelectionSet(pid);
     const b = getBlock(x, y, z);
-    if (!b) return { selected: false, count: selectedTileKeys.size };
+    if (!b) return { selected: false, count: keySet.size };
     const k = blockKey(b.x, b.y, b.z);
     let selected = false;
-    if (selectedTileKeys.has(k)) {
-      selectedTileKeys.delete(k);
+    if (keySet.has(k)) {
+      keySet.delete(k);
       selected = false;
     } else {
-      selectedTileKeys.add(k);
+      keySet.add(k);
       selected = true;
     }
-    syncSelectedTileOutlines();
-    return { selected, count: selectedTileKeys.size };
+    if (pid === 0) {
+      selectedTileKeys.clear();
+      for (const item of keySet) selectedTileKeys.add(item);
+    }
+    syncPlayerSelectionVisuals(pid);
+    return { selected, count: keySet.size };
   }
 
   function moveBlockToPosition(fromX, fromY, fromZ, toX, toY, toZ) {
@@ -259,10 +365,15 @@ window.WorldEngine = (() => {
     return moved;
   }
 
-  function resetSelectedTiles() {
-    const prevCount = selectedTileKeys.size;
-    selectedTileKeys.clear();
-    syncSelectedTileOutlines();
+  function resetSelectedTiles(playerOrId = 0) {
+    const pid = normalizePlayerIdForWorld(playerOrId);
+    const keySet = getOrCreatePlayerSelectionSet(pid);
+    const prevCount = keySet.size;
+    keySet.clear();
+    if (pid === 0) {
+      selectedTileKeys.clear();
+    }
+    syncPlayerSelectionVisuals(pid);
     return prevCount;
   }
 
@@ -1376,6 +1487,8 @@ window.WorldEngine = (() => {
     resetSelectedTiles,
     fillConnectedEmptySpace,
     syncSelectedTileOutlines,
+    syncPlayerSelectionVisuals,
+    setActiveViewerSelectionVisibility,
     clearAllBlocks,
     rebuildDirtyBatches,
     updateRendererPixelRatio,

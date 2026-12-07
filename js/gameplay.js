@@ -1665,7 +1665,7 @@ window.GameplayEngine = (() => {
   function handleCarCollisionsAndPickups(car, driverPlayer) {
     const carRadius = 1.55;
 
-    if (Array.isArray(collectibles)) {
+    if (!isInActiveEditMode() && Array.isArray(collectibles)) {
       for (let i = collectibles.length - 1; i >= 0; i--) {
         const c = collectibles[i];
         if (!c || !c.pos) continue;
@@ -2771,7 +2771,7 @@ window.GameplayEngine = (() => {
         }
       }
 
-      for (let cIdx = collectibles.length - 1; cIdx >= 0; cIdx--) {
+      for (let cIdx = isInActiveEditMode() ? -1 : collectibles.length - 1; cIdx >= 0; cIdx--) {
         const c = collectibles[cIdx];
         if (!c || !c.pos || !c.mesh) continue;
         const cDist = Math.hypot(c.pos.x - bm.pos.x, c.pos.z - bm.pos.z);
@@ -3244,6 +3244,7 @@ window.GameplayEngine = (() => {
 
   function damagePlayer(targetPlayer, amount, knockbackDir = null, knockbackForce = 8, sourceLabel = 'Attack', attackerId = -1) {
     if (!targetPlayer) return;
+    if (isInActiveEditMode()) return;
     targetPlayer.hp = Math.max(0, targetPlayer.hp - amount);
     targetPlayer.hitFlash = 0.25;
     if (amount > 0) window.SoundEngine?.playDamaged?.();
@@ -3275,9 +3276,9 @@ window.GameplayEngine = (() => {
   }
 
   function findAdjacentClimbSurface(player) {
-    const px = player.pos.x;
-    const py = player.pos.y;
-    const pz = player.pos.z;
+    const px = Math.max(-43, Math.min(43, player.pos.x));
+    const py = Math.max(-3, player.pos.y);
+    const pz = Math.max(-43, Math.min(43, player.pos.z));
 
     const dirs = [
       { nx: 1, nz: 0 },
@@ -3286,40 +3287,62 @@ window.GameplayEngine = (() => {
       { nx: 0, nz: -1 }
     ];
 
+    const checkYs = [
+      Math.round(py + 0.1),
+      Math.round(py + 0.55),
+      Math.round(py + 0.85),
+      Math.round(py + 1.05),
+      Math.floor(py)
+    ];
+
+    const getClimbBlockOnFace = (wx, wy, wz, nx, nz) => {
+      if (Math.abs(wx) > 43 || Math.abs(wz) > 43 || wy < -3) return null;
+      if (!isClimbableAt(wx, wy, wz)) return null;
+      const blk = getBlock(wx, wy, wz);
+      if (!blk) return null;
+      // Verify the outward face side (wx - nx, wz - nz) is not occluded by a solid/climbable block
+      const adjX = wx - nx;
+      const adjZ = wz - nz;
+      if (Math.abs(adjX) <= 43 && Math.abs(adjZ) <= 43) {
+        if (isSolidAt(adjX, wy, adjZ) || isClimbableAt(adjX, wy, adjZ)) return null;
+      }
+      return blk;
+    };
+
     let best = null;
     let bestScore = Infinity;
-
     const lookX = Math.sin(player.yaw);
     const lookZ = Math.cos(player.yaw);
 
     for (const d of dirs) {
-      const wx = Math.round(px + d.nx * 0.72);
-      const wz = Math.round(pz + d.nz * 0.72);
-      const wyMid = Math.round(py + 0.65);
-      const wyLow = Math.round(py + 0.1);
-      const wallBlock = (isClimbableAt(wx, wyMid, wz) && getBlock(wx, wyMid, wz)) ||
-                        (isClimbableAt(wx, wyLow, wz) && getBlock(wx, wyLow, wz));
-
-      if (wallBlock) {
-        const dist = Math.hypot((wx - d.nx * 0.5) - px, (wz - d.nz * 0.5) - pz);
-        const facingDot = lookX * d.nx + lookZ * d.nz;
-        const score = dist - facingDot * 0.35;
-        if (dist < 1.15 && score < bestScore) {
-          bestScore = score;
-          best = { wallX: wx, wallZ: wz, normalX: d.nx, normalZ: d.nz, block: wallBlock };
+      for (const cy of checkYs) {
+        if (cy < -3) continue;
+        const probes = [
+          { wx: Math.round(px + d.nx * 0.72), wz: Math.round(pz + d.nz * 0.72) },
+          { wx: Math.round(px + d.nx * 0.90), wz: Math.round(pz + d.nz * 0.90) },
+          { wx: Math.round(px) + d.nx, wz: Math.round(pz) + d.nz }
+        ];
+        for (const p of probes) {
+          const blk = getClimbBlockOnFace(p.wx, cy, p.wz, d.nx, d.nz);
+          if (!blk) continue;
+          const faceCenterX = p.wx - d.nx * 0.5;
+          const faceCenterZ = p.wz - d.nz * 0.5;
+          const dist = Math.hypot(faceCenterX - px, faceCenterZ - pz);
+          const facingDot = lookX * d.nx + lookZ * d.nz;
+          const score = dist - facingDot * 0.35;
+          if (dist <= 1.25 && score < bestScore) {
+            bestScore = score;
+            best = {
+              wallX: p.wx,
+              wallZ: p.wz,
+              faceY: cy,
+              normalX: d.nx,
+              normalZ: d.nz,
+              block: blk
+            };
+          }
         }
       }
-    }
-
-    const inCellBlock = getBlock(Math.round(px), Math.round(py + 0.5), Math.round(pz));
-    if (!best && inCellBlock && GameConfig.BLOCK_DEFS[inCellBlock.type]?.climbable) {
-      best = {
-        wallX: inCellBlock.x,
-        wallZ: inCellBlock.z,
-        normalX: Math.abs(lookX) >= Math.abs(lookZ) ? Math.sign(lookX) || 1 : 0,
-        normalZ: Math.abs(lookX) < Math.abs(lookZ) ? Math.sign(lookZ) || 1 : 0,
-        block: inCellBlock
-      };
     }
 
     return best;
@@ -3430,6 +3453,7 @@ window.GameplayEngine = (() => {
     const adj = findAdjacentClimbSurface(player);
     if (adj) {
       player.isClimbing = true;
+      player._climbTrans = null;
       player.crouching = false;
       player.jumpCount = 0;
           resetGlidingOnGround(player);
@@ -3484,6 +3508,11 @@ window.GameplayEngine = (() => {
       removeDragGhostMesh(activeEditDrags.get(player.id));
       activeEditDrags.delete(player.id);
     }
+    // Cancel active zoom before changing weapon
+    if (player.sniperZoomActive) {
+      player.sniperZoomActive = false;
+      window.UIEngine?.updateSplitScreenOverlays?.(true);
+    }
     const len = player.inventory.length;
     player.selectedSlotIndex = ((slotIdx % len) + len) % len;
     const item = getEquippedItemForPlayer(player);
@@ -3492,17 +3521,16 @@ window.GameplayEngine = (() => {
       player.jetpackOpen = false;
       syncJetpackVisuals(player);
     }
-    if (item.id === 'sniper') {
-      player.sniperZoomActive = true;
+    // Do NOT auto-enter zoom when selecting the scope gun
+    player.sniperZoomActive = false;
+    if (!player.sniperZoomPct || player.sniperZoomPct < 5) {
       player.sniperZoomPct = 20;
-    } else {
-      player.sniperZoomActive = false;
     }
     if (player.id === 0) window.UIEngine?.renderHotbar();
     window.UIEngine?.updateHudStats();
     window.UIEngine?.updateSplitScreenOverlays(true);
     if (player.id < 2 || state.playerCount <= 2) {
-      window.UIEngine?.showToast(`P${player.id + 1} Equipped: ${item.icon} ${item.name}${item.id === 'sniper' ? ' (Scope 20%)' : ''}`);
+      window.UIEngine?.showToast(`P${player.id + 1} Equipped: ${item.icon} ${item.name}`);
     }
   }
 
@@ -3542,11 +3570,11 @@ window.GameplayEngine = (() => {
     if (b && (GameConfig.BLOCK_DEFS[b.type]?.pushable || b.type === 'stone' || b.type === 'crate' || b.type === 'bin')) {
       if (pushBlockInDirection(b, stepX || 1, stepZ || 0, 9.5)) {
         triggerWeaponAnimation(player, 'swing', 0.28);
-        window.UIEngine?.showToast(`Kicked ${GameConfig.BLOCK_DEFS[b.type].label}!`);
+        window.UIEngine?.showPlayerToast?.(player?.id ?? 0, `Kicked ${GameConfig.BLOCK_DEFS[b.type].label}!`);
         return;
       }
     }
-    window.UIEngine?.showToast('No kickable block directly ahead');
+    window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'No kickable block directly ahead');
   }
 
   function performPickupOrDropBlock(player) {
@@ -3554,7 +3582,7 @@ window.GameplayEngine = (() => {
       const placePos = getForwardGridCell(player, 1.4);
       if (!getBlock(placePos.x, placePos.y, placePos.z)) {
         setBlock(placePos.x, placePos.y, placePos.z, state.heldBlockType, true);
-        window.UIEngine?.showToast(`Dropped ${GameConfig.BLOCK_DEFS[state.heldBlockType]?.label || state.heldBlockType}`);
+        window.UIEngine?.showPlayerToast?.(player?.id ?? 0, `Dropped ${GameConfig.BLOCK_DEFS[state.heldBlockType]?.label || state.heldBlockType}`);
         state.heldBlockType = null;
         ensureShieldInInventories();
     window.UIEngine?.renderHotbar();
@@ -3569,7 +3597,7 @@ window.GameplayEngine = (() => {
       removeBlock(b.x, b.y, b.z, true);
       state.heldBlockType = bType;
       triggerWeaponAnimation(player, 'swing', 0.25);
-      window.UIEngine?.showToast(`Picked up ${GameConfig.BLOCK_DEFS[bType]?.label || bType} (press R again to drop)`);
+      window.UIEngine?.showPlayerToast?.(player?.id ?? 0, `Picked up ${GameConfig.BLOCK_DEFS[bType]?.label || bType} (press R again to drop)`);
       window.UIEngine?.renderHotbar();
     }
   }
@@ -4107,7 +4135,8 @@ window.GameplayEngine = (() => {
   }
 
   function getAimedWorldTile(player) {
-    const aimed = window.InputEngine?.getAimedBlock?.();
+    const pid = (player && typeof player.id === 'number') ? player.id : 0;
+    const aimed = window.InputEngine?.getAimedBlockForPlayer?.(pid) || (pid === 0 ? window.InputEngine?.getAimedBlock?.() : null);
     if (aimed) return aimed;
     if (!player?.pos) return null;
     const yaw = typeof player.yaw === 'number' ? player.yaw : 0;
@@ -4118,8 +4147,14 @@ window.GameplayEngine = (() => {
   }
 
   function getAimedFaceCreatePos(player) {
-    const placePos = window.InputEngine?.getAimedPlacePosition?.();
+    const pid = (player && typeof player.id === 'number') ? player.id : 0;
+    const placePos = window.InputEngine?.getAimedPlacePositionForPlayer?.(pid) || (pid === 0 ? window.InputEngine?.getAimedPlacePosition?.() : null);
     if (placePos) return placePos;
+    const aimed = getAimedWorldTile(player);
+    if (aimed) {
+      const above = { x: aimed.x, y: aimed.y + 1, z: aimed.z };
+      if (!getBlock(above.x, above.y, above.z)) return above;
+    }
     if (!player?.pos) return null;
     const yaw = typeof player.yaw === 'number' ? player.yaw : 0;
     return {
@@ -4449,13 +4484,13 @@ window.GameplayEngine = (() => {
         if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
           const cType = selectedType === 'collect_coin' ? 'coin' : 'apple';
           spawnCollectible(cType, target.car.pos.x, target.car.pos.y + 0.5, target.car.pos.z);
-          window.UIEngine?.showToast?.(`Replaced car with ${cType}`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Replaced car with ${cType}`);
         } else if (selectedType === 'spawn_swing') {
           addSwingAt(target.car.pos.x, target.car.pos.z, target.car.pos.y);
-          window.UIEngine?.showToast?.('Replaced car with swing set');
+          window.UIEngine?.showPlayerToast?.(player.id, 'Replaced car with swing set');
         } else if (selectedType === 'spawn_slide') {
           addSlideAt(target.car.pos.x, target.car.pos.z, target.car.pos.y);
-          window.UIEngine?.showToast?.('Replaced car with slide');
+          window.UIEngine?.showPlayerToast?.(player.id, 'Replaced car with slide');
         } else if (isCarReplacement) {
           spawnDriveableCarAt(
             target.car.pos.clone(),
@@ -4464,10 +4499,10 @@ window.GameplayEngine = (() => {
             target.car.slot ?? 0,
             selectedType === 'spawn_car_amber'
           );
-          window.UIEngine?.showToast?.(`Replaced car with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Replaced car with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
         } else if (selectedType) {
           setBlock(Math.round(target.car.pos.x), Math.max(0, Math.round(target.car.pos.y)), Math.round(target.car.pos.z), selectedType, true);
-          window.UIEngine?.showToast?.(`Replaced car with ${selectedType}`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Replaced car with ${selectedType}`);
         }
       } else if (target.kind === 'swing') {
         const swPos = target.swing.pos.clone();
@@ -4481,16 +4516,16 @@ window.GameplayEngine = (() => {
         if (idx >= 0) swingProps.splice(idx, 1);
         if (isCarReplacement) {
           spawnDriveableCarAt(swPos, swYaw, swScale, 0, selectedType === 'spawn_car_amber');
-          window.UIEngine?.showToast?.(`Replaced swing set with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Replaced swing set with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
         } else if (selectedType === 'spawn_slide') {
           addSlideAt(swPos.x, swPos.z, swPos.y);
-          window.UIEngine?.showToast?.('Replaced swing set with slide');
+          window.UIEngine?.showPlayerToast?.(player.id, 'Replaced swing set with slide');
         } else if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
           spawnCollectible(selectedType === 'collect_coin' ? 'coin' : 'apple', swPos.x, swPos.y + 0.5, swPos.z);
-          window.UIEngine?.showToast?.('Replaced swing set with collectible');
+          window.UIEngine?.showPlayerToast?.(player.id, 'Replaced swing set with collectible');
         } else if (selectedType) {
           setBlock(Math.round(swPos.x), Math.max(0, Math.round(swPos.y)), Math.round(swPos.z), selectedType, true);
-          window.UIEngine?.showToast?.(`Replaced swing set with ${selectedType}`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Replaced swing set with ${selectedType}`);
         }
       } else if (target.kind === 'slide') {
         const slObj = target.slide;
@@ -4514,7 +4549,7 @@ window.GameplayEngine = (() => {
         }
         if (isCarReplacement) {
           spawnDriveableCarAt(slPos, slYaw, slScale, 0, selectedType === 'spawn_car_amber');
-          window.UIEngine?.showToast?.(`Replaced slide with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Replaced slide with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
         } else if (selectedType === 'spawn_swing') {
           const swNew = addSwingAt(slPos.x, slPos.z, slPos.y);
           if (swNew) {
@@ -4525,13 +4560,13 @@ window.GameplayEngine = (() => {
               swNew.group.scale.setScalar(slScale);
             }
           }
-          window.UIEngine?.showToast?.('Replaced slide with swing set');
+          window.UIEngine?.showPlayerToast?.(player.id, 'Replaced slide with swing set');
         } else if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
           spawnCollectible(selectedType === 'collect_coin' ? 'coin' : 'apple', slPos.x, slPos.y + 0.5, slPos.z);
-          window.UIEngine?.showToast?.('Replaced slide with collectible');
+          window.UIEngine?.showPlayerToast?.(player.id, 'Replaced slide with collectible');
         } else if (selectedType) {
           setBlock(Math.round(slPos.x), Math.max(0, Math.round(slPos.y)), Math.round(slPos.z), selectedType, true);
-          window.UIEngine?.showToast?.(`Replaced slide with ${selectedType}`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Replaced slide with ${selectedType}`);
         }
       } else if (target.kind === 'collectible') {
         const cPos = target.collectible.pos.clone();
@@ -4544,10 +4579,10 @@ window.GameplayEngine = (() => {
             collectibles.splice(idx, 1);
           }
           spawnDriveableCarAt(cPos, cYaw, cScale, 0, selectedType === 'spawn_car_amber');
-          window.UIEngine?.showToast?.(`Replaced collectible with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Replaced collectible with ${selectedType === 'spawn_car_amber' ? 'Amber Car' : 'Crimson Car'}`);
         } else if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
           target.collectible.type = selectedType === 'collect_coin' ? 'coin' : 'apple';
-          window.UIEngine?.showToast?.(`Swapped collectible to ${target.collectible.type}`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Swapped collectible to ${target.collectible.type}`);
         } else {
           const idx = collectibles.indexOf(target.collectible);
           if (idx >= 0) {
@@ -4555,7 +4590,7 @@ window.GameplayEngine = (() => {
             collectibles.splice(idx, 1);
           }
           setBlock(Math.round(cPos.x), Math.max(0, Math.round(cPos.y)), Math.round(cPos.z), selectedType, true);
-          window.UIEngine?.showToast?.(`Replaced collectible with ${selectedType}`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Replaced collectible with ${selectedType}`);
         }
       }
       window.SoundEngine?.playUseWeapon?.();
@@ -4622,7 +4657,7 @@ window.GameplayEngine = (() => {
         scale: 1.0
       });
       window.SoundEngine?.playUseWeapon?.();
-      window.UIEngine?.showToast?.(`Created ${useAmber ? 'Amber Car' : 'Crimson Car'}`);
+      window.UIEngine?.showPlayerToast?.(player.id, `Created ${useAmber ? 'Amber Car' : 'Crimson Car'}`);
       return true;
     }
     if (tileType === 'spawn_slide') {
@@ -4632,7 +4667,7 @@ window.GameplayEngine = (() => {
         sl.group.rotation.y = sl.yaw;
       }
       window.SoundEngine?.playUseWeapon?.();
-      window.UIEngine?.showToast?.('Created Slide');
+      window.UIEngine?.showPlayerToast?.(player.id, 'Created Slide');
       return true;
     }
     if (tileType === 'spawn_swing') {
@@ -4642,17 +4677,17 @@ window.GameplayEngine = (() => {
         sw.group.rotation.y = sw.yaw;
       }
       window.SoundEngine?.playUseWeapon?.();
-      window.UIEngine?.showToast?.('Created Swing');
+      window.UIEngine?.showPlayerToast?.(player.id, 'Created Swing');
       return true;
     }
     if (tileType === 'collect_coin' || tileType === 'collect_apple') {
       const cType = tileType === 'collect_coin' ? 'coin' : 'apple';
       spawnCollectible(cType, targetPos.x, targetPos.y + 0.5, targetPos.z);
       window.SoundEngine?.playUseWeapon?.();
-      window.UIEngine?.showToast?.(`Created ${cType}`);
+      window.UIEngine?.showPlayerToast?.(player.id, `Created ${cType}`);
       return true;
     }
-    window.UIEngine?.showToast?.('Select a special tile (Car, Slide, Swing, Coin, Apple)');
+    window.UIEngine?.showPlayerToast?.(player.id, 'Select a special tile (Car, Slide, Swing, Coin, Apple)');
     return true;
   }
 
@@ -4686,7 +4721,7 @@ window.GameplayEngine = (() => {
       }
     }
     if (!target) {
-      window.UIEngine?.showToast?.('No special object in range to delete');
+      window.UIEngine?.showPlayerToast?.(player.id, 'No special object in range to delete');
       return false;
     }
     if (target.kind === 'car') {
@@ -4720,7 +4755,7 @@ window.GameplayEngine = (() => {
       }
     }
     window.SoundEngine?.playUseWeapon?.();
-    window.UIEngine?.showToast?.(`Deleted ${target.kind}`);
+    window.UIEngine?.showPlayerToast?.(player.id, `Deleted ${target.kind}`);
     return true;
   }
 
@@ -4730,7 +4765,7 @@ window.GameplayEngine = (() => {
     if (!targetTile) return false;
     removeBlock(targetTile.x, targetTile.y, targetTile.z, true);
     window.SoundEngine?.playUseWeapon?.();
-    window.UIEngine?.showToast?.(`Deleted block (${targetTile.x}, ${targetTile.y}, ${targetTile.z})`);
+    window.UIEngine?.showPlayerToast?.(player.id, `Deleted block (${targetTile.x}, ${targetTile.y}, ${targetTile.z})`);
     return true;
   }
 
@@ -4738,13 +4773,13 @@ window.GameplayEngine = (() => {
     if (!player || !isInActiveEditMode()) return false;
     const targetTile = resolveEditTargetBlock(player);
     if (!targetTile) {
-      window.UIEngine?.showToast?.('Aim at a block to rotate');
+      window.UIEngine?.showPlayerToast?.(player.id, 'Aim at a block to rotate');
       return false;
     }
     const updated = window.WorldEngine?.rotateBlockByDegrees?.(targetTile.x, targetTile.y, targetTile.z, deltaDeg);
     window.SoundEngine?.playUseWeapon?.();
     if (updated) {
-      window.UIEngine?.showToast?.(`Rotated block: ${updated.rotationDeg || 0}°`);
+      window.UIEngine?.showPlayerToast?.(player.id, `Rotated block: ${updated.rotationDeg || 0}°`);
     }
     return true;
   }
@@ -4753,13 +4788,13 @@ window.GameplayEngine = (() => {
     if (!player || !isInActiveEditMode()) return false;
     const targetTile = resolveEditTargetBlock(player);
     if (!targetTile) {
-      window.UIEngine?.showToast?.('Aim at a block to scale');
+      window.UIEngine?.showPlayerToast?.(player.id, 'Aim at a block to scale');
       return false;
     }
     const updated = window.WorldEngine?.scaleBlockByDelta?.(targetTile.x, targetTile.y, targetTile.z, deltaScale);
     window.SoundEngine?.playUseWeapon?.();
     if (updated) {
-      window.UIEngine?.showToast?.(`Scaled block: ${(updated.tileScale || 1).toFixed(2)}x`);
+      window.UIEngine?.showPlayerToast?.(player.id, `Scaled block: ${(updated.tileScale || 1).toFixed(2)}x`);
     }
     return true;
   }
@@ -4773,7 +4808,7 @@ window.GameplayEngine = (() => {
     const extraMeta = existing ? { rotationDeg: existing.rotationDeg || 0, tileScale: existing.tileScale || 1.0 } : null;
     setBlock(targetTile.x, targetTile.y, targetTile.z, tileType, true, existing?.facingDir || null, extraMeta);
     window.SoundEngine?.playUseWeapon?.();
-    window.UIEngine?.showToast?.(`Replaced block with ${tileType}`);
+    window.UIEngine?.showPlayerToast?.(player.id, `Replaced block with ${tileType}`);
     return true;
   }
 
@@ -4796,7 +4831,7 @@ window.GameplayEngine = (() => {
     if (!targetPos || !tileType) return false;
     const count = window.WorldEngine?.fillConnectedEmptySpace?.(targetPos.x, targetPos.y, targetPos.z, tileType) || 0;
     window.SoundEngine?.playUseWeapon?.();
-    window.UIEngine?.showToast?.(count > 0 ? `Filled ${count} connected empty tile(s)` : 'No empty connected space to fill');
+    window.UIEngine?.showPlayerToast?.(player.id, count > 0 ? `Filled ${count} connected empty tile(s)` : 'No empty connected space to fill');
     return true;
   }
 
@@ -4807,7 +4842,7 @@ window.GameplayEngine = (() => {
     const count = window.WorldEngine?.massDeleteConnectedTiles?.(targetTile.x, targetTile.y, targetTile.z) || 0;
     window.SoundEngine?.playUseWeapon?.();
     if (count > 0) {
-      window.UIEngine?.showToast?.(`Mass deleted ${count} connected tile(s)`);
+      window.UIEngine?.showPlayerToast?.(player.id, `Mass deleted ${count} connected tile(s)`);
     }
     return true;
   }
@@ -4820,7 +4855,7 @@ window.GameplayEngine = (() => {
     const count = window.WorldEngine?.replaceConnectedTiles?.(targetTile.x, targetTile.y, targetTile.z, tileType) || 0;
     window.SoundEngine?.playUseWeapon?.();
     if (count > 0) {
-      window.UIEngine?.showToast?.(`Replaced ${count} connected tile(s)`);
+      window.UIEngine?.showPlayerToast?.(player.id, `Replaced ${count} connected tile(s)`);
     }
     return true;
   }
@@ -4829,10 +4864,11 @@ window.GameplayEngine = (() => {
     if (!player || !isInActiveEditMode()) return false;
     const targetTile = resolveEditTargetBlock(player);
     if (!targetTile) return false;
-    const res = window.WorldEngine?.toggleSelectTile?.(targetTile.x, targetTile.y, targetTile.z);
+    const res = window.WorldEngine?.toggleSelectTile?.(targetTile.x, targetTile.y, targetTile.z, player.id);
     window.SoundEngine?.playUseWeapon?.();
     if (res) {
-      window.UIEngine?.showToast?.(
+      window.UIEngine?.showPlayerToast?.(
+        player.id,
         res.selected ? `Selected tile (${res.count} selected)` : `Deselected tile (${res.count} selected)`
       );
     }
@@ -4925,10 +4961,11 @@ window.GameplayEngine = (() => {
   }
 
   function resetMassSelectionForPlayer(player) {
-    const cleared = window.WorldEngine?.resetSelectedTiles?.() || 0;
+    const pid = player && typeof player.id === 'number' ? player.id : 0;
+    const cleared = window.WorldEngine?.resetSelectedTiles?.(pid) || 0;
     window.SoundEngine?.playUseWeapon?.();
     if (cleared > 0) {
-      window.UIEngine?.showToast?.(`Reset selection (${cleared} cleared)`);
+      window.UIEngine?.showPlayerToast?.(pid, `Reset selection (${cleared} cleared)`);
     }
   }
 
@@ -5084,7 +5121,7 @@ window.GameplayEngine = (() => {
       const tile = getAimedWorldTile(player);
       const blk = tile ? getBlock(tile.x, tile.y, tile.z) : findNearestBlockForDrag(player);
       if (!blk) {
-        window.UIEngine?.showToast?.('Aim near a block to drag');
+        window.UIEngine?.showPlayerToast?.(player.id, 'Aim near a block to drag');
         return true;
       }
       const dx = blk.x - (player.pos?.x || 0);
@@ -5110,7 +5147,7 @@ window.GameplayEngine = (() => {
         startedAtMs: performance.now()
       });
       window.SoundEngine?.playUseWeapon?.();
-      window.UIEngine?.showToast?.('Dragging block — press fire again to release, Circle (O) to reset');
+      window.UIEngine?.showPlayerToast?.(player.id, 'Dragging block — press fire again to release, Circle (O) to reset');
       return true;
     }
 
@@ -5118,7 +5155,7 @@ window.GameplayEngine = (() => {
       if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget?.(null);
       const target = findAimedSpecialObject(player) || findNearestSpecialForDrag(player);
       if (!target) {
-        window.UIEngine?.showToast?.('Aim near a special object (car, swing, slide, collectible) to drag');
+        window.UIEngine?.showPlayerToast?.(player.id, 'Aim near a special object (car, swing, slide, collectible) to drag');
         return true;
       }
       const pPos = player.pos || new THREE.Vector3();
@@ -5146,7 +5183,7 @@ window.GameplayEngine = (() => {
         startedAtMs: performance.now()
       });
       window.SoundEngine?.playUseWeapon?.();
-      window.UIEngine?.showToast?.('Dragging special object — press fire again to release, Circle (O) to reset');
+      window.UIEngine?.showPlayerToast?.(player.id, 'Dragging special object — press fire again to release, Circle (O) to reset');
       return true;
     }
 
@@ -5163,9 +5200,15 @@ window.GameplayEngine = (() => {
     builder.shadowMeshes = [];
   }
 
+  const pendingCopiedObjDraftByPlayer = new Map();
   let pendingCopiedObjDraft = null;
   let activeSelectedMultiObject = null;
   let multiObjectDismissed = false;
+
+  function getPlayerDraftKey(player) {
+    if (player && typeof player.id === 'number') return player.id;
+    return 0;
+  }
 
   function isObjBuilderToolId(itemId) {
     return itemId === 'edit_obj_make' || itemId === 'edit_obj_break' || itemId === 'edit_obj_copy' || itemId === 'edit_obj_paste';
@@ -5286,7 +5329,7 @@ window.GameplayEngine = (() => {
     builder.lastSig = '';
     window.SoundEngine?.playUseWeapon?.();
     const totalHeight = Math.abs(builder.heightOffset) + 1;
-    window.UIEngine?.showToast?.(`Tile height: ${totalHeight} block(s) (Y ${builder.heightOffset >= 0 ? '+' : ''}${builder.heightOffset})`);
+    window.UIEngine?.showPlayerToast?.(player.id, `Tile height: ${totalHeight} block(s) (Y ${builder.heightOffset >= 0 ? '+' : ''}${builder.heightOffset})`);
     return true;
   }
 
@@ -5302,7 +5345,7 @@ window.GameplayEngine = (() => {
     builder.lastSig = '';
     window.SoundEngine?.playUseWeapon?.();
     const dirLabel = builder.lateralOffset > 0 ? `Right +${builder.lateralOffset}` : builder.lateralOffset < 0 ? `Left ${builder.lateralOffset}` : 'Center 0';
-    window.UIEngine?.showToast?.(`Tile side offset: ${dirLabel}`);
+    window.UIEngine?.showPlayerToast?.(player.id, `Tile side offset: ${dirLabel}`);
     return true;
   }
 
@@ -5315,7 +5358,7 @@ window.GameplayEngine = (() => {
     }
     if (!silent) {
       window.SoundEngine?.playUseWeapon?.();
-      window.UIEngine?.showToast?.('Obj tool reset');
+      window.UIEngine?.showPlayerToast?.(player.id, 'Obj tool reset');
     }
     return true;
   }
@@ -5495,7 +5538,7 @@ window.GameplayEngine = (() => {
     const builder = getOrCreateBuilderForPlayer(player, itemId);
     const cell = getObjBuilderCursorCell(player, builder.heightOffset || 0, itemId === 'edit_obj_break', builder.lateralOffset || 0);
     if (!cell) {
-      window.UIEngine?.showToast?.('Aim at a block to select point');
+      window.UIEngine?.showPlayerToast?.(player.id, 'Aim at a block to select point');
       return true;
     }
 
@@ -5529,7 +5572,7 @@ window.GameplayEngine = (() => {
           builder.connectedTraceMinY = anchorSeed.y;
           builder.lastSig = '';
           window.SoundEngine?.playUseWeapon?.();
-          window.UIEngine?.showToast?.(`Traced ${traced.length} connected block(s) at Y>=${anchorSeed.y} — Triangle: Save Obj, Circle: Cancel`);
+          window.UIEngine?.showPlayerToast?.(player.id, `Traced ${traced.length} connected block(s) at Y>=${anchorSeed.y} — Triangle: Save Obj, Circle: Cancel`);
           return true;
         }
       }
@@ -5562,7 +5605,7 @@ window.GameplayEngine = (() => {
       : n === 2
         ? 'P2 stored (P3 is current selection -> Face)'
         : 'P3 stored (P4 is current selection -> Box)';
-    window.UIEngine?.showToast?.(msg);
+    window.UIEngine?.showPlayerToast?.(player.id, msg);
     return true;
   }
 
@@ -5652,7 +5695,24 @@ window.GameplayEngine = (() => {
       b.pasteDismissed = false;
       b.lastSig = '';
     }
+    refreshObjPastePreviews();
     return activeSelectedMultiObject;
+  }
+
+  // Loads the selected multiObject into every player's Obj Paste builder (if equipped) and redraws the shadow preview
+  function refreshObjPastePreviews() {
+    if (!isInActiveEditMode()) return;
+    const list = (typeof players !== 'undefined' && Array.isArray(players)) ? players : [];
+    for (const p of list) {
+      if (!p) continue;
+      const eq = getEquippedItemForPlayer(p);
+      if (eq && eq.id === 'edit_obj_paste') {
+        const b = getOrCreateBuilderForPlayer(p, 'edit_obj_paste');
+        b.pasteDismissed = false;
+        b.lastSig = '';
+      }
+    }
+    try { updateActiveObjBuilders(list); } catch (e) { /* preview refresh is best-effort */ }
   }
 
   function clearSelectedMultiObjectForPlayer(player) {
@@ -5738,18 +5798,18 @@ window.GameplayEngine = (() => {
     if (itemId === 'edit_obj_paste') {
       const multiObj = resolveMultiObjectForPaste();
       if (!multiObj) {
-        window.UIEngine?.showToast?.('No multiObject stored for Obj Paste — copy one with Obj Copy first');
+        window.UIEngine?.showPlayerToast?.(player.id, 'No multiObject stored for Obj Paste — copy one with Obj Copy first');
         return true;
       }
       const origin = getPasteOriginCellForPlayer(player, builder);
       if (!origin) {
-        window.UIEngine?.showToast?.('Move cursor/tile to set Obj Paste position');
+        window.UIEngine?.showPlayerToast?.(player.id, 'Move cursor/tile to set Obj Paste position');
         return true;
       }
       const created = pasteMultiObjectAtOrigin(origin, multiObj);
       window.WorldEngine?.rebuildDirtyBatches?.();
       window.SoundEngine?.playUseWeapon?.();
-      window.UIEngine?.showToast?.(`Obj Paste ("${multiObj.name || 'Object'}"): placed ${created} block(s)`);
+      window.UIEngine?.showPlayerToast?.(player.id, `Obj Paste ("${multiObj.name || 'Object'}"): placed ${created} block(s)`);
       builder.storedPoints = [];
       builder.heightOffset = 0;
       builder.lateralOffset = 0;
@@ -5760,10 +5820,11 @@ window.GameplayEngine = (() => {
     if (itemId === 'edit_obj_copy' && builder.connectedTraceActive && Array.isArray(builder.connectedTraceCells) && builder.connectedTraceCells.length > 0) {
       const copied = buildCopiedObjectFromCells(builder.connectedTraceCells, 'Connected');
       if (!copied || copied.blocks.length === 0) {
-        window.UIEngine?.showToast?.('No blocks in connected selection to copy');
+        window.UIEngine?.showPlayerToast?.(player.id, 'No blocks in connected selection to copy');
         return true;
       }
       pendingCopiedObjDraft = copied;
+      pendingCopiedObjDraftByPlayer.set(getPlayerDraftKey(player), copied);
       setSelectedMultiObject({
         ...copied,
         name: copied.name || 'Copied Selection'
@@ -5780,14 +5841,14 @@ window.GameplayEngine = (() => {
     }
 
     if (!builder || !Array.isArray(builder.storedPoints) || builder.storedPoints.length < 1) {
-      window.UIEngine?.showToast?.('Select P1 with Square first');
+      window.UIEngine?.showPlayerToast?.(player.id, 'Select P1 with Square first');
       return true;
     }
     const cursorCell = getObjBuilderCursorCell(player, builder.heightOffset || 0, itemId === 'edit_obj_break', builder.lateralOffset || 0);
     const resolved = resolveEffectivePointsAndCells(builder, cursorCell);
     const cells = resolved.cells || [];
     if (cells.length === 0) {
-      window.UIEngine?.showToast?.('No target blocks in selection');
+      window.UIEngine?.showPlayerToast?.(player.id, 'No target blocks in selection');
       return true;
     }
 
@@ -5795,10 +5856,11 @@ window.GameplayEngine = (() => {
       const shapeName = resolved.activeCount === 2 ? 'Line' : resolved.activeCount === 3 ? 'Face' : 'Box';
       const copied = buildCopiedObjectFromCells(cells, shapeName);
       if (!copied || copied.blocks.length === 0) {
-        window.UIEngine?.showToast?.(`No blocks in ${shapeName} selection to copy`);
+        window.UIEngine?.showPlayerToast?.(player.id, `No blocks in ${shapeName} selection to copy`);
         return true;
       }
       pendingCopiedObjDraft = copied;
+      pendingCopiedObjDraftByPlayer.set(getPlayerDraftKey(player), copied);
       setSelectedMultiObject({
         ...copied,
         name: copied.name || 'Copied Selection'
@@ -5825,7 +5887,7 @@ window.GameplayEngine = (() => {
       }
       window.WorldEngine?.rebuildDirtyBatches?.();
       window.SoundEngine?.playUseWeapon?.();
-      window.UIEngine?.showToast?.(`Obj Break: deleted ${deleted} block(s)`);
+      window.UIEngine?.showPlayerToast?.(player.id, `Obj Break: deleted ${deleted} block(s)`);
     } else {
       const tileType = getSelectedEditTileType(player);
       let created = 0;
@@ -5837,7 +5899,7 @@ window.GameplayEngine = (() => {
       window.WorldEngine?.rebuildDirtyBatches?.();
       window.SoundEngine?.playUseWeapon?.();
       const shapeName = resolved.activeCount === 2 ? 'Line' : resolved.activeCount === 3 ? 'Face' : 'Box';
-      window.UIEngine?.showToast?.(`Obj Make (${shapeName}): created ${created} ${tileType} block(s)`);
+      window.UIEngine?.showPlayerToast?.(player.id, `Obj Make (${shapeName}): created ${created} ${tileType} block(s)`);
     }
 
     resetObjBuilderForPlayer(player, true);
@@ -5845,7 +5907,12 @@ window.GameplayEngine = (() => {
   }
 
   function getCurrentCopyOrPasteSelectionDraft(player) {
-    if (pendingCopiedObjDraft && Array.isArray(pendingCopiedObjDraft.blocks) && pendingCopiedObjDraft.blocks.length > 0) {
+    const pid = getPlayerDraftKey(player);
+    const perPlayerDraft = pendingCopiedObjDraftByPlayer.get(pid);
+    if (perPlayerDraft && Array.isArray(perPlayerDraft.blocks) && perPlayerDraft.blocks.length > 0) {
+      return structuredClone(perPlayerDraft);
+    }
+    if (!player && pendingCopiedObjDraft && Array.isArray(pendingCopiedObjDraft.blocks) && pendingCopiedObjDraft.blocks.length > 0) {
       return structuredClone(pendingCopiedObjDraft);
     }
     const p = player || (typeof players !== 'undefined' ? players[0] : null);
@@ -5873,6 +5940,29 @@ window.GameplayEngine = (() => {
       return structuredClone(multi);
     }
     return null;
+  }
+
+  // True only for a fresh Obj Copy selection (not a merely-selected saved object)
+  function hasPendingSelectionToDelete() {
+    return !!(pendingCopiedObjDraft && pendingCopiedObjDraft.bounds && pendingCopiedObjDraft.bounds.min &&
+      Array.isArray(pendingCopiedObjDraft.blocks) && pendingCopiedObjDraft.blocks.length > 0);
+  }
+
+  // Removes every tile of the current Obj Copy selection from the world
+  function deletePendingSelectionBlocks() {
+    if (!hasPendingSelectionToDelete()) return 0;
+    const min = pendingCopiedObjDraft.bounds.min;
+    let removed = 0;
+    for (const b of pendingCopiedObjDraft.blocks) {
+      const x = Math.round(min.x + (b.dx || 0));
+      const y = Math.round(min.y + (b.dy || 0));
+      const z = Math.round(min.z + (b.dz || 0));
+      if (removeBlock(x, y, z, true)) removed++;
+    }
+    pendingCopiedObjDraft = null;
+    window.WorldEngine?.rebuildDirtyBatches?.();
+    window.SoundEngine?.playUseWeapon?.();
+    return removed;
   }
 
   function getPendingCopiedObjectDraft() {
@@ -6145,7 +6235,7 @@ window.GameplayEngine = (() => {
     }
     activeEditDrags.delete(player.id);
     window.SoundEngine?.playUseWeapon?.();
-    window.UIEngine?.showToast?.('Reset object to original position');
+    window.UIEngine?.showPlayerToast?.(player.id, 'Reset object to original position');
     return true;
   }
 
@@ -6170,11 +6260,11 @@ window.GameplayEngine = (() => {
         }
       }
       window.SoundEngine?.playUseWeapon?.();
-      window.UIEngine?.showToast?.(`Moved block to (${tx}, ${ty}, ${tz})`);
+      window.UIEngine?.showPlayerToast?.(player.id, `Moved block to (${tx}, ${ty}, ${tz})`);
       return true;
     }
     window.SoundEngine?.playUseWeapon?.();
-    window.UIEngine?.showToast?.('Released object at new position');
+    window.UIEngine?.showPlayerToast?.(player.id, 'Released object at new position');
     return true;
   }
 
@@ -6506,7 +6596,7 @@ window.GameplayEngine = (() => {
         awardPlayerPoints(player.id, 5);
         window.UIEngine?.showToast(`Used ${item.name} on ${label}`);
       } else {
-        window.UIEngine?.showToast(item.id === 'axe' ? 'Axe only removes Wood blocks!' : 'Pickaxe only removes Stone blocks!');
+        window.UIEngine?.showPlayerToast?.(player?.id ?? 0, item.id === 'axe' ? 'Axe only removes Wood blocks!' : 'Pickaxe only removes Stone blocks!');
       }
       return;
     }
@@ -6526,7 +6616,7 @@ window.GameplayEngine = (() => {
       }
       removeBlock(nearbyBlock.x, nearbyBlock.y, nearbyBlock.z, true);
       awardPlayerPoints(player.id, 5);
-      window.UIEngine?.showToast(toolMatch ? `Used ${item.name} on ${label} (Bonus yield!)` : `Used ${item.name} on ${label}`);
+      window.UIEngine?.showPlayerToast?.(player?.id ?? 0, toolMatch ? `Used ${item.name} on ${label} (Bonus yield!)` : `Used ${item.name} on ${label}`);
     }
   }
 
@@ -6594,9 +6684,7 @@ window.GameplayEngine = (() => {
     }
     if (state.screen === 'edit' && !state.isPreviewingEdit) {
       if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget(null);
-      let pos = (player.id === 0 && state.cameraMode === 'fps')
-        ? (window.InputEngine?.getAimedPlacePosition() || getFacingBlockPos(player, 1.25))
-        : getFacingBlockPos(player, 1.25);
+      let pos = getAimedFaceCreatePos(player) || getFacingBlockPos(player, 1.25);
       if (state.cameraMode !== 'fps' && pos && getBlock(pos.x, pos.y, pos.z)) {
         pos = { x: pos.x, y: pos.y + 1, z: pos.z };
       }
@@ -6705,7 +6793,7 @@ window.GameplayEngine = (() => {
     if (player.id === 0 && state.heldBlockType) {
       setBlock(pos.x, pos.y, pos.z, state.heldBlockType, true);
       triggerWeaponAnimation(player, 'swing', 0.24);
-      window.UIEngine?.showToast(`Placed ${GameConfig.BLOCK_DEFS[state.heldBlockType]?.label}`);
+      window.UIEngine?.showPlayerToast?.(player?.id ?? 0, `Placed ${GameConfig.BLOCK_DEFS[state.heldBlockType]?.label}`);
       state.heldBlockType = null;
       window.UIEngine?.renderHotbar();
       return;
@@ -6716,13 +6804,13 @@ window.GameplayEngine = (() => {
       setBlock(pos.x, pos.y, pos.z, 'wood', true);
       triggerWeaponAnimation(player, 'swing', 0.24);
       window.UIEngine?.updateMaterialsHUD();
-      window.UIEngine?.showToast('Placed Wood block (-1 Wood)');
+      window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Placed Wood block (-1 Wood)');
     } else if (state.materials.stone > 0) {
       state.materials.stone--;
       setBlock(pos.x, pos.y, pos.z, 'stone', true);
       triggerWeaponAnimation(player, 'swing', 0.24);
       window.UIEngine?.updateMaterialsHUD();
-      window.UIEngine?.showToast('Placed Stone block (-1 Stone)');
+      window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Placed Stone block (-1 Stone)');
     } else {
       window.UIEngine?.showToast('Gather Wood or Stone or craft a Trap/Bomb to place!');
     }
@@ -6954,6 +7042,7 @@ window.GameplayEngine = (() => {
   }
 
   function updatePlayerPhysics(player, dt, activePads) {
+    window.UIEngine?.setToastActor?.(player);
     if (player && (player.doorCooldown || 0) > 0) {
       player.doorCooldown = Math.max(0, player.doorCooldown - dt);
     }
@@ -7297,7 +7386,7 @@ window.GameplayEngine = (() => {
           player.stickyCooldowns[player.stickyTileKey] = 1.0;
         }
         player.stickyTileKey = null;
-        if (isP1) window.UIEngine?.showToast('Freed from Sticky Tile!');
+        window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Freed from Sticky Tile!');
       }
     } else {
       player.prevMoveMag = Math.hypot(moveForward, moveRight);
@@ -7308,7 +7397,7 @@ window.GameplayEngine = (() => {
           player.stickyTileKey = stickyCandidateKey;
           player.vel.x = 0;
           player.vel.z = 0;
-          if (isP1) window.UIEngine?.showToast('Stuck on Sticky Tile (3.0s)! Wiggle/mash to break free!');
+          window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Stuck on Sticky Tile (3.0s)! Wiggle/mash to break free!');
         }
       }
     }
@@ -7381,75 +7470,373 @@ window.GameplayEngine = (() => {
       player.crouching = true;
     }
 
-    if (player.isClimbing) {
+    climbBlock: if (player.isClimbing) {
       player.peakAirY = player.pos.y;
       player.jumpCount = 0;
-          resetGlidingOnGround(player);
+      resetGlidingOnGround(player);
+
       const climbSpeed = 4.6;
-      const tangentX = -player.climbNormalZ;
-      const tangentZ = player.climbNormalX;
+      const EDGE_HALF_WIDTH = 0.46; // Reliable edge reach on a face block
+      const FACE_STAND_DIST = 0.80; // Flush in front of the climbable face
+
+      // Normalize normal strictly to one of the 4 cardinal face normals (+X, -X, +Z, -Z)
+      let nx = Math.round(player.climbNormalX || 0);
+      let nz = Math.round(player.climbNormalZ || 0);
+      if ((nx === 0 && nz === 0) || (nx !== 0 && nz !== 0)) {
+        if (Math.abs(player.climbNormalX || 1) >= Math.abs(player.climbNormalZ || 0)) {
+          nx = Math.sign(player.climbNormalX) || 1;
+          nz = 0;
+        } else {
+          nx = 0;
+          nz = Math.sign(player.climbNormalZ) || 1;
+        }
+      }
+      player.climbNormalX = nx;
+      player.climbNormalZ = nz;
+
+      const tangentX = -nz;
+      const tangentZ = nx;
 
       const climbVert = (moveForward !== 0 ? moveForward : 0) + (wantJump ? 1 : 0);
       const climbHoriz = moveRight;
+      const horizInputSign = Math.abs(climbHoriz) > 0.05 ? Math.sign(climbHoriz) : 0;
+
+      // Smooth glide onto a connected face (started when the player pushes into a face edge)
+      if (player._climbTrans) {
+        const tr = player._climbTrans;
+        tr.t += dt;
+        const u = Math.min(1, tr.t / tr.dur);
+        const e = u * u * (3 - 2 * u);
+        player.pos.x = tr.fx + (tr.tx - tr.fx) * e;
+        player.pos.z = tr.fz + (tr.tz - tr.fz) * e;
+        player.pos.y = Math.max(-3, player.pos.y + climbVert * climbSpeed * dt);
+        let dyaw = tr.tyaw - tr.fyaw;
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        player.yaw = tr.fyaw + dyaw * e;
+        player.vel.set(0, climbVert * climbSpeed, 0);
+        player.grounded = false;
+        player.peakAirY = player.pos.y;
+        if (u >= 1) {
+          player.climbNormalX = tr.nx;
+          player.climbNormalZ = tr.nz;
+          player.yaw = tr.tyaw;
+          player._climbTrans = null;
+          window.UIEngine?.updateClimbBanner?.();
+        }
+        break climbBlock;
+      }
 
       player.vel.x = tangentX * climbHoriz * climbSpeed;
       player.vel.z = tangentZ * climbHoriz * climbSpeed;
       player.vel.y = climbVert * climbSpeed;
       player.grounded = false;
+      player.yaw = Math.atan2(nx, nz);
 
-      player.yaw = Math.atan2(player.climbNormalX, player.climbNormalZ);
+      if (typeof player._climbEdgePushSec !== 'number') player._climbEdgePushSec = 0;
+      if (typeof player._climbEdgePushDir !== 'number') player._climbEdgePushDir = 0;
 
-      const nextCX = player.pos.x + player.vel.x * dt;
-      const nextCZ = player.pos.z + player.vel.z * dt;
-      const checkWallX = Math.round(nextCX + player.climbNormalX * 0.85);
-      const checkWallZ = Math.round(nextCZ + player.climbNormalZ * 0.85);
-      const wallStillPresentHoriz = isClimbableAt(checkWallX, Math.round(player.pos.y + 0.5), checkWallZ) ||
-                                    isClimbableAt(checkWallX, Math.round(player.pos.y + 1.1), checkWallZ);
+      const resetEdgePushTimer = () => {
+        player._climbEdgePushSec = 0;
+        player._climbEdgePushDir = 0;
+      };
 
-      if (wallStillPresentHoriz &&
-          !isSolidAt(Math.round(nextCX), Math.round(player.pos.y + 0.4), Math.round(nextCZ)) &&
-          !isSolidAt(Math.round(nextCX), Math.round(player.pos.y + 1.1), Math.round(nextCZ))) {
-        player.pos.x = nextCX;
-        player.pos.z = nextCZ;
-      }
-
-      const nextCY = player.pos.y + player.vel.y * dt;
-      const wallX = Math.round(player.pos.x + player.climbNormalX * 0.85);
-      const wallZ = Math.round(player.pos.z + player.climbNormalZ * 0.85);
-
-      const wallAtFeet = isClimbableAt(wallX, Math.round(nextCY + 0.15), wallZ);
-      const wallAtChest = isClimbableAt(wallX, Math.round(nextCY + 0.85), wallZ);
-
-      if (player.vel.y > 0 && !wallAtChest && !wallAtFeet) {
-        const roofTopY = findSurfaceY(wallX, wallZ);
-        if (!isSolidAt(wallX, Math.round(roofTopY + 0.5), wallZ)) {
-          player.pos.set(wallX, roofTopY, wallZ);
-          player.peakAirY = roofTopY;
-          player.vel.set(0, 0, 0);
-          player.isClimbing = false;
-          player.crouching = false;
-          player.grounded = true;
-          player.jumpCount = 0;
-          resetGlidingOnGround(player);
-          window.UIEngine?.showPlayerToast?.(player.id, `P${player.id + 1} reached the top!`);
+      const hasFaceAt = (bx, cy, bz, fnx, fnz) => {
+        if (Math.abs(bx) > 43 || Math.abs(bz) > 43 || cy < -3) return false;
+        if (!isClimbableAt(bx, cy, bz) || !getBlock(bx, cy, bz)) return false;
+        const outX = bx - fnx;
+        const outZ = bz - fnz;
+        if (Math.abs(outX) <= 43 && Math.abs(outZ) <= 43) {
+          if (isSolidAt(outX, cy, outZ) || isClimbableAt(outX, cy, outZ)) return false;
         }
-      } else if (player.vel.y < 0 && isSolidAt(Math.round(player.pos.x), Math.floor(nextCY), Math.round(player.pos.z))) {
-        player.pos.y = Math.floor(nextCY) + 1.0;
-        player.peakAirY = player.pos.y;
+        return true;
+      };
+
+      const hasClimbableColumnAtY = (bx, yFoot, bz) => {
+        if (Math.abs(bx) > 43 || Math.abs(bz) > 43 || yFoot < -3) return false;
+        const ys = [
+          Math.round(yFoot + 0.1),
+          Math.round(yFoot + 0.55),
+          Math.round(yFoot + 0.85),
+          Math.round(yFoot + 1.05),
+          Math.floor(yFoot)
+        ];
+        for (const cy of ys) {
+          if (cy >= -3 && hasFaceAt(bx, cy, bz, nx, nz)) return true;
+        }
+        return false;
+      };
+
+      const isClearForStandingAt = (sx, sy, sz) => {
+        if (Math.abs(sx) > 43 || Math.abs(sz) > 43 || sy < -3) return false;
+        return !isSolidAt(sx, Math.round(sy + 0.4), sz) && !isSolidAt(sx, Math.round(sy + 1.15), sz);
+      };
+
+      const exitClimbAndStandOnTop = (topX, topY, topZ) => {
+        const rx = Math.max(-43, Math.min(43, Math.round(topX)));
+        const rz = Math.max(-43, Math.min(43, Math.round(topZ)));
+        const surfY = Math.max(-3, topY, findSurfaceY(rx, rz));
+        player.pos.set(rx, surfY, rz);
+        player.peakAirY = surfY;
         player.vel.set(0, 0, 0);
         player.isClimbing = false;
+        player.crouching = false;
         player.grounded = true;
         player.jumpCount = 0;
-          resetGlidingOnGround(player);
-        window.UIEngine?.showPlayerToast?.(player.id, `P${player.id + 1} reached the ground`);
+        resetEdgePushTimer();
+        resetGlidingOnGround(player);
+        window.UIEngine?.updateClimbBanner?.();
+        window.UIEngine?.showPlayerToast?.(player.id, `P${player.id + 1} reached the top!`);
+      };
+
+      const sampleY = Math.max(-3, player.pos.y);
+      let faceSwitchedThisFrame = false;
+
+      // Find the active face block for the current normal
+      let faceBlockX = Math.round(player.pos.x + nx * FACE_STAND_DIST);
+      let faceBlockZ = Math.round(player.pos.z + nz * FACE_STAND_DIST);
+      if (!hasClimbableColumnAtY(faceBlockX, sampleY, faceBlockZ)) {
+        for (const d of [0.65, 1.0, 0.45, 1.2]) {
+          const wx = Math.round(player.pos.x + nx * d);
+          const wz = Math.round(player.pos.z + nz * d);
+          if (hasClimbableColumnAtY(wx, sampleY, wz)) {
+            faceBlockX = wx;
+            faceBlockZ = wz;
+            break;
+          }
+        }
+      }
+
+      const anchorX = Math.max(-43, Math.min(43, faceBlockX - nx * FACE_STAND_DIST));
+      const anchorZ = Math.max(-43, Math.min(43, faceBlockZ - nz * FACE_STAND_DIST));
+      const absNx = Math.abs(nx);
+      const absNz = Math.abs(nz);
+      const absTx = Math.abs(tangentX);
+      const absTz = Math.abs(tangentZ);
+
+      const lockedNormalCoord = anchorX * absNx + anchorZ * absNz;
+      const curTangentOffset = (player.pos.x - anchorX) * tangentX + (player.pos.z - anchorZ) * tangentZ;
+      const clampedCurTangent = Math.max(-EDGE_HALF_WIDTH, Math.min(EDGE_HALF_WIDTH, curTangentOffset));
+      const rawNextTangent = clampedCurTangent + climbHoriz * climbSpeed * dt;
+
+      // Check whether there is an adjacent block continuing the same face in the movement direction
+      const stepCheckSign = horizInputSign !== 0 ? horizInputSign : (Math.abs(rawNextTangent) > 1e-4 ? Math.sign(rawNextTangent) : 0);
+      const adjBlockX = Math.round(faceBlockX + tangentX * stepCheckSign);
+      const adjBlockZ = Math.round(faceBlockZ + tangentZ * stepCheckSign);
+      const hasAdjacentFaceContinuation = (stepCheckSign !== 0) && hasClimbableColumnAtY(adjBlockX, sampleY, adjBlockZ);
+
+      // Does block (bx,bz) expose a climbable face with inward normal (fnx,fnz) around the player's height?
+      const hasFaceColumnWithNormal = (bx, bz, fnx, fnz) => {
+        const ys = [
+          Math.round(sampleY + 0.1),
+          Math.round(sampleY + 0.55),
+          Math.round(sampleY + 0.85),
+          Math.floor(sampleY)
+        ];
+        for (const cy of ys) {
+          if (hasFaceAt(bx, cy, bz, fnx, fnz)) return true;
+        }
+        return false;
+      };
+
+      // Resolve the face reached by pushing past the edge of the current face (edgeSign = +/-1 along the tangent).
+      // Walls are described by the inward normal (direction from the player into the wall):
+      //  1) Concave / inside corner: a wall block sits beside the player's cell, so the player turns onto it.
+      //  2) Convex / outside corner: the current block ends, so the player wraps around onto its side face.
+      const resolveConnectedFace = (edgeSign) => {
+        if (!edgeSign) return null;
+        const sTx = tangentX * edgeSign;
+        const sTz = tangentZ * edgeSign;
+
+        // 1) Concave inside corner: wall block B = (faceBlock - n) + sT, climbed with inward normal sT
+        {
+          const bX = faceBlockX - nx + sTx;
+          const bZ = faceBlockZ - nz + sTz;
+          const cNx = Math.round(sTx);
+          const cNz = Math.round(sTz);
+          if (hasFaceColumnWithNormal(bX, bZ, cNx, cNz)) {
+            const standX = Math.max(-43, Math.min(43, bX - cNx * FACE_STAND_DIST)) * absTx +
+              player.pos.x * (1 - absTx);
+            const standZ = Math.max(-43, Math.min(43, bZ - cNz * FACE_STAND_DIST)) * absTz +
+              player.pos.z * (1 - absTz);
+            if (isClearForStandingAt(Math.round(standX), sampleY, Math.round(standZ))) {
+              return { nx: cNx, nz: cNz, standX, standZ };
+            }
+          }
+        }
+
+        // 2) Convex outside corner: side face of the current block, inward normal -sT
+        {
+          const oNx = Math.round(-sTx);
+          const oNz = Math.round(-sTz);
+          if (hasFaceColumnWithNormal(faceBlockX, faceBlockZ, oNx, oNz)) {
+            // New tangent-axis coordinate = side of block; keep a hair in front of the corner along the old normal axis
+            const standX = absTx > 0
+              ? Math.max(-43, Math.min(43, faceBlockX + sTx * FACE_STAND_DIST))
+              : Math.max(-43, Math.min(43, faceBlockX - nx * 0.46));
+            const standZ = absTz > 0
+              ? Math.max(-43, Math.min(43, faceBlockZ + sTz * FACE_STAND_DIST))
+              : Math.max(-43, Math.min(43, faceBlockZ - nz * 0.46));
+            if (isClearForStandingAt(Math.round(standX), sampleY, Math.round(standZ))) {
+              return { nx: oNx, nz: oNz, standX, standZ };
+            }
+          }
+        }
+
+        return null;
+      };
+
+      // Ease the distance from the wall instead of snapping to it
+      const normalBlend = 1 - Math.exp(-18 * dt);
+      const curNormalCoord = player.pos.x * absNx + player.pos.z * absNz;
+      const blendedNormalCoord = curNormalCoord + (lockedNormalCoord - curNormalCoord) * normalBlend;
+
+      const makeFacePos = (tVal) => {
+        const tangWorldX = anchorX + tVal * tangentX;
+        const tangWorldZ = anchorZ + tVal * tangentZ;
+        const pxOut = blendedNormalCoord * absNx + tangWorldX * absTx;
+        const pzOut = blendedNormalCoord * absNz + tangWorldZ * absTz;
+        return {
+          x: Math.max(-43, Math.min(43, pxOut)),
+          z: Math.max(-43, Math.min(43, pzOut))
+        };
+      };
+
+      // If pushing at or past EDGE_HALF_WIDTH without an adjacent same-face continuation block, we are at the edge
+      const pushingAtEdge =
+        !hasAdjacentFaceContinuation &&
+        horizInputSign !== 0 &&
+        // Directional test: only the edge being pushed toward counts (not the edge just entered from)
+        (horizInputSign * rawNextTangent >= EDGE_HALF_WIDTH || horizInputSign * clampedCurTangent >= EDGE_HALF_WIDTH - 1e-4);
+
+      const atEdgeLimit = !hasAdjacentFaceContinuation && Math.abs(rawNextTangent) >= EDGE_HALF_WIDTH;
+      const edgeSign = pushingAtEdge ? horizInputSign : (atEdgeLimit ? Math.sign(rawNextTangent) : 0);
+
+      if (pushingAtEdge || atEdgeLimit) {
+        const clampedEdgeVal = Math.max(-EDGE_HALF_WIDTH, Math.min(EDGE_HALF_WIDTH, edgeSign * EDGE_HALF_WIDTH));
+        const edgePos = makeFacePos(clampedEdgeVal);
+        if (isClearForStandingAt(Math.round(edgePos.x), sampleY, Math.round(edgePos.z))) {
+          player.pos.x = edgePos.x;
+          player.pos.z = edgePos.z;
+        }
+
+        if (horizInputSign !== 0 && horizInputSign === edgeSign) {
+          // No hold delay: pushing into the edge glides straight onto the connected face (if there is one)
+          const nextFace = resolveConnectedFace(edgeSign);
+          if (nextFace) {
+            player._climbTrans = {
+              fx: player.pos.x,
+              fz: player.pos.z,
+              tx: nextFace.standX,
+              tz: nextFace.standZ,
+              fyaw: player.yaw,
+              tyaw: Math.atan2(nextFace.nx, nextFace.nz),
+              nx: nextFace.nx,
+              nz: nextFace.nz,
+              t: 0,
+              dur: 0.17
+            };
+            faceSwitchedThisFrame = true;
+            resetEdgePushTimer();
+          }
+        } else {
+          resetEdgePushTimer();
+        }
       } else {
-        const stillOnWall = isClimbableAt(wallX, Math.round(nextCY + 0.2), wallZ) ||
-                            isClimbableAt(wallX, Math.round(nextCY + 0.9), wallZ);
-        if (stillOnWall) {
-          player.pos.y = Math.max(-3, nextCY);
+        if (horizInputSign === 0 || horizInputSign !== player._climbEdgePushDir) {
+          resetEdgePushTimer();
+        }
+        const maxAllowedTangent = hasAdjacentFaceContinuation ? 1.48 : EDGE_HALF_WIDTH;
+        const nextTangent = Math.max(-maxAllowedTangent, Math.min(maxAllowedTangent, rawNextTangent));
+        const candPos = makeFacePos(nextTangent);
+        if (isClearForStandingAt(Math.round(candPos.x), sampleY, Math.round(candPos.z))) {
+          player.pos.x = candPos.x;
+          player.pos.z = candPos.z;
+        } else {
+          const stayPos = makeFacePos(clampedCurTangent);
+          player.pos.x = stayPos.x;
+          player.pos.z = stayPos.z;
+        }
+      }
+
+      // Re-verify that the player has a valid face in front of them; if no face exists at all, exit climbing cleanly
+      const postWallX = Math.round(player.pos.x + player.climbNormalX * FACE_STAND_DIST);
+      const postWallZ = Math.round(player.pos.z + player.climbNormalZ * FACE_STAND_DIST);
+      const hasAnyFaceNow =
+        hasClimbableColumnAtY(postWallX, sampleY, postWallZ) ||
+        hasClimbableColumnAtY(faceBlockX, sampleY, faceBlockZ);
+
+      if (faceSwitchedThisFrame) {
+        // New face established this frame; it is validated on the next frame
+        player.vel.y = 0;
+      } else if (!hasAnyFaceNow) {
+        player.isClimbing = false;
+        resetEdgePushTimer();
+        window.UIEngine?.updateClimbBanner?.();
+      } else {
+        const snapWallX = hasClimbableColumnAtY(postWallX, sampleY, postWallZ) ? postWallX : faceBlockX;
+        const snapWallZ = hasClimbableColumnAtY(postWallX, sampleY, postWallZ) ? postWallZ : faceBlockZ;
+        if (Math.abs(player.climbNormalX) > 0) {
+          const tgtX = Math.max(-43, Math.min(43, snapWallX - player.climbNormalX * FACE_STAND_DIST));
+          player.pos.x += (tgtX - player.pos.x) * normalBlend;
+        }
+        if (Math.abs(player.climbNormalZ) > 0) {
+          const tgtZ = Math.max(-43, Math.min(43, snapWallZ - player.climbNormalZ * FACE_STAND_DIST));
+          player.pos.z += (tgtZ - player.pos.z) * normalBlend;
+        }
+
+        const nextCY = Math.max(-3, player.pos.y + player.vel.y * dt);
+        const wallAtFeet = isClimbableAt(snapWallX, Math.round(nextCY + 0.15), snapWallZ);
+        const wallAtChest = isClimbableAt(snapWallX, Math.round(nextCY + 0.85), snapWallZ);
+
+        let topBlockY = null;
+        for (let scanY = Math.floor(player.pos.y) - 1; scanY <= Math.floor(player.pos.y) + 4; scanY++) {
+          if (scanY < -3) continue;
+          const blk = getBlock(snapWallX, scanY, snapWallZ);
+          if (blk && (isClimbableAt(snapWallX, scanY, snapWallZ) || isSolidAt(snapWallX, scanY, snapWallZ))) {
+            topBlockY = scanY;
+          }
+        }
+
+        const reachedTopOfColumn = (player.vel.y > 0 && !wallAtChest && !wallAtFeet) ||
+          (topBlockY !== null && (nextCY + 1.0) >= (topBlockY + 1.0));
+
+        if (reachedTopOfColumn) {
+          const roofTopY = (topBlockY !== null) ? (topBlockY + 1.0) : findSurfaceY(snapWallX, snapWallZ);
+          if (isClearForStandingAt(snapWallX, roofTopY, snapWallZ)) {
+            exitClimbAndStandOnTop(snapWallX, roofTopY, snapWallZ);
+          } else {
+            const stepBackX = Math.round(player.pos.x);
+            const stepBackZ = Math.round(player.pos.z);
+            if (isClearForStandingAt(stepBackX, roofTopY, stepBackZ)) {
+              exitClimbAndStandOnTop(stepBackX, roofTopY, stepBackZ);
+            }
+          }
+        } else if (player.vel.y < 0 && isSolidAt(Math.round(player.pos.x), Math.floor(nextCY), Math.round(player.pos.z))) {
+          player.pos.y = Math.max(-3, Math.floor(nextCY) + 1.0);
           player.peakAirY = player.pos.y;
-        } else if (player.vel.y <= 0) {
+          player.vel.set(0, 0, 0);
           player.isClimbing = false;
+          player.grounded = true;
+          player.jumpCount = 0;
+          resetEdgePushTimer();
+          resetGlidingOnGround(player);
+          window.UIEngine?.updateClimbBanner?.();
+          window.UIEngine?.showPlayerToast?.(player.id, `P${player.id + 1} reached the ground`);
+        } else {
+          const stillOnWall = isClimbableAt(snapWallX, Math.round(nextCY + 0.2), snapWallZ) ||
+                              isClimbableAt(snapWallX, Math.round(nextCY + 0.9), snapWallZ);
+          if (stillOnWall) {
+            player.pos.y = Math.max(-3, nextCY);
+            player.peakAirY = player.pos.y;
+          } else if (player.vel.y < -0.05 && !atEdgeLimit) {
+            player.isClimbing = false;
+            resetEdgePushTimer();
+            window.UIEngine?.updateClimbBanner?.();
+          } else {
+            player.pos.y = Math.max(-3, player.pos.y);
+            player.peakAirY = player.pos.y;
+          }
         }
       }
     } else {
@@ -7576,13 +7963,13 @@ window.GameplayEngine = (() => {
             player.jumpCount = 1;
             player.peakAirY = player.pos.y;
             window.SoundEngine?.playJump?.(onJumpTile);
-            if (onJumpTile && isP1) window.UIEngine?.showToast('2x Jump Tile Boost!');
+            if (onJumpTile) window.UIEngine?.showPlayerToast?.(player?.id ?? 0, '2x Jump Tile Boost!');
           } else if (player.jumpCount < player.maxJumps) {
             player.vel.y = 7.8;
             player.jumpCount++;
             player.peakAirY = player.pos.y;
             window.SoundEngine?.playJump?.(true);
-            if (isP1) window.UIEngine?.showToast('Double Jump!');
+            window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Double Jump!');
           }
         }
         updateJetpackFuelAndMotion(player, dt, wantJump, jumpJustPressed);
@@ -7647,7 +8034,7 @@ window.GameplayEngine = (() => {
             const landedFromJetpack = !!(hasJetpackItem || player.jetpackActive || player.jetpackOpen || player.jetpackUsedSinceAirborne);
             const landedFromGliding = !!(player.gliderOpen || player.glidedSinceAirborne || landedFromJetpack);
             const fallDist = player.peakAirY - landY;
-            if (!landedFromGliding && fallDist > GameConfig.SAFE_FALL_HEIGHT) {
+            if (!isInActiveEditMode() && !landedFromGliding && fallDist > GameConfig.SAFE_FALL_HEIGHT) {
               const fallDmg = Math.round((fallDist - GameConfig.SAFE_FALL_HEIGHT) * GameConfig.FALL_DAMAGE_PER_BLOCK);
               if (fallDmg > 0) {
                 damagePlayer(player, fallDmg, null, 0, 'Fall Damage', -1);
@@ -7669,7 +8056,7 @@ window.GameplayEngine = (() => {
             player.grounded = false;
             player.jumpCount = 1;
             window.SoundEngine?.playJump?.(true);
-            if (isP1) window.UIEngine?.showToast('2x Jump Tile Auto-Launch!');
+            window.UIEngine?.showPlayerToast?.(player?.id ?? 0, '2x Jump Tile Auto-Launch!');
           } else {
             player.vel.y = 0;
             player.grounded = true;
@@ -7740,7 +8127,7 @@ window.GameplayEngine = (() => {
           player.vel.z += Math.cos(player.yaw) * 14;
           player.vel.y = 5.5;
           player.stunTimer = 0.45;
-          if (isP1) window.UIEngine?.showToast('Slipped on a Slip Trap!');
+          window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Slipped on a Slip Trap!');
         } else if (t.type === 'stick') {
           damagePlayer(player, 18, null, 0, 'Stick Trap', t.ownerId);
         } else if (t.type === 'hole') {
@@ -8679,11 +9066,13 @@ window.GameplayEngine = (() => {
       c.mesh.position.y = c.baseY + Math.sin(nowSec * 4.2 + c.phase) * 0.14;
 
       let collectedBy = null;
-      for (const p of players) {
-        const pMid = p.pos.clone().add(new THREE.Vector3(0, p.crouching ? 0.45 : 0.85, 0));
-        if (pMid.distanceTo(c.pos) < 1.25) {
-          collectedBy = p;
-          break;
+      if (!isInActiveEditMode()) {
+        for (const p of players) {
+          const pMid = p.pos.clone().add(new THREE.Vector3(0, p.crouching ? 0.45 : 0.85, 0));
+          if (pMid.distanceTo(c.pos) < 1.25) {
+            collectedBy = p;
+            break;
+          }
         }
       }
 
@@ -8942,7 +9331,11 @@ window.GameplayEngine = (() => {
   function updateMatchTimer(dt) {
     const st = StateStore.state;
     if (st.screen === 'menu' || st.matchEnded || st.matchSummaryOpen) return;
-    if (st.screen === 'edit' && !st.isPreviewingEdit) return;
+    if (st.screen === 'edit' || isInActiveEditMode()) {
+      st.matchEnded = false;
+      st.matchSummaryOpen = false;
+      return;
+    }
 
     st.matchElapsedSec = (st.matchElapsedSec || 0) + dt;
     st.matchTimeRemainingSec = Math.max(0, (st.matchDurationSec || 180) - st.matchElapsedSec);
@@ -9105,7 +9498,7 @@ window.GameplayEngine = (() => {
   function placeSelectedEditItemAt(player, pos) {
     if (!player || !pos) return false;
     mapClearedFlag = false;
-    const sel = state.editSelectedBlock;
+    const sel = player.editBlockType || state.editSelectedBlock;
     if (sel === 'collect_coin' || sel === 'collect_apple') {
       spawnCollectible(sel === 'collect_coin' ? 'coin' : 'apple', pos.x, pos.y, pos.z);
       triggerWeaponAnimation(player, 'swing', 0.22);
@@ -9216,9 +9609,9 @@ window.GameplayEngine = (() => {
 
   function performRemoveAction(player) {
     if (!player) return;
-    const hit = (player.id === 0 && state.cameraMode === 'fps')
-      ? window.InputEngine?.getAimedBreakBlock?.()
-      : getFacingBlockPos(player, 2.2);
+    const hit = window.InputEngine?.getAimedBlockForPlayer?.(player.id)
+      || (player.id === 0 ? window.InputEngine?.getAimedBreakBlock?.() : null)
+      || getFacingBlockPos(player, 2.2);
     if (hit && typeof removeBlock === 'function') {
       removeBlock(hit.x, hit.y, hit.z, true);
       triggerWeaponAnimation(player, 'swing', 0.2);
@@ -9457,6 +9850,9 @@ window.GameplayEngine = (() => {
     clearSelectedMultiObjectForPlayer,
     getSelectedMultiObject,
     pasteMultiObjectAtOrigin,
+    refreshObjPastePreviews,
+    hasPendingSelectionToDelete,
+    deletePendingSelectionBlocks,
     cancelJetpackForPlayer,
     performPlaceAction,
     performRemoveAction,

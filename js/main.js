@@ -72,6 +72,7 @@ function animate(now) {
         GameplayEngine.updatePlayerPhysics(p, dt, activePads);
       }
     }
+    UIEngine.setToastActor?.(null);
     GameplayEngine.updateWorldEntities(dt);
     GameplayEngine.updateBombsAndExplosions(dt);
   }
@@ -96,5 +97,6 @@ function animate(now) {
   LevelEngine.buildPresetWorld('frontier');
   UIEngine.updateMenuSummary();
   UIEngine.updateMenuBadgeCanvas();
+  UIEngine.focusDefaultMenuButton?.();
   requestAnimationFrame(animate);
 })();
