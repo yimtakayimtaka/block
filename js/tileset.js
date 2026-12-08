@@ -46,18 +46,20 @@ window.TilesetEngine = (() => {
   function populateFromList(sourceList, sourceTag) {
     const entries = [];
     const seen = new Set();
-    lookupMap = new Map();
+    const nextMap = new Map();
 
     for (const raw of (Array.isArray(sourceList) ? sourceList : [])) {
       const entry = normalizeTileEntry(raw);
       if (!entry || seen.has(entry.name)) continue;
       seen.add(entry.name);
       entries.push(entry);
-      lookupMap.set(entry.name, entry);
+      nextMap.set(entry.name, entry);
     }
 
+    // Only swap in the new data if it is usable; otherwise leave the current tileset untouched.
     if (entries.length > 0) {
       tilesList = entries;
+      lookupMap = nextMap;
       loadSource = sourceTag || 'external';
       return true;
     }
@@ -191,6 +193,7 @@ window.TilesetEngine = (() => {
     isUsingFallback,
     lookup,
     getTilesForGroup,
+    getAllTiles: () => { ensureLoaded(); return tilesList.slice(); },
     getGroupForTile,
     createObjectFromTileData,
     stepPreviewAnimation,

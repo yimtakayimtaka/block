@@ -6781,7 +6781,7 @@
       "group": "map",
       "data": {
         "label": "\ud83d\ude95 Car (Amber)",
-        "color": 961257,
+        "color": 16096779,
         "isCollectible": false,
         "dimensions3d": {
           "x": 2.18,
@@ -6800,7 +6800,7 @@
             "rx": 0,
             "ry": 0,
             "rz": 0,
-            "color": 961257
+            "color": 16096779
           },
           {
             "shape": "box",

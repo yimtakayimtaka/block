@@ -216,7 +216,17 @@ function updatePlayerCamera(cam, player, aspect) {
         ? ((p1.blockPickerIndex % Math.max(1, allTiles.length)) + Math.max(1, allTiles.length)) % Math.max(1, allTiles.length)
         : 0;
 
-      if (showSoloEditPicker) {
+      const soloPickerSig = `${activeSoloTab}|${pickerIdx}|${allTiles.length}|${allTiles[0]?.id || ''}|${allTiles[allTiles.length - 1]?.id || ''}|${window.TilesetEngine?.isUsingFallback?.() ? 1 : 0}`;
+      const soloCanvasLive = showSoloEditPicker ? document.getElementById('tile-preview-3d-canvas-solo') : null;
+      const soloPickerReuse = !!(soloCanvasLive && overlay.contains(soloCanvasLive) && overlay.dataset.soloPickerSig === soloPickerSig);
+
+      if (showSoloEditPicker && soloPickerReuse) {
+        // Same tab/selection and DOM still alive: don't rebuild the overlay or canvas, just refresh the preview.
+        overlay.classList.remove('hidden');
+        syncTile3DPreviewCanvas('solo', allTiles[pickerIdx] || allTiles[0]);
+      } else if (showSoloEditPicker) {
+        pruneTilePreviewRenderers(['solo']);
+        overlay.dataset.soloPickerSig = soloPickerSig;
         overlay.style.background = 'transparent';
         overlay.classList.remove('hidden');
         overlay.innerHTML = `
@@ -312,9 +322,18 @@ function updatePlayerCamera(cam, player, aspect) {
           });
         });
       } else {
-        disposeTilePreviewRenderer('solo');
+        delete overlay.dataset.soloPickerSig;
+        pruneTilePreviewRenderers([]);
+        const staleSoloCanvas = document.getElementById('tile-preview-3d-canvas-solo');
+        if (staleSoloCanvas && staleSoloCanvas.parentNode) {
+          staleSoloCanvas.parentNode.removeChild(staleSoloCanvas);
+        }
         overlay.innerHTML = '';
-        overlay.style.background = '';
+        overlay.style.cssText = '';
+        overlay.style.background = 'none';
+        overlay.style.backdropFilter = 'none';
+        overlay.style.webkitBackdropFilter = 'none';
+        overlay.style.filter = 'none';
         overlay.classList.add('hidden');
       }
 
@@ -538,8 +557,18 @@ function updatePlayerCamera(cam, player, aspect) {
       }
     }
 
+    const anySplitPickerOpen = players.slice(0, state.playerCount).some(pl => !!(pl && pl.blockPickerOpen));
+    if (!anySplitPickerOpen) {
+      overlay.style.background = 'none';
+      overlay.style.backdropFilter = 'none';
+      overlay.style.webkitBackdropFilter = 'none';
+      overlay.style.filter = 'none';
+    }
     overlay.innerHTML = html;
     crossContainer.innerHTML = crossHtml;
+    pruneTilePreviewRenderers(
+      players.slice(0, state.playerCount).map((pl, i) => (pl && pl.blockPickerOpen ? `p${i}` : null)).filter(Boolean)
+    );
     for (let i = 0; i < state.playerCount; i++) {
       const p = players[i];
       if (!p || !p.blockPickerOpen) {
@@ -1769,14 +1798,110 @@ function updatePlayerCamera(cam, player, aspect) {
     previewPitch: 0.45
   };
 
-  let objPreviewRenderer = null;
   let objPreviewScene = null;
   let objPreviewCamera = null;
   let objPreviewGroup = null;
   let objPreviewLastSig = '';
   let objPreviewAnimId = null;
 
-  const tilePreviewRenderers = new Map();
+  // ---------------------------------------------------------------------------
+  // Shared offscreen preview renderer.
+  // Every picker/preview canvas is a plain 2D canvas that receives a blit from ONE
+  // lazily-created WebGL context. This avoids creating a new WebGL context each time
+  // the overlay HTML is rebuilt (browsers cap contexts at ~16 and then kill the oldest,
+  // which could take down the main game renderer -> white flash / sad-face tab).
+  // ---------------------------------------------------------------------------
+  let sharedPreviewRenderer = null;
+  let sharedPreviewCanvas = null;
+
+  function getSharedPreviewRenderer() {
+    if (typeof THREE === 'undefined') return null;
+    if (sharedPreviewRenderer) return sharedPreviewRenderer;
+    try {
+      sharedPreviewCanvas = document.createElement('canvas');
+      sharedPreviewCanvas.width = 256;
+      sharedPreviewCanvas.height = 256;
+      sharedPreviewCanvas.addEventListener('webglcontextlost', (ev) => {
+        ev.preventDefault();
+        sharedPreviewRenderer = null;
+        sharedPreviewCanvas = null;
+      }, { once: true });
+      sharedPreviewRenderer = new THREE.WebGLRenderer({ canvas: sharedPreviewCanvas, antialias: true, alpha: true });
+      sharedPreviewRenderer.setPixelRatio(1);
+      sharedPreviewRenderer.setClearColor(0x000000, 0);
+    } catch (e) {
+      sharedPreviewRenderer = null;
+      sharedPreviewCanvas = null;
+    }
+    return sharedPreviewRenderer;
+  }
+
+  function releaseSharedPreviewRenderer() {
+    if (!sharedPreviewRenderer) return;
+    try { sharedPreviewRenderer.renderLists?.dispose?.(); } catch {}
+    try { sharedPreviewRenderer.dispose(); } catch {}
+    try { sharedPreviewRenderer.forceContextLoss(); } catch {}
+    sharedPreviewRenderer = null;
+    sharedPreviewCanvas = null;
+  }
+
+  // Renders `scene` from `camera` and copies the result into targetCanvas (2D).
+  function blitPreviewToCanvas(scene, camera, targetCanvas) {
+    const r = getSharedPreviewRenderer();
+    if (!r || !targetCanvas) return false;
+    const w = targetCanvas.width || 180;
+    const h = targetCanvas.height || 180;
+    const ctx2d = targetCanvas.getContext('2d');
+    if (!ctx2d) return false;
+    try {
+      if (sharedPreviewCanvas.width !== w || sharedPreviewCanvas.height !== h) {
+        r.setSize(w, h, false);
+      }
+      const aspect = w / Math.max(1, h);
+      if (Math.abs(camera.aspect - aspect) > 1e-4) {
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+      }
+      r.render(scene, camera);
+      ctx2d.clearRect(0, 0, w, h);
+      ctx2d.drawImage(sharedPreviewCanvas, 0, 0, w, h);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Frees GPU-side resources (geometry, materials, textures) of everything under `root`.
+  function disposeObject3DTree(root, { keepRoot = true } = {}) {
+    if (!root) return;
+    const seen = new Set();
+    const disposeMat = (m) => {
+      if (!m || seen.has(m)) return;
+      seen.add(m);
+      for (const k in m) {
+        const v = m[k];
+        if (v && v.isTexture && !seen.has(v)) { seen.add(v); try { v.dispose(); } catch {} }
+      }
+      try { m.dispose(); } catch {}
+    };
+    root.traverse?.((o) => {
+      if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); try { o.geometry.dispose(); } catch {} }
+      if (o.material) {
+        if (Array.isArray(o.material)) o.material.forEach(disposeMat); else disposeMat(o.material);
+      }
+    });
+    if (keepRoot) {
+      while (root.children.length > 0) root.remove(root.children[0]);
+    } else if (root.parent) {
+      root.parent.remove(root);
+    }
+  }
+
+  function anyPreviewActive() {
+    return tilePreviewRenderers.size > 0 || !!objPreviewScene;
+  }
+
+  const tilePreviewRenderers = new Map(); // key -> { scene, camera, group, sig, lastAnimSec }
   const tilePreviewAngles = new Map();
 
   function getTilePreviewYawPitch(key) {
@@ -1793,21 +1918,37 @@ function updatePlayerCamera(cam, player, aspect) {
     syncTile3DPreviewCanvas(key);
   }
 
+  function disposeTilePreviewEntry(entry) {
+    if (!entry) return;
+    disposeObject3DTree(entry.group);
+    entry.sig = '';
+    entry.scene = null;
+    entry.camera = null;
+    entry.group = null;
+  }
+
   function disposeTilePreviewRenderer(key = null) {
     if (key) {
       const entry = tilePreviewRenderers.get(key);
-      if (entry && entry.renderer) {
-        try { entry.renderer.dispose(); } catch {}
+      if (entry) {
+        disposeTilePreviewEntry(entry);
+        tilePreviewRenderers.delete(key);
       }
-      tilePreviewRenderers.delete(key);
-      return;
+      tilePreviewAngles.delete(key);
+    } else {
+      for (const [, entry] of tilePreviewRenderers.entries()) disposeTilePreviewEntry(entry);
+      tilePreviewRenderers.clear();
+      tilePreviewAngles.clear();
     }
-    for (const [, entry] of tilePreviewRenderers.entries()) {
-      if (entry && entry.renderer) {
-        try { entry.renderer.dispose(); } catch {}
-      }
+    if (!anyPreviewActive()) releaseSharedPreviewRenderer();
+  }
+
+  // Dispose every tile preview whose key is not in `keepKeys` (e.g. solo <-> split switch).
+  function pruneTilePreviewRenderers(keepKeys) {
+    const keep = new Set(keepKeys || []);
+    for (const key of Array.from(tilePreviewRenderers.keys())) {
+      if (!keep.has(key)) disposeTilePreviewRenderer(key);
     }
-    tilePreviewRenderers.clear();
   }
 
   function framePreviewGroupToCamera(group, camera) {
@@ -1848,9 +1989,7 @@ function updatePlayerCamera(cam, player, aspect) {
 
   function renderSingleTilePreviewObject(targetGroup, camera, tileItem) {
     if (!targetGroup || typeof THREE === 'undefined') return;
-    while (targetGroup.children.length > 0) {
-      targetGroup.remove(targetGroup.children[0]);
-    }
+    disposeObject3DTree(targetGroup); // free the previous tile's geometry/materials/textures
     const tid = String(tileItem?.id || 'grass');
     const lookedUp = window.TilesetEngine?.lookup?.(tid);
     const previewObj = window.TilesetEngine?.createPreviewObject?.(tid);
@@ -1864,38 +2003,45 @@ function updatePlayerCamera(cam, player, aspect) {
     framePreviewGroupToCamera(targetGroup, camera);
   }
 
+  function createTilePreviewEntry() {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+    camera.position.set(0, 0.35, 3.6);
+    camera.lookAt(0, 0, 0);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+    const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+    dir.position.set(6, 10, 8);
+    scene.add(dir);
+    const group = new THREE.Group();
+    scene.add(group);
+    return { scene, camera, group, sig: '', lastAnimSec: undefined };
+  }
+
+  // Only the selected tile is ever built, and only when its signature changes.
   function syncTile3DPreviewCanvas(key = 'solo', tileItem = null) {
+    if (typeof THREE === 'undefined') return;
     const canvasId = key === 'solo' ? 'tile-preview-3d-canvas-solo' : `tile-preview-3d-canvas-${key}`;
     const canvasEl = document.getElementById(canvasId);
-    if (!canvasEl || typeof THREE === 'undefined') return;
+    if (!canvasEl) return;
 
     let entry = tilePreviewRenderers.get(key);
-    if (!entry || entry.renderer?.domElement !== canvasEl) {
-      disposeTilePreviewRenderer(key);
-      const w = canvasEl.width || 180;
-      const h = canvasEl.height || 180;
-      const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(w, h, false);
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(40, w / Math.max(1, h), 0.1, 200);
-      camera.position.set(0, 0.35, 3.6);
-      camera.lookAt(0, 0, 0);
-      scene.add(new THREE.AmbientLight(0xffffff, 0.9));
-      const dir = new THREE.DirectionalLight(0xffffff, 0.9);
-      dir.position.set(6, 10, 8);
-      scene.add(dir);
-      const group = new THREE.Group();
-      scene.add(group);
-      entry = { renderer, scene, camera, group, lastTileId: '' };
+    if (!entry) {
+      if (!tileItem) return; // nothing selected yet -> nothing to preview
+      entry = createTilePreviewEntry();
       tilePreviewRenderers.set(key, entry);
     }
 
-    const activeTileId = tileItem?.id || entry.lastTileId || 'grass';
-    if (tileItem && activeTileId !== entry.lastTileId) {
-      entry.lastTileId = activeTileId;
-      renderSingleTilePreviewObject(entry.group, entry.camera, tileItem);
+    if (tileItem) {
+      const tid = String(tileItem.id || 'grass');
+      const grp = tileItem.group || window.TilesetEngine?.getGroupForTile?.(tid) || '';
+      const sig = `${grp}::${tid}`;
+      if (sig !== entry.sig) {
+        entry.sig = sig;
+        entry.lastAnimSec = undefined;
+        renderSingleTilePreviewObject(entry.group, entry.camera, tileItem);
+      }
     }
+    if (!entry.sig) return;
 
     const ang = getTilePreviewYawPitch(key);
     const nowSec = performance.now() * 0.001;
@@ -1907,7 +2053,7 @@ function updatePlayerCamera(cam, player, aspect) {
     }
     entry.group.rotation.y = ang.yaw;
     entry.group.rotation.x = ang.pitch;
-    entry.renderer.render(entry.scene, entry.camera);
+    blitPreviewToCanvas(entry.scene, entry.camera, canvasEl);
   }
 
   function rotateActiveTilePreviewsByStick(rx, ry) {
@@ -2335,14 +2481,14 @@ function updatePlayerCamera(cam, player, aspect) {
       cancelAnimationFrame(objPreviewAnimId);
       objPreviewAnimId = null;
     }
-    if (objPreviewRenderer) {
-      try { objPreviewRenderer.dispose(); } catch {}
-      objPreviewRenderer = null;
+    if (objPreviewGroup) {
+      disposeObject3DTree(objPreviewGroup);
     }
     objPreviewScene = null;
     objPreviewCamera = null;
     objPreviewGroup = null;
     objPreviewLastSig = '';
+    if (!anyPreviewActive()) releaseSharedPreviewRenderer();
   }
 
   function getBlockPreviewColorHex(blockType) {
@@ -2408,33 +2554,22 @@ function updatePlayerCamera(cam, player, aspect) {
       return;
     }
 
-    if (!objPreviewRenderer || objPreviewRenderer.domElement !== canvasEl) {
-      disposeObjPreviewRenderer();
-      try {
-        objPreviewRenderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true });
-        objPreviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        objPreviewRenderer.setSize(220, 220, false);
-        objPreviewScene = new THREE.Scene();
-        objPreviewCamera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
-        const amb = new THREE.AmbientLight(0xffffff, 0.8);
-        const dir = new THREE.DirectionalLight(0xffffff, 0.85);
-        dir.position.set(8, 14, 10);
-        objPreviewScene.add(amb);
-        objPreviewScene.add(dir);
-        objPreviewGroup = new THREE.Group();
-        objPreviewScene.add(objPreviewGroup);
-      } catch (e) {
-        return;
-      }
+    if (!objPreviewScene) {
+      objPreviewScene = new THREE.Scene();
+      objPreviewCamera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+      const amb = new THREE.AmbientLight(0xffffff, 0.8);
+      const dir = new THREE.DirectionalLight(0xffffff, 0.85);
+      dir.position.set(8, 14, 10);
+      objPreviewScene.add(amb);
+      objPreviewScene.add(dir);
+      objPreviewGroup = new THREE.Group();
+      objPreviewScene.add(objPreviewGroup);
     }
 
     const sig = `${previewObj.id || previewObj.name || 'sel'}_${previewObj.blocks.length}_${previewObj.updatedAt || 0}`;
     if (sig !== objPreviewLastSig && objPreviewGroup) {
       objPreviewLastSig = sig;
-      while (objPreviewGroup.children.length > 0) {
-        const ch = objPreviewGroup.children[0];
-        objPreviewGroup.remove(ch);
-      }
+      disposeObject3DTree(objPreviewGroup); // free previous object's shared geometry + materials
       let minX = Infinity, minY = Infinity, minZ = Infinity;
       let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
       for (const b of previewObj.blocks) {
@@ -2468,10 +2603,10 @@ function updatePlayerCamera(cam, player, aspect) {
       objPreviewCamera.lookAt(0, 0, 0);
     }
 
-    if (objPreviewGroup && objPreviewRenderer && objPreviewScene && objPreviewCamera) {
+    if (objPreviewGroup && objPreviewScene && objPreviewCamera) {
       objPreviewGroup.rotation.y = objMenuState.previewYaw;
       objPreviewGroup.rotation.x = objMenuState.previewPitch;
-      objPreviewRenderer.render(objPreviewScene, objPreviewCamera);
+      blitPreviewToCanvas(objPreviewScene, objPreviewCamera, canvasEl);
     }
   }
 

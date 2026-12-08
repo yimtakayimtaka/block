@@ -212,13 +212,38 @@ window.GameConfig = (() => {
     ));
   }
 
+  // Copies the loaded tileset (data/tiles.json) onto BLOCK_DEFS so gameplay, HUD and world code that
+  // read GameConfig.BLOCK_DEFS (solid / climbable / liquid / label / colour ...) see the latest data.
+  const TILE_DEF_FIELDS = ['label', 'color', 'solid', 'climbable', 'liquid', 'scenery', 'glass', 'door'];
+  function applyTilesetToBlockDefs() {
+    const ts = window.TilesetEngine;
+    if (!ts || typeof ts.getAllTiles !== 'function') return 0;
+    let n = 0;
+    for (const t of ts.getAllTiles()) {
+      const d = t && t.data;
+      if (!t || !t.name || !d) continue;
+      let def = BLOCK_DEFS[t.name];
+      if (!def) {
+        def = BLOCK_DEFS[t.name] = {
+          id: t.name, label: t.name, color: 0x94a3b8, solid: true, climbable: false, liquid: false,
+          pushable: false, bin: false, hazard: null, surface: 'normal', tool: null, drop: null, hardness: 0.8
+        };
+      }
+      for (const k of TILE_DEF_FIELDS) {
+        if (d[k] !== undefined && d[k] !== null) def[k] = d[k];
+      }
+      n++;
+    }
+    return n;
+  }
+
   async function loadExternalData() {
     try {
       const [charRes, lvlRes, objRes, tileRes] = await Promise.all([
         fetch('data/characters.json'),
         fetch('data/levels.json'),
         fetch('data/objects.json').catch(() => null),
-        fetch('data/tiles.json').catch(() => null)
+        fetch('data/tiles.json', { cache: 'no-cache' }).catch(() => null)
       ]);
       if (charRes.ok) {
         const cData = await charRes.json();
@@ -248,15 +273,18 @@ window.GameConfig = (() => {
         const tileParsed = await tileRes.json();
         const rawTiles = Array.isArray(tileParsed) ? tileParsed : (Array.isArray(tileParsed?.tiles) ? tileParsed.tiles : []);
         if (rawTiles.length > 0 && window.TilesetEngine?.loadTileset) {
+          // External tiles.json replaces the internal fallback data (when it has at least one valid tile).
           window.TilesetEngine.loadTileset(rawTiles);
-          loadedExternalTiles = true;
+          loadedExternalTiles = !window.TilesetEngine.isUsingFallback?.();
+          if (loadedExternalTiles) {
+            applyTilesetToBlockDefs();
+            window.WorldEngine?.refreshTilesetOverride?.();
+          }
         }
       }
-      if (!loadedExternalTiles && window.TilesetEngine?.loadTileset) {
-        window.TilesetEngine.loadTileset(null);
-      }
+      if (!loadedExternalTiles) window.TilesetEngine?.ensureLoaded?.();
     } catch (err) {
-      window.TilesetEngine?.loadTileset?.(null);
+      window.TilesetEngine?.ensureLoaded?.(); // never overwrite already-loaded external tiles with the fallback
       console.warn('External JSON data fallback used (serve over HTTP/local server to load data/*.json):', err);
     }
   }
@@ -279,6 +307,7 @@ window.GameConfig = (() => {
     DEFAULT_PLAYER_LOADOUT,
     RECIPES,
     DEFAULT_CONTROLS,
+    applyTilesetToBlockDefs,
     loadExternalData
   };
 })();

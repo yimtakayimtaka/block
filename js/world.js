@@ -506,9 +506,24 @@ window.WorldEngine = (() => {
   const batchDirtySet = new Set();
   const dummyObj = new THREE.Object3D();
 
+  function getEffectiveTileDef(type) {
+    const baseDef = GameConfig.BLOCK_DEFS[type] || GameConfig.BLOCK_DEFS.stone || {};
+    const extData = (typeof window !== 'undefined' && window.TilesetEngine && typeof window.TilesetEngine.lookup === 'function')
+      ? window.TilesetEngine.lookup(type)?.data
+      : null;
+    if (!extData) return baseDef;
+    const merged = Object.assign({}, baseDef, extData);
+    if (extData.color !== undefined) merged.color = extData.color;
+    else if (typeof extData.hex === 'string' && extData.hex.startsWith('#')) {
+      const parsed = parseInt(extData.hex.slice(1), 16);
+      if (!Number.isNaN(parsed)) merged.color = parsed;
+    }
+    return merged;
+  }
+
   function getCachedBlockMaterial(type) {
     if (materialCache.has(type)) return materialCache.get(type);
-    const def = GameConfig.BLOCK_DEFS[type] || window.TilesetEngine?.lookup?.(type)?.data || GameConfig.BLOCK_DEFS.stone;
+    const def = getEffectiveTileDef(type);
     let mat;
     if (type === 'water') {
       mat = new THREE.MeshLambertMaterial({
@@ -626,6 +641,19 @@ window.WorldEngine = (() => {
       }
     }
     return true;
+  }
+
+  function refreshTilesetOverride() {
+    materialCache.clear();
+    for (const [bType, im] of instancedBatches.entries()) {
+      const def = getEffectiveTileDef(bType);
+      if (im && im.material && def && typeof def.color === 'number' && im.material.color) {
+        im.material.color.setHex(def.color);
+        im.material.needsUpdate = true;
+      }
+      batchDirtySet.add(bType);
+    }
+    rebuildDirtyBatches();
   }
 
   function rebuildDirtyBatches() {
@@ -1212,28 +1240,28 @@ window.WorldEngine = (() => {
 
   function isSolidAt(x, y, z) {
     const b = getBlock(x, y, z);
-    return !!(b && GameConfig.BLOCK_DEFS[b.type]?.solid);
+    return !!(b && getEffectiveTileDef(b.type)?.solid);
   }
 
   function isLiquidAt(x, y, z) {
     const b = getBlock(x, y, z);
-    return !!(b && GameConfig.BLOCK_DEFS[b.type]?.liquid);
+    return !!(b && getEffectiveTileDef(b.type)?.liquid);
   }
 
   function isClimbableAt(x, y, z) {
     const b = getBlock(x, y, z);
-    return !!(b && GameConfig.BLOCK_DEFS[b.type]?.climbable);
+    return !!(b && getEffectiveTileDef(b.type)?.climbable);
   }
 
   function isBinAt(x, y, z) {
     const b = getBlock(x, y, z);
-    return !!(b && GameConfig.BLOCK_DEFS[b.type]?.bin);
+    return !!(b && getEffectiveTileDef(b.type)?.bin);
   }
 
   function getHazardAt(x, y, z) {
     const b = getBlock(x, y, z);
     if (!b) return null;
-    return GameConfig.BLOCK_DEFS[b.type]?.hazard || null;
+    return getEffectiveTileDef(b.type)?.hazard || null;
   }
 
   function getFloorSurfaceAt(x, y, z) {
@@ -1242,7 +1270,7 @@ window.WorldEngine = (() => {
     const fy = Math.floor(y - 0.15);
     const b = getBlock(gx, fy, gz) || getBlock(gx, fy - 1, gz);
     if (!b) return 'normal';
-    return GameConfig.BLOCK_DEFS[b.type]?.surface || 'normal';
+    return getEffectiveTileDef(b.type)?.surface || 'normal';
   }
 
   function findSurfaceY(x, z) {
@@ -1623,6 +1651,7 @@ window.WorldEngine = (() => {
     setActiveViewerSelectionVisibility,
     clearAllBlocks,
     rebuildDirtyBatches,
+    refreshTilesetOverride,
     updateRendererPixelRatio,
     updateGrassSway,
     getRayCastTargets

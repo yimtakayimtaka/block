@@ -925,6 +925,9 @@ window.InputEngine = (() => {
             const tabTiles = window.UIEngine?.getEditTilesForTab?.(tabForCur) || pickerTiles;
             const foundIdx = tabTiles.map(t => t.id).indexOf(curTileId);
             player.blockPickerIndex = foundIdx >= 0 ? foundIdx : 0;
+          } else {
+            player._lastPickerNavMs = 0;
+            window.UIEngine?.disposeTilePreviewRenderer?.(state.playerCount === 1 && idx === 0 ? 'solo' : `p${idx}`);
           }
           window.SoundEngine?.playUseWeapon?.();
           window.UIEngine?.updateSplitScreenOverlays(true);
