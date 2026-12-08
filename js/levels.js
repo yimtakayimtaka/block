@@ -176,7 +176,7 @@ window.LevelEngine = (() => {
     if (blk) {
       blk.rotationDeg = mergedMeta.rotationDeg;
       blk.tileScale = mergedMeta.tileScale;
-      if (rawBlock.type === 'door') {
+      if (rawBlock.type === 'door' || rawBlock.type === 'simple_door' || rawBlock.type === 'gate') {
         blk.meta = Object.assign({ isOpen: false }, blk.meta || {}, mergedMeta);
         WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
       }
@@ -351,7 +351,7 @@ window.LevelEngine = (() => {
     clearDynamicEntities();
     for (const b of snap.blocks) {
       const blk = applyBlockEntryData(b);
-      if (blk && blk.type === 'door') {
+      if (blk && (blk.type === 'door' || blk.type === 'simple_door' || blk.type === 'gate')) {
         blk.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 9.8 }, blk.meta || {});
         WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
       }
@@ -966,7 +966,7 @@ window.LevelEngine = (() => {
     // Final enforcement pass for all blocks, cars, swings, slides, traps, and collectibles
     for (const b of blocksMap.values()) {
       if (!b) continue;
-      if (b.type === 'door') {
+      if (b.type === 'door' || b.type === 'simple_door' || b.type === 'gate') {
         WorldEngine.setDoorOpenVisual?.(b, !!(b.meta && b.meta.isOpen));
       }
       WorldEngine.applyBlockTransform?.(b);

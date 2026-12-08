@@ -87,6 +87,9 @@ window.GameConfig = (() => {
     bench:         { id: 'bench',         label: 'Park Bench',      color: 0x92400e, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.50, sittable: true },
     stool:         { id: 'stool',         label: 'Round Stool',     color: 0xd97706, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.40, sittable: true },
     door:          { id: 'door',          label: 'Room Door',       color: 0x92400e, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.80, door: true },
+    simple_door:   { id: 'simple_door',   label: 'Simple Door',     color: 0x2563eb, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.75, door: true, simpleDoor: true },
+    gate:          { id: 'gate',          label: 'Gate (2x2)',      color: 0x78350f, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.90, door: true, gate: true },
+    window:        { id: 'window',        label: 'Window (2x1)',    color: 0x38bdf8, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'pickaxe', drop: null,    hardness: 0.35, glass: true, windowTile: true },
     bed:           { id: 'bed',           label: 'Cozy Bed',        color: 0x3b82f6, solid: false, climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal',   tool: 'axe',     drop: 'wood',  hardness: 0.50, sittable: true, bed: true, lengthAxis: 'z' },
     glass_clear:  { id: 'glass_clear',  label: 'Clear Glass Tile',  color: 0xe2e8f0, solid: true, climbable: false, liquid: false, pushable: false, bin: false, hazard: null, surface: 'normal', tool: 'pickaxe', drop: null, hardness: 0.25, glass: true },
     glass_red:    { id: 'glass_red',    label: 'Red Glass Tile',    color: 0xef4444, solid: true, climbable: false, liquid: false, pushable: false, bin: false, hazard: null, surface: 'normal', tool: 'pickaxe', drop: null, hardness: 0.25, glass: true },
@@ -212,10 +215,11 @@ window.GameConfig = (() => {
 
   async function loadExternalData() {
     try {
-      const [charRes, lvlRes, objRes] = await Promise.all([
+      const [charRes, lvlRes, objRes, tileRes] = await Promise.all([
         fetch('data/characters.json'),
         fetch('data/levels.json'),
-        fetch('data/objects.json').catch(() => null)
+        fetch('data/objects.json').catch(() => null),
+        fetch('data/tiles.json').catch(() => null)
       ]);
       if (charRes.ok) {
         const cData = await charRes.json();
@@ -239,6 +243,13 @@ window.GameConfig = (() => {
         const objParsed = await objRes.json();
         const rawObjs = Array.isArray(objParsed) ? objParsed : (Array.isArray(objParsed?.objects) ? objParsed.objects : []);
         OBJECT_DATA = rawObjs.filter(o => o && typeof o === 'object' && Array.isArray(o.blocks) && o.blocks.length > 0);
+      }
+      if (tileRes && tileRes.ok) {
+        const tileParsed = await tileRes.json();
+        const rawTiles = Array.isArray(tileParsed) ? tileParsed : (Array.isArray(tileParsed?.tiles) ? tileParsed.tiles : []);
+        if (rawTiles.length > 0 && window.TilesetEngine?.loadTileset) {
+          window.TilesetEngine.loadTileset(rawTiles);
+        }
       }
     } catch (err) {
       console.warn('External JSON data fallback used (serve over HTTP/local server to load data/*.json):', err);

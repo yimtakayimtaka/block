@@ -92,6 +92,7 @@ function animate(now) {
 
 (async function bootstrapGame() {
   await GameConfig.loadExternalData();
+  window.TilesetEngine?.ensureLoaded?.();
   StateStore.syncLoadedDefaults();
   UIEngine.bindUIEvents();
   LevelEngine.buildPresetWorld('frontier');

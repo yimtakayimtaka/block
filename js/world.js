@@ -508,7 +508,7 @@ window.WorldEngine = (() => {
 
   function getCachedBlockMaterial(type) {
     if (materialCache.has(type)) return materialCache.get(type);
-    const def = GameConfig.BLOCK_DEFS[type] || GameConfig.BLOCK_DEFS.stone;
+    const def = GameConfig.BLOCK_DEFS[type] || window.TilesetEngine?.lookup?.(type)?.data || GameConfig.BLOCK_DEFS.stone;
     let mat;
     if (type === 'water') {
       mat = new THREE.MeshLambertMaterial({
@@ -1016,11 +1016,12 @@ window.WorldEngine = (() => {
       return group;
     }
 
-    if (type === 'door') {
+    if (type === 'door' || type === 'simple_door') {
+      const isSimple = type === 'simple_door';
       const group = new THREE.Group();
-      const frameMat = new THREE.MeshLambertMaterial({ color: 0x5c2d0c });
-      const leafMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
-      const trimMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+      const frameMat = new THREE.MeshLambertMaterial({ color: isSimple ? 0x1d4ed8 : 0x5c2d0c });
+      const leafMat = new THREE.MeshLambertMaterial({ color: isSimple ? 0x2563eb : 0xb45309 });
+      const trimMat = new THREE.MeshLambertMaterial({ color: isSimple ? 0x93c5fd : 0xf59e0b });
 
       const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.95, 0.24), frameMat);
       leftPost.position.set(-0.43, 0.47, 0);
@@ -1044,6 +1045,75 @@ window.WorldEngine = (() => {
       group.userData.doorLeaf = leaf;
       const isInitiallyOpen = !!(extraMeta && extraMeta.isOpen);
       hingeGroup.rotation.y = isInitiallyOpen ? (-Math.PI * 0.55) : 0;
+      return group;
+    }
+
+    if (type === 'gate') {
+      const group = new THREE.Group();
+      const postMat = new THREE.MeshLambertMaterial({ color: 0x451a03 });
+      const railMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
+      const latchMat = new THREE.MeshLambertMaterial({ color: 0xfbbf24 });
+
+      const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.20, 2.0, 0.28), postMat);
+      leftPost.position.set(-0.90, 0.50, 0);
+      const rightPost = new THREE.Mesh(new THREE.BoxGeometry(0.20, 2.0, 0.28), postMat);
+      rightPost.position.set(0.90, 0.50, 0);
+      const topArch = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.16, 0.28), postMat);
+      topArch.position.set(0, 1.42, 0);
+      group.add(leftPost, rightPost, topArch);
+
+      const hingeGroup = new THREE.Group();
+      hingeGroup.position.set(-0.80, -0.45, 0);
+      const gateWidth = 1.60;
+      const gateHeight = 1.78;
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(gateWidth, 0.12, 0.12), railMat);
+      topBar.position.set(gateWidth * 0.5, gateHeight - 0.08, 0);
+      const midBar = new THREE.Mesh(new THREE.BoxGeometry(gateWidth, 0.10, 0.12), railMat);
+      midBar.position.set(gateWidth * 0.5, gateHeight * 0.5, 0);
+      const botBar = new THREE.Mesh(new THREE.BoxGeometry(gateWidth, 0.12, 0.12), railMat);
+      botBar.position.set(gateWidth * 0.5, 0.10, 0);
+      hingeGroup.add(topBar, midBar, botBar);
+
+      for (let s = 0; s <= 4; s++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.11, gateHeight - 0.12, 0.10), railMat);
+        slat.position.set((s / 4) * gateWidth, gateHeight * 0.5, 0);
+        slat.castShadow = true;
+        hingeGroup.add(slat);
+      }
+      const latch = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.24), latchMat);
+      latch.position.set(gateWidth - 0.08, gateHeight * 0.52, 0);
+      hingeGroup.add(latch);
+      group.add(hingeGroup);
+
+      group.userData.doorHinge = hingeGroup;
+      const isInitiallyOpen = !!(extraMeta && extraMeta.isOpen);
+      hingeGroup.rotation.y = isInitiallyOpen ? (-Math.PI * 0.55) : 0;
+      return group;
+    }
+
+    if (type === 'window') {
+      const group = new THREE.Group();
+      const frameMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+      const paneMat = new THREE.MeshLambertMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.42
+      });
+      const mullionMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+
+      const topFrame = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.12, 0.22), frameMat);
+      topFrame.position.set(0, 0.44, 0);
+      const botFrame = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.14, 0.28), frameMat);
+      botFrame.position.set(0, -0.43, 0);
+      const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.96, 0.22), frameMat);
+      leftFrame.position.set(-0.94, 0, 0);
+      const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.96, 0.22), frameMat);
+      rightFrame.position.set(0.94, 0, 0);
+      const centerBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.86, 0.12), mullionMat);
+      centerBar.position.set(0, 0, 0);
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.78, 0.05), paneMat);
+      pane.position.set(0, 0, 0);
+      group.add(topFrame, botFrame, leftFrame, rightFrame, centerBar, pane);
       return group;
     }
 
@@ -1125,6 +1195,10 @@ window.WorldEngine = (() => {
     }
 
   
+    const tileObj = (typeof window.TilesetEngine?.createObjectFromTileData === 'function')
+      ? window.TilesetEngine.createObjectFromTileData(type)
+      : null;
+    if (tileObj) return tileObj;
     return new THREE.Mesh(unitBoxGeo, getCachedBlockMaterial(type));
   }
 
@@ -1220,6 +1294,8 @@ window.WorldEngine = (() => {
     if (hinge) {
       hinge.rotation.y = isOpen ? (-Math.PI * 0.55) : 0;
     }
+    blockObj.meta = blockObj.meta || {};
+    blockObj.meta.isOpen = !!isOpen;
     blockObj.solid = !isOpen;
   }
 

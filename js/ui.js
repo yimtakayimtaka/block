@@ -209,32 +209,89 @@ function updatePlayerCamera(cam, player, aspect) {
     if (!isSplit) {
       const p1 = players[0];
       const showSoloEditPicker = !!(state.screen === 'edit' && !state.isPreviewingEdit && p1 && p1.blockPickerOpen);
-      const allTiles = getAllEditSelectableTiles();
+      const activeSoloTab = (p1 && p1.blockPickerTab) ? p1.blockPickerTab : 'build';
+      const allTiles = getEditTilesForTab(activeSoloTab);
       const blockKeys = allTiles.map(t => t.id);
       const pickerIdx = (p1 && typeof p1.blockPickerIndex === 'number')
         ? ((p1.blockPickerIndex % Math.max(1, allTiles.length)) + Math.max(1, allTiles.length)) % Math.max(1, allTiles.length)
         : 0;
 
       if (showSoloEditPicker) {
+        overlay.style.background = 'transparent';
         overlay.classList.remove('hidden');
         overlay.innerHTML = `
-          <div style="position:fixed;left:0%;top:0%;width:100%;height:100%;pointer-events:none;display:flex;flex-direction:column;justify-content:center;align-items:center;">
-            <div class="mx-4 glass-panel border border-amber-400/70 rounded-xl p-3 text-xs font-mono-code text-slate-100 w-full max-w-2xl max-h-[70vh] flex flex-col pointer-events-auto">
-              <div class="font-bold text-amber-300 mb-2 shrink-0">P1 Choose Tile (${allTiles.length} available • D-Pad/Stick: Move • X: Select • ○ / R3: Close)</div>
-              <div id="solo-tile-picker-scroll" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 overflow-y-auto pr-1" style="max-height:56vh;">
-                ${allTiles.map((tileItem, bIdx) => {
-                  const sel = bIdx === pickerIdx;
-                  return `<button type="button" data-picker-idx="${bIdx}" data-tile-id="${tileItem.id}" class="tile-picker-choice px-2 py-1.5 rounded border truncate flex items-center gap-1.5 text-left cursor-pointer ${sel ? 'bg-amber-400/35 border-amber-300 text-white font-extrabold' : 'bg-slate-900/85 border-slate-700/80 text-slate-300 hover:bg-slate-800'}"><span class="w-2.5 h-2.5 ${tileItem.isCollectible ? 'rounded-full' : 'rounded-sm'} shrink-0" style="background:${tileItem.hex}"></span><span class="truncate">${tileItem.label}</span></button>`;
+          <div style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(54rem,calc(100vw - 2rem));height:66vh;pointer-events:none;display:flex;flex-direction:column;">
+            <div class="glass-panel border border-amber-400/70 rounded-xl p-3 text-xs font-mono-code text-slate-100 w-full h-full flex flex-col pointer-events-auto">
+              <div class="font-bold text-amber-300 mb-2 shrink-0">P1 Choose Tile • L1/R1: Tab • D-Pad/Stick: Move • X / □: Select • ○ / R3: Close</div>
+              <div class="flex flex-wrap items-center gap-1 mb-2 shrink-0 border-b border-slate-700/80 pb-2">
+                ${EDIT_TILE_TABS.map(tab => {
+                  const isTabActive = tab.id === activeSoloTab;
+                  return `<button type="button" data-picker-tab="${tab.id}" class="tile-picker-tab-btn px-2 py-1 rounded text-[11px] font-bold border cursor-pointer ${isTabActive ? 'bg-amber-400/35 border-amber-300 text-white' : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:bg-slate-800'}">${tab.label}</button>`;
                 }).join('')}
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3 flex-1 min-h-0 overflow-hidden">
+                <div id="solo-tile-picker-scroll" class="md:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-1.5 overflow-y-auto pr-1 h-full content-start">
+                  ${allTiles.map((tileItem, bIdx) => {
+                    const sel = bIdx === pickerIdx;
+                    return `<button type="button" data-picker-idx="${bIdx}" data-tile-id="${tileItem.id}" class="tile-picker-choice px-2 py-1.5 rounded border truncate flex items-center gap-1.5 text-left cursor-pointer ${sel ? 'bg-amber-400/35 border-amber-300 text-white font-extrabold' : 'bg-slate-900/85 border-slate-700/80 text-slate-300 hover:bg-slate-800'}"><span class="w-2.5 h-2.5 ${tileItem.isCollectible ? 'rounded-full' : 'rounded-sm'} shrink-0" style="background:${tileItem.hex}"></span><span class="truncate">${tileItem.label}</span></button>`;
+                  }).join('')}
+                </div>
+                <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-2.5 flex flex-col items-center justify-between gap-1.5">
+                  <div class="w-full flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-cyan-300 truncate">${(allTiles[pickerIdx]?.label || 'Tile Preview')}</span>
+                    <span class="text-slate-400 shrink-0">${(allTiles[pickerIdx]?.id || '')}</span>
+                  </div>
+                  <canvas id="tile-preview-3d-canvas-solo" width="190" height="170" class="my-0.5 rounded-lg bg-slate-900/90 border border-slate-800/90 cursor-grab"></canvas>
+                  <div class="w-full text-[10px] text-slate-300 bg-slate-900/90 border border-slate-800 rounded p-1.5 space-y-0.5">
+                    ${(() => {
+                      const selTile = allTiles[pickerIdx];
+                      const looked = selTile ? (window.TilesetEngine?.lookup?.(selTile.id) || null) : null;
+                      const d = looked?.data || selTile?.data || {};
+                      const dims = d.dimensions3d || { x: 1, y: 1, z: 1 };
+                      const partsCnt = Array.isArray(d.parts) ? d.parts.length : 1;
+                      const grpName = looked?.group || selTile?.group || activeSoloTab;
+                      return `<div>Group: <span class="text-amber-300">${escapeHtmlStr(String(grpName))}</span> • Parts: <span class="text-cyan-300">${partsCnt}</span></div>
+                              <div>3D Size: <span class="text-emerald-300">${Number(dims.x || 1).toFixed(2)}×${Number(dims.y || 1).toFixed(2)}×${Number(dims.z || 1).toFixed(2)}</span> • Color: <span class="font-mono-code">${escapeHtmlStr(String(d.hex || selTile?.hex || '#94a3b8'))}</span></div>`;
+                    })()}
+                  </div>
+                  <div class="text-[10px] text-slate-400 text-center">Drag Preview to Rotate</div>
+                </div>
               </div>
             </div>
           </div>
         `;
+        overlay.querySelectorAll('.tile-picker-tab-btn').forEach(tabBtn => {
+          tabBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (p1) {
+              p1.blockPickerTab = tabBtn.dataset.pickerTab || 'build';
+              p1.blockPickerIndex = 0;
+              updateSplitScreenOverlays(true);
+            }
+          });
+        });
         const scrollBox = document.getElementById('solo-tile-picker-scroll');
         const activeTileEl = scrollBox?.querySelector(`[data-picker-idx="${pickerIdx}"]`);
         if (activeTileEl && scrollBox) {
-          activeTileEl.scrollIntoView({ block: 'nearest' });
+          activeTileEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
+        const soloPreviewCanvas = document.getElementById('tile-preview-3d-canvas-solo');
+        if (soloPreviewCanvas) {
+          let dragging = false, lastX = 0, lastY = 0;
+          soloPreviewCanvas.addEventListener('pointerdown', (ev) => {
+            dragging = true; lastX = ev.clientX; lastY = ev.clientY;
+            try { soloPreviewCanvas.setPointerCapture(ev.pointerId); } catch {}
+          });
+          soloPreviewCanvas.addEventListener('pointermove', (ev) => {
+            if (!dragging) return;
+            const dx = ev.clientX - lastX, dy = ev.clientY - lastY;
+            lastX = ev.clientX; lastY = ev.clientY;
+            rotateTilePreviewAngles('solo', dx * 0.015, dy * 0.015);
+          });
+          soloPreviewCanvas.addEventListener('pointerup', () => { dragging = false; });
+          soloPreviewCanvas.addEventListener('pointercancel', () => { dragging = false; });
+        }
+        syncTile3DPreviewCanvas('solo', allTiles[pickerIdx] || allTiles[0]);
         scrollBox?.querySelectorAll('.tile-picker-choice').forEach(btn => {
           btn.addEventListener('click', (ev) => {
             ev.stopPropagation();
@@ -252,7 +309,9 @@ function updatePlayerCamera(cam, player, aspect) {
           });
         });
       } else {
+        disposeTilePreviewRenderer('solo');
         overlay.innerHTML = '';
+        overlay.style.background = '';
         overlay.classList.add('hidden');
       }
 
@@ -398,18 +457,32 @@ function updatePlayerCamera(cam, player, aspect) {
           }" title="${item.name}">${item.icon}</button>`;
       }).join('');
 
-      const allSplitTiles = getAllEditSelectableTiles();
+      const activeSplitTab = p.blockPickerTab || 'build';
+      const allSplitTiles = getEditTilesForTab(activeSplitTab);
       const pickerIdx = typeof p.blockPickerIndex === 'number'
         ? ((p.blockPickerIndex % Math.max(1, allSplitTiles.length)) + Math.max(1, allSplitTiles.length)) % Math.max(1, allSplitTiles.length)
         : 0;
       const pickerHtml = (state.screen === 'edit' && !state.isPreviewingEdit && p.blockPickerOpen)
-        ? `<div class="my-auto mx-3 self-center glass-panel border border-amber-400/60 rounded-xl p-2.5 text-[11px] font-mono-code text-slate-100 max-w-[92%] max-h-[55%] flex flex-col pointer-events-auto">
-             <div class="font-bold text-amber-300 mb-1.5 shrink-0">P${i + 1} Choose Tile (${allSplitTiles.length} • D-Pad/Stick: Move • X: Select • ○ / R3: Close)</div>
-             <div class="grid grid-cols-3 sm:grid-cols-4 gap-1 overflow-y-auto pr-1" style="max-height:28vh;">
-               ${allSplitTiles.map((tileItem, bIdx) => {
-                 const sel = bIdx === pickerIdx;
-                 return `<div class="px-1.5 py-1 rounded border truncate flex items-center gap-1 ${sel ? 'bg-amber-400/30 border-amber-300 text-white font-extrabold' : 'bg-slate-900/80 border-slate-700/80 text-slate-300'}"><span class="w-2 h-2 ${tileItem.isCollectible ? 'rounded-full' : 'rounded-sm'} shrink-0" style="background:${tileItem.hex}"></span><span class="truncate">${tileItem.label}</span></div>`;
+        ? `<div style="position:fixed;left:${leftPct + wPct * 0.5}%;top:${topPct + hPct * 0.5}%;transform:translate(-50%,-50%);width:min(${Math.max(28, wPct * 0.90)}vw,94%);height:${Math.max(24, hPct * 0.64)}vh;" class="glass-panel border border-amber-400/60 rounded-xl p-2.5 text-[11px] font-mono-code text-slate-100 flex flex-col pointer-events-auto">
+             <div class="font-bold text-amber-300 mb-1 shrink-0">P${i + 1} Choose Tile • L1/R1: Tab • D-Pad/Stick: Move • X/□: Select • ○/R3: Close</div>
+             <div class="flex flex-wrap items-center gap-1 mb-1.5 shrink-0 border-b border-slate-700/80 pb-1">
+               ${EDIT_TILE_TABS.map(tab => {
+                 const isTabActive = tab.id === activeSplitTab;
+                 return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${isTabActive ? 'bg-amber-400/35 border-amber-300 text-white' : 'bg-slate-900/80 border-slate-700 text-slate-300'}">${tab.label}</span>`;
                }).join('')}
+             </div>
+             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1 min-h-0 overflow-hidden">
+               <div id="split-tile-picker-scroll-${i}" class="sm:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-1 overflow-y-auto pr-1 h-full content-start">
+                 ${allSplitTiles.map((tileItem, bIdx) => {
+                   const sel = bIdx === pickerIdx;
+                   return `<div data-split-picker-idx="${bIdx}" class="px-1.5 py-1 rounded border truncate flex items-center gap-1 ${sel ? 'bg-amber-400/30 border-amber-300 text-white font-extrabold' : 'bg-slate-900/80 border-slate-700/80 text-slate-300'}"><span class="w-2 h-2 ${tileItem.isCollectible ? 'rounded-full' : 'rounded-sm'} shrink-0" style="background:${tileItem.hex}"></span><span class="truncate">${tileItem.label}</span></div>`;
+                 }).join('')}
+               </div>
+               <div class="rounded-lg bg-slate-950/90 border border-slate-800 p-1.5 flex flex-col items-center justify-between">
+                 <div class="w-full text-[10px] font-bold text-cyan-300 truncate text-center">${(allSplitTiles[pickerIdx]?.label || 'Preview')}</div>
+                 <canvas id="tile-preview-3d-canvas-p${i}" width="128" height="128" class="rounded bg-slate-900/90 border border-slate-800/90"></canvas>
+                 <div class="text-[9px] text-slate-400 text-center">3D Preview</div>
+               </div>
              </div>
            </div>`
         : '';
@@ -461,6 +534,23 @@ function updatePlayerCamera(cam, player, aspect) {
 
     overlay.innerHTML = html;
     crossContainer.innerHTML = crossHtml;
+    for (let i = 0; i < state.playerCount; i++) {
+      const p = players[i];
+      if (!p || !p.blockPickerOpen) {
+        disposeTilePreviewRenderer(`p${i}`);
+        continue;
+      }
+      const splitScroll = document.getElementById(`split-tile-picker-scroll-${i}`);
+      const splitTiles = getEditTilesForTab(p.blockPickerTab || 'build');
+      const sIdx = typeof p.blockPickerIndex === 'number'
+        ? ((p.blockPickerIndex % Math.max(1, splitTiles.length)) + Math.max(1, splitTiles.length)) % Math.max(1, splitTiles.length)
+        : 0;
+      const activeEl = splitScroll?.querySelector(`[data-split-picker-idx="${sIdx}"]`);
+      if (activeEl && splitScroll) {
+        activeEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      syncTile3DPreviewCanvas(`p${i}`, splitTiles[sIdx] || splitTiles[0]);
+    }
 
     overlay.querySelectorAll('[data-split-player]').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -648,39 +738,62 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   let toastTimeout = null;
+  const EDIT_TILE_TABS = window.TilesetEngine?.TABS || [
+    { id: 'build',       label: 'Build' },
+    { id: 'furniture',   label: 'Furniture' },
+    { id: 'animals',     label: 'Animals' },
+    { id: 'platforms',   label: 'Platforms' },
+    { id: 'collectable', label: 'Collectable' },
+    { id: 'movement',    label: 'Movement' },
+    { id: 'trap',        label: 'Trap' }
+  ];
+
+  function toPickerTileItem(entry) {
+    if (!entry) return null;
+    const d = entry.data || {};
+    return {
+      id: entry.name,
+      group: entry.group,
+      label: d.label || entry.name,
+      hex: d.hex || '#94a3b8',
+      isCollectible: !!d.isCollectible,
+      data: d
+    };
+  }
+
+  function getCategorizedEditTiles() {
+    window.TilesetEngine?.ensureLoaded?.();
+    const categories = {
+      build: [],
+      furniture: [],
+      animals: [],
+      platforms: [],
+      collectable: [],
+      movement: [],
+      trap: []
+    };
+    for (const tab of EDIT_TILE_TABS) {
+      const list = window.TilesetEngine?.getTilesForGroup?.(tab.id) || [];
+      categories[tab.id] = list.map(toPickerTileItem).filter(Boolean);
+    }
+    return categories;
+  }
+
+  function getTabForEditTileId(tileId) {
+    if (!tileId) return 'build';
+    return window.TilesetEngine?.getGroupForTile?.(tileId) || 'build';
+  }
+
+  function getEditTilesForTab(tabId) {
+    const list = window.TilesetEngine?.getTilesForGroup?.(tabId || 'build') || [];
+    return list.map(toPickerTileItem).filter(Boolean);
+  }
+
   function getAllEditSelectableTiles() {
-    const priorityEntries = [
-      { id: 'spawn_car_red', label: '🚗 Car (Crimson)', hex: '#e11d48', isCollectible: false },
-      { id: 'spawn_car_amber', label: '🚕 Car (Amber)', hex: '#f59e0b', isCollectible: false },
-      { id: 'spawn_swing', label: '🎢 Swing Set', hex: '#ef4444', isCollectible: false },
-      { id: 'spawn_slide', label: '🛝 Slide & Ladder', hex: '#38bdf8', isCollectible: false }
-    ];
-    const baseEntries = Object.entries(GameConfig.BLOCK_DEFS || {}).map(([id, def]) => ({
-      id,
-      label: def?.label || id,
-      hex: '#' + (def?.color ?? 0x94a3b8).toString(16).padStart(6, '0'),
-      isCollectible: false
-    }));
-    const trapEntries = Object.entries(GameConfig.TRAP_DEFS || {}).map(([id, def]) => ({
-      id: 'trap_' + id,
-      label: '🪤 ' + (def?.label || id),
-      hex: '#' + (def?.color ?? 0xf43f5e).toString(16).padStart(6, '0'),
-      isCollectible: false
-    }));
-    const extraTiles = [
-      { id: 'collect_coin', label: '🪙 Gold Coin', hex: '#facc15', isCollectible: true },
-      { id: 'collect_apple', label: '🍎 Crisp Apple', hex: '#ef4444', isCollectible: true },
-      { id: 'drop_egg', label: '🥚 Egg', hex: '#fef08a', isCollectible: true },
-      { id: 'drop_fiber', label: '🌿 Fiber', hex: '#4ade80', isCollectible: true },
-      { id: 'drop_leather', label: '🟫 Leather', hex: '#92400e', isCollectible: true },
-      { id: 'drop_meat', label: '🥩 Meat', hex: '#f43f5e', isCollectible: true },
-      { id: 'drop_wood', label: '🪵 Wood Scrap', hex: '#b45309', isCollectible: true },
-      { id: 'drop_stone', label: '🪨 Stone Chunk', hex: '#94a3b8', isCollectible: true },
-      { id: 'drop_scrap', label: '⚙️ Metal Scrap', hex: '#64748b', isCollectible: true }
-    ];
-    const combined = [...priorityEntries, ...baseEntries, ...trapEntries, ...extraTiles];
+    window.TilesetEngine?.ensureLoaded?.();
+    const all = EDIT_TILE_TABS.flatMap(t => getEditTilesForTab(t.id));
     const seen = new Set();
-    return combined.filter(item => {
+    return all.filter(item => {
       if (!item || !item.id || seen.has(item.id)) return false;
       seen.add(item.id);
       return true;
@@ -1664,6 +1777,134 @@ function updatePlayerCamera(cam, player, aspect) {
   let objPreviewGroup = null;
   let objPreviewLastSig = '';
   let objPreviewAnimId = null;
+
+  const tilePreviewRenderers = new Map();
+  const tilePreviewAngles = new Map();
+
+  function getTilePreviewYawPitch(key) {
+    if (!tilePreviewAngles.has(key)) {
+      tilePreviewAngles.set(key, { yaw: 0.55, pitch: 0.35 });
+    }
+    return tilePreviewAngles.get(key);
+  }
+
+  function rotateTilePreviewAngles(key, dYaw, dPitch) {
+    const ang = getTilePreviewYawPitch(key);
+    ang.yaw += dYaw;
+    ang.pitch = Math.max(-1.45, Math.min(1.45, ang.pitch + dPitch));
+    syncTile3DPreviewCanvas(key);
+  }
+
+  function disposeTilePreviewRenderer(key = null) {
+    if (key) {
+      const entry = tilePreviewRenderers.get(key);
+      if (entry && entry.renderer) {
+        try { entry.renderer.dispose(); } catch {}
+      }
+      tilePreviewRenderers.delete(key);
+      return;
+    }
+    for (const [, entry] of tilePreviewRenderers.entries()) {
+      if (entry && entry.renderer) {
+        try { entry.renderer.dispose(); } catch {}
+      }
+    }
+    tilePreviewRenderers.clear();
+  }
+
+  function framePreviewGroupToCamera(group, camera) {
+    if (!group || !camera) return;
+    group.position.set(0, 0, 0);
+    group.rotation.set(0, 0, 0);
+    group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(group);
+    if (box.isEmpty()) {
+      camera.position.set(0, 0.35, 3.2);
+      camera.lookAt(0, 0, 0);
+      return;
+    }
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    box.getCenter(center);
+    box.getSize(size);
+    group.position.set(-center.x, -center.y, -center.z);
+    group.updateMatrixWorld(true);
+    const maxDim = Math.max(size.x, size.y, size.z, 0.65);
+    const fovRad = (camera.fov || 40) * Math.PI / 180;
+    const dist = Math.max(1.5, (maxDim * 0.5) / Math.tan(fovRad * 0.5) * 1.55);
+    camera.position.set(0, 0, dist);
+    camera.lookAt(0, 0, 0);
+  }
+
+  // Single unified preview renderer using TilesetEngine lookup + preview object builder
+  function renderSingleTilePreviewObject(targetGroup, camera, tileItem) {
+    if (!targetGroup || typeof THREE === 'undefined') return;
+    while (targetGroup.children.length > 0) {
+      targetGroup.remove(targetGroup.children[0]);
+    }
+    const tid = String(tileItem?.id || 'grass');
+    const lookedUp = window.TilesetEngine?.lookup?.(tid);
+    const previewObj = window.TilesetEngine?.createPreviewObject?.(tid);
+    if (previewObj) {
+      targetGroup.add(previewObj);
+    } else {
+      const hex = lookedUp?.data?.color ?? getBlockPreviewColorHex(tid);
+      const mat = new THREE.MeshLambertMaterial({ color: hex });
+      targetGroup.add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 1.0), mat));
+    }
+    framePreviewGroupToCamera(targetGroup, camera);
+  }
+
+  function syncTile3DPreviewCanvas(key = 'solo', tileItem = null) {
+    const canvasId = key === 'solo' ? 'tile-preview-3d-canvas-solo' : `tile-preview-3d-canvas-${key}`;
+    const canvasEl = document.getElementById(canvasId);
+    if (!canvasEl || typeof THREE === 'undefined') return;
+
+    let entry = tilePreviewRenderers.get(key);
+    if (!entry || entry.renderer?.domElement !== canvasEl) {
+      disposeTilePreviewRenderer(key);
+      const w = canvasEl.width || 180;
+      const h = canvasEl.height || 180;
+      const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(40, w / Math.max(1, h), 0.1, 200);
+      camera.position.set(0, 0.35, 3.6);
+      camera.lookAt(0, 0, 0);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+      const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+      dir.position.set(6, 10, 8);
+      scene.add(dir);
+      const group = new THREE.Group();
+      scene.add(group);
+      entry = { renderer, scene, camera, group, lastTileId: '' };
+      tilePreviewRenderers.set(key, entry);
+    }
+
+    const activeTileId = tileItem?.id || entry.lastTileId || 'grass';
+    if (tileItem && activeTileId !== entry.lastTileId) {
+      entry.lastTileId = activeTileId;
+      renderSingleTilePreviewObject(entry.group, entry.camera, tileItem);
+    }
+
+    const ang = getTilePreviewYawPitch(key);
+    entry.group.rotation.y = ang.yaw;
+    entry.group.rotation.x = ang.pitch;
+    entry.renderer.render(entry.scene, entry.camera);
+  }
+
+  function rotateActiveTilePreviewsByStick(rx, ry) {
+    if (Math.abs(rx) <= 0.14 && Math.abs(ry) <= 0.14) return false;
+    const dYaw = Math.abs(rx) > 0.14 ? rx * 0.055 : 0;
+    const dPitch = Math.abs(ry) > 0.14 ? ry * 0.045 : 0;
+    let rotated = false;
+    for (const [key] of tilePreviewRenderers.entries()) {
+      rotateTilePreviewAngles(key, dYaw, dPitch);
+      rotated = true;
+    }
+    return rotated;
+  }
 
   const ONSCREEN_KEYS = [
     'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J',
@@ -4251,6 +4492,10 @@ function updatePlayerCamera(cam, player, aspect) {
     showToast,
     showPlayerToast,
     setToastActor,
+    EDIT_TILE_TABS,
+    getEditTilesForTab,
+    rotateActiveTilePreviewsByStick,
+    getTabForEditTileId,
     getAllEditSelectableTiles,
     updateMaterialsHUD,
     renderHotbar,

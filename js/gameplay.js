@@ -3098,28 +3098,32 @@ window.GameplayEngine = (() => {
 
   function spawnAnimal(kind, waypoints) {
     const isCow = kind === 'cow';
+    const isSheep = kind === 'sheep';
     const group = new THREE.Group();
-    const bodyMat = new THREE.MeshLambertMaterial({ color: isCow ? 0xf8fafc : 0xfef08a, roughness: 0.65 });
-    const spotMat = new THREE.MeshLambertMaterial({ color: isCow ? 0x1e293b : 0xef4444, roughness: 0.6 });
+    const bodyMat = new THREE.MeshLambertMaterial({ color: isCow ? 0xf8fafc : (isSheep ? 0xf1f5f9 : 0xfef08a), roughness: 0.65 });
+    const spotMat = new THREE.MeshLambertMaterial({ color: isCow ? 0x1e293b : (isSheep ? 0x475569 : 0xef4444), roughness: 0.6 });
 
+    const bw = isCow ? 0.95 : (isSheep ? 0.78 : 0.45);
+    const bh = isCow ? 0.72 : (isSheep ? 0.62 : 0.42);
+    const bd = isCow ? 1.25 : (isSheep ? 1.02 : 0.55);
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(isCow ? 0.95 : 0.45, isCow ? 0.72 : 0.42, isCow ? 1.25 : 0.55),
+      new THREE.BoxGeometry(bw, bh, bd),
       bodyMat
     );
-    body.position.y = isCow ? 0.68 : 0.36;
+    body.position.y = isCow ? 0.68 : (isSheep ? 0.56 : 0.36);
     body.castShadow = true;
 
     const patch = new THREE.Mesh(
-      new THREE.BoxGeometry(isCow ? 0.98 : 0.18, isCow ? 0.38 : 0.14, isCow ? 0.55 : 0.18),
+      new THREE.BoxGeometry(isCow ? 0.98 : (isSheep ? 0.8 : 0.18), isCow ? 0.38 : (isSheep ? 0.28 : 0.14), isCow ? 0.55 : (isSheep ? 0.45 : 0.18)),
       spotMat
     );
-    patch.position.set(0, isCow ? 0.78 : 0.56, isCow ? 0 : 0.22);
+    patch.position.set(0, isCow ? 0.78 : (isSheep ? 0.66 : 0.56), isCow ? 0 : (isSheep ? 0.05 : 0.22));
 
     const head = new THREE.Mesh(
-      new THREE.BoxGeometry(isCow ? 0.55 : 0.32, isCow ? 0.52 : 0.3, isCow ? 0.48 : 0.32),
+      new THREE.BoxGeometry(isCow ? 0.55 : (isSheep ? 0.44 : 0.32), isCow ? 0.52 : (isSheep ? 0.42 : 0.3), isCow ? 0.48 : (isSheep ? 0.4 : 0.32)),
       bodyMat
     );
-    head.position.set(0, isCow ? 0.95 : 0.62, isCow ? 0.72 : 0.32);
+    head.position.set(0, isCow ? 0.95 : (isSheep ? 0.76 : 0.62), isCow ? 0.72 : (isSheep ? 0.58 : 0.32));
 
     group.add(body, patch, head);
     const startWp = waypoints[0];
@@ -3129,8 +3133,8 @@ window.GameplayEngine = (() => {
 
     animals.push({
       kind,
-      hp: isCow ? 50 : 20,
-      speed: isCow ? 2.1 : 3.2,
+      hp: isCow ? 50 : (isSheep ? 35 : 20),
+      speed: isCow ? 2.1 : (isSheep ? 2.5 : 3.2),
       waypoints: waypoints.map(w => ({ ...w })), // own copy so path edits never touch the source level data
       wpIndex: 1 % waypoints.length,
       pos: new THREE.Vector3(startWp.x, sy, startWp.z),
@@ -4688,7 +4692,31 @@ window.GameplayEngine = (() => {
       window.UIEngine?.showPlayerToast?.(player.id, `Created ${cType}`);
       return true;
     }
-    window.UIEngine?.showPlayerToast?.(player.id, 'Select a special tile (Car, Slide, Swing, Coin, Apple)');
+    if (tileType && tileType.startsWith('animal_')) {
+      const kind = tileType.replace('animal_', '');
+      const bx = Math.round(targetPos.x);
+      const bz = Math.round(targetPos.z);
+      spawnAnimal(kind, [
+        { x: bx, z: bz },
+        { x: bx + 3, z: bz },
+        { x: bx + 3, z: bz + 3 },
+        { x: bx, z: bz + 3 }
+      ]);
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showPlayerToast?.(player.id, `Created ${kind}`);
+      return true;
+    }
+    if (tileType && tileType.startsWith('drop_')) {
+      spawnDroppedMaterial(tileType.replace('drop_', ''), targetPos.x, targetPos.y, targetPos.z);
+      window.SoundEngine?.playUseWeapon?.();
+      return true;
+    }
+    if (tileType && tileType.startsWith('trap_')) {
+      placeTrapInWorld(tileType.replace('trap_', ''), targetPos.x, Math.max(0, targetPos.y - 1), targetPos.z, player?.id ?? 0);
+      window.SoundEngine?.playUseWeapon?.();
+      return true;
+    }
+    window.UIEngine?.showPlayerToast?.(player.id, 'Select a special tile (Car, Slide, Swing, Coin, Apple, Animal)');
     return true;
   }
 
@@ -4757,6 +4785,37 @@ window.GameplayEngine = (() => {
     }
     window.SoundEngine?.playUseWeapon?.();
     window.UIEngine?.showPlayerToast?.(player.id, `Deleted ${target.kind}`);
+    return true;
+  }
+
+  function deleteAimedMoveBlockForPlayer(player) {
+    if (!player || !isInActiveEditMode()) return false;
+    const MOVING_TYPES = new Set(['moving_lr', 'moving_ud', 'moving_rot']);
+    const aimed = (typeof getAimedWorldTile === 'function') ? getAimedWorldTile(player) : null;
+    let targetMb = null;
+    if (aimed) {
+      const blk = (typeof getBlock === 'function') ? getBlock(aimed.x, aimed.y, aimed.z) : null;
+      if (blk && MOVING_TYPES.has(blk.type)) {
+        targetMb = blk;
+      }
+    }
+    if (!targetMb && player.pos) {
+      let bestDist = 4.5;
+      for (const mb of (window.WorldEngine?.movingBlocks || [])) {
+        if (!mb) continue;
+        const mx = mb.motion?.curX ?? mb.x;
+        const my = mb.motion?.curY ?? mb.y;
+        const mz = mb.motion?.curZ ?? mb.z;
+        const d = Math.hypot(mx - player.pos.x, mz - player.pos.z);
+        if (d <= bestDist && Math.abs(my - player.pos.y) <= 3.5) {
+          bestDist = d;
+          targetMb = mb;
+        }
+      }
+    }
+    if (!targetMb) return false;
+    removeBlock(targetMb.x, targetMb.y, targetMb.z, true);
+    window.UIEngine?.showPlayerToast?.(player.id, `Deleted ${GameConfig.BLOCK_DEFS[targetMb.type]?.label || targetMb.type}`);
     return true;
   }
 
@@ -4880,18 +4939,35 @@ window.GameplayEngine = (() => {
     if (!player || !isInActiveEditMode()) return false;
     const tileType = getSelectedEditTileType(player);
 
-    if (itemId === 'edit_block_gun' || itemId === 'edit_create_gun') {
+    if (itemId === 'edit_block_gun' || itemId === 'edit_create_gun' || itemId === 'edit_special_block_gun') {
       const targetPos = getAimedFaceCreatePos(player);
       if (!targetPos) return true;
+      if (tileType && (
+        tileType.startsWith('animal_') ||
+        tileType === 'spawn_car_red' ||
+        tileType === 'spawn_car_amber' ||
+        tileType === 'spawn_swing' ||
+        tileType === 'spawn_slide' ||
+        tileType === 'collect_coin' ||
+        tileType === 'collect_apple' ||
+        tileType.startsWith('drop_') ||
+        tileType.startsWith('trap_')
+      )) {
+        if (typeof placeSelectedEditItemAt === 'function') {
+          const placed = placeSelectedEditItemAt(player, targetPos);
+          if (placed) {
+            window.SoundEngine?.playUseWeapon?.();
+            return true;
+          }
+        }
+        return spawnSpecialTileAtPos(player, tileType, targetPos);
+      }
       setBlock(targetPos.x, targetPos.y, targetPos.z, tileType, true);
+      if (typeof window.WorldEngine?.rebuildDirtyBatches === 'function') {
+        window.WorldEngine.rebuildDirtyBatches();
+      }
       window.SoundEngine?.playUseWeapon?.();
       return true;
-    }
-
-    if (itemId === 'edit_special_block_gun') {
-      const targetPos = getAimedFaceCreatePos(player);
-      if (!targetPos) return true;
-      return spawnSpecialTileAtPos(player, tileType, targetPos);
     }
 
     if (itemId === 'edit_mass_block_gun') {
@@ -9274,15 +9350,18 @@ window.GameplayEngine = (() => {
     return true;
   }
 
+  const TOGGLEABLE_OPEN_TYPES = new Set(['door', 'simple_door', 'gate']);
+
   function findNearbyDoorBlock(player, maxDist = 2.15) {
     if (!player || !player.pos || typeof blocksMap === 'undefined') return null;
     let best = null;
     let bestDist = maxDist;
     for (const b of blocksMap.values()) {
-      if (!b || b.type !== 'door') continue;
+      if (!b || !TOGGLEABLE_OPEN_TYPES.has(b.type)) continue;
+      const reach = b.type === 'gate' ? Math.max(bestDist, 2.75) : bestDist;
       const dist = Math.hypot(player.pos.x - b.x, player.pos.z - b.z);
       const dy = Math.abs(player.pos.y - b.y);
-      if (dist <= bestDist && dy <= 1.9) {
+      if (dist <= reach && dy <= 2.4) {
         bestDist = dist;
         best = b;
       }
@@ -9292,6 +9371,8 @@ window.GameplayEngine = (() => {
 
   function toggleDoorBlock(player, doorBlock) {
     if (!doorBlock) return false;
+    const isSimpleOrGate = (doorBlock.type === 'simple_door' || doorBlock.type === 'gate');
+    const nameLabel = doorBlock.type === 'simple_door' ? 'Simple Door' : (doorBlock.type === 'gate' ? 'Gate' : 'Door');
     doorBlock.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 6.2 }, doorBlock.meta || {});
     doorBlock.meta.isOpen = !doorBlock.meta.isOpen;
     WorldEngine.setDoorOpenVisual?.(doorBlock, doorBlock.meta.isOpen);
@@ -9302,8 +9383,10 @@ window.GameplayEngine = (() => {
       window.UIEngine?.showPlayerToast?.(
         player.id,
         doorBlock.meta.isOpen
-          ? `Door opened -> Walk through to enter ${tgtName} (Fire to close)`
-          : 'Door closed (Fire to open)'
+          ? (isSimpleOrGate
+              ? `${nameLabel} opened -> Walk through (Fire to close)`
+              : `Door opened -> Walk through to enter ${tgtName} (Fire to close)`)
+          : `${nameLabel} closed (Fire to open)`
       );
     }
     return true;
@@ -9336,7 +9419,7 @@ window.GameplayEngine = (() => {
       }
     }
 
-    if (nearDoor.meta.isOpen && !player._doorExitRequired && (player.doorCooldown || 0) <= 0) {
+    if (nearDoor.type === 'door' && nearDoor.meta.isOpen && !player._doorExitRequired && (player.doorCooldown || 0) <= 0) {
       const distCenter = Math.hypot(player.pos.x - nearDoor.x, player.pos.z - nearDoor.z);
       if (distCenter <= 0.85) {
         player.doorCooldown = 2.0;
@@ -10123,6 +10206,20 @@ window.GameplayEngine = (() => {
     if (!player || !pos) return false;
     mapClearedFlag = false;
     const sel = player.editBlockType || state.editSelectedBlock;
+    if (sel && sel.startsWith('animal_')) {
+      const kind = sel.replace('animal_', '');
+      const bx = Math.round(pos.x);
+      const bz = Math.round(pos.z);
+      spawnAnimal(kind, [
+        { x: bx, z: bz },
+        { x: bx + 3, z: bz },
+        { x: bx + 3, z: bz + 3 },
+        { x: bx, z: bz + 3 }
+      ]);
+      triggerWeaponAnimation(player, 'swing', 0.22);
+      window.UIEngine?.showPlayerToast?.(player.id, `Spawned ${kind}`);
+      return true;
+    }
     if (sel === 'collect_coin' || sel === 'collect_apple') {
       spawnCollectible(sel === 'collect_coin' ? 'coin' : 'apple', pos.x, pos.y, pos.z);
       triggerWeaponAnimation(player, 'swing', 0.22);
@@ -10187,6 +10284,9 @@ window.GameplayEngine = (() => {
       return false;
     }
     if (setBlock(pos.x, pos.y, pos.z, sel, true)) {
+      if (typeof window.WorldEngine?.rebuildDirtyBatches === 'function') {
+        window.WorldEngine.rebuildDirtyBatches();
+      }
       if (sel && /^zip[1-8]$/.test(sel)) {
         const matchZip = findFreeMatchingZipBlock(sel, pos.x, pos.y, pos.z);
         if (matchZip) {
@@ -10462,6 +10562,7 @@ window.GameplayEngine = (() => {
     decreaseAimedTileScale,
     increaseAimedTileScale,
     resetMassSelectionForPlayer,
+    deleteAimedMoveBlockForPlayer,
     deleteAimedSpecialObject,
     deleteSelectedOrAimedBlock,
     rotateAimedBlockForPlayer,
@@ -10641,6 +10742,36 @@ window.GameplayEngine = (() => {
     swingProps,
     slideProps,
     createCarMesh,
+    createSwingSetMesh,
+    createSlideMesh,
+    createCollectiblePreviewMesh: (cType) => {
+      const group = new THREE.Group();
+      if (cType === 'coin') {
+        const coinGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.10, 20);
+        coinGeo.rotateX(Math.PI / 2);
+        const coinMat = new THREE.MeshLambertMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.45 });
+        const coinMesh = new THREE.Mesh(coinGeo, coinMat);
+        group.add(coinMesh);
+      } else {
+        const appleBody = new THREE.Mesh(
+          new THREE.SphereGeometry(0.30, 16, 14),
+          new THREE.MeshLambertMaterial({ color: 0xef4444 })
+        );
+        const stem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.032, 0.032, 0.18, 8),
+          new THREE.MeshLambertMaterial({ color: 0x78350f })
+        );
+        stem.position.y = 0.30;
+        const leaf = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.05, 0.09),
+          new THREE.MeshLambertMaterial({ color: 0x22c55e })
+        );
+        leaf.position.set(0.08, 0.33, 0);
+        leaf.rotation.z = 0.3;
+        group.add(appleBody, stem, leaf);
+      }
+      return group;
+    },
     addSwingAt,
     addSlideAt
   };

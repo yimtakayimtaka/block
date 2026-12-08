@@ -1,0 +1,5809 @@
+{
+  "tiles": [
+    {
+      "name": "spawn_slide",
+      "group": "furniture",
+      "data": {
+        "label": "\ud83d\udedd Slide & Ladder",
+        "color": 3718648,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.35,
+          "y": 2.4,
+          "z": 3.6
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.85,
+            "y": 0.14,
+            "z": 2.8,
+            "px": 0,
+            "py": 0.15,
+            "pz": 0.25,
+            "rx": 0.48,
+            "ry": 0,
+            "rz": 0,
+            "color": 3718648
+          },
+          {
+            "shape": "box",
+            "x": 0.85,
+            "y": 2.1,
+            "z": 0.14,
+            "px": 0,
+            "py": 0.05,
+            "pz": -1.1,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 165063
+          },
+          {
+            "shape": "box",
+            "x": 0.72,
+            "y": 0.08,
+            "z": 0.14,
+            "px": 0,
+            "py": -0.45,
+            "pz": -1.22,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16498468
+          },
+          {
+            "shape": "box",
+            "x": 0.72,
+            "y": 0.08,
+            "z": 0.14,
+            "px": 0,
+            "py": 0.25,
+            "pz": -1.22,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16498468
+          }
+        ],
+        "metadata": {
+          "kind": "prop",
+          "interactive": "slide"
+        },
+        "hex": "#38bdf8"
+      }
+    },
+    {
+      "name": "spawn_swing",
+      "group": "furniture",
+      "data": {
+        "label": "\ud83c\udfa2 Swing Set",
+        "color": 15680580,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 2.2,
+          "y": 2.6,
+          "z": 0.6
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.16,
+            "y": 2.4,
+            "z": 0.16,
+            "px": -0.95,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9584654
+          },
+          {
+            "shape": "box",
+            "x": 0.16,
+            "y": 2.4,
+            "z": 0.16,
+            "px": 0.95,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9584654
+          },
+          {
+            "shape": "box",
+            "x": 2.15,
+            "y": 0.16,
+            "z": 0.18,
+            "px": 0,
+            "py": 1.12,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15680580
+          },
+          {
+            "shape": "cylinder",
+            "x": 0.04,
+            "y": 1.4,
+            "z": 0.04,
+            "px": -0.25,
+            "py": 0.35,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14870768
+          },
+          {
+            "shape": "cylinder",
+            "x": 0.04,
+            "y": 1.4,
+            "z": 0.04,
+            "px": 0.25,
+            "py": 0.35,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14870768
+          },
+          {
+            "shape": "box",
+            "x": 0.65,
+            "y": 0.09,
+            "z": 0.38,
+            "px": 0,
+            "py": -0.35,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1976635
+          }
+        ],
+        "metadata": {
+          "kind": "prop",
+          "interactive": "swing"
+        },
+        "hex": "#ef4444"
+      }
+    },
+    {
+      "name": "animal_cow",
+      "group": "animals",
+      "data": {
+        "label": "\ud83d\udc04 Cow",
+        "color": 16317180,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.85,
+          "z": 1.45
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.95,
+            "y": 0.72,
+            "z": 1.2,
+            "px": 0,
+            "py": 0.05,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16317180
+          },
+          {
+            "shape": "box",
+            "x": 0.45,
+            "y": 0.42,
+            "z": 0.55,
+            "px": 0.22,
+            "py": 0.2,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1976635
+          },
+          {
+            "shape": "box",
+            "x": 0.54,
+            "y": 0.48,
+            "z": 0.46,
+            "px": 0,
+            "py": 0.2,
+            "pz": 0.72,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16317180
+          }
+        ],
+        "metadata": {
+          "kind": "animal",
+          "species": "cow"
+        },
+        "hex": "#f8fafc"
+      }
+    },
+    {
+      "name": "animal_sheep",
+      "group": "animals",
+      "data": {
+        "label": "\ud83d\udc11 Sheep",
+        "color": 14870768,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 0.85,
+          "y": 0.75,
+          "z": 1.2
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.8,
+            "y": 0.62,
+            "z": 1.0,
+            "px": 0,
+            "py": 0.05,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15857145
+          },
+          {
+            "shape": "box",
+            "x": 0.46,
+            "y": 0.42,
+            "z": 0.4,
+            "px": 0,
+            "py": 0.16,
+            "pz": 0.62,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3359061
+          }
+        ],
+        "metadata": {
+          "kind": "animal",
+          "species": "sheep"
+        },
+        "hex": "#e2e8f0"
+      }
+    },
+    {
+      "name": "animal_chicken",
+      "group": "animals",
+      "data": {
+        "label": "\ud83d\udc14 Chicken",
+        "color": 16707722,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 0.55,
+          "y": 0.55,
+          "z": 0.65
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.48,
+            "y": 0.42,
+            "z": 0.56,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16707722
+          },
+          {
+            "shape": "box",
+            "x": 0.26,
+            "y": 0.28,
+            "z": 0.26,
+            "px": 0,
+            "py": 0.22,
+            "pz": 0.28,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15680580
+          }
+        ],
+        "metadata": {
+          "kind": "animal",
+          "species": "chicken"
+        },
+        "hex": "#fef08a"
+      }
+    },
+    {
+      "name": "collect_coin",
+      "group": "collectable",
+      "data": {
+        "label": "\ud83e\ude99 Gold Coin",
+        "color": 16436245,
+        "isCollectible": true,
+        "dimensions3d": {
+          "x": 0.7,
+          "y": 0.7,
+          "z": 0.16
+        },
+        "parts": [
+          {
+            "shape": "cylinder",
+            "x": 0.7,
+            "y": 0.7,
+            "z": 0.16,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 1.5708,
+            "ry": 0,
+            "rz": 0,
+            "color": 16436245
+          }
+        ],
+        "metadata": {
+          "kind": "collectible",
+          "collectType": "coin"
+        },
+        "hex": "#facc15"
+      }
+    },
+    {
+      "name": "collect_apple",
+      "group": "collectable",
+      "data": {
+        "label": "\ud83c\udf4e Crisp Apple",
+        "color": 15680580,
+        "isCollectible": true,
+        "dimensions3d": {
+          "x": 0.65,
+          "y": 0.75,
+          "z": 0.65
+        },
+        "parts": [
+          {
+            "shape": "sphere",
+            "x": 0.64,
+            "y": 0.64,
+            "z": 0.64,
+            "px": 0,
+            "py": -0.04,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15680580
+          },
+          {
+            "shape": "box",
+            "x": 0.08,
+            "y": 0.2,
+            "z": 0.08,
+            "px": 0,
+            "py": 0.34,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 7877903
+          },
+          {
+            "shape": "box",
+            "x": 0.18,
+            "y": 0.06,
+            "z": 0.1,
+            "px": 0.08,
+            "py": 0.38,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0.3,
+            "color": 2278750
+          }
+        ],
+        "metadata": {
+          "kind": "collectible",
+          "collectType": "apple"
+        },
+        "hex": "#ef4444"
+      }
+    },
+    {
+      "name": "spawn_car_red",
+      "group": "movement",
+      "data": {
+        "label": "\ud83d\ude97 Car (Crimson)",
+        "color": 14753096,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.35,
+          "y": 0.85,
+          "z": 2.1
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.15,
+            "y": 0.42,
+            "z": 2.0,
+            "px": 0,
+            "py": -0.08,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14753096
+          },
+          {
+            "shape": "box",
+            "x": 0.95,
+            "y": 0.36,
+            "z": 1.05,
+            "px": 0,
+            "py": 0.26,
+            "pz": -0.1,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3718648
+          },
+          {
+            "shape": "box",
+            "x": 1.3,
+            "y": 0.36,
+            "z": 0.36,
+            "px": 0,
+            "py": -0.24,
+            "pz": -0.65,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1976635
+          },
+          {
+            "shape": "box",
+            "x": 1.3,
+            "y": 0.36,
+            "z": 0.36,
+            "px": 0,
+            "py": -0.24,
+            "pz": 0.65,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1976635
+          }
+        ],
+        "metadata": {
+          "kind": "vehicle",
+          "variant": "crimson"
+        },
+        "hex": "#e11d48"
+      }
+    },
+    {
+      "name": "spawn_car_amber",
+      "group": "movement",
+      "data": {
+        "label": "\ud83d\ude95 Car (Amber)",
+        "color": 16096779,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.35,
+          "y": 0.85,
+          "z": 2.1
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.15,
+            "y": 0.42,
+            "z": 2.0,
+            "px": 0,
+            "py": -0.08,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16096779
+          },
+          {
+            "shape": "box",
+            "x": 0.95,
+            "y": 0.36,
+            "z": 1.05,
+            "px": 0,
+            "py": 0.26,
+            "pz": -0.1,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 10980346
+          },
+          {
+            "shape": "box",
+            "x": 1.3,
+            "y": 0.36,
+            "z": 0.36,
+            "px": 0,
+            "py": -0.24,
+            "pz": -0.65,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1976635
+          },
+          {
+            "shape": "box",
+            "x": 1.3,
+            "y": 0.36,
+            "z": 0.36,
+            "px": 0,
+            "py": -0.24,
+            "pz": 0.65,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1976635
+          }
+        ],
+        "metadata": {
+          "kind": "vehicle",
+          "variant": "amber"
+        },
+        "hex": "#f59e0b"
+      }
+    },
+    {
+      "name": "drop_egg",
+      "group": "collectable",
+      "data": {
+        "label": "\ud83e\udd5a Egg",
+        "color": 16707722,
+        "isCollectible": true,
+        "dimensions3d": {
+          "x": 0.65,
+          "y": 0.65,
+          "z": 0.65
+        },
+        "parts": [
+          {
+            "shape": "sphere",
+            "x": 0.62,
+            "y": 0.62,
+            "z": 0.62,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16707722
+          }
+        ],
+        "metadata": {
+          "kind": "drop",
+          "dropType": "egg"
+        },
+        "hex": "#fef08a"
+      }
+    },
+    {
+      "name": "drop_fiber",
+      "group": "collectable",
+      "data": {
+        "label": "\ud83c\udf3f Fiber",
+        "color": 4906624,
+        "isCollectible": true,
+        "dimensions3d": {
+          "x": 0.65,
+          "y": 0.65,
+          "z": 0.65
+        },
+        "parts": [
+          {
+            "shape": "sphere",
+            "x": 0.62,
+            "y": 0.62,
+            "z": 0.62,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4906624
+          }
+        ],
+        "metadata": {
+          "kind": "drop",
+          "dropType": "fiber"
+        },
+        "hex": "#4ade80"
+      }
+    },
+    {
+      "name": "drop_leather",
+      "group": "collectable",
+      "data": {
+        "label": "\ud83d\udfeb Leather",
+        "color": 9584654,
+        "isCollectible": true,
+        "dimensions3d": {
+          "x": 0.65,
+          "y": 0.65,
+          "z": 0.65
+        },
+        "parts": [
+          {
+            "shape": "sphere",
+            "x": 0.62,
+            "y": 0.62,
+            "z": 0.62,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9584654
+          }
+        ],
+        "metadata": {
+          "kind": "drop",
+          "dropType": "leather"
+        },
+        "hex": "#92400e"
+      }
+    },
+    {
+      "name": "drop_meat",
+      "group": "collectable",
+      "data": {
+        "label": "\ud83e\udd69 Meat",
+        "color": 16007006,
+        "isCollectible": true,
+        "dimensions3d": {
+          "x": 0.65,
+          "y": 0.65,
+          "z": 0.65
+        },
+        "parts": [
+          {
+            "shape": "sphere",
+            "x": 0.62,
+            "y": 0.62,
+            "z": 0.62,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16007006
+          }
+        ],
+        "metadata": {
+          "kind": "drop",
+          "dropType": "meat"
+        },
+        "hex": "#f43f5e"
+      }
+    },
+    {
+      "name": "drop_wood",
+      "group": "collectable",
+      "data": {
+        "label": "\ud83e\udeb5 Wood Scrap",
+        "color": 11817737,
+        "isCollectible": true,
+        "dimensions3d": {
+          "x": 0.65,
+          "y": 0.65,
+          "z": 0.65
+        },
+        "parts": [
+          {
+            "shape": "sphere",
+            "x": 0.62,
+            "y": 0.62,
+            "z": 0.62,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11817737
+          }
+        ],
+        "metadata": {
+          "kind": "drop",
+          "dropType": "wood"
+        },
+        "hex": "#b45309"
+      }
+    },
+    {
+      "name": "drop_stone",
+      "group": "collectable",
+      "data": {
+        "label": "\ud83e\udea8 Stone Chunk",
+        "color": 9741240,
+        "isCollectible": true,
+        "dimensions3d": {
+          "x": 0.65,
+          "y": 0.65,
+          "z": 0.65
+        },
+        "parts": [
+          {
+            "shape": "sphere",
+            "x": 0.62,
+            "y": 0.62,
+            "z": 0.62,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9741240
+          }
+        ],
+        "metadata": {
+          "kind": "drop",
+          "dropType": "stone"
+        },
+        "hex": "#94a3b8"
+      }
+    },
+    {
+      "name": "drop_scrap",
+      "group": "collectable",
+      "data": {
+        "label": "\u2699\ufe0f Metal Scrap",
+        "color": 6583435,
+        "isCollectible": true,
+        "dimensions3d": {
+          "x": 0.65,
+          "y": 0.65,
+          "z": 0.65
+        },
+        "parts": [
+          {
+            "shape": "sphere",
+            "x": 0.62,
+            "y": 0.62,
+            "z": 0.62,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 6583435
+          }
+        ],
+        "metadata": {
+          "kind": "drop",
+          "dropType": "scrap"
+        },
+        "hex": "#64748b"
+      }
+    },
+    {
+      "name": "grass",
+      "group": "build",
+      "data": {
+        "label": "Grass (Normal)",
+        "color": 4906624,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4906624
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "grass"
+        },
+        "hex": "#4ade80"
+      }
+    },
+    {
+      "name": "dirt",
+      "group": "build",
+      "data": {
+        "label": "Dirt (Normal)",
+        "color": 8736014,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 8736014
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "dirt"
+        },
+        "hex": "#854d0e"
+      }
+    },
+    {
+      "name": "ice",
+      "group": "build",
+      "data": {
+        "label": "Ice Floor",
+        "color": 8246268,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 8246268
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "ice"
+        },
+        "hex": "#7dd3fc"
+      }
+    },
+    {
+      "name": "mud",
+      "group": "build",
+      "data": {
+        "label": "Mud Floor",
+        "color": 4528643,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4528643
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "mud"
+        },
+        "hex": "#451a03"
+      }
+    },
+    {
+      "name": "stone",
+      "group": "build",
+      "data": {
+        "label": "Stone",
+        "color": 6583435,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 6583435
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "stone"
+        },
+        "hex": "#64748b"
+      }
+    },
+    {
+      "name": "building",
+      "group": "build",
+      "data": {
+        "label": "Building Wall",
+        "color": 13358561,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": true,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 13358561
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "building"
+        },
+        "hex": "#cbd5e1"
+      }
+    },
+    {
+      "name": "wood",
+      "group": "build",
+      "data": {
+        "label": "Wood Log",
+        "color": 10576391,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": true,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 10576391
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "wood"
+        },
+        "hex": "#a16207"
+      }
+    },
+    {
+      "name": "leaves",
+      "group": "build",
+      "data": {
+        "label": "Leaves",
+        "color": 1409085,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": true,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1409085
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "leaves"
+        },
+        "hex": "#15803d"
+      }
+    },
+    {
+      "name": "ladder",
+      "group": "build",
+      "data": {
+        "label": "Climb Wall",
+        "color": 14251782,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": true,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14251782
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "ladder"
+        },
+        "hex": "#d97706"
+      }
+    },
+    {
+      "name": "water",
+      "group": "build",
+      "data": {
+        "label": "Water",
+        "color": 959977,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": true,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 959977
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "water"
+        },
+        "hex": "#0ea5e9"
+      }
+    },
+    {
+      "name": "crate",
+      "group": "build",
+      "data": {
+        "label": "Push Crate",
+        "color": 14251782,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14251782
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "crate"
+        },
+        "hex": "#d97706"
+      }
+    },
+    {
+      "name": "bin",
+      "group": "build",
+      "data": {
+        "label": "Crouch Bin",
+        "color": 4674921,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4674921
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "bin"
+        },
+        "hex": "#475569"
+      }
+    },
+    {
+      "name": "iron",
+      "group": "build",
+      "data": {
+        "label": "Scrap Ore",
+        "color": 9741240,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9741240
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "iron"
+        },
+        "hex": "#94a3b8"
+      }
+    },
+    {
+      "name": "spawn",
+      "group": "build",
+      "data": {
+        "label": "Spawn Point",
+        "color": 1096065,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1096065
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "spawn"
+        },
+        "hex": "#10b981"
+      }
+    },
+    {
+      "name": "fire",
+      "group": "trap",
+      "data": {
+        "label": "Fire Tile",
+        "color": 16347926,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16347926
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "fire"
+        },
+        "hex": "#f97316"
+      }
+    },
+    {
+      "name": "spikes",
+      "group": "trap",
+      "data": {
+        "label": "Spike Tile",
+        "color": 9741240,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9741240
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "spikes"
+        },
+        "hex": "#94a3b8"
+      }
+    },
+    {
+      "name": "lava",
+      "group": "trap",
+      "data": {
+        "label": "Lava Hazard",
+        "color": 14427686,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14427686
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "lava"
+        },
+        "hex": "#dc2626"
+      }
+    },
+    {
+      "name": "arrow_trap",
+      "group": "trap",
+      "data": {
+        "label": "Arrow Trap Blk",
+        "color": 3359061,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3359061
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "arrow_trap"
+        },
+        "hex": "#334155"
+      }
+    },
+    {
+      "name": "jump_tile",
+      "group": "movement",
+      "data": {
+        "label": "Jump Tile (2x)",
+        "color": 11032055,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11032055
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "jump_tile"
+        },
+        "hex": "#a855f7"
+      }
+    },
+    {
+      "name": "sticky_tile",
+      "group": "trap",
+      "data": {
+        "label": "Sticky Tile (3s)",
+        "color": 8702998,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 8702998
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "sticky_tile"
+        },
+        "hex": "#84cc16"
+      }
+    },
+    {
+      "name": "teleport_tile",
+      "group": "movement",
+      "data": {
+        "label": "Teleport Tile",
+        "color": 440020,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 440020
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "teleport_tile"
+        },
+        "hex": "#06b6d4"
+      }
+    },
+    {
+      "name": "teleportA",
+      "group": "movement",
+      "data": {
+        "label": "Teleport A",
+        "color": 440020,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 440020
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "teleportA"
+        },
+        "hex": "#06b6d4"
+      }
+    },
+    {
+      "name": "teleportB",
+      "group": "movement",
+      "data": {
+        "label": "Teleport B",
+        "color": 1096065,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1096065
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "teleportB"
+        },
+        "hex": "#10b981"
+      }
+    },
+    {
+      "name": "teleportC",
+      "group": "movement",
+      "data": {
+        "label": "Teleport C",
+        "color": 16096779,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16096779
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "teleportC"
+        },
+        "hex": "#f59e0b"
+      }
+    },
+    {
+      "name": "teleportD",
+      "group": "movement",
+      "data": {
+        "label": "Teleport D",
+        "color": 11032055,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11032055
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "teleportD"
+        },
+        "hex": "#a855f7"
+      }
+    },
+    {
+      "name": "teleportE",
+      "group": "movement",
+      "data": {
+        "label": "Teleport E",
+        "color": 16007006,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16007006
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "teleportE"
+        },
+        "hex": "#f43f5e"
+      }
+    },
+    {
+      "name": "zip1",
+      "group": "movement",
+      "data": {
+        "label": "Zip Wire 1",
+        "color": 16436245,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16436245
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "zip1"
+        },
+        "hex": "#facc15"
+      }
+    },
+    {
+      "name": "zip2",
+      "group": "movement",
+      "data": {
+        "label": "Zip Wire 2",
+        "color": 15381256,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15381256
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "zip2"
+        },
+        "hex": "#eab308"
+      }
+    },
+    {
+      "name": "zip3",
+      "group": "movement",
+      "data": {
+        "label": "Zip Wire 3",
+        "color": 16638023,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16638023
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "zip3"
+        },
+        "hex": "#fde047"
+      }
+    },
+    {
+      "name": "zip4",
+      "group": "movement",
+      "data": {
+        "label": "Zip Wire 4",
+        "color": 16498468,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16498468
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "zip4"
+        },
+        "hex": "#fbbf24"
+      }
+    },
+    {
+      "name": "zip5",
+      "group": "movement",
+      "data": {
+        "label": "Zip Wire 5",
+        "color": 16096779,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16096779
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "zip5"
+        },
+        "hex": "#f59e0b"
+      }
+    },
+    {
+      "name": "zip6",
+      "group": "movement",
+      "data": {
+        "label": "Zip Wire 6",
+        "color": 15357964,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15357964
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "zip6"
+        },
+        "hex": "#ea580c"
+      }
+    },
+    {
+      "name": "zip7",
+      "group": "movement",
+      "data": {
+        "label": "Zip Wire 7",
+        "color": 14251782,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14251782
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "zip7"
+        },
+        "hex": "#d97706"
+      }
+    },
+    {
+      "name": "zip8",
+      "group": "movement",
+      "data": {
+        "label": "Zip Wire 8",
+        "color": 13273604,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 13273604
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "zip8"
+        },
+        "hex": "#ca8a04"
+      }
+    },
+    {
+      "name": "moving_lr",
+      "group": "platforms",
+      "data": {
+        "label": "Mover L/R",
+        "color": 959977,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 959977
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "moving_lr"
+        },
+        "hex": "#0ea5e9"
+      }
+    },
+    {
+      "name": "moving_ud",
+      "group": "platforms",
+      "data": {
+        "label": "Lift U/D",
+        "color": 1357990,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1357990
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "moving_ud"
+        },
+        "hex": "#14b8a6"
+      }
+    },
+    {
+      "name": "moving_rot",
+      "group": "platforms",
+      "data": {
+        "label": "Spinner Bar",
+        "color": 16347926,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16347926
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "moving_rot"
+        },
+        "hex": "#f97316"
+      }
+    },
+    {
+      "name": "bamboo_stalk",
+      "group": "build",
+      "data": {
+        "label": "Bamboo Stalk",
+        "color": 2278750,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": true,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 2278750
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "bamboo_stalk"
+        },
+        "hex": "#22c55e"
+      }
+    },
+    {
+      "name": "short_grass",
+      "group": "build",
+      "data": {
+        "label": "Short Grass (1 Tile)",
+        "color": 2278750,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": true,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 2278750
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "short_grass"
+        },
+        "hex": "#22c55e"
+      }
+    },
+    {
+      "name": "tall_grass",
+      "group": "build",
+      "data": {
+        "label": "Tall Grass (2 Tiles)",
+        "color": 4906624,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": true,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4906624
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "tall_grass"
+        },
+        "hex": "#4ade80"
+      }
+    },
+    {
+      "name": "scenery_pot",
+      "group": "furniture",
+      "data": {
+        "label": "Clay Pot",
+        "color": 12730636,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": true,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 12730636
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "scenery_pot"
+        },
+        "hex": "#c2410c"
+      }
+    },
+    {
+      "name": "scenery_vase",
+      "group": "furniture",
+      "data": {
+        "label": "Decor Vase",
+        "color": 165063,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": true,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 165063
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "scenery_vase"
+        },
+        "hex": "#0284c7"
+      }
+    },
+    {
+      "name": "scenery_sign",
+      "group": "furniture",
+      "data": {
+        "label": "Wood Sign",
+        "color": 11817737,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": true,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11817737
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "scenery_sign"
+        },
+        "hex": "#b45309"
+      }
+    },
+    {
+      "name": "scenery_crate",
+      "group": "furniture",
+      "data": {
+        "label": "Decor Crate",
+        "color": 14251782,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": true,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14251782
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "scenery_crate"
+        },
+        "hex": "#d97706"
+      }
+    },
+    {
+      "name": "scenery_chest",
+      "group": "furniture",
+      "data": {
+        "label": "Decor Chest",
+        "color": 10576391,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": true,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 10576391
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "scenery_chest"
+        },
+        "hex": "#a16207"
+      }
+    },
+    {
+      "name": "chair",
+      "group": "furniture",
+      "data": {
+        "label": "Wood Chair",
+        "color": 11817737,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11817737
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "chair"
+        },
+        "hex": "#b45309"
+      }
+    },
+    {
+      "name": "bench",
+      "group": "furniture",
+      "data": {
+        "label": "Park Bench",
+        "color": 9584654,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9584654
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "bench"
+        },
+        "hex": "#92400e"
+      }
+    },
+    {
+      "name": "stool",
+      "group": "furniture",
+      "data": {
+        "label": "Round Stool",
+        "color": 14251782,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14251782
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "stool"
+        },
+        "hex": "#d97706"
+      }
+    },
+    {
+      "name": "door",
+      "group": "furniture",
+      "data": {
+        "label": "Room Door",
+        "color": 9584654,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": true,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.85,
+          "z": 0.24
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.14,
+            "y": 1.85,
+            "z": 0.22,
+            "px": -0.42,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 6040844
+          },
+          {
+            "shape": "box",
+            "x": 0.14,
+            "y": 1.85,
+            "z": 0.22,
+            "px": 0.42,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 6040844
+          },
+          {
+            "shape": "box",
+            "x": 0.72,
+            "y": 1.68,
+            "z": 0.1,
+            "px": 0,
+            "py": -0.05,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11817737
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "door"
+        },
+        "hex": "#92400e"
+      }
+    },
+    {
+      "name": "simple_door",
+      "group": "furniture",
+      "data": {
+        "label": "Simple Door",
+        "color": 2450411,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": true,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.85,
+          "z": 0.24
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.14,
+            "y": 1.85,
+            "z": 0.22,
+            "px": -0.42,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1920728
+          },
+          {
+            "shape": "box",
+            "x": 0.14,
+            "y": 1.85,
+            "z": 0.22,
+            "px": 0.42,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1920728
+          },
+          {
+            "shape": "box",
+            "x": 0.72,
+            "y": 1.68,
+            "z": 0.1,
+            "px": 0,
+            "py": -0.05,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 2450411
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "simple_door"
+        },
+        "hex": "#2563eb"
+      }
+    },
+    {
+      "name": "gate",
+      "group": "furniture",
+      "data": {
+        "label": "Gate (2x2)",
+        "color": 7877903,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": true,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.9,
+          "y": 1.85,
+          "z": 0.25
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.18,
+            "y": 1.85,
+            "z": 0.24,
+            "px": -0.85,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4528643
+          },
+          {
+            "shape": "box",
+            "x": 0.18,
+            "y": 1.85,
+            "z": 0.24,
+            "px": 0.85,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4528643
+          },
+          {
+            "shape": "box",
+            "x": 1.88,
+            "y": 0.14,
+            "z": 0.24,
+            "px": 0,
+            "py": 0.85,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4528643
+          },
+          {
+            "shape": "box",
+            "x": 1.56,
+            "y": 1.55,
+            "z": 0.1,
+            "px": 0,
+            "py": -0.05,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9584654
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "gate"
+        },
+        "hex": "#78350f"
+      }
+    },
+    {
+      "name": "window",
+      "group": "furniture",
+      "data": {
+        "label": "Window (2x1)",
+        "color": 3718648,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": true,
+        "dimensions3d": {
+          "x": 1.9,
+          "y": 0.95,
+          "z": 0.24
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.9,
+            "y": 0.12,
+            "z": 0.2,
+            "px": 0,
+            "py": 0.42,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16317180
+          },
+          {
+            "shape": "box",
+            "x": 1.9,
+            "y": 0.12,
+            "z": 0.2,
+            "px": 0,
+            "py": -0.42,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16317180
+          },
+          {
+            "shape": "box",
+            "x": 1.74,
+            "y": 0.74,
+            "z": 0.06,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3718648
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "window"
+        },
+        "hex": "#38bdf8"
+      }
+    },
+    {
+      "name": "bed",
+      "group": "furniture",
+      "data": {
+        "label": "Cozy Bed",
+        "color": 3900150,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3900150
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "bed"
+        },
+        "hex": "#3b82f6"
+      }
+    },
+    {
+      "name": "glass_clear",
+      "group": "build",
+      "data": {
+        "label": "Clear Glass Tile",
+        "color": 14870768,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": true,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14870768
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "glass_clear"
+        },
+        "hex": "#e2e8f0"
+      }
+    },
+    {
+      "name": "glass_red",
+      "group": "build",
+      "data": {
+        "label": "Red Glass Tile",
+        "color": 15680580,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": true,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15680580
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "glass_red"
+        },
+        "hex": "#ef4444"
+      }
+    },
+    {
+      "name": "glass_blue",
+      "group": "build",
+      "data": {
+        "label": "Blue Glass Tile",
+        "color": 3900150,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": true,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3900150
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "glass_blue"
+        },
+        "hex": "#3b82f6"
+      }
+    },
+    {
+      "name": "glass_green",
+      "group": "build",
+      "data": {
+        "label": "Green Glass Tile",
+        "color": 2278750,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": true,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 2278750
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "glass_green"
+        },
+        "hex": "#22c55e"
+      }
+    },
+    {
+      "name": "glass_yellow",
+      "group": "build",
+      "data": {
+        "label": "Yellow Glass Tile",
+        "color": 15381256,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": true,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15381256
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "glass_yellow"
+        },
+        "hex": "#eab308"
+      }
+    },
+    {
+      "name": "glass_purple",
+      "group": "build",
+      "data": {
+        "label": "Purple Glass Tile",
+        "color": 11032055,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": true,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11032055
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "glass_purple"
+        },
+        "hex": "#a855f7"
+      }
+    },
+    {
+      "name": "glass_orange",
+      "group": "build",
+      "data": {
+        "label": "Orange Glass Tile",
+        "color": 16347926,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": true,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16347926
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "glass_orange"
+        },
+        "hex": "#f97316"
+      }
+    },
+    {
+      "name": "glass_pink",
+      "group": "build",
+      "data": {
+        "label": "Pink Glass Tile",
+        "color": 15485081,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": true,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15485081
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "glass_pink"
+        },
+        "hex": "#ec4899"
+      }
+    },
+    {
+      "name": "slip",
+      "group": "build",
+      "data": {
+        "label": "Slip Trap",
+        "color": 3718648,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3718648
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "slip"
+        },
+        "hex": "#38bdf8"
+      }
+    },
+    {
+      "name": "stick",
+      "group": "build",
+      "data": {
+        "label": "Stick Trap",
+        "color": 13273604,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 13273604
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "stick"
+        },
+        "hex": "#ca8a04"
+      }
+    },
+    {
+      "name": "hole",
+      "group": "build",
+      "data": {
+        "label": "Hole Trap",
+        "color": 1973067,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1973067
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "hole"
+        },
+        "hex": "#1e1b4b"
+      }
+    },
+    {
+      "name": "clamp",
+      "group": "build",
+      "data": {
+        "label": "Clamp Trap",
+        "color": 16007006,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16007006
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "clamp"
+        },
+        "hex": "#f43f5e"
+      }
+    },
+    {
+      "name": "noose",
+      "group": "build",
+      "data": {
+        "label": "Noose Trap",
+        "color": 15381256,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15381256
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "noose"
+        },
+        "hex": "#eab308"
+      }
+    },
+    {
+      "name": "trap_grass",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Grass (Normal)",
+        "color": 4906624,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4906624
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "grass"
+        },
+        "hex": "#4ade80"
+      }
+    },
+    {
+      "name": "trap_dirt",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Dirt (Normal)",
+        "color": 8736014,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 8736014
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "dirt"
+        },
+        "hex": "#854d0e"
+      }
+    },
+    {
+      "name": "trap_ice",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Ice Floor",
+        "color": 8246268,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 8246268
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "ice"
+        },
+        "hex": "#7dd3fc"
+      }
+    },
+    {
+      "name": "trap_mud",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Mud Floor",
+        "color": 4528643,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4528643
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "mud"
+        },
+        "hex": "#451a03"
+      }
+    },
+    {
+      "name": "trap_stone",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Stone",
+        "color": 6583435,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 6583435
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "stone"
+        },
+        "hex": "#64748b"
+      }
+    },
+    {
+      "name": "trap_building",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Building Wall",
+        "color": 13358561,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 13358561
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "building"
+        },
+        "hex": "#cbd5e1"
+      }
+    },
+    {
+      "name": "trap_wood",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Wood Log",
+        "color": 10576391,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 10576391
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "wood"
+        },
+        "hex": "#a16207"
+      }
+    },
+    {
+      "name": "trap_leaves",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Leaves",
+        "color": 1409085,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1409085
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "leaves"
+        },
+        "hex": "#15803d"
+      }
+    },
+    {
+      "name": "trap_ladder",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Climb Wall",
+        "color": 14251782,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14251782
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "ladder"
+        },
+        "hex": "#d97706"
+      }
+    },
+    {
+      "name": "trap_water",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Water",
+        "color": 959977,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 959977
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "water"
+        },
+        "hex": "#0ea5e9"
+      }
+    },
+    {
+      "name": "trap_crate",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Push Crate",
+        "color": 14251782,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14251782
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "crate"
+        },
+        "hex": "#d97706"
+      }
+    },
+    {
+      "name": "trap_bin",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Crouch Bin",
+        "color": 4674921,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4674921
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "bin"
+        },
+        "hex": "#475569"
+      }
+    },
+    {
+      "name": "trap_iron",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Scrap Ore",
+        "color": 9741240,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9741240
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "iron"
+        },
+        "hex": "#94a3b8"
+      }
+    },
+    {
+      "name": "trap_spawn",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Spawn Point",
+        "color": 1096065,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1096065
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "spawn"
+        },
+        "hex": "#10b981"
+      }
+    },
+    {
+      "name": "trap_fire",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Fire Tile",
+        "color": 16347926,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16347926
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "fire"
+        },
+        "hex": "#f97316"
+      }
+    },
+    {
+      "name": "trap_spikes",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Spike Tile",
+        "color": 9741240,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9741240
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "spikes"
+        },
+        "hex": "#94a3b8"
+      }
+    },
+    {
+      "name": "trap_lava",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Lava Hazard",
+        "color": 14427686,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14427686
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "lava"
+        },
+        "hex": "#dc2626"
+      }
+    },
+    {
+      "name": "trap_arrow_trap",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Arrow Trap Blk",
+        "color": 3359061,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3359061
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "arrow_trap"
+        },
+        "hex": "#334155"
+      }
+    },
+    {
+      "name": "trap_jump_tile",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Jump Tile (2x)",
+        "color": 11032055,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11032055
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "jump_tile"
+        },
+        "hex": "#a855f7"
+      }
+    },
+    {
+      "name": "trap_sticky_tile",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Sticky Tile (3s)",
+        "color": 8702998,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 8702998
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "sticky_tile"
+        },
+        "hex": "#84cc16"
+      }
+    },
+    {
+      "name": "trap_teleport_tile",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Teleport Tile",
+        "color": 440020,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 440020
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "teleport_tile"
+        },
+        "hex": "#06b6d4"
+      }
+    },
+    {
+      "name": "trap_teleportA",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Teleport A",
+        "color": 440020,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 440020
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "teleportA"
+        },
+        "hex": "#06b6d4"
+      }
+    },
+    {
+      "name": "trap_teleportB",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Teleport B",
+        "color": 1096065,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1096065
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "teleportB"
+        },
+        "hex": "#10b981"
+      }
+    },
+    {
+      "name": "trap_teleportC",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Teleport C",
+        "color": 16096779,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16096779
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "teleportC"
+        },
+        "hex": "#f59e0b"
+      }
+    },
+    {
+      "name": "trap_teleportD",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Teleport D",
+        "color": 11032055,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11032055
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "teleportD"
+        },
+        "hex": "#a855f7"
+      }
+    },
+    {
+      "name": "trap_teleportE",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Teleport E",
+        "color": 16007006,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16007006
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "teleportE"
+        },
+        "hex": "#f43f5e"
+      }
+    },
+    {
+      "name": "trap_zip1",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Zip Wire 1",
+        "color": 16436245,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16436245
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "zip1"
+        },
+        "hex": "#facc15"
+      }
+    },
+    {
+      "name": "trap_zip2",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Zip Wire 2",
+        "color": 15381256,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15381256
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "zip2"
+        },
+        "hex": "#eab308"
+      }
+    },
+    {
+      "name": "trap_zip3",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Zip Wire 3",
+        "color": 16638023,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16638023
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "zip3"
+        },
+        "hex": "#fde047"
+      }
+    },
+    {
+      "name": "trap_zip4",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Zip Wire 4",
+        "color": 16498468,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16498468
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "zip4"
+        },
+        "hex": "#fbbf24"
+      }
+    },
+    {
+      "name": "trap_zip5",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Zip Wire 5",
+        "color": 16096779,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16096779
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "zip5"
+        },
+        "hex": "#f59e0b"
+      }
+    },
+    {
+      "name": "trap_zip6",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Zip Wire 6",
+        "color": 15357964,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15357964
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "zip6"
+        },
+        "hex": "#ea580c"
+      }
+    },
+    {
+      "name": "trap_zip7",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Zip Wire 7",
+        "color": 14251782,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14251782
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "zip7"
+        },
+        "hex": "#d97706"
+      }
+    },
+    {
+      "name": "trap_zip8",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Zip Wire 8",
+        "color": 13273604,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 13273604
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "zip8"
+        },
+        "hex": "#ca8a04"
+      }
+    },
+    {
+      "name": "trap_moving_lr",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Mover L/R",
+        "color": 959977,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 959977
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "moving_lr"
+        },
+        "hex": "#0ea5e9"
+      }
+    },
+    {
+      "name": "trap_moving_ud",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Lift U/D",
+        "color": 1357990,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1357990
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "moving_ud"
+        },
+        "hex": "#14b8a6"
+      }
+    },
+    {
+      "name": "trap_moving_rot",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Spinner Bar",
+        "color": 16347926,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16347926
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "moving_rot"
+        },
+        "hex": "#f97316"
+      }
+    },
+    {
+      "name": "trap_bamboo_stalk",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Bamboo Stalk",
+        "color": 2278750,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 2278750
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "bamboo_stalk"
+        },
+        "hex": "#22c55e"
+      }
+    },
+    {
+      "name": "trap_short_grass",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Short Grass (1 Tile)",
+        "color": 2278750,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 2278750
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "short_grass"
+        },
+        "hex": "#22c55e"
+      }
+    },
+    {
+      "name": "trap_tall_grass",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Tall Grass (2 Tiles)",
+        "color": 4906624,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4906624
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "tall_grass"
+        },
+        "hex": "#4ade80"
+      }
+    },
+    {
+      "name": "trap_scenery_pot",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Clay Pot",
+        "color": 12730636,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 12730636
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "scenery_pot"
+        },
+        "hex": "#c2410c"
+      }
+    },
+    {
+      "name": "trap_scenery_vase",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Decor Vase",
+        "color": 165063,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 165063
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "scenery_vase"
+        },
+        "hex": "#0284c7"
+      }
+    },
+    {
+      "name": "trap_scenery_sign",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Wood Sign",
+        "color": 11817737,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11817737
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "scenery_sign"
+        },
+        "hex": "#b45309"
+      }
+    },
+    {
+      "name": "trap_scenery_crate",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Decor Crate",
+        "color": 14251782,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14251782
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "scenery_crate"
+        },
+        "hex": "#d97706"
+      }
+    },
+    {
+      "name": "trap_scenery_chest",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Decor Chest",
+        "color": 10576391,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 10576391
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "scenery_chest"
+        },
+        "hex": "#a16207"
+      }
+    },
+    {
+      "name": "trap_chair",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Wood Chair",
+        "color": 11817737,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11817737
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "chair"
+        },
+        "hex": "#b45309"
+      }
+    },
+    {
+      "name": "trap_bench",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Park Bench",
+        "color": 9584654,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9584654
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "bench"
+        },
+        "hex": "#92400e"
+      }
+    },
+    {
+      "name": "trap_stool",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Round Stool",
+        "color": 14251782,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14251782
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "stool"
+        },
+        "hex": "#d97706"
+      }
+    },
+    {
+      "name": "trap_door",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Room Door",
+        "color": 9584654,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9584654
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "door"
+        },
+        "hex": "#92400e"
+      }
+    },
+    {
+      "name": "trap_simple_door",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Simple Door",
+        "color": 2450411,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 2450411
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "simple_door"
+        },
+        "hex": "#2563eb"
+      }
+    },
+    {
+      "name": "trap_gate",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Gate (2x2)",
+        "color": 7877903,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 7877903
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "gate"
+        },
+        "hex": "#78350f"
+      }
+    },
+    {
+      "name": "trap_window",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Window (2x1)",
+        "color": 3718648,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3718648
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "window"
+        },
+        "hex": "#38bdf8"
+      }
+    },
+    {
+      "name": "trap_bed",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Cozy Bed",
+        "color": 3900150,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3900150
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "bed"
+        },
+        "hex": "#3b82f6"
+      }
+    },
+    {
+      "name": "trap_glass_clear",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Clear Glass Tile",
+        "color": 14870768,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14870768
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "glass_clear"
+        },
+        "hex": "#e2e8f0"
+      }
+    },
+    {
+      "name": "trap_glass_red",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Red Glass Tile",
+        "color": 15680580,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15680580
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "glass_red"
+        },
+        "hex": "#ef4444"
+      }
+    },
+    {
+      "name": "trap_glass_blue",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Blue Glass Tile",
+        "color": 3900150,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3900150
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "glass_blue"
+        },
+        "hex": "#3b82f6"
+      }
+    },
+    {
+      "name": "trap_glass_green",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Green Glass Tile",
+        "color": 2278750,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 2278750
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "glass_green"
+        },
+        "hex": "#22c55e"
+      }
+    },
+    {
+      "name": "trap_glass_yellow",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Yellow Glass Tile",
+        "color": 15381256,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15381256
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "glass_yellow"
+        },
+        "hex": "#eab308"
+      }
+    },
+    {
+      "name": "trap_glass_purple",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Purple Glass Tile",
+        "color": 11032055,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 11032055
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "glass_purple"
+        },
+        "hex": "#a855f7"
+      }
+    },
+    {
+      "name": "trap_glass_orange",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Orange Glass Tile",
+        "color": 16347926,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16347926
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "glass_orange"
+        },
+        "hex": "#f97316"
+      }
+    },
+    {
+      "name": "trap_glass_pink",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Pink Glass Tile",
+        "color": 15485081,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15485081
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "glass_pink"
+        },
+        "hex": "#ec4899"
+      }
+    },
+    {
+      "name": "trap_slip",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Slip Trap",
+        "color": 3718648,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 3718648
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "slip"
+        },
+        "hex": "#38bdf8"
+      }
+    },
+    {
+      "name": "trap_stick",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Stick Trap",
+        "color": 13273604,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 13273604
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "stick"
+        },
+        "hex": "#ca8a04"
+      }
+    },
+    {
+      "name": "trap_hole",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Hole Trap",
+        "color": 1973067,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1973067
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "hole"
+        },
+        "hex": "#1e1b4b"
+      }
+    },
+    {
+      "name": "trap_clamp",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Clamp Trap",
+        "color": 16007006,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16007006
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "clamp"
+        },
+        "hex": "#f43f5e"
+      }
+    },
+    {
+      "name": "trap_noose",
+      "group": "trap",
+      "data": {
+        "label": "\ud83e\udea4 Noose Trap",
+        "color": 15381256,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.24,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.2,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15381256
+          }
+        ],
+        "metadata": {
+          "kind": "trap",
+          "trapId": "noose"
+        },
+        "hex": "#eab308"
+      }
+    }
+  ]
+}

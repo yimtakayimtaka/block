@@ -848,14 +848,24 @@ window.InputEngine = (() => {
       }
 
 
-      const pickerTiles = window.UIEngine?.getAllEditSelectableTiles
-        ? window.UIEngine.getAllEditSelectableTiles()
-        : [
-            ...Object.entries(GameConfig.BLOCK_DEFS || {}).map(([id, def]) => ({ id, label: def?.label || id })),
-            { id: 'collect_apple', label: '🍎 Crisp Apple' },
-            { id: 'collect_coin', label: '🪙 Gold Coin' }
-          ];
-      const blockKeys = pickerTiles.map(t => t.id);
+      if (!player.blockPickerTab) {
+        player.blockPickerTab = window.UIEngine?.getTabForEditTileId
+          ? window.UIEngine.getTabForEditTileId(player.editBlockType || state.editSelectedBlock || 'grass')
+          : 'build';
+      }
+      const pickerTiles = window.UIEngine?.getEditTilesForTab
+        ? window.UIEngine.getEditTilesForTab(player.blockPickerTab)
+        : (window.UIEngine?.getAllEditSelectableTiles
+            ? window.UIEngine.getAllEditSelectableTiles()
+            : [
+                ...Object.entries(GameConfig.BLOCK_DEFS || {}).map(([id, def]) => ({ id, label: def?.label || id })),
+                { id: 'collect_apple', label: '🍎 Crisp Apple' },
+                { id: 'collect_coin', label: '🪙 Gold Coin' }
+              ]);
+      const resolvedPickerTiles = (Array.isArray(pickerTiles) && pickerTiles.length > 0)
+        ? pickerTiles
+        : (window.UIEngine?.getAllEditSelectableTiles?.() || Object.entries(GameConfig.BLOCK_DEFS || {}).map(([id, def]) => ({ id, label: def?.label || id })));
+      const blockKeys = resolvedPickerTiles.map(t => t.id);
       const eqItemForR3 = getEquippedItemForPlayer(player);
       const isObjCopyOrPasteEquipped = (
         state.screen === 'edit' &&
@@ -887,7 +897,7 @@ window.InputEngine = (() => {
         }
       }
 
-      if (isObjCopyOrPasteEquipped && justPressed(11)) {
+      if (isObjCopyOrPasteEquipped && justPressed(11) && !player.blockPickerOpen) {
         player.blockPickerOpen = false;
         window.SoundEngine?.playUseWeapon?.();
         const draftNow = window.GameplayEngine?.getCurrentCopyOrPasteSelectionDraft?.(player);
@@ -910,8 +920,11 @@ window.InputEngine = (() => {
           player.blockPickerOpen = !player.blockPickerOpen;
           if (player.blockPickerOpen) {
             const curTileId = player.editBlockType || state.editSelectedBlock || 'grass';
-            const foundIdx = blockKeys.indexOf(curTileId);
-            if (foundIdx >= 0) player.blockPickerIndex = foundIdx;
+            const tabForCur = window.UIEngine?.getTabForEditTileId?.(curTileId) || player.blockPickerTab || 'build';
+            player.blockPickerTab = tabForCur;
+            const tabTiles = window.UIEngine?.getEditTilesForTab?.(tabForCur) || pickerTiles;
+            const foundIdx = tabTiles.map(t => t.id).indexOf(curTileId);
+            player.blockPickerIndex = foundIdx >= 0 ? foundIdx : 0;
           }
           window.SoundEngine?.playUseWeapon?.();
           window.UIEngine?.updateSplitScreenOverlays(true);
@@ -919,6 +932,32 @@ window.InputEngine = (() => {
           return;
         }
         if (player.blockPickerOpen) {
+          const rxStick = (pad && pad.axes && typeof pad.axes[2] === 'number') ? pad.axes[2] : 0;
+          const ryStick = (pad && pad.axes && typeof pad.axes[3] === 'number') ? pad.axes[3] : 0;
+          if (Math.abs(rxStick) > 0.14 || Math.abs(ryStick) > 0.14) {
+            window.UIEngine?.rotateActiveTilePreviewsByStick?.(rxStick, ryStick);
+          }
+          const tabsList = window.UIEngine?.EDIT_TILE_TABS || [
+            { id: 'build' }, { id: 'furniture' }, { id: 'animals' },
+            { id: 'platforms' }, { id: 'collectable' }, { id: 'movement' }, { id: 'trap' }
+          ];
+          const curTabIdx = Math.max(0, tabsList.findIndex(t => t.id === (player.blockPickerTab || 'build')));
+          if (justPressed(4)) {
+            player.blockPickerTab = tabsList[(curTabIdx - 1 + tabsList.length) % tabsList.length].id;
+            player.blockPickerIndex = 0;
+            window.SoundEngine?.playWalk?.();
+            window.UIEngine?.updateSplitScreenOverlays(true);
+            prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed));
+            return;
+          }
+          if (justPressed(5)) {
+            player.blockPickerTab = tabsList[(curTabIdx + 1) % tabsList.length].id;
+            player.blockPickerIndex = 0;
+            window.SoundEngine?.playWalk?.();
+            window.UIEngine?.updateSplitScreenOverlays(true);
+            prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed));
+            return;
+          }
           if (justPressed(1)) {
             player.blockPickerOpen = false;
             window.SoundEngine?.playUseWeapon?.();
@@ -946,7 +985,7 @@ window.InputEngine = (() => {
             window.SoundEngine?.playWalk?.();
             window.UIEngine?.updateSplitScreenOverlays(true);
           }
-          if (justPressed(0)) {
+          if (justPressed(0) || justPressed(2)) {
             const chosenTile = pickerTiles[player.blockPickerIndex] || pickerTiles[0];
             const chosenId = chosenTile?.id || blockKeys[0];
             const chosenLabel = chosenTile?.label || GameConfig.BLOCK_DEFS[chosenId]?.label || chosenId;
