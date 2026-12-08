@@ -3131,7 +3131,7 @@ window.GameplayEngine = (() => {
       kind,
       hp: isCow ? 50 : 20,
       speed: isCow ? 2.1 : 3.2,
-      waypoints,
+      waypoints: waypoints.map(w => ({ ...w })), // own copy so path edits never touch the source level data
       wpIndex: 1 % waypoints.length,
       pos: new THREE.Vector3(startWp.x, sy, startWp.z),
       vel: new THREE.Vector3(),
@@ -4085,7 +4085,8 @@ window.GameplayEngine = (() => {
     'edit_obj_make',
     'edit_obj_break',
     'edit_obj_copy',
-    'edit_obj_paste'
+    'edit_obj_paste',
+    'edit_path_gun'
   ];
 
   function isInActiveEditMode() {
@@ -4899,6 +4900,10 @@ window.GameplayEngine = (() => {
 
     if (itemId === 'edit_obj_make' || itemId === 'edit_obj_break' || itemId === 'edit_obj_copy' || itemId === 'edit_obj_paste') {
       return addObjBuilderPointForPlayer(player, itemId);
+    }
+
+    if (itemId === 'edit_path_gun') {
+      return togglePathDragForPlayer(player);
     }
 
     if (itemId === 'edit_delete_gun') {
@@ -6131,6 +6136,618 @@ window.GameplayEngine = (() => {
     }
   }
 
+  // ===================== PATH GUN =====================
+  // Edits animal path points and the two end points of sliding (left/right, up/down) platforms.
+  // Square: start/stop dragging the aimed point • R3: delete point • Triangle: add-point menu
+  //   (Square = add before, Triangle = add after, Circle = cancel) • Circle while dragging: put the point back.
+  const pathEdits = new Map();
+  let pathGizmoGroup = null;
+  let pathGizmoSig = '';
+  let pathCubeGeo = null;
+  const pathMats = {};
+
+  function getPathEdit(player) {
+    let pe = pathEdits.get(player.id);
+    if (!pe) {
+      pe = { dragging: false, menuOpen: false, sel: null, hover: null, orig: null };
+      pathEdits.set(player.id, pe);
+    }
+    return pe;
+  }
+
+  function isPathGunEquipped(player) {
+    return !!(player && isInActiveEditMode() && getEquippedItemForPlayer(player)?.id === 'edit_path_gun');
+  }
+
+  function platformAxis(b) {
+    return b.type === 'moving_lr' ? 'x' : 'y';
+  }
+
+  // Current end point values (A = low, B = high) along the platform's travel axis
+  function getPlatformEndValues(b) {
+    const m = b.motion;
+    if (b.type === 'moving_lr') {
+      const c = m.originX + (m.offX || 0);
+      return [c - m.ampX, c + m.ampX];
+    }
+    const c = m.originY + (m.offY || 0);
+    return [c - m.ampY, c + m.ampY];
+  }
+
+  function setPlatformEndValues(b, v0, v1) {
+    const lo = Math.min(v0, v1);
+    const hi = Math.max(v0, v1);
+    const m = b.motion;
+    const amp = Math.max(0.25, (hi - lo) / 2);
+    const center = (lo + hi) / 2;
+    if (!b.meta || typeof b.meta !== 'object') b.meta = {};
+    if (b.type === 'moving_lr') {
+      m.ampX = amp;
+      m.offX = center - m.originX;
+      b.meta.ampX = amp;
+      b.meta.offX = m.offX;
+    } else {
+      m.ampY = amp;
+      m.offY = center - m.originY;
+      b.meta.ampY = amp;
+      b.meta.offY = m.offY;
+    }
+  }
+
+  // Rest position (centre of travel) of a sliding / rotating platform
+  function getSpecialCenter(b) {
+    const m = b.motion;
+    if (b.type === 'moving_lr') return { x: m.originX + (m.offX || 0), y: m.originY, z: m.originZ };
+    if (b.type === 'moving_ud') return { x: m.originX, y: m.originY + (m.offY || 0), z: m.originZ };
+    return { x: m.originX, y: m.originY, z: m.originZ };
+  }
+
+  function getHeightHandleOffset(b) {
+    return b.type === 'moving_rot' ? 1.7 : 1.5;
+  }
+
+  function applySpecialSize(b, sx, sy, sz) {
+    const m = b.motion;
+    if (Math.abs(m.sizeX - sx) < 1e-6 && Math.abs(m.sizeY - sy) < 1e-6 && Math.abs(m.sizeZ - sz) < 1e-6) return false;
+    m.sizeX = sx;
+    m.sizeY = sy;
+    m.sizeZ = sz;
+    if (!b.meta || typeof b.meta !== 'object') b.meta = {};
+    b.meta.sizeX = sx;
+    b.meta.sizeY = sy;
+    b.meta.sizeZ = sz;
+    if (b.type === 'moving_rot') {
+      b.meta.barLength = sx;
+      b.meta.barHeight = sy;
+      b.meta.barThickness = sz;
+    }
+    window.WorldEngine?.refreshMovingBlockMesh?.(b);
+    return true;
+  }
+
+  function snapTo(v, step) {
+    return Math.round(v / step) * step;
+  }
+
+  // Aim ray through the middle of the player's view
+  function getPlayerAimRay(player) {
+    const cam = window.WorldEngine?.playerCameras?.[player.id] || window.WorldEngine?.camera;
+    if (!cam) return null;
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2(0, 0), cam);
+    return rc.ray;
+  }
+
+  function aimPointOnHorizontalPlane(player, planeY) {
+    const ray = getPlayerAimRay(player);
+    if (!ray || Math.abs(ray.direction.y) < 1e-4) return null;
+    const t = (planeY - ray.origin.y) / ray.direction.y;
+    if (t < 0 || t > 200) return null;
+    return ray.at(t, new THREE.Vector3());
+  }
+
+  // Height the aim ray reaches on a vertical plane (facing the camera) through x,z
+  function aimYOnVerticalPlane(player, px, pz) {
+    const ray = getPlayerAimRay(player);
+    if (!ray) return null;
+    const h = Math.hypot(ray.direction.x, ray.direction.z);
+    if (h < 1e-4) return null;
+    const nx = ray.direction.x / h;
+    const nz = ray.direction.z / h;
+    const denom = ray.direction.x * nx + ray.direction.z * nz;
+    if (Math.abs(denom) < 1e-4) return null;
+    const t = ((px - ray.origin.x) * nx + (pz - ray.origin.z) * nz) / denom;
+    if (t < 0 || t > 200) return null;
+    return ray.origin.y + ray.direction.y * t;
+  }
+
+  function dragSpecialHandle(player, pe, pts) {
+    const sel = pe.sel;
+    let b = sel.ref;
+    if (!b || !b.motion) return;
+    const m = b.motion;
+    const c = getSpecialCenter(b);
+    const pt = findPathPoint(pts, sel);
+    if (!pt) return;
+
+    if (sel.idx === 10) {
+      // Centre block: move the whole platform (and its path) to the aimed cell
+      const cell = getObjBuilderCursorCell(player, 0, false, 0);
+      if (!cell) return;
+      const dx = Math.round(cell.x - c.x);
+      const dz = Math.round(cell.z - c.z);
+      if (dx !== 0 || dz !== 0) {
+        const nb = window.WorldEngine?.relocateMovingBlock?.(b, b.x + dx, b.y, b.z + dz);
+        if (nb) sel.ref = nb;
+      }
+    } else if (sel.idx === 11) {
+      // Resize box: corner of a sliding platform / end of a rotating paddle
+      const hit = aimPointOnHorizontalPlane(player, pt.y);
+      if (!hit) return;
+      if (b.type === 'moving_rot') {
+        const len = Math.max(1.0, Math.min(30, snapTo(2 * Math.hypot(hit.x - c.x, hit.z - c.z), 0.5)));
+        applySpecialSize(b, len, m.sizeY, m.sizeZ);
+      } else {
+        const sx = Math.max(0.5, Math.min(20, snapTo(2 * Math.abs(hit.x - c.x), 0.5)));
+        const sz = Math.max(0.5, Math.min(20, snapTo(2 * Math.abs(hit.z - c.z), 0.5)));
+        applySpecialSize(b, sx, m.sizeY, sz);
+      }
+    } else if (sel.idx === 12) {
+      // Height box above the resize box: platform / paddle thickness
+      const y = aimYOnVerticalPlane(player, pt.x, pt.z);
+      if (y === null) return;
+      const sy = Math.max(0.2, Math.min(8, snapTo(y - c.y + 0.5 - getHeightHandleOffset(b), 0.1)));
+      applySpecialSize(b, m.sizeX, sy, m.sizeZ);
+    }
+  }
+
+  // Every editable path point in the world: { kind, ref, idx, x, y, z, count }
+  function collectPathPoints() {
+    const pts = [];
+    for (const a of animals) {
+      if (!a || !Array.isArray(a.waypoints)) continue;
+      a.waypoints.forEach((w, i) => {
+        const gy = (typeof w.y === 'number') ? w.y : findSurfaceY(w.x, w.z);
+        pts.push({ kind: 'animal', ref: a, idx: i, x: w.x, y: gy + 0.6, z: w.z, count: a.waypoints.length });
+      });
+    }
+    const movers = window.WorldEngine?.movingBlocks || [];
+    for (const b of movers) {
+      if (!b || !b.motion) continue;
+      const m = b.motion;
+      if (b.type === 'moving_lr' || b.type === 'moving_ud') {
+        const vals = getPlatformEndValues(b);
+        for (let i = 0; i < 2; i++) {
+          if (b.type === 'moving_lr') {
+            pts.push({ kind: 'platform', ref: b, idx: i, x: vals[i], y: m.originY + 0.9, z: m.originZ, count: 2 });
+          } else {
+            pts.push({ kind: 'platform', ref: b, idx: i, x: m.originX, y: vals[i] + 0.9, z: m.originZ, count: 2 });
+          }
+        }
+      }
+      // Size / position handles for sliding and rotating platforms
+      const c = getSpecialCenter(b);
+      const topY = c.y - 0.5 + m.sizeY;
+      if (b.type === 'moving_rot') {
+        pts.push({ kind: 'handle', hid: 'center', ref: b, idx: 10, x: c.x, y: topY + 0.7, z: c.z, count: 1 });
+        pts.push({ kind: 'handle', hid: 'size', ref: b, idx: 11, x: c.x + m.sizeX / 2, y: topY + 0.7, z: c.z, count: 1 });
+        pts.push({ kind: 'handle', hid: 'height', ref: b, idx: 12, x: c.x + m.sizeX / 2, y: topY + 1.7, z: c.z, count: 1 });
+      } else if (b.type === 'moving_lr' || b.type === 'moving_ud') {
+        pts.push({ kind: 'handle', hid: 'center', ref: b, idx: 10, x: c.x, y: topY + 0.7, z: c.z, count: 1 });
+        pts.push({ kind: 'handle', hid: 'size', ref: b, idx: 11, x: c.x + m.sizeX / 2, y: topY + 0.5, z: c.z + m.sizeZ / 2, count: 1 });
+        pts.push({ kind: 'handle', hid: 'height', ref: b, idx: 12, x: c.x + m.sizeX / 2, y: topY + 1.5, z: c.z + m.sizeZ / 2, count: 1 });
+      }
+    }
+    return pts;
+  }
+
+  function findPathPoint(pts, sel) {
+    if (!sel) return null;
+    return pts.find(p => p.ref === sel.ref && p.idx === sel.idx) || null;
+  }
+
+  // Point closest to the middle of the player's view (or the mouse in Mouse Mode)
+  function pickPathPointForPlayer(player, pts) {
+    const cam = window.WorldEngine?.playerCameras?.[player.id] || window.WorldEngine?.camera;
+    if (!cam) return null;
+    let best = null;
+    let bestD = 0.28;
+    const v = new THREE.Vector3();
+    for (const p of pts) {
+      v.set(p.x, p.y, p.z).project(cam);
+      if (v.z > 1 || v.z < -1) continue;
+      const d = Math.hypot(v.x, v.y);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best ? { ref: best.ref, idx: best.idx, kind: best.kind } : null;
+  }
+
+  function getPathTargetForPlayer(player, pts) {
+    const pe = getPathEdit(player);
+    if (pe.dragging || pe.menuOpen) return findPathPoint(pts, pe.sel) ? pe.sel : null;
+    return pickPathPointForPlayer(player, pts);
+  }
+
+  function applyPathPointPosition(sel, x, y, z) {
+    if (!sel) return;
+    if (sel.kind === 'animal') {
+      const w = sel.ref.waypoints[sel.idx];
+      if (!w) return;
+      w.x = x;
+      w.z = z;
+    } else {
+      const vals = getPlatformEndValues(sel.ref);
+      const other = vals[1 - sel.idx];
+      const nv = sel.ref.type === 'moving_lr' ? x : y;
+      vals[sel.idx] = nv;
+      setPlatformEndValues(sel.ref, vals[0], vals[1]);
+      sel.idx = nv <= other ? 0 : 1;
+    }
+  }
+
+  function currentPathPointPos(sel) {
+    if (!sel) return null;
+    if (sel.kind === 'handle') {
+      const b = sel.ref;
+      return { special: true, x: b.x, y: b.y, z: b.z, sx: b.motion.sizeX, sy: b.motion.sizeY, sz: b.motion.sizeZ };
+    }
+    if (sel.kind === 'animal') {
+      const w = sel.ref.waypoints[sel.idx];
+      return w ? { x: w.x, y: 0, z: w.z } : null;
+    }
+    const vals = getPlatformEndValues(sel.ref);
+    return { x: vals[sel.idx], y: vals[sel.idx], z: 0 };
+  }
+
+  function togglePathDragForPlayer(player) {
+    if (!isPathGunEquipped(player)) return false;
+    const pe = getPathEdit(player);
+    if (pe.menuOpen) return true;
+    if (pe.dragging) {
+      pe.dragging = false;
+      pe.orig = null;
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showPlayerToast?.(player.id, 'Path point placed');
+      return true;
+    }
+    const pts = collectPathPoints();
+    const target = pickPathPointForPlayer(player, pts);
+    if (!target) {
+      window.UIEngine?.showPlayerToast?.(player.id, 'Aim at a path point cube (animal path or sliding platform)');
+      return true;
+    }
+    pe.sel = target;
+    pe.dragging = true;
+    pe.orig = currentPathPointPos(target);
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showPlayerToast?.(player.id, 'Dragging — Square: drop • Circle: cancel • R3: delete point • D-Pad Up/Down: raise/lower', 4000);
+    return true;
+  }
+
+  function cancelPathDragForPlayer(player) {
+    const pe = pathEdits.get(player?.id);
+    if (!pe || !pe.dragging) return false;
+    if (pe.orig && pe.sel && pe.sel.kind === 'handle') {
+      let b = pe.sel.ref;
+      applySpecialSize(b, pe.orig.sx, pe.orig.sy, pe.orig.sz);
+      const nb = window.WorldEngine?.relocateMovingBlock?.(b, pe.orig.x, pe.orig.y, pe.orig.z);
+      if (nb) pe.sel.ref = nb;
+    } else if (pe.orig && pe.sel) {
+      applyPathPointPosition(pe.sel, pe.orig.x, pe.orig.y, pe.orig.z);
+    }
+    pe.dragging = false;
+    pe.orig = null;
+    window.UIEngine?.showPlayerToast?.(player.id, 'Drag cancelled — point restored');
+    return true;
+  }
+
+  function isPathDraggingForPlayer(player) {
+    return !!pathEdits.get(player?.id)?.dragging;
+  }
+
+  function isPathMenuOpenForPlayer(player) {
+    return !!pathEdits.get(player?.id)?.menuOpen;
+  }
+
+  // D-Pad up/down moves a dragged sliding-platform end point vertically (Up/Down platforms)
+  function nudgePathDragForPlayer(player, dy) {
+    const pe = pathEdits.get(player?.id);
+    if (pe && pe.dragging && pe.sel && pe.sel.kind === 'handle' && pe.sel.idx === 10) {
+      // Centre block: D-Pad up/down raises or lowers the whole platform one cell
+      const b = pe.sel.ref;
+      const nb = window.WorldEngine?.relocateMovingBlock?.(b, b.x, b.y + (dy > 0 ? 1 : -1), b.z);
+      if (nb) pe.sel.ref = nb;
+      return true;
+    }
+    if (!pe || !pe.dragging || !pe.sel || pe.sel.kind !== 'platform' || pe.sel.ref.type !== 'moving_ud') return false;
+    const vals = getPlatformEndValues(pe.sel.ref);
+    applyPathPointPosition(pe.sel, 0, vals[pe.sel.idx] + dy, 0);
+    return true;
+  }
+
+  // D-Pad fine adjust while an S / R box is aimed at (or being dragged):
+  //   S box: Up/Down = height • R box: Up/Down = width, Left/Right = depth
+  function adjustPathHandleForPlayer(player, dir) {
+    if (!isPathGunEquipped(player)) return false;
+    const pe = getPathEdit(player);
+    const pts = collectPathPoints();
+    const target = getPathTargetForPlayer(player, pts);
+    if (!target || target.kind !== 'handle' || (target.idx !== 11 && target.idx !== 12)) return false;
+    const b = target.ref;
+    const m = b.motion;
+    let changed = false;
+    if (target.idx === 11 && (dir === 'up' || dir === 'down')) {
+      const sy = Math.max(0.2, Math.min(8, snapTo(m.sizeY + (dir === 'up' ? 0.25 : -0.25), 0.05)));
+      changed = applySpecialSize(b, m.sizeX, sy, m.sizeZ);
+    } else if (target.idx === 12) {
+      if (dir === 'up' || dir === 'down') {
+        const sx = Math.max(0.5, Math.min(30, m.sizeX + (dir === 'up' ? 0.5 : -0.5)));
+        changed = applySpecialSize(b, sx, m.sizeY, m.sizeZ);
+      } else {
+        const sz = Math.max(0.5, Math.min(20, m.sizeZ + (dir === 'right' ? 0.5 : -0.5)));
+        changed = applySpecialSize(b, m.sizeX, m.sizeY, sz);
+      }
+    } else {
+      return false;
+    }
+    if (changed) {
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showPlayerToast?.(player.id, `Size ${m.sizeX.toFixed(1)} x ${m.sizeY.toFixed(2)} x ${m.sizeZ.toFixed(1)} (W x H x D)`, 1200);
+    }
+    return true;
+  }
+
+  function deletePathPointForPlayer(player) {
+    if (!isPathGunEquipped(player)) return false;
+    const pe = getPathEdit(player);
+    const pts = collectPathPoints();
+    const target = getPathTargetForPlayer(player, pts);
+    if (!target) {
+      window.UIEngine?.showPlayerToast?.(player.id, 'Aim at a path point to delete');
+      return true;
+    }
+    if (target.kind !== 'animal') {
+      window.UIEngine?.showPlayerToast?.(player.id, target.kind === 'handle' ? 'Only animal path points can be deleted' : 'Sliding platforms always keep their 2 end points');
+      return true;
+    }
+    const a = target.ref;
+    if (a.waypoints.length <= 2) {
+      window.UIEngine?.showPlayerToast?.(player.id, 'An animal needs at least 2 path points');
+      return true;
+    }
+    a.waypoints.splice(target.idx, 1);
+    if (a.wpIndex > target.idx) a.wpIndex--;
+    if (a.wpIndex >= a.waypoints.length) a.wpIndex = 0;
+    pe.dragging = false;
+    pe.orig = null;
+    pe.menuOpen = false;
+    pe.sel = { kind: 'animal', ref: a, idx: Math.min(target.idx, a.waypoints.length - 1) };
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showPlayerToast?.(player.id, `Deleted path point (${a.waypoints.length} left)`);
+    return true;
+  }
+
+  function openPathMenuForPlayer(player) {
+    if (!isPathGunEquipped(player)) return false;
+    const pe = getPathEdit(player);
+    const pts = collectPathPoints();
+    const target = getPathTargetForPlayer(player, pts);
+    if (!target) {
+      window.UIEngine?.showPlayerToast?.(player.id, 'Aim at an animal path point to open its menu');
+      return true;
+    }
+    if (target.kind !== 'animal') {
+      window.UIEngine?.showPlayerToast?.(player.id, target.kind === 'handle' ? 'Only animal path points have an add-point menu' : 'Sliding platforms always have exactly 2 end points');
+      return true;
+    }
+    pe.dragging = false;
+    pe.sel = target;
+    pe.menuOpen = true;
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showPlayerToast?.(player.id, `Point ${target.idx + 1}: Square = add BEFORE • Triangle = add AFTER • X = delete • Circle = cancel`, 600000);
+    return true;
+  }
+
+  function closePathMenuForPlayer(player, silent = false) {
+    const pe = pathEdits.get(player?.id);
+    if (!pe || !pe.menuOpen) return false;
+    pe.menuOpen = false;
+    if (!silent) window.UIEngine?.showPlayerToast?.(player.id, 'Path menu closed', 700);
+    else window.UIEngine?.showPlayerToast?.(player.id, '', 1);
+    return true;
+  }
+
+  // Adds a point halfway between the selected point and its neighbour (before = previous point, else next)
+  function addPathPointForPlayer(player, where) {
+    const pe = pathEdits.get(player?.id);
+    if (!pe || !pe.menuOpen || !pe.sel || pe.sel.kind !== 'animal') return false;
+    const a = pe.sel.ref;
+    const wps = a.waypoints;
+    const i = pe.sel.idx;
+    const n = wps.length;
+    if (!wps[i]) { closePathMenuForPlayer(player, true); return true; }
+    const neighbourIdx = where === 'before' ? (i - 1 + n) % n : (i + 1) % n;
+    const nb = wps[neighbourIdx];
+    const cur = wps[i];
+    const mid = { x: (cur.x + nb.x) / 2, z: (cur.z + nb.z) / 2 };
+    // Insert so the new point sits between the two (cyclic path: before first = end of list)
+    let insertAt;
+    if (where === 'before') insertAt = (i === 0) ? n : i;
+    else insertAt = i + 1;
+    wps.splice(insertAt, 0, mid);
+    if (a.wpIndex >= insertAt) a.wpIndex++;
+    pe.sel = { kind: 'animal', ref: a, idx: insertAt };
+    pe.menuOpen = false;
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showPlayerToast?.(player.id, `Added path point (${wps.length} total)`);
+    return true;
+  }
+
+  const pathLabelMats = new Map();
+  function getPathLabelMaterial(text) {
+    let m = pathLabelMats.get(text);
+    if (m) return m;
+    const cv = document.createElement('canvas');
+    cv.width = 64;
+    cv.height = 64;
+    const g = cv.getContext('2d');
+    g.font = 'bold 46px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 7;
+    g.strokeStyle = '#0f172a';
+    g.strokeText(text, 32, 36);
+    g.fillStyle = '#ffffff';
+    g.fillText(text, 32, 36);
+    const tex = new THREE.CanvasTexture(cv);
+    m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    pathLabelMats.set(text, m);
+    return m;
+  }
+
+  function ensurePathAssets() {
+    if (!pathCubeGeo) pathCubeGeo = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+    if (!pathMats.normal) {
+      const mk = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false });
+      pathMats.normal = mk(0x38bdf8, 0.9);
+      pathMats.start = mk(0xf8fafc, 0.95);
+      pathMats.hover = mk(0xfacc15, 1.0);
+      pathMats.drag = mk(0xf43f5e, 1.0);
+      pathMats.hCenter = mk(0xe879f9, 0.95);
+      pathMats.hSize = mk(0xfb923c, 0.95);
+      pathMats.hHeight = mk(0xa3e635, 0.95);
+      pathMats.lineAnimal = new THREE.LineBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.95, depthTest: false });
+      pathMats.lineLoop = new THREE.LineBasicMaterial({ color: 0x86efac, transparent: true, opacity: 0.45, depthTest: false });
+      pathMats.linePlat = new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.95, depthTest: false });
+    }
+  }
+
+  function clearPathGizmos() {
+    if (!pathGizmoGroup) return;
+    for (let i = pathGizmoGroup.children.length - 1; i >= 0; i--) {
+      const ch = pathGizmoGroup.children[i];
+      if (ch.isLine && ch.geometry) ch.geometry.dispose();
+      pathGizmoGroup.remove(ch);
+    }
+    pathGizmoSig = '';
+  }
+
+  function updatePathGizmos(playersList) {
+    const list = Array.isArray(playersList) ? playersList : (typeof players !== 'undefined' ? players : []);
+    const users = isInActiveEditMode() ? list.filter(p => p && isPathGunEquipped(p)) : [];
+
+    // Drop state of players who put the gun away
+    for (const [pid, pe] of Array.from(pathEdits.entries())) {
+      if (!users.some(p => p.id === pid)) {
+        if (pe.menuOpen) window.UIEngine?.showPlayerToast?.(pid, '', 1);
+        pathEdits.delete(pid);
+      }
+    }
+    if (users.length === 0) {
+      if (pathGizmoGroup) clearPathGizmos();
+      return;
+    }
+    ensurePathAssets();
+    if (!pathGizmoGroup) {
+      pathGizmoGroup = new THREE.Group();
+      pathGizmoGroup.renderOrder = 999;
+      scene.add(pathGizmoGroup);
+    }
+
+    let pts = collectPathPoints();
+
+    // Apply dragging from each player's aim
+    for (const p of users) {
+      const pe = getPathEdit(p);
+      if (pe.dragging && pe.sel) {
+        const cur = findPathPoint(pts, pe.sel);
+        if (!cur) { pe.dragging = false; continue; }
+        if (pe.sel.kind === 'handle') {
+          dragSpecialHandle(p, pe, pts);
+          continue;
+        }
+        const cell = getObjBuilderCursorCell(p, 0, false, 0);
+        if (cell) {
+          if (pe.sel.kind === 'animal') {
+            applyPathPointPosition(pe.sel, cell.x, 0, cell.z);
+          } else if (pe.sel.ref.type === 'moving_lr') {
+            applyPathPointPosition(pe.sel, cell.x, 0, 0);
+          }
+        }
+      }
+    }
+    pts = collectPathPoints();
+
+    const hovers = [];
+    for (const p of users) {
+      const pe = getPathEdit(p);
+      pe.hover = (pe.dragging || pe.menuOpen) ? pe.sel : pickPathPointForPlayer(p, pts);
+      hovers.push({ sel: pe.hover, drag: pe.dragging });
+    }
+
+    const isHover = (pt) => hovers.find(h => h.sel && h.sel.ref === pt.ref && h.sel.idx === pt.idx);
+    const sig = pts.map(pt => `${pt.x.toFixed(2)},${pt.y.toFixed(2)},${pt.z.toFixed(2)}${isHover(pt) ? (isHover(pt).drag ? 'D' : 'H') : ''}`).join('|');
+    if (sig === pathGizmoSig) return;
+    pathGizmoSig = sig;
+
+    clearPathGizmos();
+    pathGizmoSig = sig;
+
+    const byRef = new Map();
+    for (const pt of pts) {
+      if (pt.kind !== 'handle') {
+        if (!byRef.has(pt.ref)) byRef.set(pt.ref, []);
+        byRef.get(pt.ref).push(pt);
+      }
+      const h = isHover(pt);
+      const baseMat = pt.kind === 'handle'
+        ? (pt.hid === 'center' ? pathMats.hCenter : (pt.hid === 'size' ? pathMats.hSize : pathMats.hHeight))
+        : (pt.kind === 'animal' && pt.idx === 0 ? pathMats.start : pathMats.normal);
+      const mat = h ? (h.drag ? pathMats.drag : pathMats.hover) : baseMat;
+      const cube = new THREE.Mesh(pathCubeGeo, mat);
+      cube.position.set(pt.x, pt.y, pt.z);
+      if (h) cube.scale.setScalar(1.35);
+      cube.renderOrder = 999;
+      pathGizmoGroup.add(cube);
+      // Label: path points show their number, scale handle shows S, resize handle shows R
+      let label = null;
+      if (pt.kind === 'animal' || pt.kind === 'platform') label = String(pt.idx + 1);
+      else if (pt.hid === 'center') label = 'M';
+      else if (pt.hid === 'size') label = 'S';
+      else if (pt.hid === 'height') label = 'R';
+      if (label) {
+        const sprite = new THREE.Sprite(getPathLabelMaterial(label));
+        sprite.position.set(pt.x, pt.y, pt.z);
+        sprite.scale.setScalar(h ? 0.62 : 0.46);
+        sprite.renderOrder = 1000;
+        pathGizmoGroup.add(sprite);
+      }
+    }
+    for (const [ref, group] of byRef.entries()) {
+      group.sort((a, b) => a.idx - b.idx);
+      if (group.length < 2) continue;
+      const verts = group.map(pt => new THREE.Vector3(pt.x, pt.y, pt.z));
+      const isAnimal = group[0].kind === 'animal';
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(verts), isAnimal ? pathMats.lineAnimal : pathMats.linePlat);
+      line.renderOrder = 998;
+      pathGizmoGroup.add(line);
+      if (isAnimal && group.length > 2) {
+        const closing = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([verts[verts.length - 1], verts[0]]),
+          pathMats.lineLoop
+        );
+        closing.renderOrder = 998;
+        pathGizmoGroup.add(closing);
+      } else if (isAnimal && group.length === 2) {
+        // two points: animal walks there and back along the same line
+      }
+    }
+  }
+  // =================== END PATH GUN ===================
+
   function updateActiveEditDrags(dt, playersList) {
     if (!activeEditDrags || activeEditDrags.size === 0) return;
     if (!isInActiveEditMode()) {
@@ -7206,7 +7823,8 @@ window.GameplayEngine = (() => {
       (squareShieldHeldNow || player.shieldActive)
     );
 
-    const objUiOpen = isNewObjUiBlockingPlayer();
+    // Player 1's pad drives the Select/F3 menu, so it must not move or jump the player while the menu is open
+    const objUiOpen = isNewObjUiBlockingPlayer() || (!!state.showPerfMetrics && player.id === 0);
     if (objUiOpen) {
       moveForward = 0;
       moveRight = 0;
@@ -8829,7 +9447,7 @@ window.GameplayEngine = (() => {
 
       if (mb.type === 'moving_lr') {
         const wave = Math.sin(nowSec * m.speed + m.phase);
-        m.curX = m.originX + wave * m.ampX;
+        m.curX = m.originX + (m.offX || 0) + wave * m.ampX;
         m.curY = m.originY;
         m.curZ = m.originZ + Math.sin(nowSec * m.speed * 0.5 + m.phase) * m.ampZ;
         mb.mesh.position.set(m.curX, m.curY, m.curZ);
@@ -8837,7 +9455,7 @@ window.GameplayEngine = (() => {
       } else if (mb.type === 'moving_ud') {
         const wave = Math.sin(nowSec * m.speed + m.phase);
         m.curX = m.originX;
-        m.curY = m.originY + wave * m.ampY;
+        m.curY = m.originY + (m.offY || 0) + wave * m.ampY;
         m.curZ = m.originZ;
         mb.mesh.position.set(m.curX, m.curY, m.curZ);
         mb.mesh.rotation.set(0, 0, 0);
@@ -8860,6 +9478,11 @@ window.GameplayEngine = (() => {
 
       for (const p of players) {
         if (!p || !p.pos) continue;
+        // In active Edit mode platforms keep moving but never carry, push or block players
+        if (isInActiveEditMode()) {
+          if (p.ridingMovingBlock === mb) p.ridingMovingBlock = null;
+          continue;
+        }
         const pHalfH = p.crouching ? 0.55 : 1.35;
         const pRadius = 0.42;
 
@@ -9035,6 +9658,7 @@ window.GameplayEngine = (() => {
   function updateWorldEntities(dt) {
     if (typeof updateActiveEditDrags === 'function') updateActiveEditDrags(dt, players);
     if (typeof updateActiveObjBuilders === 'function') updateActiveObjBuilders(players);
+    if (typeof updatePathGizmos === 'function') updatePathGizmos(players);
     const nowSec = performance.now() * 0.001;
     for (const p of players) {
       syncPlayerDisguiseVisual(p);
@@ -9806,6 +10430,16 @@ window.GameplayEngine = (() => {
     syncShieldVisual,
     startSprintForPlayer,
     toggleClimbMode,
+    togglePathDragForPlayer,
+    cancelPathDragForPlayer,
+    isPathDraggingForPlayer,
+    isPathMenuOpenForPlayer,
+    nudgePathDragForPlayer,
+    deletePathPointForPlayer,
+    adjustPathHandleForPlayer,
+    openPathMenuForPlayer,
+    closePathMenuForPlayer,
+    addPathPointForPlayer,
     getEquippedItemForPlayer,
     selectPlayerWeaponSlot,
     cycleEquippedItem,

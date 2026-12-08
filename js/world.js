@@ -1285,6 +1285,8 @@ window.WorldEngine = (() => {
       ampX: extraMeta?.ampX ?? (type === 'moving_lr' ? 3.2 : 0),
       ampY: extraMeta?.ampY ?? (type === 'moving_ud' ? 2.4 : 0),
       ampZ: extraMeta?.ampZ ?? 0,
+      offX: extraMeta?.offX ?? 0,
+      offY: extraMeta?.offY ?? 0,
       speed: extraMeta?.speed ?? (type === 'moving_rot' ? 1.15 : 1.65),
       phase: extraMeta?.phase ?? 0,
       sizeX: extraMeta?.sizeX ?? (type === 'moving_lr' ? 2.6 : (type === 'moving_ud' ? 1.8 : 6.4)),
@@ -1315,6 +1317,58 @@ window.WorldEngine = (() => {
       window.logGroupAction(`Placed ${GameConfig.BLOCK_DEFS[type]?.label || type} at (${x}, ${y}, ${z})`);
     }
     return entry;
+  }
+
+  // Rebuilds a sliding / rotating platform's mesh after its size changed (sizes live in b.motion + b.meta)
+  function refreshMovingBlockMesh(b) {
+    if (!b || !b.motion || !b.mesh) return null;
+    const m = b.motion;
+    const meta = Object.assign({}, b.meta || {}, { sizeX: m.sizeX, sizeY: m.sizeY, sizeZ: m.sizeZ });
+    if (b.type === 'moving_rot') {
+      meta.barLength = m.sizeX;
+      meta.barHeight = m.sizeY;
+      meta.barThickness = m.sizeZ;
+    }
+    const old = b.mesh;
+    const mesh = createSpecialBlockMesh(b.type, b.facingDir, meta);
+    mesh.position.copy(old.position);
+    mesh.rotation.copy(old.rotation);
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    mesh.userData.gridPos = { x: b.x, y: b.y, z: b.z };
+    mesh.traverse(child => {
+      if (child.isMesh) child.userData.gridPos = { x: b.x, y: b.y, z: b.z };
+    });
+    old.traverse(child => { if (child.isMesh && child.geometry) child.geometry.dispose(); });
+    worldGroup.remove(old);
+    worldGroup.add(mesh);
+    b.mesh = mesh;
+    return mesh;
+  }
+
+  // Moves a sliding / rotating platform (and its whole path) to another cell; returns the new block entry
+  function relocateMovingBlock(b, nx, ny, nz) {
+    if (!b || !b.motion) return null;
+    nx = Math.round(nx); ny = Math.round(ny); nz = Math.round(nz);
+    if (nx === b.x && ny === b.y && nz === b.z) return b;
+    if (Math.abs(nx) > 44 || Math.abs(nz) > 44 || ny < -4 || ny > 28) return null;
+    const occupant = blocksMap.get(blockKey(nx, ny, nz));
+    if (occupant && occupant !== b) return null;
+    const m = b.motion;
+    const meta = Object.assign({}, b.meta || {}, {
+      ampX: m.ampX, ampY: m.ampY, ampZ: m.ampZ, offX: m.offX || 0, offY: m.offY || 0,
+      speed: m.speed, phase: m.phase, sizeX: m.sizeX, sizeY: m.sizeY, sizeZ: m.sizeZ,
+      rotationDeg: b.rotationDeg || 0, tileScale: b.tileScale || 1
+    });
+    if (b.type === 'moving_rot') {
+      meta.barLength = m.sizeX;
+      meta.barHeight = m.sizeY;
+      meta.barThickness = m.sizeZ;
+      meta.initialAngle = m.angle || 0;
+    }
+    const facing = b.facingDir;
+    removeBlock(b.x, b.y, b.z, false);
+    return setBlock(nx, ny, nz, b.type, false, facing, meta);
   }
 
   function removeBlock(x, y, z, recordGroupLog = true) {
@@ -1436,6 +1490,8 @@ window.WorldEngine = (() => {
     arrowTrapBlocks,
     movingBlocks,
     worldGroup,
+    refreshMovingBlockMesh,
+    relocateMovingBlock,
     animals,
     traps,
     collectibles,

@@ -1017,6 +1017,22 @@ function updatePlayerCamera(cam, player, aspect) {
           ['R2', 'Mass Select']
         ]
       },
+      edit_path_gun: {
+        title: '🧭 PATH GUN',
+        accent: 'border-emerald-400/80 text-emerald-200',
+        badgeBg: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100',
+        rows: [
+          ['▢ Square', 'Grab / Drop Point'],
+          ['◯ Circle', 'Cancel Drag'],
+          ['R3', 'Delete Point'],
+          ['△ Triangle', 'Add-Point Menu'],
+          ['▲ ▼ D-Pad', 'Raise/Lower • S: Height • R: Width'],
+          ['◀ ▶ D-Pad', 'R box: Depth'],
+          ['M box', 'Move platform'],
+          ['S box', 'Scale / Length'],
+          ['R box', 'Height']
+        ]
+      },
       edit_obj_make: {
         title: '📐 OBJ MAKE',
         accent: 'border-emerald-400/80 text-emerald-200',

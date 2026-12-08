@@ -820,7 +820,12 @@ window.InputEngine = (() => {
           }
         }
 
-        if (state.screen === 'menu' || modalOpenNow || rematchOpenNow) {
+        // F3 / Select menu: Select closes it again; gameplay input (jump, fire, movement) is ignored while it is open
+        const perfMenuOnly = !!state.showPerfMetrics && state.screen !== 'menu' && !modalOpenNow && !rematchOpenNow;
+        if (perfMenuOnly && justPressed(8)) {
+          window.UIEngine?.togglePerfMetrics?.();
+        }
+        if (state.screen === 'menu' || modalOpenNow || rematchOpenNow || perfMenuOnly) {
           const nextState = pad.buttons.map(b => !!(b && b.pressed));
           nextState._stickX = lx;
           nextState._stickY = ly;
@@ -857,6 +862,30 @@ window.InputEngine = (() => {
         !state.isPreviewingEdit &&
         (eqItemForR3?.id === 'edit_obj_copy' || eqItemForR3?.id === 'edit_obj_paste')
       );
+
+      // Path Gun: add-point menu, R3 delete and Triangle menu are handled before the generic R3 / Triangle actions
+      if (state.screen === 'edit' && !state.isPreviewingEdit && eqItemForR3?.id === 'edit_path_gun') {
+        const GE = window.GameplayEngine;
+        const storePadState = () => { prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed)); };
+        if (GE?.isPathMenuOpenForPlayer?.(player)) {
+          if (justPressed(2)) GE.addPathPointForPlayer(player, 'before');
+          else if (justPressed(3)) GE.addPathPointForPlayer(player, 'after');
+          else if (justPressed(0)) GE.deletePathPointForPlayer(player); // X deletes this point
+          else if (justPressed(1) || justPressed(11)) GE.closePathMenuForPlayer(player);
+          storePadState();
+          return;
+        }
+        if (justPressed(11)) {
+          GE?.deletePathPointForPlayer?.(player);
+          storePadState();
+          return;
+        }
+        if (justPressed(3)) {
+          GE?.openPathMenuForPlayer?.(player);
+          storePadState();
+          return;
+        }
+      }
 
       if (isObjCopyOrPasteEquipped && justPressed(11)) {
         player.blockPickerOpen = false;
@@ -948,7 +977,8 @@ window.InputEngine = (() => {
           eqItem?.id === 'edit_obj_make' ||
           eqItem?.id === 'edit_obj_break' ||
           eqItem?.id === 'edit_obj_copy' ||
-          eqItem?.id === 'edit_obj_paste'
+          eqItem?.id === 'edit_obj_paste' ||
+          eqItem?.id === 'edit_path_gun'
         )) {
           // Handled in edit mode tool block below
         } else if ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && window.GameplayEngine?.hasActiveEditDragForPlayer?.(player)) {
@@ -1065,6 +1095,18 @@ window.InputEngine = (() => {
             window.GameplayEngine?.massDeleteConnectedForPlayer?.(player);
           } else if (justPressed(7)) {
             window.GameplayEngine?.massSelectTileForPlayer?.(player);
+          }
+        } else if (eqItem.id === 'edit_path_gun') {
+          if (justPressed(1)) {
+            window.GameplayEngine?.cancelPathDragForPlayer?.(player);
+          } else if (dpadJustPressed(12)) {
+            if (!window.GameplayEngine?.adjustPathHandleForPlayer?.(player, 'up')) window.GameplayEngine?.nudgePathDragForPlayer?.(player, 1);
+          } else if (dpadJustPressed(13)) {
+            if (!window.GameplayEngine?.adjustPathHandleForPlayer?.(player, 'down')) window.GameplayEngine?.nudgePathDragForPlayer?.(player, -1);
+          } else if (dpadJustPressed(14)) {
+            window.GameplayEngine?.adjustPathHandleForPlayer?.(player, 'left');
+          } else if (dpadJustPressed(15)) {
+            window.GameplayEngine?.adjustPathHandleForPlayer?.(player, 'right');
           }
         } else if (eqItem.id === 'edit_obj_make' || eqItem.id === 'edit_obj_break' || eqItem.id === 'edit_obj_copy' || eqItem.id === 'edit_obj_paste') {
           if (justPressed(3)) {

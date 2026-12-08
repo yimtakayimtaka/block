@@ -134,6 +134,7 @@ window.GameConfig = (() => {
     edit_obj_make:          { id: 'edit_obj_make',          name: 'Obj Make',          category: 'weapon', icon: '📐', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     edit_obj_break:         { id: 'edit_obj_break',         name: 'Obj Break',         category: 'weapon', icon: '🧨', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     edit_obj_copy:          { id: 'edit_obj_copy',          name: 'Obj Copy',          category: 'weapon', icon: '📋', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
+    edit_path_gun:          { id: 'edit_path_gun',          name: 'Path Gun',          category: 'weapon', icon: '🧭', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     edit_obj_paste:         { id: 'edit_obj_paste',         name: 'Obj Paste',         category: 'weapon', icon: '📌', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     shield:      { id: 'shield',      name: 'Shield',       category: 'weapon',    icon: '🛡️', damage: 0,  range: 0,   knockback: 0, animType: 'swing' },
     hat:         { id: 'hat',         name: 'Explorer Hat', category: 'wearable',  icon: '🎩', wearSlot: 'hat',  animType: 'swing' },
