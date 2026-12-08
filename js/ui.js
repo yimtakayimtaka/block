@@ -1,7 +1,10 @@
 'use strict';
 
 window.UIEngine = (() => {
-  const { canvas, renderer, scene, playerCameras, camera, blocksMap, players, setBlock } = WorldEngine;
+  const { canvas, renderer, scene, playerCameras, camera, players, setBlock } = WorldEngine;
+  // `scene` is the root scene (every level's group hangs off it); `blocksMap` follows the active level.
+  let blocksMap = WorldEngine.blocksMap;
+  WorldEngine.onContextActivated(ctx => { blocksMap = ctx.blocksMap; });
   const { buildBlockyCharacterRig } = CharacterEngine;
   const {
     toggleClimbMode, getEquippedItemForPlayer, selectPlayerWeaponSlot,
@@ -711,14 +714,10 @@ function updatePlayerCamera(cam, player, aspect) {
           }
         }
       }
-      const primaryRoom = players[0]?.roomName || window.LevelEngine?.getCurrentRoomName?.() || 'frontier';
-      for (const otherP of players) {
-        if (otherP?.rig?.root) {
-          otherP.rig.root.visible = ((otherP.roomName || 'frontier') === primaryRoom);
-        }
-      }
-      //if (Array.isArray(players)) { for (const pl of players) updatePlayerJetpackFuelBar(pl); }
-    renderer.render(scene, camera);
+      // Draw only the primary player's level; every other level's group is hidden.
+      const primaryLevel = WorldEngine.getPlayerContext(players[0]);
+      WorldEngine.showOnlyContext(primaryLevel);
+      renderer.render(scene, camera);
 	  renderForPlayerView(camera, players[0]);
     } else {
       renderer.setScissorTest(true);
@@ -747,15 +746,10 @@ function updatePlayerCamera(cam, player, aspect) {
       }
 
       for (const [roomName, entries] of viewsByRoom.entries()) {
-        if ((window.LevelEngine?.getCurrentRoomName?.() || 'frontier') !== roomName) {
-          window.LevelEngine?.saveCurrentRoomSnapshot?.(window.LevelEngine?.getCurrentRoomName?.());
-          window.LevelEngine?.applyRoomSnapshotToScene?.(roomName);
-        }
-        for (const otherP of players) {
-          if (otherP?.rig?.root) {
-            otherP.rig.root.visible = ((otherP.roomName || 'frontier') === roomName);
-          }
-        }
+        // Each viewport draws only its own level. Activating the level also points the
+        // per-viewport helpers (camera collision, highlights) at that level's blocks.
+        const levelCtx = WorldEngine.activateContext(window.LevelEngine?.ensureLevelContext?.(roomName) || roomName);
+        WorldEngine.showOnlyContext(levelCtx);
         const isEditActiveSplit = (state.screen === 'edit' && !state.isPreviewingEdit);
         WorldEngine?.updateEditFloorGrid?.(isEditActiveSplit, state.mapBounds);
         for (const { p, cam, vx, vy } of entries) {
@@ -769,6 +763,7 @@ function updatePlayerCamera(cam, player, aspect) {
         }
       }
       renderer.setScissorTest(false);
+      window.LevelEngine?.activatePrimaryLevel?.();
     }
   }
 
@@ -4162,7 +4157,7 @@ function updatePlayerCamera(cam, player, aspect) {
     document.getElementById('perf-calls').textContent = info.render.calls;
     document.getElementById('perf-tris').textContent = info.render.triangles.toLocaleString();
     document.getElementById('perf-blocks').textContent = blocksMap.size.toLocaleString();
-    document.getElementById('perf-objects').textContent = scene.children.length;
+    document.getElementById('perf-objects').textContent = WorldEngine.levelScene.children.length + WorldEngine.worldGroup.children.length;
     document.getElementById('perf-batches').textContent = WorldEngine.instancedBatches.size;
     document.getElementById('perf-mem').textContent = `${info.memory.geometries} / ${info.memory.textures}`;
   }

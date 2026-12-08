@@ -27,19 +27,22 @@ window.WorldEngine = (() => {
   const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.92);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
-  dirLight.position.set(24, 40, 20);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.width = 512;
-  dirLight.shadow.mapSize.height = 512;
-  dirLight.shadow.camera.near = 2;
-  dirLight.shadow.camera.far = 110;
-  const dCam = 34;
-  dirLight.shadow.camera.left = -dCam;
-  dirLight.shadow.camera.right = dCam;
-  dirLight.shadow.camera.top = dCam;
-  dirLight.shadow.camera.bottom = -dCam;
-  scene.add(dirLight);
+  // Each level context owns its own shadow-casting light (see createLevelContext).
+  function createShadowLight() {
+    const light = new THREE.DirectionalLight(0xfffbeb, 1.15);
+    light.position.set(24, 40, 20);
+    light.castShadow = true;
+    light.shadow.mapSize.width = 512;
+    light.shadow.mapSize.height = 512;
+    light.shadow.camera.near = 2;
+    light.shadow.camera.far = 110;
+    const dCam = 34;
+    light.shadow.camera.left = -dCam;
+    light.shadow.camera.right = dCam;
+    light.shadow.camera.top = dCam;
+    light.shadow.camera.bottom = -dCam;
+    return light;
+  }
 
   const _hoverEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.04, 1.04, 1.04));
   const _hoverLineMat = new THREE.LineBasicMaterial({ color: 0xfef08a, linewidth: 2, transparent: true, opacity: 0.98 });
@@ -476,21 +479,173 @@ window.WorldEngine = (() => {
     editFloorGridLines.visible = true;
   }
 
-  const blocksMap = new Map();
-  const arrowTrapBlocks = [];
-  const movingBlocks = [];
-  const worldGroup = new THREE.Group();
-  scene.add(worldGroup);
+  // ---------------------------------------------------------------------------
+  // Level contexts
+  // Every level owns a persistent context: its blocks, entities, instanced meshes,
+  // scene group and shadow light. Players switch levels by switching context; nothing
+  // is rebuilt. Modules that cache these collections rebind via onContextActivated().
+  // ---------------------------------------------------------------------------
+  const CONTEXT_COLLECTIONS = {
+    // world
+    blocksMap: () => new Map(),
+    arrowTrapBlocks: () => [],
+    movingBlocks: () => [],
+    animals: () => [],
+    traps: () => [],
+    collectibles: () => [],
+    projectiles: () => [],
+    activeBombs: () => [],
+    explosions: () => [],
+    droppedItems: () => [],
+    bubbles: () => [],
+    // gameplay-owned, still per level
+    stuckArrows: () => [],
+    bulletImpactEffects: () => [],
+    activeBoomerangs: () => [],
+    fartGasClouds: () => [],
+    fartGasShots: () => [],
+    activeTripWires: () => [],
+    pendingTripWireVisuals: () => new Map(),
+    zipLineMeshes: () => [],
+    zipPreviewLines: () => [],
+    connectedZipKeysByType: () => new Map(),
+    driveableCars: () => [],
+    swingProps: () => [],
+    slideProps: () => [],
+    teleportEffects: () => []
+  };
 
-  const animals = [];
-  const traps = [];
-  const collectibles = [];
-  const projectiles = [];
-  const activeBombs = [];
-  const explosions = [];
-  const droppedItems = [];
-  const bubbles = [];
+  const contexts = new Map();
+  const activationListeners = [];
+  let activeCtx = null;
+
+  let blocksMap, arrowTrapBlocks, movingBlocks, animals, traps, collectibles, projectiles,
+    activeBombs, explosions, droppedItems, bubbles;
+  let worldGroup, instancedBatches, batchDirtySet;
+
   const players = [];
+
+  function bindInternals(ctx) {
+    activeCtx = ctx;
+    blocksMap = ctx.blocksMap;
+    arrowTrapBlocks = ctx.arrowTrapBlocks;
+    movingBlocks = ctx.movingBlocks;
+    animals = ctx.animals;
+    traps = ctx.traps;
+    collectibles = ctx.collectibles;
+    projectiles = ctx.projectiles;
+    activeBombs = ctx.activeBombs;
+    explosions = ctx.explosions;
+    droppedItems = ctx.droppedItems;
+    bubbles = ctx.bubbles;
+    worldGroup = ctx.worldGroup;
+    instancedBatches = ctx.instancedBatches;
+    batchDirtySet = ctx.batchDirtySet;
+  }
+
+  function createLevelContext(name) {
+    const key = String(name || 'frontier');
+    if (contexts.has(key)) return contexts.get(key);
+    const ctx = {
+      name: key,
+      group: new THREE.Group(),
+      worldGroup: new THREE.Group(),
+      instancedBatches: new Map(),
+      batchDirtySet: new Set(),
+      dirLight: createShadowLight(),
+      shadowDirty: true,
+      mapCleared: false
+    };
+    for (const [k, make] of Object.entries(CONTEXT_COLLECTIONS)) ctx[k] = make();
+    ctx.group.name = `level:${key}`;
+    ctx.worldGroup.name = `level:${key}:world`;
+    ctx.group.add(ctx.worldGroup);
+    ctx.group.add(ctx.dirLight);
+    ctx.group.visible = false;
+    scene.add(ctx.group);
+    contexts.set(key, ctx);
+    return ctx;
+  }
+
+  function resolveContext(nameOrCtx) {
+    if (nameOrCtx && typeof nameOrCtx === 'object' && nameOrCtx.group) return nameOrCtx;
+    return createLevelContext(nameOrCtx || (activeCtx ? activeCtx.name : 'frontier'));
+  }
+
+  function getContext(name) { return contexts.get(String(name)) || null; }
+  function hasContext(name) { return contexts.has(String(name)); }
+  function listContexts() { return Array.from(contexts.values()); }
+  function getActiveContext() { return activeCtx; }
+
+  function onContextActivated(fn) {
+    if (typeof fn !== 'function') return;
+    activationListeners.push(fn);
+    if (activeCtx) fn(activeCtx);
+  }
+
+  // Makes `nameOrCtx` the context that every rebinding module reads from and writes to.
+  function activateContext(nameOrCtx) {
+    const ctx = resolveContext(nameOrCtx);
+    if (ctx === activeCtx) return ctx;
+    bindInternals(ctx);
+    for (let i = 0; i < activationListeners.length; i++) activationListeners[i](ctx);
+    return ctx;
+  }
+
+  // Render-side visibility: only the viewer's level is drawn.
+  function showOnlyContext(nameOrCtx) {
+    const target = resolveContext(nameOrCtx);
+    for (const c of contexts.values()) c.group.visible = (c === target);
+    if (target.shadowDirty) {
+      renderer.shadowMap.needsUpdate = true;
+      target.shadowDirty = false;
+    }
+    return target;
+  }
+
+  function getPlayerContext(p) {
+    if (!p) return activeCtx;
+    return contexts.get(p.roomName || 'frontier') || activeCtx;
+  }
+
+  // Switches a player to another level by reparenting its visuals; nothing is rebuilt.
+  function movePlayerToContext(p, nameOrCtx) {
+    if (!p) return null;
+    const ctx = resolveContext(nameOrCtx);
+    p.roomName = ctx.name;
+    const attach = (obj) => {
+      if (!obj) return;
+      if (obj.parent !== ctx.group) ctx.group.add(obj);
+    };
+    attach(p.rig?.root);
+    attach(p.trajectoryVis?.line);
+    attach(p.trajectoryVis?.marker);
+    return ctx;
+  }
+
+  function disposeContext(nameOrCtx) {
+    const ctx = (nameOrCtx && typeof nameOrCtx === 'object') ? nameOrCtx : contexts.get(String(nameOrCtx));
+    if (!ctx) return false;
+    if (ctx === activeCtx) {
+      const other = Array.from(contexts.values()).find(c => c !== ctx) || createLevelContext(ctx.name + '_tmp');
+      activateContext(other);
+    }
+    for (const im of ctx.instancedBatches.values()) im.dispose?.();
+    ctx.dirLight.shadow?.dispose?.();
+    scene.remove(ctx.group);
+    contexts.delete(ctx.name);
+    return true;
+  }
+
+  function disposeAllContexts(exceptName = null) {
+    for (const ctx of Array.from(contexts.values())) {
+      if (exceptName && ctx.name === exceptName) continue;
+      disposeContext(ctx);
+    }
+  }
+
+  bindInternals(createLevelContext('frontier'));
+  activeCtx.group.visible = true;
 
   const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
   const MAX_INSTANCES_PER_TYPE = 8000;
@@ -502,8 +657,6 @@ window.WorldEngine = (() => {
   ]);
 
   const materialCache = new Map();
-  const instancedBatches = new Map();
-  const batchDirtySet = new Set();
   const dummyObj = new THREE.Object3D();
 
   function getEffectiveTileDef(type) {
@@ -645,18 +798,32 @@ window.WorldEngine = (() => {
 
   function refreshTilesetOverride() {
     materialCache.clear();
-    for (const [bType, im] of instancedBatches.entries()) {
-      const def = getEffectiveTileDef(bType);
-      if (im && im.material && def && typeof def.color === 'number' && im.material.color) {
-        im.material.color.setHex(def.color);
-        im.material.needsUpdate = true;
+    for (const ctx of contexts.values()) {
+      for (const [bType, im] of ctx.instancedBatches.entries()) {
+        const def = getEffectiveTileDef(bType);
+        if (im && im.material && def && typeof def.color === 'number' && im.material.color) {
+          im.material.color.setHex(def.color);
+          im.material.needsUpdate = true;
+        }
+        ctx.batchDirtySet.add(bType);
       }
-      batchDirtySet.add(bType);
     }
     rebuildDirtyBatches();
   }
 
+  // Rebuilds the dirty instanced batches of every level, so a level edited while active is
+  // up to date whenever it is next drawn.
   function rebuildDirtyBatches() {
+    const prev = activeCtx;
+    for (const ctx of contexts.values()) {
+      if (ctx.batchDirtySet.size === 0) continue;
+      bindInternals(ctx);
+      rebuildDirtyBatchesForActive();
+    }
+    if (activeCtx !== prev) bindInternals(prev);
+  }
+
+  function rebuildDirtyBatchesForActive() {
     if (batchDirtySet.size === 0) return;
     for (const type of batchDirtySet) {
       const im = instancedBatches.get(type);
@@ -684,7 +851,7 @@ window.WorldEngine = (() => {
       im.instanceMatrix.needsUpdate = true;
     }
     batchDirtySet.clear();
-    renderer.shadowMap.needsUpdate = true;
+    activeCtx.shadowDirty = true;
   }
 
   const sharedSpecialGeo = {
@@ -1521,14 +1688,14 @@ window.WorldEngine = (() => {
       im.instanceMatrix.needsUpdate = true;
       markBatchDirty(type);
     }
+    activeCtx.shadowDirty = true;
   }
 
   let lastGrassSwaySec = 0;
   function updateGrassSway(dt = 0.016) {
     lastGrassSwaySec += Math.min(0.1, Math.max(0.001, dt || 0.016));
-    const playerList = (typeof players !== 'undefined' && Array.isArray(players))
-      ? players
-      : (Array.isArray(window.players) ? window.players : []);
+    const levelName = activeCtx.name;
+    const playerList = players.filter(p => p && (p.roomName || 'frontier') === levelName);
     for (const b of blocksMap.values()) {
       const blades = b?.mesh?.userData?.grassBlades;
       if (!blades || !blades.length) continue;
@@ -1584,28 +1751,41 @@ window.WorldEngine = (() => {
     canvas,
     renderer,
     scene,
+    get levelScene() { return activeCtx.group; },
+    createLevelContext,
+    activateContext,
+    showOnlyContext,
+    getContext,
+    hasContext,
+    listContexts,
+    getActiveContext,
+    getPlayerContext,
+    movePlayerToContext,
+    onContextActivated,
+    disposeContext,
+    disposeAllContexts,
     playerCameras,
     camera,
     hoverBox,
     hoverFaceHighlight,
     editFloorGridLines,
     updateEditFloorGrid,
-    blocksMap,
-    arrowTrapBlocks,
-    movingBlocks,
-    worldGroup,
+    get blocksMap() { return blocksMap; },
+    get arrowTrapBlocks() { return arrowTrapBlocks; },
+    get movingBlocks() { return movingBlocks; },
+    get worldGroup() { return worldGroup; },
     refreshMovingBlockMesh,
     relocateMovingBlock,
-    animals,
-    traps,
-    collectibles,
-    projectiles,
-    activeBombs,
-    explosions,
-    droppedItems,
-    bubbles,
+    get animals() { return animals; },
+    get traps() { return traps; },
+    get collectibles() { return collectibles; },
+    get projectiles() { return projectiles; },
+    get activeBombs() { return activeBombs; },
+    get explosions() { return explosions; },
+    get droppedItems() { return droppedItems; },
+    get bubbles() { return bubbles; },
     players,
-    instancedBatches,
+    get instancedBatches() { return instancedBatches; },
     blockKey,
     createSpecialBlockMesh,
     createBlockMesh: createSpecialBlockMesh,

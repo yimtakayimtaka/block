@@ -2,11 +2,57 @@
 
 window.GameplayEngine = (() => {
   const {
-    scene, blocksMap, arrowTrapBlocks, animals, traps, collectibles, projectiles,
-    activeBombs, explosions, droppedItems, bubbles, players,
     getBlock, isSolidAt, isLiquidAt, isClimbableAt, isBinAt,
     getHazardAt, getFloorSurfaceAt, findSurfaceY, findTeleportPartners, setBlock, removeBlock
   } = WorldEngine;
+
+  // Per-level state. Every level owns a persistent context (blocks, entities, cars, swings,
+  // scene group...). These bindings always point at the ACTIVE level's collections and are
+  // rebound by WorldEngine.onContextActivated() (registered at the end of this module).
+  const initialCtx = WorldEngine.getActiveContext();
+  let scene = initialCtx.group;
+  let blocksMap = initialCtx.blocksMap;
+  let arrowTrapBlocks = initialCtx.arrowTrapBlocks;
+  let animals = initialCtx.animals;
+  let traps = initialCtx.traps;
+  let collectibles = initialCtx.collectibles;
+  let projectiles = initialCtx.projectiles;
+  let activeBombs = initialCtx.activeBombs;
+  let explosions = initialCtx.explosions;
+  let droppedItems = initialCtx.droppedItems;
+  let bubbles = initialCtx.bubbles;
+
+  // `allPlayers` is every player in every level. `players` is the same-level view used by
+  // all combat, AI, pickup and physics code: while a level is being simulated it holds only
+  // that level's players, so nothing can hit, target or pick up across levels.
+  const allPlayers = WorldEngine.players;
+  let players = allPlayers;
+  let simulatedCtx = null;
+
+  function levelOfPlayer(p) {
+    return WorldEngine.getPlayerContext(p);
+  }
+
+  function getPlayersInLevel(ctx) {
+    return allPlayers.filter(p => p && WorldEngine.getPlayerContext(p) === ctx);
+  }
+
+  function getPlayerById(id) {
+    return allPlayers.find(p => p && p.id === id) || null;
+  }
+
+  // Activates `ctx` and narrows `players` to that level's players (null = all players).
+  function beginLevelSimulation(ctx) {
+    WorldEngine.activateContext(ctx);
+    simulatedCtx = ctx;
+    players = getPlayersInLevel(ctx);
+    return players;
+  }
+
+  function endLevelSimulation() {
+    simulatedCtx = null;
+    players = allPlayers;
+  }
 
   const {
     THROWABLE_BOMB_IDS, fpsViewModel, updatePlayerHeldToolVisual,
@@ -58,8 +104,7 @@ window.GameplayEngine = (() => {
   }
 
   function awardPlayerPoints(playerId, pts, reason = '') {
-    if (playerId < 0 || playerId >= players.length) return;
-    const p = players[playerId];
+    const p = getPlayerById(playerId);
     if (!p) return;
     p.points = (p.points || 0) + pts;
     if (reason && (playerId < 2 || state.playerCount <= 2)) {
@@ -114,8 +159,8 @@ window.GameplayEngine = (() => {
     });
   }
 
-    const bulletImpactEffects = [];
-  const stuckArrows = [];
+  let bulletImpactEffects = WorldEngine.getActiveContext().bulletImpactEffects;
+  let stuckArrows = WorldEngine.getActiveContext().stuckArrows;
 
   function spawnBulletImpactEffect(hitPos, hitType = 'surface') {
     if (!scene || typeof THREE === 'undefined' || !hitPos) return;
@@ -359,7 +404,7 @@ window.GameplayEngine = (() => {
   }
 
 
-  const activeBoomerangs = [];
+  let activeBoomerangs = WorldEngine.getActiveContext().activeBoomerangs;
   let nextBoomerangId = 1;
 
   function createBoomerangMesh() {
@@ -493,8 +538,8 @@ window.GameplayEngine = (() => {
     }
   }
 
-  const fartGasClouds = [];
-  const fartGasShots = [];
+  let fartGasClouds = WorldEngine.getActiveContext().fartGasClouds;
+  let fartGasShots = WorldEngine.getActiveContext().fartGasShots;
 
   function spawnGreenGasCloud(x, y, z, scaleBase = 1.0) {
     const cloudMat = new THREE.MeshBasicMaterial({
@@ -700,8 +745,8 @@ window.GameplayEngine = (() => {
 
 
   const TRIP_WIRE_MAX_LEN = 5.0;
-  const activeTripWires = [];
-  const pendingTripWireVisuals = new Map();
+  let activeTripWires = WorldEngine.getActiveContext().activeTripWires;
+  let pendingTripWireVisuals = WorldEngine.getActiveContext().pendingTripWireVisuals;
 
   function createWireSegmentMesh(colorHex = 0xffffff, radius = 0.028) {
     const g = new THREE.Group();
@@ -1066,7 +1111,7 @@ window.GameplayEngine = (() => {
       }
     }
   }
-  const zipLineMeshes = [];
+  let zipLineMeshes = WorldEngine.getActiveContext().zipLineMeshes;
 
   function getZipWireAnchorWorldPos(block) {
     return new THREE.Vector3(block.x, block.y + 0.55, block.z);
@@ -1303,7 +1348,7 @@ window.GameplayEngine = (() => {
   }
 
 
-  const driveableCars = [];
+  let driveableCars = WorldEngine.getActiveContext().driveableCars;
   let nextCarId = 1;
 
   function createCarMesh() {
@@ -2133,8 +2178,8 @@ window.GameplayEngine = (() => {
   }
 
 
-  const swingProps = [];
-  const slideProps = [];
+  let swingProps = WorldEngine.getActiveContext().swingProps;
+  let slideProps = WorldEngine.getActiveContext().slideProps;
   let nextSwingId = 1;
   let nextSlideId = 1;
 
@@ -2617,7 +2662,7 @@ window.GameplayEngine = (() => {
         activeBoomerangs.splice(i, 1);
         continue;
       }
-      const owner = players.find(pl => pl.id === bm.ownerId) || null;
+      const owner = getPlayerById(bm.ownerId);
 
       for (const k of Object.keys(bm.hitCooldowns)) {
         bm.hitCooldowns[k] = Math.max(0, bm.hitCooldowns[k] - dt);
@@ -2940,7 +2985,7 @@ window.GameplayEngine = (() => {
       }
 
       if (b.kind === 'mine' && b.armed) {
-        const owner = players[b.ownerId];
+        const owner = getPlayerById(b.ownerId);
         if (owner && !b.ownerCleared) {
           if (owner.pos.distanceTo(b.pos) > GameConfig.MINE_TRIGGER_RADIUS + 0.35) {
             b.ownerCleared = true;
@@ -3216,7 +3261,7 @@ window.GameplayEngine = (() => {
 
     const aid = Number(attackerId);
     if (!Number.isNaN(aid) && aid >= 0 && aid !== targetPlayer.id) {
-      const attacker = players.find(pl => pl.id === aid) || players[aid];
+      const attacker = getPlayerById(aid) || allPlayers[aid];
       if (attacker) {
         attacker.kills = (attacker.kills || 0) + 1;
         attacker.killsByTarget = attacker.killsByTarget || {};
@@ -5996,7 +6041,7 @@ window.GameplayEngine = (() => {
     if (!player && pendingCopiedObjDraft && Array.isArray(pendingCopiedObjDraft.blocks) && pendingCopiedObjDraft.blocks.length > 0) {
       return structuredClone(pendingCopiedObjDraft);
     }
-    const p = player || (typeof players !== 'undefined' ? players[0] : null);
+    const p = player || (allPlayers.length ? allPlayers[0] : null);
     if (p) {
       const builder = activeObjBuilders.get(p.id);
       if (builder) {
@@ -7314,8 +7359,8 @@ window.GameplayEngine = (() => {
   }
 
 
-  const zipPreviewLines = [];
-  const connectedZipKeysByType = new Map();
+  let zipPreviewLines = WorldEngine.getActiveContext().zipPreviewLines;
+  let connectedZipKeysByType = WorldEngine.getActiveContext().connectedZipKeysByType;
 
   function getZipCoordKey(x, y, z) {
     return `${Math.round(x)},${Math.round(y)},${Math.round(z)}`;
@@ -7479,7 +7524,6 @@ window.GameplayEngine = (() => {
       placeTrapInWorld(item.trapType, pos.x, Math.max(0, pos.y - 1), pos.z, player.id);
       triggerWeaponAnimation(player, 'swing', 0.24);
       window.UIEngine?.showToast(`P${player.id + 1} placed ${item.name}!`);
-      window.LevelEngine?.saveCurrentRoomSnapshot?.(window.LevelEngine?.getCurrentRoomName?.());
       return;
     }
 
@@ -7573,15 +7617,17 @@ window.GameplayEngine = (() => {
   }
 
   function resetPlayers() {
+    endLevelSimulation();
     rebuildZipWireVisuals();
-    for (const p of players) {
-      scene.remove(p.rig.root);
+    for (const p of allPlayers) {
+      p.rig?.root?.parent?.remove(p.rig.root);
       if (p.trajectoryVis) {
-        scene.remove(p.trajectoryVis.line);
-        scene.remove(p.trajectoryVis.marker);
+        p.trajectoryVis.line?.parent?.remove(p.trajectoryVis.line);
+        p.trajectoryVis.marker?.parent?.remove(p.trajectoryVis.marker);
       }
     }
-    players.length = 0;
+    allPlayers.length = 0;
+    const spawnLevel = WorldEngine.getActiveContext();
 
     const count = Math.max(1, Math.min(GameConfig.MAX_PLAYERS, state.playerCount));
     for (let i = 0; i < count; i++) {
@@ -7612,24 +7658,28 @@ window.GameplayEngine = (() => {
         if (!ent.inventory.includes('shield')) ent.inventory.push('shield');
         syncPlayerWeaponsForCurrentMode(ent);
       }
-      players.push(ent);
+      // New players always start in the level that is active when the world is (re)built.
+      ent.roomName = spawnLevel.name;
+      allPlayers.push(ent);
     }
     window.UIEngine?.renderHotbar();
     window.UIEngine?.updateHudStats();
     window.UIEngine?.updateSplitScreenOverlays(true);
     window.UIEngine?.updateSameScreenRoster();
-    for (const p of players) syncPlayerWeaponsForCurrentMode(p);
+    for (const p of allPlayers) syncPlayerWeaponsForCurrentMode(p);
   }
 
   function syncPlayerRigsWithCharacter() {
-    if (!players[0]) return;
-    const oldPos = players[0].pos.clone();
-    const oldYaw = players[0].yaw;
-    scene.remove(players[0].rig.root);
-    players[0].rig = buildBlockyCharacterRig(state.character);
-    players[0].rig.root.position.copy(oldPos);
-    players[0].yaw = oldYaw;
-    scene.add(players[0].rig.root);
+    const p0 = allPlayers[0];
+    if (!p0) return;
+    const oldPos = p0.pos.clone();
+    const oldYaw = p0.yaw;
+    const home = WorldEngine.getPlayerContext(p0)?.group || scene;
+    p0.rig.root.parent?.remove(p0.rig.root);
+    p0.rig = buildBlockyCharacterRig(state.character);
+    p0.rig.root.position.copy(oldPos);
+    p0.yaw = oldYaw;
+    home.add(p0.rig.root);
   }
 
   function canPlayerOccupyHorizontal(tx, py, tz, isCrawling, ridingPlatform = null) {
@@ -8983,7 +9033,7 @@ window.GameplayEngine = (() => {
   }
 
 
-  const teleportEffects = [];
+  let teleportEffects = WorldEngine.getActiveContext().teleportEffects;
 
   function createTeleportVfxRing(x, y, z, colorHex = 0x22d3ee) {
     const group = new THREE.Group();
@@ -9376,7 +9426,6 @@ window.GameplayEngine = (() => {
     doorBlock.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 6.2 }, doorBlock.meta || {});
     doorBlock.meta.isOpen = !doorBlock.meta.isOpen;
     WorldEngine.setDoorOpenVisual?.(doorBlock, doorBlock.meta.isOpen);
-    window.LevelEngine?.saveCurrentRoomSnapshot?.(window.LevelEngine?.getCurrentRoomName?.());
     window.SoundEngine?.playUseWeapon?.();
     const tgtName = doorBlock.meta.targetLevel || 'bar';
     if (player) {
@@ -10084,10 +10133,14 @@ window.GameplayEngine = (() => {
 
   let mapClearedFlag = false;
 
-  function setMapClearedFlag(val) { mapClearedFlag = !!val; }
+  function setMapClearedFlag(val) {
+    mapClearedFlag = !!val;
+    const ctx = WorldEngine.getActiveContext();
+    if (ctx) ctx.mapCleared = mapClearedFlag;
+  }
 
   function clearEntireMap() {
-    mapClearedFlag = true;
+    setMapClearedFlag(true);
     const activeScene = (typeof scene !== 'undefined' && scene) ? scene : window.WorldEngine?.scene;
     const activeWorldGroup = window.WorldEngine?.worldGroup;
 
@@ -10204,7 +10257,7 @@ window.GameplayEngine = (() => {
 
   function placeSelectedEditItemAt(player, pos) {
     if (!player || !pos) return false;
-    mapClearedFlag = false;
+    setMapClearedFlag(false);
     const sel = player.editBlockType || state.editSelectedBlock;
     if (sel && sel.startsWith('animal_')) {
       const kind = sel.replace('animal_', '');
@@ -10511,7 +10564,45 @@ window.GameplayEngine = (() => {
     pruneEntitiesOutsideBounds(mb);
   }
 
+  // Rebind every per-level binding to the newly activated level context.
+  WorldEngine.onContextActivated(ctx => {
+    scene = ctx.group;
+    blocksMap = ctx.blocksMap;
+    arrowTrapBlocks = ctx.arrowTrapBlocks;
+    animals = ctx.animals;
+    traps = ctx.traps;
+    collectibles = ctx.collectibles;
+    projectiles = ctx.projectiles;
+    activeBombs = ctx.activeBombs;
+    explosions = ctx.explosions;
+    droppedItems = ctx.droppedItems;
+    bubbles = ctx.bubbles;
+    stuckArrows = ctx.stuckArrows;
+    bulletImpactEffects = ctx.bulletImpactEffects;
+    activeBoomerangs = ctx.activeBoomerangs;
+    fartGasClouds = ctx.fartGasClouds;
+    fartGasShots = ctx.fartGasShots;
+    activeTripWires = ctx.activeTripWires;
+    pendingTripWireVisuals = ctx.pendingTripWireVisuals;
+    zipLineMeshes = ctx.zipLineMeshes;
+    zipPreviewLines = ctx.zipPreviewLines;
+    connectedZipKeysByType = ctx.connectedZipKeysByType;
+    driveableCars = ctx.driveableCars;
+    swingProps = ctx.swingProps;
+    slideProps = ctx.slideProps;
+    teleportEffects = ctx.teleportEffects;
+    mapClearedFlag = !!ctx.mapCleared;
+    // Outside a level simulation `players` is the full list; inside one it stays that level's
+    // players, which beginLevelSimulation() sets right after activating.
+    if (!simulatedCtx) players = allPlayers;
+  });
+
   return {
+    beginLevelSimulation,
+    endLevelSimulation,
+    isSimulatingLevel: () => simulatedCtx !== null,
+    getPlayersInLevel,
+    getPlayerById,
     getSpecialRayCastTargets,
     getAimedSpecialObject: findAimedSpecialObject,
     syncSpecialObjectsVisibilityInEditMode,

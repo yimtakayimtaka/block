@@ -28,6 +28,8 @@ function animate(now) {
     const t = now * 0.00025;
     WorldEngine.camera.position.set(Math.cos(t) * 28, 18, Math.sin(t) * 28);
     WorldEngine.camera.lookAt(0, 1, 0);
+    WorldEngine.rebuildDirtyBatches();
+    WorldEngine.showOnlyContext(LevelEngine.activatePrimaryLevel());
     WorldEngine.renderer.setScissorTest(false);
     WorldEngine.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     WorldEngine.renderer.render(WorldEngine.scene, WorldEngine.camera);
@@ -43,38 +45,38 @@ function animate(now) {
 
   if (!state.matchEnded && !state.matchSummaryOpen) {
     GameplayEngine.updateMatchTimer(dt);
-    GameplayEngine.updateMovingBlocks(dt);
-    const isSplitScreen = (state.screen !== 'menu' && state.playerCount > 1 && state.localLayout === 'split');
-    const initialRoom = LevelEngine.getCurrentRoomName?.() || 'frontier';
-    if (isSplitScreen && players.length > 1) {
-      const playersByRoom = new Map();
-      for (const p of players) {
-        if (!p) continue;
-        const pRoom = p.roomName || 'frontier';
-        if (!playersByRoom.has(pRoom)) playersByRoom.set(pRoom, []);
-        playersByRoom.get(pRoom).push(p);
-      }
-      for (const [roomName, roomPlayers] of playersByRoom.entries()) {
-        if ((LevelEngine.getCurrentRoomName?.() || 'frontier') !== roomName) {
-          LevelEngine.saveCurrentRoomSnapshot?.(LevelEngine.getCurrentRoomName?.());
-          LevelEngine.applyRoomSnapshotToScene?.(roomName);
-        }
-        for (const p of roomPlayers) {
+
+    // Group players by the level they are in. Only levels that currently have players are
+    // simulated; empty levels stay frozen exactly as they were left.
+    const playersByLevel = new Map();
+    for (const p of players) {
+      if (!p) continue;
+      const ctx = WorldEngine.getPlayerContext(p);
+      if (!playersByLevel.has(ctx)) playersByLevel.set(ctx, []);
+      playersByLevel.get(ctx).push(p);
+    }
+
+    for (const [ctx, levelPlayers] of playersByLevel.entries()) {
+      // Activating the level rebinds blocks, entities and the scene group, and narrows
+      // gameplay's `players` to this level, so combat and AI never see other levels.
+      GameplayEngine.beginLevelSimulation(ctx);
+      try {
+        GameplayEngine.updateMovingBlocks(dt);
+        for (const p of levelPlayers) {
           GameplayEngine.updatePlayerPhysics(p, dt, activePads);
         }
-      }
-      if ((LevelEngine.getCurrentRoomName?.() || 'frontier') !== initialRoom) {
-        LevelEngine.saveCurrentRoomSnapshot?.(LevelEngine.getCurrentRoomName?.());
-        LevelEngine.applyRoomSnapshotToScene?.(initialRoom);
-      }
-    } else {
-      for (const p of players) {
-        GameplayEngine.updatePlayerPhysics(p, dt, activePads);
+        UIEngine.setToastActor?.(null);
+        GameplayEngine.updateWorldEntities(dt);
+        GameplayEngine.updateBombsAndExplosions(dt);
+      } finally {
+        GameplayEngine.endLevelSimulation();
       }
     }
-    UIEngine.setToastActor?.(null);
-    GameplayEngine.updateWorldEntities(dt);
-    GameplayEngine.updateBombsAndExplosions(dt);
+
+    // Door transitions requested during the step are applied now that every level has run.
+    LevelEngine.flushPendingLevelMoves();
+    // Outside the simulation, shared code (UI, editor, input) works on the primary player's level.
+    LevelEngine.activatePrimaryLevel();
   }
 
   WorldEngine.rebuildDirtyBatches();

@@ -14,3 +14,23 @@ BLOCKFORGE 3D — Modular Project Structure (v3.2)
 12. js/main.js         - Async bootstrapper & 60 FPS game loop with F3 performance metrics
 
 Note: Because index.html fetches data/characters.json and data/levels.json via fetch(), serve the folder over a local web server (e.g. `npx serve .` or `python -m http.server 8080`). Built-in fallbacks are also included in js/config.js and js/levels.js if opened directly via file://.
+
+
+Level contexts (multi-level play)
+---------------------------------
+Every level owns a persistent context created by WorldEngine.createLevelContext(name): its blocks,
+entities, cars/swings/slides, instanced meshes, scene group and shadow light. Levels are built once,
+lazily, and are never rebuilt when players move between them.
+
+- Players belong to a level through player.roomName. Doors call LevelEngine.enterLevelAtLocation(), which
+  reparents the player's rig to the destination level's group (queued while a level is being simulated and
+  applied after every level has been stepped).
+- main.js steps only levels that currently have players. For each one it calls
+  GameplayEngine.beginLevelSimulation(ctx), which activates the context and narrows gameplay's `players` to
+  that level, so combat, AI, pickups and explosions never see players in other levels.
+- ui.js renders each viewport with WorldEngine.showOnlyContext(level), so a split-screen viewport shows only its
+  own level. A level's shadow map is refreshed the first time it is drawn after its blocks change.
+- Modules that cache per-level collections rebind through WorldEngine.onContextActivated(fn).
+- Outside the simulation/render steps the active context is always the primary (first) player's level, so the
+  editor, menus and input keep working on that level. Starting a new world or loading a level file discards the
+  other levels (a fresh session).

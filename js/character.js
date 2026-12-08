@@ -1,7 +1,15 @@
 'use strict';
 
 window.CharacterEngine = (() => {
-  const { scene, blocksMap, findSurfaceY } = WorldEngine;
+  const { findSurfaceY } = WorldEngine;
+  // `scene` is the active level's scene group and `blocksMap` the active level's blocks;
+  // both are rebound whenever a different level context is activated.
+  let scene = WorldEngine.levelScene;
+  let blocksMap = WorldEngine.blocksMap;
+  WorldEngine.onContextActivated(ctx => {
+    scene = ctx.group;
+    blocksMap = ctx.blocksMap;
+  });
   const state = StateStore.state;
 
   const THROWABLE_BOMB_IDS = new Set(['time_bomb', 'mine', 'remote_bomb']);
@@ -693,7 +701,7 @@ window.CharacterEngine = (() => {
   fpsViewModel.add(fpsToolHolder);
   fpsViewModel.position.set(0.38, -0.38, -0.58);
   WorldEngine.camera.add(fpsViewModel);
-  scene.add(WorldEngine.camera);
+  WorldEngine.scene.add(WorldEngine.camera);
 
   const fpsShieldGroup = new THREE.Group();
   fpsShieldGroup.name = 'fpsShield';

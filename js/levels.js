@@ -1,9 +1,21 @@
 'use strict';
 
 window.LevelEngine = (() => {
-  const { blocksMap, animals, traps, collectibles, setBlock } = WorldEngine;
+  const { setBlock } = WorldEngine;
   const { clearDynamicEntities, spawnAnimal, placeTrapInWorld, spawnCollectible, resetPlayers } = GameplayEngine;
   const state = StateStore.state;
+
+  // Collections of the ACTIVE level; rebound whenever another level context is activated.
+  let blocksMap = WorldEngine.blocksMap;
+  let animals = WorldEngine.animals;
+  let traps = WorldEngine.traps;
+  let collectibles = WorldEngine.collectibles;
+  WorldEngine.onContextActivated(ctx => {
+    blocksMap = ctx.blocksMap;
+    animals = ctx.animals;
+    traps = ctx.traps;
+    collectibles = ctx.collectibles;
+  });
 
   const INTERNAL_LEVEL_NAMES = ['frontier', 'arena', 'obstacle', 'splitscreen', 'squad8'];
 
@@ -94,8 +106,11 @@ window.LevelEngine = (() => {
     }
   }
 
-  const roomSnapshots = new Map();
   const roomPlayerRosters = new Map();
+  // Levels whose content has been generated. Each level is built once, lazily, into its own
+  // persistent context and is never rebuilt when players move between levels.
+  const builtLevels = new Set();
+  const pendingLevelMoves = [];
   let currentRoomName = 'frontier';
 
 
@@ -210,36 +225,12 @@ window.LevelEngine = (() => {
     };
   }
 
-  function serializeCurrentRoomState() {
-    const blocks = [];
-    for (const b of blocksMap.values()) {
-      if (!b || !b.type) continue;
-      blocks.push(serializeBlockEntry(b));
-    }
-    const carsList = (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars))
-      ? driveableCars
-      : (GameplayEngine.driveableCars || []);
-    const cars = carsList.map(c => ({
-      slot: c.slot ?? 0,
-      variant: c.variant || c.meta?.carVariant || ((c.slot === 1) ? 'amber' : 'red'),
-      isCustomPlaced: !!c.isCustomPlaced,
-      x: Number(c.pos?.x ?? 0),
-      y: Number(c.pos?.y ?? 1),
-      z: Number(c.pos?.z ?? 0),
-      yaw: Number(typeof c.yaw === 'number' ? c.yaw : ((c.group || c.mesh)?.rotation?.y ?? 0)),
-      rotationY: Number(typeof c.yaw === 'number' ? c.yaw : ((c.group || c.mesh)?.rotation?.y ?? 0)),
-      scale: Number(typeof c.scale === 'number' ? c.scale : ((c.group || c.mesh)?.scale?.x ?? 1.0)),
-      meta: c.meta ? JSON.parse(JSON.stringify(c.meta)) : null
-    }));
-    return { blocks, cars };
-  }
-
   function restoreCarsFromList(carEntries) {
     const carsList = (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars))
       ? driveableCars
       : GameplayEngine.driveableCars;
     const createCarFn = typeof createCarMesh === 'function' ? createCarMesh : GameplayEngine.createCarMesh;
-    const targetScene = (typeof scene !== 'undefined' && scene) ? scene : WorldEngine.scene;
+    const targetScene = WorldEngine.levelScene;
     if (!Array.isArray(carEntries) || !Array.isArray(carsList) || typeof createCarFn !== 'function' || !targetScene) {
       return;
     }
@@ -296,31 +287,12 @@ window.LevelEngine = (() => {
     }
   }
 
-  function saveCurrentRoomSnapshot(roomName = currentRoomName) {
-    if (!roomName) return;
-    roomSnapshots.set(roomName, serializeCurrentRoomState());
-  }
-
-  function restoreRoomSnapshot(roomName) {
-    const snap = roomSnapshots.get(roomName);
-    if (!snap || !Array.isArray(snap.blocks)) return false;
-    WorldEngine.clearAllBlocks();
-    clearDynamicEntities();
-    for (const b of snap.blocks) {
-      applyBlockEntryData(b);
-    }
-    if (Array.isArray(snap.cars)) {
-      restoreCarsFromList(snap.cars);
-    }
-    WorldEngine.rebuildDirtyBatches();
-    return true;
-  }
 
   function getCurrentRoomName() {
-    return currentRoomName;
+    return WorldEngine.getActiveContext()?.name || currentRoomName;
   }
 
-  function getRoomPlayerSummaries(roomName = currentRoomName) {
+  function getRoomPlayerSummaries(roomName = getCurrentRoomName()) {
     return roomPlayerRosters.get(roomName) || [];
   }
 
@@ -336,50 +308,61 @@ window.LevelEngine = (() => {
     roomPlayerRosters.set(roomName, list);
   }
 
-  function ensureRoomSnapshotExists(roomName) {
+  // Returns the context of a level, generating it the first time it is needed. The previously
+  // active context is restored, so this is safe to call in the middle of a simulation step.
+  function ensureLevelContext(roomName) {
     const clean = sanitizeLevelFileName(roomName) || 'frontier';
-    if (!roomSnapshots.has(clean)) {
-      buildPresetWorld(clean, { skipResetPlayers: true, skipSnapshotSave: false, quiet: true });
-    }
-    return roomSnapshots.get(clean);
+    if (builtLevels.has(clean) && WorldEngine.hasContext(clean)) return WorldEngine.getContext(clean);
+    const prev = WorldEngine.getActiveContext();
+    buildPresetWorld(clean, { skipResetPlayers: true, quiet: true });
+    if (prev && WorldEngine.hasContext(prev.name)) WorldEngine.activateContext(prev);
+    return WorldEngine.getContext(clean);
+  }
+
+  // Compatibility wrappers for the old snapshot API.
+  function ensureRoomSnapshotExists(roomName) {
+    return ensureLevelContext(roomName);
   }
 
   function applyRoomSnapshotToScene(roomName) {
-    const clean = sanitizeLevelFileName(roomName) || 'frontier';
-    const snap = ensureRoomSnapshotExists(clean);
-    if (!snap || !Array.isArray(snap.blocks)) return false;
-    WorldEngine.clearAllBlocks();
-    clearDynamicEntities();
-    for (const b of snap.blocks) {
-      const blk = applyBlockEntryData(b);
-      if (blk && (blk.type === 'door' || blk.type === 'simple_door' || blk.type === 'gate')) {
-        blk.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 9.8 }, blk.meta || {});
-        WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
-      }
-    }
-    WorldEngine.rebuildDirtyBatches();
-    currentRoomName = clean;
-    state.currentLevelName = clean;
+    const ctx = ensureLevelContext(roomName);
+    if (!ctx) return false;
+    WorldEngine.activateContext(ctx);
+    currentRoomName = ctx.name;
+    state.currentLevelName = ctx.name;
     return true;
   }
 
-  function enterLevelAtLocation(targetLevelName, destX = null, destY = null, destZ = null, movingPlayer = null) {
-    const cleanTarget = sanitizeLevelFileName(targetLevelName) || 'frontier';
-    const prevRoom = currentRoomName;
-    saveCurrentRoomSnapshot(prevRoom);
+  // The level the primary (first) player is in; this is what menus, the editor and
+  // single-viewport rendering operate on.
+  function getPrimaryLevelContext() {
+    const p0 = WorldEngine.players[0];
+    return (p0 && WorldEngine.getPlayerContext(p0)) || WorldEngine.getActiveContext();
+  }
 
-    const allPlayers = (typeof WorldEngine !== 'undefined' && Array.isArray(WorldEngine.players))
-      ? WorldEngine.players
-      : [];
+  function activatePrimaryLevel() {
+    const ctx = getPrimaryLevelContext();
+    if (ctx) {
+      WorldEngine.activateContext(ctx);
+      currentRoomName = ctx.name;
+      state.currentLevelName = ctx.name;
+    }
+    return ctx;
+  }
+
+  function applyLevelMove(move) {
+    const { cleanTarget, destX, destY, destZ, movingPlayer } = move;
+    const allPlayers = WorldEngine.players;
+    const targetCtx = ensureLevelContext(cleanTarget);
+    const prevName = movingPlayer?.roomName || getCurrentRoomName();
 
     for (const p of allPlayers) {
-      if (!p) continue;
-      if (!p.roomName) {
-        p.roomName = (p === movingPlayer) ? cleanTarget : (prevRoom || 'frontier');
-      }
+      if (p && !p.roomName) p.roomName = prevName || 'frontier';
     }
+
     if (movingPlayer) {
-      movingPlayer.roomName = cleanTarget;
+      // Switch the player's level: reparent the rig, nothing is rebuilt.
+      WorldEngine.movePlayerToContext(movingPlayer, targetCtx);
       movingPlayer._doorExitRequired = true;
       movingPlayer.doorCooldown = 2.0;
       if (typeof destX === 'number') {
@@ -405,31 +388,40 @@ window.LevelEngine = (() => {
       }
     }
 
-    currentRoomName = cleanTarget;
-    state.currentLevelName = cleanTarget;
-    applyRoomSnapshotToScene(cleanTarget);
-
     if (allPlayers.length === 0) {
+      WorldEngine.activateContext(targetCtx);
       resetPlayers();
-    } else {
-      for (const p of allPlayers) {
-        if (!p.roomName) {
-          p.roomName = (p === movingPlayer) ? cleanTarget : (prevRoom || 'frontier');
-        }
-        const onThisRoom = ((p.roomName || 'frontier') === cleanTarget);
-        if (p.rig?.root) p.rig.root.visible = onThisRoom;
-      }
     }
 
-    syncRoomPlayerRoster(cleanTarget, allPlayers.filter(p => (p.roomName || 'frontier') === cleanTarget));
-    WorldEngine.rebuildDirtyBatches?.();
+    for (const name of new Set([prevName, cleanTarget])) {
+      syncRoomPlayerRoster(name, allPlayers.filter(p => (p.roomName || 'frontier') === name));
+    }
     window.UIEngine?.updateHudStats?.();
-    window.UIEngine?.renderScene?.();
     const pLabel = movingPlayer ? `P${movingPlayer.id + 1}` : 'Party';
     window.UIEngine?.showToast?.(`${pLabel} entered ${cleanTarget} (${cleanTarget === 'bar' ? 'bar.level' : cleanTarget})`);
+  }
+
+  // Moves a player into another level. Called from inside a level's simulation step the move
+  // is queued and applied once every level has been stepped, so the rest of that player's
+  // physics for the frame never runs against the wrong level's blocks.
+  function enterLevelAtLocation(targetLevelName, destX = null, destY = null, destZ = null, movingPlayer = null) {
+    const cleanTarget = sanitizeLevelFileName(targetLevelName) || 'frontier';
+    const move = { cleanTarget, destX, destY, destZ, movingPlayer };
+    if (GameplayEngine.isSimulatingLevel?.()) {
+      pendingLevelMoves.push(move);
+    } else {
+      applyLevelMove(move);
+      activatePrimaryLevel();
+    }
     return true;
   }
 
+  function flushPendingLevelMoves() {
+    if (pendingLevelMoves.length === 0) return false;
+    const moves = pendingLevelMoves.splice(0, pendingLevelMoves.length);
+    for (const m of moves) applyLevelMove(m);
+    return true;
+  }
 
   function buildFallbackBarRoom() {
     for (let x = -12; x <= 12; x++) {
@@ -471,13 +463,28 @@ window.LevelEngine = (() => {
     spawnAnimal('chicken', [{ x: -6, z: 3 }, { x: 6, z: 3 }, { x: 6, z: -1 }, { x: -6, z: -1 }]);
   }
 
-  function buildPresetWorld(presetName = 'frontier', opts = {}) {
+  // Gives `name` a clean, active level context. With `replaceWorld` every other level is
+  // discarded (a new match / loaded level starts a fresh session); otherwise the other levels
+  // and the players in them are left alone.
+  function prepareLevelContext(name, replaceWorld) {
+    const ctx = WorldEngine.createLevelContext(name);
+    WorldEngine.activateContext(ctx);
+    if (replaceWorld) {
+      WorldEngine.disposeAllContexts(name);
+      builtLevels.clear();
+      pendingLevelMoves.length = 0;
+      roomPlayerRosters.clear();
+    }
     if (typeof GameplayEngine?.setMapClearedFlag === 'function') GameplayEngine.setMapClearedFlag(false);
     WorldEngine.clearAllBlocks();
     clearDynamicEntities();
+    return ctx;
+  }
 
+  function buildPresetWorld(presetName = 'frontier', opts = {}) {
     const extLevels = GameConfig.LEVEL_DATA;
     const key = (presetName === 'splitscreen' || presetName === 'squad8') ? 'arena' : presetName;
+    prepareLevelContext(key, !opts.skipResetPlayers);
 
     if (extLevels && extLevels[key]) {
       const def = extLevels[key];
@@ -648,13 +655,11 @@ window.LevelEngine = (() => {
       });
     }
 
-    currentRoomName = key;
-    state.currentLevelName = key;
+    builtLevels.add(key);
     WorldEngine.rebuildDirtyBatches();
-    if (!opts.skipSnapshotSave) {
-      saveCurrentRoomSnapshot(key);
-    }
     if (!opts.skipResetPlayers) {
+      currentRoomName = key;
+      state.currentLevelName = key;
       resetPlayers();
     }
   }
@@ -703,13 +708,15 @@ window.LevelEngine = (() => {
           }
 
           if (json && typeof json === 'object') {
-            WorldEngine.clearAllBlocks();
-            clearDynamicEntities();
+            prepareLevelContext(cleanName, true);
             const extLevels = GameConfig.LEVEL_DATA;
             if (json.basePreset && extLevels && extLevels[json.basePreset]) {
               applyLevelDefinition(extLevels[json.basePreset]);
             }
             applyLevelDefinition(json);
+            builtLevels.add(cleanName);
+            currentRoomName = cleanName;
+            state.currentLevelName = cleanName;
             WorldEngine.rebuildDirtyBatches();
             resetPlayers();
             return { ok: true, name: cleanName, source: filePath };
@@ -842,8 +849,8 @@ window.LevelEngine = (() => {
 
     return {
       version: 11,
-      name: sanitizeLevelFileName(levelName) || currentRoomName || 'custom_level',
-      roomName: currentRoomName,
+      name: sanitizeLevelFileName(levelName) || getCurrentRoomName() || 'custom_level',
+      roomName: getCurrentRoomName(),
       linkedRooms,
       roomCode: state.roomCode,
       timestamp: Date.now(),
@@ -875,9 +882,8 @@ window.LevelEngine = (() => {
 
   function loadWorldSnapshot(data) {
     if (!data || (!Array.isArray(data.blocks) && !Array.isArray(data.ranges) && !data.range)) return false;
-    if (typeof GameplayEngine?.setMapClearedFlag === 'function') GameplayEngine.setMapClearedFlag(false);
-    WorldEngine.clearAllBlocks();
-    clearDynamicEntities();
+    const targetRoom = sanitizeLevelFileName(data.roomName || data.name) || getCurrentRoomName() || 'frontier';
+    prepareLevelContext(targetRoom, true);
     if (data.mapBounds && typeof data.mapBounds === 'object') {
       state.mapBounds = {
         minX: Number(data.mapBounds.minX ?? -43),
@@ -913,7 +919,10 @@ window.LevelEngine = (() => {
         if (a && a.kind) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }]);
       }
     }
-    const targetScene = (typeof scene !== 'undefined' && scene) ? scene : WorldEngine.scene;
+    const targetScene = WorldEngine.levelScene;
+    const carsList = (typeof driveableCars !== 'undefined' && Array.isArray(driveableCars))
+      ? driveableCars
+      : (GameplayEngine.driveableCars || []);
     if (Array.isArray(data.cars)) {
       restoreCarsFromList(data.cars);
     }
@@ -974,7 +983,7 @@ window.LevelEngine = (() => {
         }
       }
     }
-    const targetRoom = sanitizeLevelFileName(data.roomName || data.name) || currentRoomName || 'frontier';
+    builtLevels.add(targetRoom);
     currentRoomName = targetRoom;
     state.currentLevelName = targetRoom;
     WorldEngine.rebuildDirtyBatches();
@@ -1056,15 +1065,17 @@ window.LevelEngine = (() => {
       }
     }
 
-    saveCurrentRoomSnapshot(targetRoom);
     return true;
   }
 
   return {
     applyRoomSnapshotToScene,
     ensureRoomSnapshotExists,
+    ensureLevelContext,
+    getPrimaryLevelContext,
+    activatePrimaryLevel,
+    flushPendingLevelMoves,
     enterLevelAtLocation,
-    saveCurrentRoomSnapshot,
     getCurrentRoomName,
     getRoomPlayerSummaries,
     syncRoomPlayerRoster,
