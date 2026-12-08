@@ -50,89 +50,90 @@ window.LevelEngine = (() => {
     return list.some(r => x >= r.xMin && x <= r.xMax && z >= r.zMin && z <= r.zMax);
   }
 
+  function applyTileRangeEntry(rng) {
+    if (!rng || typeof rng !== 'object' || !rng.type) return;
+    const tName = resolveTileEntryName(rng.type);
+    const xMin = Number(rng.xMin ?? rng.x ?? 0);
+    const xMax = Number(rng.xMax ?? rng.x ?? 0);
+    const zMin = Number(rng.zMin ?? rng.z ?? 0);
+    const zMax = Number(rng.zMax ?? rng.z ?? 0);
+    const yMin = Number(rng.yMin ?? rng.y ?? 0);
+    const yMax = Number(rng.yMax ?? rng.y ?? 0);
+    for (let x = xMin; x <= xMax; x++) {
+      for (let y = yMin; y <= yMax; y++) {
+        for (let z = zMin; z <= zMax; z++) {
+          applyTilePlacementEntry({ type: tName, x, y, z, meta: rng.meta || null });
+        }
+      }
+    }
+  }
+
   function applyLevelDefinition(lvl) {
     if (!lvl || typeof lvl !== 'object') return;
-    const rawR = Number(lvl.groundRadius);
-    const r = Number.isFinite(rawR) && rawR > 0 ? Math.min(44, Math.round(rawR)) : 22;
-    const rawX = Number(lvl.wideGroundX);
-    const xBound = Number.isFinite(rawX) && rawX > 0 ? Math.min(44, Math.round(rawX)) : r;
-    const ponds = lvl.ponds || (lvl.pond ? [lvl.pond] : []);
-    const iceZones = lvl.iceZones || (lvl.iceRink ? [lvl.iceRink] : []);
-    const mudZones = lvl.mudZones || (lvl.mudBog ? [lvl.mudBog] : []);
 
-    for (let x = -xBound; x <= xBound; x++) {
-      for (let z = -r; z <= r; z++) {
-        setBlock(x, -1, z, 'stone', false);
-        if (Math.abs(x) > r) {
-          setBlock(x, 0, z, 'grass', false);
-        } else if (inRectList(x, z, ponds)) {
-          setBlock(x, 0, z, 'water', false);
-        } else if (inRectList(x, z, iceZones)) {
-          setBlock(x, 0, z, 'ice', false);
-        } else if (inRectList(x, z, mudZones)) {
-          setBlock(x, 0, z, 'mud', false);
-        } else {
-          setBlock(x, 0, z, 'grass', false);
-        }
+    if (lvl.range && typeof lvl.range === 'object') {
+      applyTileRangeEntry(lvl.range);
+    }
+
+    if (Array.isArray(lvl.ranges)) {
+      for (const rng of lvl.ranges) {
+        applyTileRangeEntry(rng);
       }
-    }
-
-    if (lvl.arenaPlatform) {
-      const ar = lvl.arenaPlatform.radius || 5;
-      const ay = lvl.arenaPlatform.y || 1;
-      for (let x = -ar; x <= ar; x++) {
-        for (let z = -ar; z <= ar; z++) {
-          const floorType = (Math.abs(x) === ar || Math.abs(z) === ar) ? 'ice' : 'stone';
-          setBlock(x, ay, z, floorType, false);
-        }
-      }
-    }
-
-    if (Array.isArray(lvl.spawns)) {
-      for (const s of lvl.spawns) setBlock(s.x, s.y, s.z, 'spawn', false);
-    }
-
-    if (Array.isArray(lvl.trees)) {
-      for (const [tx, tz] of lvl.trees) {
-        setBlock(tx, 1, tz, 'wood', false);
-        setBlock(tx, 2, tz, 'wood', false);
-        setBlock(tx, 3, tz, 'wood', false);
-        for (let lx = -1; lx <= 1; lx++) {
-          for (let lz = -1; lz <= 1; lz++) {
-            setBlock(tx + lx, 4, tz + lz, 'leaves', false);
-          }
-        }
-      }
-    }
-
-    if (Array.isArray(lvl.buildings)) {
-      for (const b of lvl.buildings) buildClimbableBuilding(b.x, b.z, b.w, b.d, b.h);
-    }
-
-    if (Array.isArray(lvl.tunnels)) {
-      for (const t of lvl.tunnels) buildCrawlTunnel(t.x, t.z, t.dx, t.dz, t.len);
     }
 
     if (Array.isArray(lvl.blocks)) {
-      for (const b of lvl.blocks) applyBlockEntryData(b);
-    }
-
-    if (Array.isArray(lvl.traps)) {
-      for (const t of lvl.traps) placeTrapInWorld(t.type, t.x, t.y, t.z);
-    }
-
-    if (Array.isArray(lvl.collectibles)) {
-      for (const c of lvl.collectibles) spawnCollectible(c.type, c.x, c.y, c.z);
+      for (const b of lvl.blocks) applyTilePlacementEntry(b);
     }
 
     if (Array.isArray(lvl.animals)) {
       for (const a of lvl.animals) spawnAnimal(a.kind, a.waypoints);
+    }
+
+    if (Array.isArray(lvl.cars)) {
+      restoreCarsFromList(lvl.cars);
     }
   }
 
   const roomSnapshots = new Map();
   const roomPlayerRosters = new Map();
   let currentRoomName = 'frontier';
+
+
+  function resolveTileEntryName(rawType) {
+    if (!rawType) return rawType;
+    const s = String(rawType).trim();
+    const ts = window.TilesetEngine;
+    if (ts?.lookup?.(s)) return s;
+    if (s === 'coin' || s === 'apple') {
+      const cName = 'collect_' + s;
+      if (ts?.lookup?.(cName)) return cName;
+    }
+    if (!s.startsWith('trap_')) {
+      const tName = 'trap_' + s;
+      if (ts?.lookup?.(tName)) return tName;
+    }
+    return s;
+  }
+
+  function applyTilePlacementEntry(entry) {
+    if (!entry || typeof entry !== 'object' || !entry.type) return;
+    const tName = resolveTileEntryName(entry.type);
+    const x = Number(entry.x ?? 0);
+    const y = Number(entry.y ?? 1);
+    const z = Number(entry.z ?? 0);
+    if (tName.startsWith('collect_')) {
+      spawnCollectible(tName, x, y, z);
+      return;
+    }
+    if (tName.startsWith('trap_') && tName !== 'trap_arrow_trap') {
+      const shortTrap = tName.slice('trap_'.length);
+      if (GameConfig.TRAP_DEFS?.[shortTrap]) {
+        placeTrapInWorld(shortTrap, x, y, z);
+        return;
+      }
+    }
+    applyBlockEntryData({ ...entry, type: tName });
+  }
 
   function normalizeBlockMeta(rawBlock) {
     if (!rawBlock || typeof rawBlock !== 'object') return null;
@@ -464,9 +465,9 @@ window.LevelEngine = (() => {
       targetZ: 9.8
     });
     setBlock(0, 1, 8, 'spawn', false);
-    spawnCollectible('coin', -2, 1, -5);
-    spawnCollectible('coin', 2, 1, -5);
-    spawnCollectible('apple', 0, 1, -5);
+    spawnCollectible('collect_coin', -2, 1, -5);
+    spawnCollectible('collect_coin', 2, 1, -5);
+    spawnCollectible('collect_apple', 0, 1, -5);
     spawnAnimal('chicken', [{ x: -6, z: 3 }, { x: 6, z: 3 }, { x: 6, z: -1 }, { x: -6, z: -1 }]);
   }
 
@@ -600,10 +601,10 @@ window.LevelEngine = (() => {
       setBlock(8, 1, 4, 'moving_lr', false, null, { ampX: 3.5, speed: 1.5, phase: 0, sizeX: 2.8, sizeY: 0.45, sizeZ: 1.6 });
       setBlock(0, 1, -10, 'moving_ud', false, null, { ampY: 2.6, speed: 1.45, phase: 0.5, sizeX: 2.0, sizeY: 0.4, sizeZ: 2.0 });
       setBlock(-6, 1, -2, 'moving_rot', false, null, { speed: 1.1, initialAngle: 0, barLength: 6.6, barHeight: 0.65, barThickness: 0.75 });
-      spawnCollectible('coin', -4, 1, -2);
-      spawnCollectible('apple', -8, 1, -2);
-      spawnCollectible('coin', 9, 1, 4);
-      spawnCollectible('apple', 0, 2, -10);
+      spawnCollectible('collect_coin', -4, 1, -2);
+      spawnCollectible('collect_apple', -8, 1, -2);
+      spawnCollectible('collect_coin', 9, 1, 4);
+      spawnCollectible('collect_apple', 0, 2, -10);
 
       setBlock(-3, 1, 1, 'bamboo_stalk', false);
       setBlock(3, 1, 1, 'tall_grass', false);
@@ -617,17 +618,17 @@ window.LevelEngine = (() => {
       setBlock(24, 1, 2, 'bed', false);
       setBlock(24, 1, 6, 'bed', false);
 
-      placeTrapInWorld('slip', 2, 1, 4);
-      placeTrapInWorld('stick', -6, 1, 3);
-      placeTrapInWorld('hole', 4, 1, 12);
-      placeTrapInWorld('clamp', -11, 1, 8);
-      placeTrapInWorld('noose', 11, 1, -6);
+      placeTrapInWorld('trap_slip', 2, 1, 4);
+      placeTrapInWorld('trap_stick', -6, 1, 3);
+      placeTrapInWorld('trap_hole', 4, 1, 12);
+      placeTrapInWorld('trap_clamp', -11, 1, 8);
+      placeTrapInWorld('trap_noose', 11, 1, -6);
 
       [[0, 1, 3], [0, 1, 5], [-13, 1, 11], [-15, 1, 13], [9, 1, 10], [11, 1, -12], [-3, 6, 6], [-13, 9, -8]].forEach(([cx, cy, cz]) => {
-        spawnCollectible('coin', cx, cy, cz);
+        spawnCollectible('collect_coin', cx, cy, cz);
       });
       [[-7, 1, -5], [-2, 1, -8], [11, 1, 3], [-11, 1, -1], [-14, 1, 17], [15, 1, 16], [5, 5, -2], [15, 7, 11]].forEach(([ax, ay, az]) => {
-        spawnCollectible('apple', ax, ay, az);
+        spawnCollectible('collect_apple', ax, ay, az);
       });
 
       spawnAnimal('chicken', [{ x: -6, z: -2 }, { x: -2, z: -5 }, { x: 2, z: -2 }, { x: -2, z: 2 }]);
@@ -817,29 +818,37 @@ window.LevelEngine = (() => {
       scale: Number(typeof sl.scale === 'number' ? sl.scale : (sl.group?.scale?.x ?? 1.0)),
       meta: sl.meta ? JSON.parse(JSON.stringify(sl.meta)) : null
     }));
+    const allTileBlocks = [...exportedBlocks];
+    for (const t of traps) {
+      if (!t || !t.type) continue;
+      allTileBlocks.push({
+        type: resolveTileEntryName(t.type),
+        x: Number(t.pos.x),
+        y: Number(t.pos.y - 0.56),
+        z: Number(t.pos.z),
+        ...(t.meta ? { meta: JSON.parse(JSON.stringify(t.meta)) } : {})
+      });
+    }
+    for (const c of collectibles) {
+      if (!c || !c.type) continue;
+      allTileBlocks.push({
+        type: resolveTileEntryName(c.type),
+        x: Number(c.pos.x),
+        y: Number(c.baseY - 0.45),
+        z: Number(c.pos.z),
+        ...(c.meta ? { meta: JSON.parse(JSON.stringify(c.meta)) } : {})
+      });
+    }
+
     return {
-      version: 10,
+      version: 11,
       name: sanitizeLevelFileName(levelName) || currentRoomName || 'custom_level',
       roomName: currentRoomName,
       linkedRooms,
       roomCode: state.roomCode,
       timestamp: Date.now(),
       mapBounds: state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 },
-      blocks: exportedBlocks,
-      traps: traps.map(t => ({
-        type: t.type,
-        x: Number(t.pos.x),
-        y: Number(t.pos.y - 0.56),
-        z: Number(t.pos.z),
-        meta: t.meta ? JSON.parse(JSON.stringify(t.meta)) : null
-      })),
-      collectibles: collectibles.map(c => ({
-        type: c.type,
-        x: Number(c.pos.x),
-        y: Number(c.baseY - 0.45),
-        z: Number(c.pos.z),
-        meta: c.meta ? JSON.parse(JSON.stringify(c.meta)) : null
-      })),
+      blocks: allTileBlocks,
       animals: animals.map(a => ({
         kind: a.kind,
         waypoints: Array.isArray(a.waypoints) ? JSON.parse(JSON.stringify(a.waypoints)) : [],
@@ -865,7 +874,7 @@ window.LevelEngine = (() => {
   }
 
   function loadWorldSnapshot(data) {
-    if (!data || !Array.isArray(data.blocks)) return false;
+    if (!data || (!Array.isArray(data.blocks) && !Array.isArray(data.ranges) && !data.range)) return false;
     if (typeof GameplayEngine?.setMapClearedFlag === 'function') GameplayEngine.setMapClearedFlag(false);
     WorldEngine.clearAllBlocks();
     clearDynamicEntities();
@@ -878,17 +887,25 @@ window.LevelEngine = (() => {
       };
     }
 
-    for (const b of data.blocks) {
-      applyBlockEntryData(b);
+    if (data.range && typeof data.range === 'object') {
+      applyTileRangeEntry(data.range);
+    }
+    if (Array.isArray(data.ranges)) {
+      for (const rng of data.ranges) applyTileRangeEntry(rng);
+    }
+    if (Array.isArray(data.blocks)) {
+      for (const b of data.blocks) {
+        applyTilePlacementEntry(b);
+      }
     }
     if (Array.isArray(data.traps)) {
       for (const t of data.traps) {
-        if (t && t.type) placeTrapInWorld(t.type, Number(t.x ?? 0), Number(t.y ?? 1), Number(t.z ?? 0));
+        if (t && t.type) applyTilePlacementEntry({ ...t, type: resolveTileEntryName(t.type) });
       }
     }
     if (Array.isArray(data.collectibles)) {
       for (const c of data.collectibles) {
-        if (c && c.type) spawnCollectible(c.type, Number(c.x ?? 0), Number(c.y ?? 1), Number(c.z ?? 0));
+        if (c && c.type) applyTilePlacementEntry({ ...c, type: resolveTileEntryName(c.type) });
       }
     }
     if (Array.isArray(data.animals)) {

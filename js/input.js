@@ -920,7 +920,7 @@ window.InputEngine = (() => {
           player.blockPickerOpen = !player.blockPickerOpen;
           if (player.blockPickerOpen) {
             const curTileId = player.editBlockType || state.editSelectedBlock || 'grass';
-            const tabForCur = window.UIEngine?.getTabForEditTileId?.(curTileId) || player.blockPickerTab || 'build';
+            const tabForCur = window.UIEngine?.getTabForEditTileId?.(curTileId) || player.blockPickerTab || 'map';
             player.blockPickerTab = tabForCur;
             const tabTiles = window.UIEngine?.getEditTilesForTab?.(tabForCur) || pickerTiles;
             const foundIdx = tabTiles.map(t => t.id).indexOf(curTileId);
@@ -937,11 +937,8 @@ window.InputEngine = (() => {
           if (Math.abs(rxStick) > 0.14 || Math.abs(ryStick) > 0.14) {
             window.UIEngine?.rotateActiveTilePreviewsByStick?.(rxStick, ryStick);
           }
-          const tabsList = window.UIEngine?.EDIT_TILE_TABS || [
-            { id: 'build' }, { id: 'furniture' }, { id: 'animals' },
-            { id: 'platforms' }, { id: 'collectable' }, { id: 'movement' }, { id: 'trap' }
-          ];
-          const curTabIdx = Math.max(0, tabsList.findIndex(t => t.id === (player.blockPickerTab || 'build')));
+          const tabsList = window.UIEngine?.EDIT_TILE_TABS || [{ id: 'map', label: 'Map' }];
+          const curTabIdx = Math.max(0, tabsList.findIndex(t => t.id === (player.blockPickerTab || 'map')));
           if (justPressed(4)) {
             player.blockPickerTab = tabsList[(curTabIdx - 1 + tabsList.length) % tabsList.length].id;
             player.blockPickerIndex = 0;
@@ -965,11 +962,14 @@ window.InputEngine = (() => {
             prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed));
             return;
           }
+          const pickerCols = (typeof window.UIEngine?.getTilePickerColumns === 'function')
+            ? window.UIEngine.getTilePickerColumns()
+            : 3;
           let delta = 0;
           if (justPressed(14)) delta = -1; // Left
           else if (justPressed(15)) delta = 1; // Right
-          else if (justPressed(12)) delta = -4; // Up
-          else if (justPressed(13)) delta = 4; // Down
+          else if (justPressed(12)) delta = -pickerCols; // Up row
+          else if (justPressed(13)) delta = pickerCols; // Down row
           else {
             const lx = pad.axes[0] || 0;
             const ly = pad.axes[1] || 0;
@@ -977,7 +977,7 @@ window.InputEngine = (() => {
             if ((Math.abs(lx) > 0.65 || Math.abs(ly) > 0.65) && (!player._lastPickerNavMs || nowMs - player._lastPickerNavMs > 190)) {
               player._lastPickerNavMs = nowMs;
               if (Math.abs(lx) >= Math.abs(ly)) delta = lx < 0 ? -1 : 1;
-              else delta = ly < 0 ? -4 : 4;
+              else delta = ly < 0 ? -pickerCols : pickerCols;
             }
           }
           if (delta !== 0) {
@@ -1432,3 +1432,46 @@ window.InputEngine = (() => {
     getTouchState
   };
 })();
+
+    window.addEventListener('keydown', (e) => {
+      const p1 = players[0];
+      if (!p1 || !p1.blockPickerOpen || state.screen !== 'edit' || state.isPreviewingEdit) return;
+      const pickerTiles = window.UIEngine?.getEditTilesForTab?.(p1.blockPickerTab || 'map') || [];
+      if (!pickerTiles.length) return;
+      const cols = (typeof window.UIEngine?.getTilePickerColumns === 'function')
+        ? window.UIEngine.getTilePickerColumns()
+        : 3;
+      const curIdx = typeof p1.blockPickerIndex === 'number' ? p1.blockPickerIndex : 0;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        p1.blockPickerIndex = (curIdx + 1) % pickerTiles.length;
+        window.UIEngine?.updateSplitScreenOverlays?.(true);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        p1.blockPickerIndex = (curIdx - 1 + pickerTiles.length) % pickerTiles.length;
+        window.UIEngine?.updateSplitScreenOverlays?.(true);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        p1.blockPickerIndex = (curIdx + cols) % pickerTiles.length;
+        window.UIEngine?.updateSplitScreenOverlays?.(true);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        p1.blockPickerIndex = (curIdx - cols + pickerTiles.length * cols) % pickerTiles.length;
+        window.UIEngine?.updateSplitScreenOverlays?.(true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const chosen = pickerTiles[p1.blockPickerIndex] || pickerTiles[0];
+        if (chosen) {
+          p1.editBlockType = chosen.id;
+          state.editSelectedBlock = chosen.id;
+          p1.blockPickerOpen = false;
+          window.UIEngine?.renderEditPalette?.();
+          window.UIEngine?.updateSplitScreenOverlays?.(true);
+          window.UIEngine?.showToast?.(`Selected Tile: ${chosen.label || chosen.id}`);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        p1.blockPickerOpen = false;
+        window.UIEngine?.updateSplitScreenOverlays?.(true);
+      }
+    });

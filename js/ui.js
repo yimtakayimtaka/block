@@ -222,7 +222,10 @@ function updatePlayerCamera(cam, player, aspect) {
         overlay.innerHTML = `
           <div style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(54rem,calc(100vw - 2rem));height:66vh;pointer-events:none;display:flex;flex-direction:column;">
             <div class="glass-panel border border-amber-400/70 rounded-xl p-3 text-xs font-mono-code text-slate-100 w-full h-full flex flex-col pointer-events-auto">
-              <div class="font-bold text-amber-300 mb-2 shrink-0">P1 Choose Tile • L1/R1: Tab • D-Pad/Stick: Move • X / □: Select • ○ / R3: Close</div>
+              <div class="flex items-center justify-between gap-2 mb-2 shrink-0">
+                <div class="font-bold text-amber-300">P1 Choose Tile • L1/R1: Tab • D-Pad/Stick: Move • X / □: Select • ○ / R3: Close</div>
+                <div class="text-[10px] px-2 py-0.5 rounded border ${window.TilesetEngine?.isUsingFallback?.() ? 'bg-amber-950/80 border-amber-500/60 text-amber-300' : 'bg-emerald-950/70 border-emerald-500/50 text-emerald-300'}">${window.TilesetEngine?.isUsingFallback?.() ? 'Internal Backup Tiles (tiles.json fallback)' : 'Loaded: data/tiles.json'}</div>
+              </div>
               <div class="flex flex-wrap items-center gap-1 mb-2 shrink-0 border-b border-slate-700/80 pb-2">
                 ${EDIT_TILE_TABS.map(tab => {
                   const isTabActive = tab.id === activeSoloTab;
@@ -464,7 +467,10 @@ function updatePlayerCamera(cam, player, aspect) {
         : 0;
       const pickerHtml = (state.screen === 'edit' && !state.isPreviewingEdit && p.blockPickerOpen)
         ? `<div style="position:fixed;left:${leftPct + wPct * 0.5}%;top:${topPct + hPct * 0.5}%;transform:translate(-50%,-50%);width:min(${Math.max(28, wPct * 0.90)}vw,94%);height:${Math.max(24, hPct * 0.64)}vh;" class="glass-panel border border-amber-400/60 rounded-xl p-2.5 text-[11px] font-mono-code text-slate-100 flex flex-col pointer-events-auto">
-             <div class="font-bold text-amber-300 mb-1 shrink-0">P${i + 1} Choose Tile • L1/R1: Tab • D-Pad/Stick: Move • X/□: Select • ○/R3: Close</div>
+             <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+               <div class="font-bold text-amber-300">P${i + 1} Choose Tile • L1/R1: Tab • D-Pad/Stick: Move • X/□: Select • ○/R3: Close</div>
+               <div class="text-[9px] px-1.5 py-0.5 rounded border ${window.TilesetEngine?.isUsingFallback?.() ? 'bg-amber-950/80 border-amber-500/60 text-amber-300' : 'bg-emerald-950/70 border-emerald-500/50 text-emerald-300'}">${window.TilesetEngine?.isUsingFallback?.() ? 'Fallback Copy' : 'tiles.json'}</div>
+             </div>
              <div class="flex flex-wrap items-center gap-1 mb-1.5 shrink-0 border-b border-slate-700/80 pb-1">
                ${EDIT_TILE_TABS.map(tab => {
                  const isTabActive = tab.id === activeSplitTab;
@@ -738,15 +744,7 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   let toastTimeout = null;
-  const EDIT_TILE_TABS = window.TilesetEngine?.TABS || [
-    { id: 'build',       label: 'Build' },
-    { id: 'furniture',   label: 'Furniture' },
-    { id: 'animals',     label: 'Animals' },
-    { id: 'platforms',   label: 'Platforms' },
-    { id: 'collectable', label: 'Collectable' },
-    { id: 'movement',    label: 'Movement' },
-    { id: 'trap',        label: 'Trap' }
-  ];
+  const EDIT_TILE_TABS = window.TilesetEngine?.TABS || [{ id: 'map', label: 'Map' }];
 
   function toPickerTileItem(entry) {
     if (!entry) return null;
@@ -780,7 +778,7 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   function getTabForEditTileId(tileId) {
-    if (!tileId) return 'build';
+    if (!tileId) return 'map';
     return window.TilesetEngine?.getGroupForTile?.(tileId) || 'build';
   }
 
@@ -1837,6 +1835,17 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   // Single unified preview renderer using TilesetEngine lookup + preview object builder
+  function getTilePickerColumns() {
+    const scrollBox = document.getElementById('solo-tile-picker-scroll');
+    if (scrollBox) {
+      const style = window.getComputedStyle(scrollBox);
+      const colsStr = style.gridTemplateColumns || '';
+      const colsCount = colsStr.split(' ').filter(Boolean).length;
+      if (colsCount > 0) return colsCount;
+    }
+    return (typeof window.innerWidth === 'number' && window.innerWidth >= 640) ? 3 : 2;
+  }
+
   function renderSingleTilePreviewObject(targetGroup, camera, tileItem) {
     if (!targetGroup || typeof THREE === 'undefined') return;
     while (targetGroup.children.length > 0) {
@@ -1889,6 +1898,13 @@ function updatePlayerCamera(cam, player, aspect) {
     }
 
     const ang = getTilePreviewYawPitch(key);
+    const nowSec = performance.now() * 0.001;
+    const prevSec = typeof entry.lastAnimSec === 'number' ? entry.lastAnimSec : nowSec;
+    const animDt = Math.min(0.1, Math.max(0.001, nowSec - prevSec));
+    entry.lastAnimSec = nowSec;
+    if (entry.group.children[0]) {
+      window.TilesetEngine?.stepPreviewAnimation?.(entry.group.children[0], nowSec, animDt);
+    }
     entry.group.rotation.y = ang.yaw;
     entry.group.rotation.x = ang.pitch;
     entry.renderer.render(entry.scene, entry.camera);
@@ -4494,6 +4510,7 @@ function updatePlayerCamera(cam, player, aspect) {
     setToastActor,
     EDIT_TILE_TABS,
     getEditTilesForTab,
+    getTilePickerColumns,
     rotateActiveTilePreviewsByStick,
     getTabForEditTileId,
     getAllEditSelectableTiles,

@@ -205,10 +205,9 @@ window.GameConfig = (() => {
   function isValidLevelDef(def) {
     return !!(def && typeof def === 'object' && !Array.isArray(def) && (
       def.label ||
-      typeof def.groundRadius === 'number' ||
-      typeof def.wideGroundX === 'number' ||
+      Array.isArray(def.ranges) ||
+      (def.range && typeof def.range === 'object') ||
       Array.isArray(def.blocks) ||
-      Array.isArray(def.spawns) ||
       def.basePreset
     ));
   }
@@ -244,14 +243,20 @@ window.GameConfig = (() => {
         const rawObjs = Array.isArray(objParsed) ? objParsed : (Array.isArray(objParsed?.objects) ? objParsed.objects : []);
         OBJECT_DATA = rawObjs.filter(o => o && typeof o === 'object' && Array.isArray(o.blocks) && o.blocks.length > 0);
       }
+      let loadedExternalTiles = false;
       if (tileRes && tileRes.ok) {
         const tileParsed = await tileRes.json();
         const rawTiles = Array.isArray(tileParsed) ? tileParsed : (Array.isArray(tileParsed?.tiles) ? tileParsed.tiles : []);
         if (rawTiles.length > 0 && window.TilesetEngine?.loadTileset) {
           window.TilesetEngine.loadTileset(rawTiles);
+          loadedExternalTiles = true;
         }
       }
+      if (!loadedExternalTiles && window.TilesetEngine?.loadTileset) {
+        window.TilesetEngine.loadTileset(null);
+      }
     } catch (err) {
+      window.TilesetEngine?.loadTileset?.(null);
       console.warn('External JSON data fallback used (serve over HTTP/local server to load data/*.json):', err);
     }
   }
