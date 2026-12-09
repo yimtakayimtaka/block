@@ -131,7 +131,7 @@
     },
     {
       "name": "mud",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Mud Floor",
         "color": 4528643,
@@ -346,7 +346,7 @@
     },
     {
       "name": "ladder",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Climb Wall",
         "color": 14251782,
@@ -389,7 +389,7 @@
     },
     {
       "name": "water",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Water",
         "color": 959977,
@@ -432,7 +432,7 @@
     },
     {
       "name": "crate",
-      "group": "map",
+      "group": "action",
       "data": {
         "label": "Push Crate",
         "color": 14251782,
@@ -561,7 +561,7 @@
     },
     {
       "name": "spawn",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Spawn Point",
         "color": 1096065,
@@ -617,7 +617,7 @@
     },
     {
       "name": "fire",
-      "group": "map",
+      "group": "damage",
       "data": {
         "label": "Fire Tile",
         "color": 16347926,
@@ -695,7 +695,7 @@
     },
     {
       "name": "spikes",
-      "group": "map",
+      "group": "damage",
       "data": {
         "label": "Spike Tile",
         "color": 9741240,
@@ -803,7 +803,7 @@
     },
     {
       "name": "lava",
-      "group": "map",
+      "group": "damage",
       "data": {
         "label": "Lava Hazard",
         "color": 14427686,
@@ -846,7 +846,7 @@
     },
     {
       "name": "arrow_trap",
-      "group": "map",
+      "group": "damage",
       "data": {
         "label": "Arrow Trap Blk",
         "color": 3359061,
@@ -915,7 +915,7 @@
     },
     {
       "name": "jump_tile",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Jump Tile (2x)",
         "color": 11032055,
@@ -971,7 +971,7 @@
     },
     {
       "name": "sticky_tile",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Sticky Tile (3s)",
         "color": 8702998,
@@ -1027,7 +1027,7 @@
     },
     {
       "name": "teleport_tile",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Teleport Tile",
         "color": 440020,
@@ -1096,7 +1096,7 @@
     },
     {
       "name": "teleportA",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Teleport A",
         "color": 440020,
@@ -1165,7 +1165,7 @@
     },
     {
       "name": "teleportB",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Teleport B",
         "color": 1096065,
@@ -1234,7 +1234,7 @@
     },
     {
       "name": "teleportC",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Teleport C",
         "color": 16096779,
@@ -1303,7 +1303,7 @@
     },
     {
       "name": "teleportD",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Teleport D",
         "color": 11032055,
@@ -1372,7 +1372,7 @@
     },
     {
       "name": "teleportE",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Teleport E",
         "color": 16007006,
@@ -1441,7 +1441,7 @@
     },
     {
       "name": "zip1",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Zip Wire 1",
         "color": 16436245,
@@ -1497,7 +1497,7 @@
     },
     {
       "name": "zip2",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Zip Wire 2",
         "color": 16436245,
@@ -1553,7 +1553,7 @@
     },
     {
       "name": "zip3",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Zip Wire 3",
         "color": 16436245,
@@ -1609,7 +1609,7 @@
     },
     {
       "name": "zip4",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Zip Wire 4",
         "color": 16436245,
@@ -1665,7 +1665,7 @@
     },
     {
       "name": "zip5",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Zip Wire 5",
         "color": 16436245,
@@ -1721,7 +1721,7 @@
     },
     {
       "name": "zip6",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Zip Wire 6",
         "color": 16436245,
@@ -1777,7 +1777,7 @@
     },
     {
       "name": "zip7",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Zip Wire 7",
         "color": 16436245,
@@ -1833,7 +1833,7 @@
     },
     {
       "name": "zip8",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Zip Wire 8",
         "color": 16436245,
@@ -1889,7 +1889,7 @@
     },
     {
       "name": "moving_lr",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Mover L/R",
         "color": 959977,
@@ -1947,7 +1947,7 @@
     },
     {
       "name": "moving_ud",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Lift U/D",
         "color": 1357990,
@@ -2005,7 +2005,7 @@
     },
     {
       "name": "moving_rot",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Spinner Bar",
         "color": 16347926,
@@ -2063,7 +2063,7 @@
     },
     {
       "name": "bamboo_stalk",
-      "group": "map",
+      "group": "decoration",
       "data": {
         "label": "Bamboo Stalk",
         "color": 2278750,
@@ -2165,7 +2165,7 @@
     },
     {
       "name": "short_grass",
-      "group": "map",
+      "group": "decoration",
       "data": {
         "label": "Short Grass (1 Tile)",
         "color": 2278750,
@@ -2305,7 +2305,7 @@
     },
     {
       "name": "tall_grass",
-      "group": "map",
+      "group": "decoration",
       "data": {
         "label": "Tall Grass (2 Tiles)",
         "color": 4906624,
@@ -2445,7 +2445,7 @@
     },
     {
       "name": "scenery_pot",
-      "group": "map",
+      "group": "decoration",
       "data": {
         "label": "Clay Pot",
         "color": 12730636,
@@ -2495,7 +2495,7 @@
     },
     {
       "name": "scenery_vase",
-      "group": "map",
+      "group": "decoration",
       "data": {
         "label": "Decor Vase",
         "color": 165063,
@@ -2558,7 +2558,7 @@
     },
     {
       "name": "scenery_sign",
-      "group": "map",
+      "group": "decoration",
       "data": {
         "label": "Wood Sign",
         "color": 11817737,
@@ -2608,7 +2608,7 @@
     },
     {
       "name": "scenery_crate",
-      "group": "map",
+      "group": "decoration",
       "data": {
         "label": "Decor Crate",
         "color": 14251782,
@@ -2658,7 +2658,7 @@
     },
     {
       "name": "scenery_chest",
-      "group": "map",
+      "group": "decoration",
       "data": {
         "label": "Decor Chest",
         "color": 10576391,
@@ -2721,7 +2721,7 @@
     },
     {
       "name": "chair",
-      "group": "map",
+      "group": "furniture",
       "data": {
         "label": "Wood Chair",
         "color": 11817737,
@@ -2829,7 +2829,7 @@
     },
     {
       "name": "bench",
-      "group": "map",
+      "group": "furniture",
       "data": {
         "label": "Park Bench",
         "color": 9584654,
@@ -2937,7 +2937,7 @@
     },
     {
       "name": "stool",
-      "group": "map",
+      "group": "furniture",
       "data": {
         "label": "Round Stool",
         "color": 14251782,
@@ -3032,7 +3032,7 @@
     },
     {
       "name": "door",
-      "group": "map",
+      "group": "game",
       "data": {
         "label": "Room Door",
         "color": 9584654,
@@ -3121,7 +3121,7 @@
     },
     {
       "name": "simple_door",
-      "group": "map",
+      "group": "furniture",
       "data": {
         "label": "Simple Door",
         "color": 2450411,
@@ -3210,7 +3210,7 @@
     },
     {
       "name": "gate",
-      "group": "map",
+      "group": "furniture",
       "data": {
         "label": "Gate (2x2)",
         "color": 7877903,
@@ -3396,7 +3396,7 @@
     },
     {
       "name": "window",
-      "group": "map",
+      "group": "furniture",
       "data": {
         "label": "Window (2x1)",
         "color": 3718648,
@@ -3504,7 +3504,7 @@
     },
     {
       "name": "bed",
-      "group": "map",
+      "group": "furniture",
       "data": {
         "label": "Cozy Bed",
         "color": 3900150,
@@ -3978,7 +3978,7 @@
     },
     {
       "name": "slip",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Slip Trap",
         "color": 3718648,
@@ -4021,7 +4021,7 @@
     },
     {
       "name": "stick",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Stick Trap",
         "color": 13273604,
@@ -4064,7 +4064,7 @@
     },
     {
       "name": "hole",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Hole Trap",
         "color": 1973067,
@@ -4107,7 +4107,7 @@
     },
     {
       "name": "clamp",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Clamp Trap",
         "color": 16007006,
@@ -4150,7 +4150,7 @@
     },
     {
       "name": "noose",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "Noose Trap",
         "color": 15381256,
@@ -4193,7 +4193,7 @@
     },
     {
       "name": "trap_grass",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Grass (Normal)",
         "color": 4906624,
@@ -4230,7 +4230,7 @@
     },
     {
       "name": "trap_dirt",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Dirt (Normal)",
         "color": 8736014,
@@ -4267,7 +4267,7 @@
     },
     {
       "name": "trap_ice",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Ice Floor",
         "color": 8246268,
@@ -4304,7 +4304,7 @@
     },
     {
       "name": "trap_mud",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Mud Floor",
         "color": 4528643,
@@ -4341,7 +4341,7 @@
     },
     {
       "name": "trap_stone",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Stone",
         "color": 6583435,
@@ -4378,7 +4378,7 @@
     },
     {
       "name": "trap_building",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Building Wall",
         "color": 13358561,
@@ -4415,7 +4415,7 @@
     },
     {
       "name": "trap_wood",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Wood Log",
         "color": 10576391,
@@ -4452,7 +4452,7 @@
     },
     {
       "name": "trap_leaves",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Leaves",
         "color": 1409085,
@@ -4489,7 +4489,7 @@
     },
     {
       "name": "trap_ladder",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Climb Wall",
         "color": 14251782,
@@ -4526,7 +4526,7 @@
     },
     {
       "name": "trap_water",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Water",
         "color": 959977,
@@ -4563,7 +4563,7 @@
     },
     {
       "name": "trap_crate",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Push Crate",
         "color": 14251782,
@@ -4600,7 +4600,7 @@
     },
     {
       "name": "trap_bin",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Crouch Bin",
         "color": 4674921,
@@ -4637,7 +4637,7 @@
     },
     {
       "name": "trap_iron",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Scrap Ore",
         "color": 9741240,
@@ -4674,7 +4674,7 @@
     },
     {
       "name": "trap_spawn",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Spawn Point",
         "color": 1096065,
@@ -4711,7 +4711,7 @@
     },
     {
       "name": "trap_fire",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Fire Tile",
         "color": 16347926,
@@ -4748,7 +4748,7 @@
     },
     {
       "name": "trap_spikes",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Spike Tile",
         "color": 9741240,
@@ -4785,7 +4785,7 @@
     },
     {
       "name": "trap_lava",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Lava Hazard",
         "color": 14427686,
@@ -4822,7 +4822,7 @@
     },
     {
       "name": "trap_arrow_trap",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Arrow Trap Blk",
         "color": 3359061,
@@ -4859,7 +4859,7 @@
     },
     {
       "name": "trap_jump_tile",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Jump Tile (2x)",
         "color": 11032055,
@@ -4896,7 +4896,7 @@
     },
     {
       "name": "trap_sticky_tile",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Sticky Tile (3s)",
         "color": 8702998,
@@ -4933,7 +4933,7 @@
     },
     {
       "name": "trap_teleport_tile",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Teleport Tile",
         "color": 440020,
@@ -4970,7 +4970,7 @@
     },
     {
       "name": "trap_teleportA",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Teleport A",
         "color": 440020,
@@ -5007,7 +5007,7 @@
     },
     {
       "name": "trap_teleportB",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Teleport B",
         "color": 1096065,
@@ -5044,7 +5044,7 @@
     },
     {
       "name": "trap_teleportC",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Teleport C",
         "color": 16096779,
@@ -5081,7 +5081,7 @@
     },
     {
       "name": "trap_teleportD",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Teleport D",
         "color": 11032055,
@@ -5118,7 +5118,7 @@
     },
     {
       "name": "trap_teleportE",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Teleport E",
         "color": 16007006,
@@ -5155,7 +5155,7 @@
     },
     {
       "name": "trap_zip1",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Zip Wire 1",
         "color": 16436245,
@@ -5192,7 +5192,7 @@
     },
     {
       "name": "trap_zip2",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Zip Wire 2",
         "color": 15381256,
@@ -5229,7 +5229,7 @@
     },
     {
       "name": "trap_zip3",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Zip Wire 3",
         "color": 16638023,
@@ -5266,7 +5266,7 @@
     },
     {
       "name": "trap_zip4",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Zip Wire 4",
         "color": 16498468,
@@ -5303,7 +5303,7 @@
     },
     {
       "name": "trap_zip5",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Zip Wire 5",
         "color": 16096779,
@@ -5340,7 +5340,7 @@
     },
     {
       "name": "trap_zip6",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Zip Wire 6",
         "color": 15357964,
@@ -5377,7 +5377,7 @@
     },
     {
       "name": "trap_zip7",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Zip Wire 7",
         "color": 14251782,
@@ -5414,7 +5414,7 @@
     },
     {
       "name": "trap_zip8",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Zip Wire 8",
         "color": 13273604,
@@ -5451,7 +5451,7 @@
     },
     {
       "name": "trap_moving_lr",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Mover L/R",
         "color": 959977,
@@ -5488,7 +5488,7 @@
     },
     {
       "name": "trap_moving_ud",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Lift U/D",
         "color": 1357990,
@@ -5525,7 +5525,7 @@
     },
     {
       "name": "trap_moving_rot",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Spinner Bar",
         "color": 16347926,
@@ -5562,7 +5562,7 @@
     },
     {
       "name": "trap_bamboo_stalk",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Bamboo Stalk",
         "color": 2278750,
@@ -5599,7 +5599,7 @@
     },
     {
       "name": "trap_short_grass",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Short Grass (1 Tile)",
         "color": 2278750,
@@ -5636,7 +5636,7 @@
     },
     {
       "name": "trap_tall_grass",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Tall Grass (2 Tiles)",
         "color": 4906624,
@@ -5673,7 +5673,7 @@
     },
     {
       "name": "trap_scenery_pot",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Clay Pot",
         "color": 12730636,
@@ -5710,7 +5710,7 @@
     },
     {
       "name": "trap_scenery_vase",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Decor Vase",
         "color": 165063,
@@ -5747,7 +5747,7 @@
     },
     {
       "name": "trap_scenery_sign",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Wood Sign",
         "color": 11817737,
@@ -5784,7 +5784,7 @@
     },
     {
       "name": "trap_scenery_crate",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Decor Crate",
         "color": 14251782,
@@ -5821,7 +5821,7 @@
     },
     {
       "name": "trap_scenery_chest",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Decor Chest",
         "color": 10576391,
@@ -5858,7 +5858,7 @@
     },
     {
       "name": "trap_chair",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Wood Chair",
         "color": 11817737,
@@ -5895,7 +5895,7 @@
     },
     {
       "name": "trap_bench",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Park Bench",
         "color": 9584654,
@@ -5932,7 +5932,7 @@
     },
     {
       "name": "trap_stool",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Round Stool",
         "color": 14251782,
@@ -5969,7 +5969,7 @@
     },
     {
       "name": "trap_door",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Room Door",
         "color": 9584654,
@@ -6006,7 +6006,7 @@
     },
     {
       "name": "trap_simple_door",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Simple Door",
         "color": 2450411,
@@ -6043,7 +6043,7 @@
     },
     {
       "name": "trap_gate",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Gate (2x2)",
         "color": 7877903,
@@ -6080,7 +6080,7 @@
     },
     {
       "name": "trap_window",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Window (2x1)",
         "color": 3718648,
@@ -6117,7 +6117,7 @@
     },
     {
       "name": "trap_bed",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Cozy Bed",
         "color": 3900150,
@@ -6154,7 +6154,7 @@
     },
     {
       "name": "trap_glass_clear",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Clear Glass Tile",
         "color": 14870768,
@@ -6191,7 +6191,7 @@
     },
     {
       "name": "trap_glass_red",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Red Glass Tile",
         "color": 15680580,
@@ -6228,7 +6228,7 @@
     },
     {
       "name": "trap_glass_blue",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Blue Glass Tile",
         "color": 3900150,
@@ -6265,7 +6265,7 @@
     },
     {
       "name": "trap_glass_green",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Green Glass Tile",
         "color": 2278750,
@@ -6302,7 +6302,7 @@
     },
     {
       "name": "trap_glass_yellow",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Yellow Glass Tile",
         "color": 15381256,
@@ -6339,7 +6339,7 @@
     },
     {
       "name": "trap_glass_purple",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Purple Glass Tile",
         "color": 11032055,
@@ -6376,7 +6376,7 @@
     },
     {
       "name": "trap_glass_orange",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Orange Glass Tile",
         "color": 16347926,
@@ -6413,7 +6413,7 @@
     },
     {
       "name": "trap_glass_pink",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Pink Glass Tile",
         "color": 15485081,
@@ -6450,7 +6450,7 @@
     },
     {
       "name": "trap_slip",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Slip Trap",
         "color": 3718648,
@@ -6487,7 +6487,7 @@
     },
     {
       "name": "trap_stick",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Stick Trap",
         "color": 13273604,
@@ -6524,7 +6524,7 @@
     },
     {
       "name": "trap_hole",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Hole Trap",
         "color": 1973067,
@@ -6561,7 +6561,7 @@
     },
     {
       "name": "trap_clamp",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Clamp Trap",
         "color": 16007006,
@@ -6598,7 +6598,7 @@
     },
     {
       "name": "trap_noose",
-      "group": "map",
+      "group": "surface",
       "data": {
         "label": "\ud83e\udea4 Noose Trap",
         "color": 15381256,
@@ -6635,7 +6635,7 @@
     },
     {
       "name": "spawn_car_red",
-      "group": "map",
+      "group": "action",
       "data": {
         "label": "\ud83d\ude97 Car (Crimson)",
         "color": 14753096,
@@ -6778,7 +6778,7 @@
     },
     {
       "name": "spawn_car_amber",
-      "group": "map",
+      "group": "action",
       "data": {
         "label": "\ud83d\ude95 Car (Amber)",
         "color": 16096779,
@@ -6921,7 +6921,7 @@
     },
     {
       "name": "spawn_swing",
-      "group": "map",
+      "group": "action",
       "data": {
         "label": "\ud83c\udfa2 Swing Set",
         "color": 15680580,
@@ -7023,7 +7023,7 @@
     },
     {
       "name": "spawn_slide",
-      "group": "map",
+      "group": "action",
       "data": {
         "label": "\ud83d\udedd Slide & Ladder",
         "color": 3718648,
@@ -7164,7 +7164,7 @@
     },
     {
       "name": "collect_coin",
-      "group": "map",
+      "group": "collectable",
       "data": {
         "label": "\ud83e\ude99 Gold Coin",
         "color": 16436245,
@@ -7205,7 +7205,7 @@
     },
     {
       "name": "collect_apple",
-      "group": "map",
+      "group": "collectable",
       "data": {
         "label": "\ud83c\udf4e Crisp Apple",
         "color": 15680580,
@@ -7272,7 +7272,7 @@
     },
     {
       "name": "animal_cow",
-      "group": "map",
+      "group": "animal",
       "data": {
         "label": "\ud83d\udc04 Cow",
         "color": 16317180,
@@ -7340,7 +7340,7 @@
     },
     {
       "name": "animal_sheep",
-      "group": "map",
+      "group": "animal",
       "data": {
         "label": "\ud83d\udc11 Sheep",
         "color": 14870768,
@@ -7408,7 +7408,7 @@
     },
     {
       "name": "animal_chicken",
-      "group": "map",
+      "group": "animal",
       "data": {
         "label": "\ud83d\udc14 Chicken",
         "color": 16707722,
@@ -7476,7 +7476,7 @@
     },
     {
       "name": "drop_egg",
-      "group": "map",
+      "group": "collectable",
       "data": {
         "label": "\ud83e\udd5a Egg",
         "color": 16710083,
@@ -7513,7 +7513,7 @@
     },
     {
       "name": "drop_fiber",
-      "group": "map",
+      "group": "collectable",
       "data": {
         "label": "\ud83c\udf3f Fiber",
         "color": 8702998,
@@ -7550,7 +7550,7 @@
     },
     {
       "name": "drop_leather",
-      "group": "map",
+      "group": "collectable",
       "data": {
         "label": "\ud83d\udfeb Leather",
         "color": 10105874,
@@ -7587,7 +7587,7 @@
     },
     {
       "name": "drop_meat",
-      "group": "map",
+      "group": "collectable",
       "data": {
         "label": "\ud83e\udd69 Meat",
         "color": 16007006,
@@ -7624,7 +7624,7 @@
     },
     {
       "name": "drop_wood",
-      "group": "map",
+      "group": "collectable",
       "data": {
         "label": "\ud83e\udeb5 Wood Scrap",
         "color": 11817737,
@@ -7661,7 +7661,7 @@
     },
     {
       "name": "drop_stone",
-      "group": "map",
+      "group": "collectable",
       "data": {
         "label": "\ud83e\udea8 Stone Chunk",
         "color": 9741240,
@@ -7698,7 +7698,7 @@
     },
     {
       "name": "drop_scrap",
-      "group": "map",
+      "group": "collectable",
       "data": {
         "label": "\u2699\ufe0f Metal Scrap",
         "color": 3718648,
@@ -7731,6 +7731,423 @@
           }
         },
         "hex": "#38bdf8"
+      }
+    },
+    {
+      "name": "slope_walk",
+      "group": "surface",
+      "data": {
+        "label": "Slope (Walk)",
+        "color": 8702998,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 8702998
+          }
+        ],
+        "metadata": {
+          "kind": "surface",
+          "surface": {
+            "shape": "slope",
+            "mode": "walk"
+          },
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#84cc16"
+      }
+    },
+    {
+      "name": "slope_walk_corner_out",
+      "group": "surface",
+      "data": {
+        "label": "Slope Corner Outer (Walk)",
+        "color": 8702998,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 8702998
+          }
+        ],
+        "metadata": {
+          "kind": "surface",
+          "surface": {
+            "shape": "corner_out",
+            "mode": "walk"
+          },
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#84cc16"
+      }
+    },
+    {
+      "name": "slope_walk_corner_in",
+      "group": "surface",
+      "data": {
+        "label": "Slope Corner Inner (Walk)",
+        "color": 6660877,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 6660877
+          }
+        ],
+        "metadata": {
+          "kind": "surface",
+          "surface": {
+            "shape": "corner_in",
+            "mode": "walk"
+          },
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#65a30d"
+      }
+    },
+    {
+      "name": "slope_slide",
+      "group": "surface",
+      "data": {
+        "label": "Slope (Slide)",
+        "color": 16486972,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16486972
+          }
+        ],
+        "metadata": {
+          "kind": "surface",
+          "surface": {
+            "shape": "slope",
+            "mode": "slide"
+          },
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#fb923c"
+      }
+    },
+    {
+      "name": "slope_slide_corner_out",
+      "group": "surface",
+      "data": {
+        "label": "Slide Corner Outer",
+        "color": 16486972,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16486972
+          }
+        ],
+        "metadata": {
+          "kind": "surface",
+          "surface": {
+            "shape": "corner_out",
+            "mode": "slide"
+          },
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#fb923c"
+      }
+    },
+    {
+      "name": "slope_slide_corner_in",
+      "group": "surface",
+      "data": {
+        "label": "Slide Corner Inner",
+        "color": 15357964,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 15357964
+          }
+        ],
+        "metadata": {
+          "kind": "surface",
+          "surface": {
+            "shape": "corner_in",
+            "mode": "slide"
+          },
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#ea580c"
+      }
+    },
+    {
+      "name": "stairs_2",
+      "group": "surface",
+      "data": {
+        "label": "Stairs (2 steps)",
+        "color": 14072204,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14072204
+          }
+        ],
+        "metadata": {
+          "kind": "surface",
+          "surface": {
+            "shape": "stairs",
+            "mode": "walk",
+            "steps": 2
+          },
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#d6b98c"
+      }
+    },
+    {
+      "name": "stairs",
+      "group": "surface",
+      "data": {
+        "label": "Stairs (4 steps)",
+        "color": 14072204,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14072204
+          }
+        ],
+        "metadata": {
+          "kind": "surface",
+          "surface": {
+            "shape": "stairs",
+            "mode": "walk",
+            "steps": 4
+          },
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#d6b98c"
+      }
+    },
+    {
+      "name": "stairs_8",
+      "group": "surface",
+      "data": {
+        "label": "Stairs (8 steps)",
+        "color": 14072204,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14072204
+          }
+        ],
+        "metadata": {
+          "kind": "surface",
+          "surface": {
+            "shape": "stairs",
+            "mode": "walk",
+            "steps": 8
+          },
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#d6b98c"
       }
     }
   ]

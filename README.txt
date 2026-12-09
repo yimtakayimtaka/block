@@ -34,3 +34,24 @@ lazily, and are never rebuilt when players move between them.
 - Outside the simulation/render steps the active context is always the primary (first) player's level, so the
   editor, menus and input keep working on that level. Starting a new world or loading a level file discards the
   other levels (a fresh session).
+
+SLOPE, SLIDE AND STAIR TILES (js/surfaces.js)
+---------------------------------------------
+Nine tiles in the tile list (data/tiles.json, with a copy in tileset.js). Each carries
+metadata.surface = { shape, mode, steps? }:
+- slope_walk, slope_walk_corner_out, slope_walk_corner_in   (mode "walk": walk up and down it)
+- slope_slide, slope_slide_corner_out, slope_slide_corner_in (mode "slide": you slide downhill)
+- stairs_2, stairs (4 steps), stairs_8                       (shape "stairs", set number of steps)
+You only need ONE slope tile: the height maths uses the block's rotation, snapped to quarter turns. Rotation 0
+rises toward +X. The edit gun turns these tiles 90 degrees per click and ignores scaling.
+To wrap a cube you need the straight slope plus two corner tiles: "outer" (convex, a cube corner) and "inner"
+(concave, where two slopes meet). Place them one block lower than the cube top, around it.
+Height model: the player stands at block y + h, where h (0..1) follows the position on the tile. The player
+steps up to 0.62 and down 0.62 without leaving the ground; taller edges act as walls.
+Chaining slides: a slope drops one block across its length, so build a slide as a staircase of slide tiles,
+each one block lower than the last (same rotation). Slide constants are at the top of gameplay.js
+(SLIDE_ACCEL, SLIDE_STEER, SLIDE_DRAG, SLIDE_MAX_SPEED, SLIDE_BOUNCE, SLIDE_COAST_TIME). The player keeps
+momentum, can steer a little, and bounces off walls at SLIDE_BOUNCE of their speed.
+Stairs set the player height to the exact step under them, so they step up and down. Stair corners do not exist.
+Stair step count can also be overridden with meta.steps on a placed block.
+Tested with a mock three.js only (no WebGL); visuals not yet seen in a real browser.

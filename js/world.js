@@ -227,6 +227,10 @@ window.WorldEngine = (() => {
   function rotateBlockByDegrees(x, y, z, deltaDeg) {
     const b = getBlock(x, y, z);
     if (!b) return null;
+    if (isSurfaceBlock(b) && deltaDeg !== 0) {
+      // Slopes, corners and stairs only exist in quarter turns, so every rotate step is a full 90.
+      deltaDeg = Math.sign(deltaDeg) * 90;
+    }
     b.rotationDeg = (((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) + deltaDeg) % 360 + 360) % 360;
     applyBlockTransform(b);
     if (b.type) {
@@ -242,6 +246,7 @@ window.WorldEngine = (() => {
   function scaleBlockByDelta(x, y, z, deltaScale) {
     const b = getBlock(x, y, z);
     if (!b) return null;
+    if (isSurfaceBlock(b)) return b; // the walkable surface assumes a full unit cell
     const cur = typeof b.tileScale === 'number' ? b.tileScale : 1.0;
     b.tileScale = Math.max(0.25, Math.min(3.0, Number((cur + deltaScale).toFixed(2))));
     applyBlockTransform(b);
@@ -1355,6 +1360,13 @@ window.WorldEngine = (() => {
       return group;
     }
 
+    // Slopes, slope corners and stairs: built from the same shape code the player's physics reads.
+    const surfDef = getEffectiveTileDef(type);
+    const surfSpec = window.SurfaceEngine?.normalizeSpec?.(surfDef?.metadata?.surface, extraMeta);
+    if (surfSpec) {
+      return window.SurfaceEngine.buildGroup(surfSpec, typeof surfDef.color === 'number' ? surfDef.color : 0x94a3b8);
+    }
+
     const mesh = new THREE.Mesh(unitBoxGeo, getCachedBlockMaterial(type));
     if (type === 'arrow_trap') {
       const fDir = facingDir || { x: 0, z: 1 };
@@ -1408,6 +1420,65 @@ window.WorldEngine = (() => {
   function isSolidAt(x, y, z) {
     const b = getBlock(x, y, z);
     return !!(b && getEffectiveTileDef(b.type)?.solid);
+  }
+
+  // ---- walkable surfaces (slopes, slope corners, stairs) --------------------------------------
+  // A surface block fills its cell for bullets, animals and building, but a player walks on its
+  // sloped / stepped top, so player movement asks for the surface height instead of the cell.
+  function getSurfaceSpec(b) {
+    if (!b) return null;
+    if (b._surfSpec === undefined) {
+      const def = getEffectiveTileDef(b.type);
+      b._surfSpec = window.SurfaceEngine?.normalizeSpec?.(def?.metadata?.surface, b.meta) || null;
+    }
+    return b._surfSpec;
+  }
+
+  function isSurfaceBlock(b) {
+    return !!getSurfaceSpec(b);
+  }
+
+  // Solid block that is a plain full cube for the player (not a slope / stairs surface).
+  function isFullSolidAt(x, y, z) {
+    const b = getBlock(x, y, z);
+    return !!(b && getEffectiveTileDef(b.type)?.solid && !getSurfaceSpec(b));
+  }
+
+  // Height of a surface block's top at world point (x, z), in player pos.y units (= blockY + h).
+  function getSurfaceBlockHeight(b, x, z) {
+    const spec = getSurfaceSpec(b);
+    if (!spec) return null;
+    return b.y + window.SurfaceEngine.heightAt(spec, x - b.x, z - b.z, b.rotationDeg || 0);
+  }
+
+  // Highest walkable surface under (x, z) that a player moving from fromY to toY would stand on.
+  //  - lands when the move crosses the surface (toY at or below it, fromY not more than stepUp below it)
+  //  - with opts.stick (player was grounded) it also holds on while the surface drops away by up to
+  //    stepDown, so walking down a slope or stairs follows the ground instead of falling in hops.
+  // Returns { y, block, spec, mode } or null.
+  function getWalkSurfaceAt(x, z, fromY, toY, opts = null) {
+    if (!window.SurfaceEngine) return null;
+    const stepUp = opts?.stepUp ?? 0.62;
+    const stepDown = opts?.stepDown ?? 0.62;
+    const stick = !!opts?.stick;
+    const gx = Math.round(x);
+    const gz = Math.round(z);
+    const lo = Math.floor(Math.min(fromY, toY) - stepDown) - 1;
+    const hi = Math.ceil(Math.max(fromY, toY) + stepUp) + 1;
+    let best = null;
+    for (let gy = lo; gy <= hi; gy++) {
+      const b = blocksMap.get(blockKey(gx, gy, gz));
+      if (!b) continue;
+      const spec = getSurfaceSpec(b);
+      if (!spec) continue;
+      const sy = b.y + window.SurfaceEngine.heightAt(spec, x - b.x, z - b.z, b.rotationDeg || 0);
+      if (fromY < sy - stepUp) continue;
+      const crosses = toY <= sy + 0.001;
+      const holds = stick && (fromY - sy) <= stepDown;
+      if (!crosses && !holds) continue;
+      if (!best || sy > best.y) best = { y: sy, block: b, spec, mode: spec.mode };
+    }
+    return best;
   }
 
   function isLiquidAt(x, y, z) {
@@ -1752,6 +1823,11 @@ window.WorldEngine = (() => {
     renderer,
     scene,
     get levelScene() { return activeCtx.group; },
+    getSurfaceSpec,
+    isSurfaceBlock,
+    isFullSolidAt,
+    getSurfaceBlockHeight,
+    getWalkSurfaceAt,
     createLevelContext,
     activateContext,
     showOnlyContext,

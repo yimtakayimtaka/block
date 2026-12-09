@@ -2,7 +2,7 @@
 
 window.GameplayEngine = (() => {
   const {
-    getBlock, isSolidAt, isLiquidAt, isClimbableAt, isBinAt,
+    getBlock, isSolidAt, isFullSolidAt, isLiquidAt, isClimbableAt, isBinAt,
     getHazardAt, getFloorSurfaceAt, findSurfaceY, findTeleportPartners, setBlock, removeBlock
   } = WorldEngine;
 
@@ -7682,11 +7682,36 @@ window.GameplayEngine = (() => {
     home.add(p0.rig.root);
   }
 
+  // Slopes, slope corners and stairs are walkable: their cell only blocks the player where the
+  // surface at (tx, tz) is higher than `maxRise` above the player's feet (a wall, not a ramp).
+  const SURFACE_STEP_UP = 0.62;
+  // slide tiles
+  const SLIDE_ACCEL = 17.0;       // downhill acceleration on a full-steepness slide tile
+  const SLIDE_STEER = 5.0;        // how much the player can steer while sliding
+  const SLIDE_DRAG = 0.22;        // per-second speed loss
+  const SLIDE_MAX_SPEED = 15.0;
+  const SLIDE_BOUNCE = 0.7;       // speed kept (and reversed) when a wall is hit
+  const SLIDE_COAST_TIME = 0.9;   // seconds momentum is kept after the slide ends
+  const SURFACE_STEP_DOWN = 0.62;
+  function cellBlocksPlayer(gx, gy, gz, tx, tz, py, maxRise) {
+    const b = getBlock(gx, gy, gz);
+    if (!b) return false;
+    if (WorldEngine.isSurfaceBlock(b)) {
+      const surfY = WorldEngine.getSurfaceBlockHeight(b, tx, tz);
+      return surfY > py + maxRise;
+    }
+    return isSolidAt(gx, gy, gz);
+  }
+
   function canPlayerOccupyHorizontal(tx, py, tz, isCrawling, ridingPlatform = null) {
     const gx = Math.round(tx);
     const gz = Math.round(tz);
-    if (isSolidAt(gx, Math.round(py + 0.25), gz)) return false;
-    if (!isCrawling && isSolidAt(gx, Math.round(py + 1.05), gz)) return false;
+    if (cellBlocksPlayer(gx, Math.round(py + 0.25), gz, tx, tz, py, SURFACE_STEP_UP)) return false;
+    if (!isCrawling) {
+      // In the head cell any real part of a slope / stair is in the way; only its very lowest sliver is not.
+      const headCell = Math.round(py + 1.05);
+      if (cellBlocksPlayer(gx, headCell, gz, tx, tz, py, (headCell + 0.12) - py)) return false;
+    }
     const movList = WorldEngine?.movingBlocks;
     if (movList && movList.length > 0) {
       const pBot = py + 0.28;
@@ -8640,7 +8665,34 @@ window.GameplayEngine = (() => {
         window.SoundEngine?.playMoveStep?.(player.floorSurface, player.inWater);
       }
 
-      if (player.floorSurface === 'ice' && player.grounded) {
+      // Slide tiles: gravity pulls the player down the slope, the player keeps their momentum and can
+      // only steer a little. Leaving the slide keeps the momentum for a moment (ice-like coasting).
+      const slideSurf = (player.grounded && player.surfaceUnder && player.surfaceUnder.mode === 'slide')
+        ? player.surfaceUnder : null;
+      if (slideSurf) {
+        player.slideCoast = SLIDE_COAST_TIME;
+      } else if (player.slideCoast > 0) {
+        player.slideCoast = Math.max(0, player.slideCoast - dt);
+      }
+      player.slideActive = !!slideSurf || (player.slideCoast || 0) > 0;
+
+      if (slideSurf) {
+        const sb = slideSurf.block;
+        const dh = window.SurfaceEngine.downhillAt(slideSurf.spec, player.pos.x - sb.x, player.pos.z - sb.z, sb.rotationDeg || 0);
+        player.vel.x += (dh.x * SLIDE_ACCEL + dirX * SLIDE_STEER) * dt;
+        player.vel.z += (dh.z * SLIDE_ACCEL + dirZ * SLIDE_STEER) * dt;
+        const drag = Math.max(0, 1 - SLIDE_DRAG * dt);
+        player.vel.x *= drag;
+        player.vel.z *= drag;
+        const spd = Math.hypot(player.vel.x, player.vel.z);
+        if (spd > SLIDE_MAX_SPEED) {
+          player.vel.x *= SLIDE_MAX_SPEED / spd;
+          player.vel.z *= SLIDE_MAX_SPEED / spd;
+        }
+        if (spd > 1.2 && state.cameraMode !== 'fps') {
+          player.yaw += angleDelta(player.yaw, Math.atan2(player.vel.x, player.vel.z)) * Math.min(1, 8 * dt);
+        }
+      } else if ((player.floorSurface === 'ice' && player.grounded) || (player.slideCoast || 0) > 0) {
         const iceAccel = (dirX !== 0 || dirZ !== 0) ? 4.2 : 0.85;
         const blend = Math.min(1, iceAccel * dt);
         player.vel.x += (targetVx - player.vel.x) * blend;
@@ -8747,14 +8799,14 @@ window.GameplayEngine = (() => {
       if (canPlayerOccupyHorizontal(nextX, player.pos.y, player.pos.z, player.crouching, player.ridingMovingBlock)) {
         player.pos.x = Math.max(-43, Math.min(43, nextX));
       } else {
-        player.vel.x = 0;
+        player.vel.x = player.slideActive ? -player.vel.x * SLIDE_BOUNCE : 0;
       }
 
       const nextZ = player.pos.z + player.vel.z * dt;
       if (canPlayerOccupyHorizontal(player.pos.x, player.pos.y, nextZ, player.crouching, player.ridingMovingBlock)) {
         player.pos.z = Math.max(-43, Math.min(43, nextZ));
       } else {
-        player.vel.z = 0;
+        player.vel.z = player.slideActive ? -player.vel.z * SLIDE_BOUNCE : 0;
       }
 
       const nextY = player.pos.y + player.vel.y * dt;
@@ -8771,8 +8823,30 @@ window.GameplayEngine = (() => {
         player.grounded = false;
       } else {
         const floorY = Math.floor(nextY);
-        if (isSolidAt(Math.round(player.pos.x), floorY, Math.round(player.pos.z))) {
-          const landY = floorY + 1.0;
+        // Plain cubes land on their top face; slopes / corners / stairs land on their surface height.
+        let fullSolidBelow = isFullSolidAt(Math.round(player.pos.x), floorY, Math.round(player.pos.z));
+        // Leaving a slope / step onto a flat cube within step-down range: stay glued to the floor.
+        let stickFloorY = null;
+        if (!fullSolidBelow && player.grounded && !player.inWater && player.surfaceUnder) {
+          const fy = Math.floor(player.pos.y - SURFACE_STEP_DOWN - 0.001);
+          if (isFullSolidAt(Math.round(player.pos.x), fy, Math.round(player.pos.z)) && fy + 1.0 <= player.pos.y + 0.001) {
+            stickFloorY = fy;
+          }
+        }
+        const surfHit = WorldEngine.getWalkSurfaceAt(player.pos.x, player.pos.z, player.pos.y, nextY, {
+          stepUp: SURFACE_STEP_UP,
+          stepDown: SURFACE_STEP_DOWN,
+          stick: player.grounded && !player.inWater
+        });
+        if (stickFloorY !== null) { fullSolidBelow = true; }
+        if (fullSolidBelow || surfHit) {
+          let landY = fullSolidBelow ? (stickFloorY !== null ? stickFloorY + 1.0 : floorY + 1.0) : -Infinity;
+          if (surfHit && surfHit.y > landY) {
+            landY = surfHit.y;
+            player.surfaceUnder = surfHit;
+          } else {
+            player.surfaceUnder = null;
+          }
           if (!player.grounded && !player.inWater) {
             const hasJetpackItem = Array.isArray(player.inventory) && player.inventory.includes('jetpack');
             const landedFromJetpack = !!(hasJetpackItem || player.jetpackActive || player.jetpackOpen || player.jetpackUsedSinceAirborne);
@@ -8837,6 +8911,7 @@ window.GameplayEngine = (() => {
           if (!onMovingDeck) {
             player.pos.y = nextY;
             player.grounded = false;
+            player.surfaceUnder = null;
           }
         }
       }
