@@ -61,51 +61,126 @@ window.UIEngine = (() => {
     }
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // Driving cameras. Settings (distance, lag, FOV ...) come from the vehicle's own `camera` block in tiles.json
+  // via player.driveState (written every frame by gameplay.js). Works in FPS (cockpit), 3rd person (chase)
+  // and top-down views. Returns false when it has nothing to do (so the normal camera code runs).
+  // ---------------------------------------------------------------------------------------------
+  const _angDiff = (a, b) => {
+    let d = (a - b) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  };
+
+  function updateDrivingCamera(cam, player, aspect) {
+    const ds = player.driveState;
+    const cc = ds?.camera;
+    if (!ds || !cc) return false;
+    const nowMs = performance.now();
+    const rawDt = (nowMs - (player._driveCamT || nowMs)) / 1000;
+    player._driveCamT = nowMs;
+    // the camera can be updated more than once per frame (split screen); a tiny dt makes repeats harmless
+    const dt = Math.max(0, Math.min(0.1, rawDt));
+    const spd = Math.min(1.3, ds.speed01 || 0);
+    const setFov = (target) => {
+      const cur = (typeof player._driveFov === 'number') ? player._driveFov : target;
+      const next = cur + (target - cur) * (1 - Math.exp(-4 * dt));
+      player._driveFov = next;
+      if (Math.abs(cam.fov - next) > 0.01 || Math.abs(cam.aspect - aspect) > 0.001) {
+        cam.fov = next;
+        cam.aspect = aspect;
+        cam.updateProjectionMatrix();
+      }
+    };
+    const fresh = !player._driveCamInit;
+    if (fresh) {
+      player._driveCamInit = true;
+      player._driveCamYaw = player.yaw;
+      player._driveFov = null;
+    }
+
+    if (state.cameraMode === 'fps' && !player.sniperZoomActive) {
+      // Cockpit: sits in the cabin, leans with the body, swings slightly into corners, FOV widens with speed.
+      setFov((cc.cockpitFov || 68) + (cc.fovSpeedBoost || 8) * 0.6 * Math.pow(spd, 1.5));
+      const sway = cc.cockpitSway ?? 1;
+      const lookYaw = player.yaw + (ds.steer || 0) * 0.10 * sway;
+      const cabinX = player.pos.x + Math.sin(player.yaw) * 0.28;
+      const cabinZ = player.pos.z + Math.cos(player.yaw) * 0.28;
+      const cabinY = player.pos.y + 1.06 - spd * 0.03;
+      const pitchOff = (typeof player.pitch === 'number') ? player.pitch * 0.45 : -0.06;
+      cam.position.set(cabinX, cabinY, cabinZ);
+      _camLookTarget.set(
+        cabinX + Math.sin(lookYaw) * 6.5,
+        cabinY + Math.sin(pitchOff - 0.08 - (ds.pitch || 0) * 0.8) * 6.5,
+        cabinZ + Math.cos(lookYaw) * 6.5
+      );
+      cam.lookAt(_camLookTarget);
+      cam.rotateZ(-(ds.roll || 0) * 0.55 * sway);
+      return true;
+    }
+
+    if (state.cameraMode === 'overhead') {
+      const sameScreenMulti = state.playerCount > 1 && state.localLayout === 'same';
+      if (sameScreenMulti) return false;     // shared screen keeps the group framing
+      // Top view: follows the car, leads in the direction of travel, and pulls up as the car speeds up.
+      setFov(62);
+      const look = cc.topLookAhead ?? 0.5;
+      const tx = player.pos.x + (ds.vx || 0) * look;
+      const tz = player.pos.z + (ds.vz || 0) * look;
+      if (fresh || !Number.isFinite(player._driveTopX)) {
+        player._driveTopX = tx;
+        player._driveTopZ = tz;
+      }
+      const k = 1 - Math.exp(-4.5 * dt);
+      player._driveTopX += (tx - player._driveTopX) * k;
+      player._driveTopZ += (tz - player._driveTopZ) * k;
+      const h = (cc.topHeight || 15.5) + spd * 5.0;
+      const back = h * (8.5 / 15.5);
+      cam.position.set(player._driveTopX, player.pos.y + h, player._driveTopZ + back);
+      cam.lookAt(player._driveTopX, player.pos.y + 0.6, player._driveTopZ);
+      return true;
+    }
+
+    // Third person chase camera: trails the car with lag, looks into the slide when drifting, FOV kicks with speed.
+    setFov((cc.fov || 64) + (cc.fovSpeedBoost || 10) * Math.pow(spd, 1.5));
+    const speedAbs = Math.hypot(ds.vx || 0, ds.vz || 0);
+    let targetYaw = player.yaw;
+    if (speedAbs > 3 && (ds.speed || 0) > 0) {
+      const heading = Math.atan2(ds.vx, ds.vz);
+      targetYaw = player.yaw + Math.max(-0.5, Math.min(0.5, _angDiff(heading, player.yaw))) * 0.6;
+    } else if ((ds.speed || 0) < -1) {
+      targetYaw = player.yaw;   // reversing: stay behind the car
+    }
+    const lag = cc.chaseLag || 4.0;
+    player._driveCamYaw += _angDiff(targetYaw, player._driveCamYaw) * (1 - Math.exp(-lag * dt));
+    const cy = player._driveCamYaw;
+    const dist = (cc.chaseDistance || 10.5) + spd * 1.8;
+    const height = (cc.chaseHeight || 4.2) + spd * 0.5;
+    cam.position.set(
+      player.pos.x - Math.sin(cy) * dist,
+      player.pos.y + height,
+      player.pos.z - Math.cos(cy) * dist
+    );
+    _camLookTarget.set(
+      player.pos.x + Math.sin(player.yaw) * 2.5 + (ds.vx || 0) * 0.08,
+      player.pos.y + 0.85,
+      player.pos.z + Math.cos(player.yaw) * 2.5 + (ds.vz || 0) * 0.08
+    );
+    cam.lookAt(_camLookTarget);
+    return true;
+  }
+
 function updatePlayerCamera(cam, player, aspect) {
     if (state.cameraMode === 'mouse') {
       return;
     }
     if (!player) return;
-    if (player.drivingCarId && state.cameraMode === 'fps' && !player.sniperZoomActive) {
-      const cabinX = player.pos.x + Math.sin(player.yaw) * 0.28;
-      const cabinZ = player.pos.z + Math.cos(player.yaw) * 0.28;
-      const cabinY = player.pos.y + 1.06;
-      const pitchOff = (typeof player.pitch === 'number') ? player.pitch * 0.45 : -0.06;
-      if (Math.abs(cam.fov - 68) > 0.01 || Math.abs(cam.aspect - aspect) > 0.001) {
-        cam.fov = 68;
-        cam.aspect = aspect;
-        cam.updateProjectionMatrix();
-      }
-      cam.position.set(cabinX, cabinY, cabinZ);
-      _camLookTarget.set(
-        cabinX + Math.sin(player.yaw) * 6.5,
-        cabinY + Math.sin(pitchOff - 0.08) * 6.5,
-        cabinZ + Math.cos(player.yaw) * 6.5
-      );
-      cam.lookAt(_camLookTarget);
+    if (!player.drivingCarId) player._driveCamInit = false;
+    if (player.drivingCarId && updateDrivingCamera(cam, player, aspect)) {
       return;
     }
 
-    if (player.drivingCarId && state.cameraMode !== 'overhead') {
-      const carDist = 10.5;
-      const carHeight = 4.2;
-      const backX = player.pos.x - Math.sin(player.yaw) * carDist;
-      const backZ = player.pos.z - Math.cos(player.yaw) * carDist;
-      const backY = player.pos.y + carHeight;
-      if (Math.abs(cam.fov - 64) > 0.01 || Math.abs(cam.aspect - aspect) > 0.001) {
-        cam.fov = 64;
-        cam.aspect = aspect;
-        cam.updateProjectionMatrix();
-      }
-      cam.position.set(backX, backY, backZ);
-      _camLookTarget.set(
-        player.pos.x + Math.sin(player.yaw) * 2.5,
-        player.pos.y + 0.85,
-        player.pos.z + Math.cos(player.yaw) * 2.5
-      );
-      cam.lookAt(_camLookTarget);
-      return;
-    }
     const baseFov = 62;
     const zoomPct = player.sniperZoomActive ? Math.max(5, Math.min(80, player.sniperZoomPct || 20)) : 0;
     const targetFov = baseFov * (1 - zoomPct / 100);
@@ -212,7 +287,7 @@ function updatePlayerCamera(cam, player, aspect) {
     if (!isSplit) {
       const p1 = players[0];
       const showSoloEditPicker = !!(state.screen === 'edit' && !state.isPreviewingEdit && p1 && p1.blockPickerOpen);
-      const activeSoloTab = (p1 && p1.blockPickerTab) ? p1.blockPickerTab : 'build';
+      const activeSoloTab = resolveEditTabId(p1 && p1.blockPickerTab);
       const allTiles = getEditTilesForTab(activeSoloTab);
       const blockKeys = allTiles.map(t => t.id);
       const pickerIdx = (p1 && typeof p1.blockPickerIndex === 'number')
@@ -280,7 +355,7 @@ function updatePlayerCamera(cam, player, aspect) {
           tabBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
             if (p1) {
-              p1.blockPickerTab = tabBtn.dataset.pickerTab || 'build';
+              p1.blockPickerTab = resolveEditTabId(tabBtn.dataset.pickerTab);
               p1.blockPickerIndex = 0;
               updateSplitScreenOverlays(true);
             }
@@ -482,7 +557,7 @@ function updatePlayerCamera(cam, player, aspect) {
           }" title="${item.name}">${item.icon}</button>`;
       }).join('');
 
-      const activeSplitTab = p.blockPickerTab || 'build';
+      const activeSplitTab = resolveEditTabId(p.blockPickerTab);
       const allSplitTiles = getEditTilesForTab(activeSplitTab);
       const pickerIdx = typeof p.blockPickerIndex === 'number'
         ? ((p.blockPickerIndex % Math.max(1, allSplitTiles.length)) + Math.max(1, allSplitTiles.length)) % Math.max(1, allSplitTiles.length)
@@ -579,7 +654,7 @@ function updatePlayerCamera(cam, player, aspect) {
         continue;
       }
       const splitScroll = document.getElementById(`split-tile-picker-scroll-${i}`);
-      const splitTiles = getEditTilesForTab(p.blockPickerTab || 'build');
+      const splitTiles = getEditTilesForTab(resolveEditTabId(p.blockPickerTab));
       const sIdx = typeof p.blockPickerIndex === 'number'
         ? ((p.blockPickerIndex % Math.max(1, splitTiles.length)) + Math.max(1, splitTiles.length)) % Math.max(1, splitTiles.length)
         : 0;
@@ -770,6 +845,12 @@ function updatePlayerCamera(cam, player, aspect) {
   let toastTimeout = null;
   const EDIT_TILE_TABS = window.TilesetEngine?.TABS || [{ id: 'map', label: 'Map' }];
 
+  // Tabs come from the unique groups in tiles.json; fall back to the first tab if a stored id no longer exists.
+  function resolveEditTabId(tabId) {
+    if (tabId && EDIT_TILE_TABS.some(t => t.id === tabId)) return tabId;
+    return EDIT_TILE_TABS[0]?.id || 'map';
+  }
+
   function toPickerTileItem(entry) {
     if (!entry) return null;
     const d = entry.data || {};
@@ -802,12 +883,12 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   function getTabForEditTileId(tileId) {
-    if (!tileId) return 'map';
-    return window.TilesetEngine?.getGroupForTile?.(tileId) || 'build';
+    if (!tileId) return resolveEditTabId('map');
+    return resolveEditTabId(window.TilesetEngine?.getGroupForTile?.(tileId));
   }
 
   function getEditTilesForTab(tabId) {
-    const list = window.TilesetEngine?.getTilesForGroup?.(tabId || 'build') || [];
+    const list = window.TilesetEngine?.getTilesForGroup?.(resolveEditTabId(tabId)) || [];
     return list.map(toPickerTileItem).filter(Boolean);
   }
 

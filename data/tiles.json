@@ -6771,6 +6771,72 @@
           "cabinColor": 3718648,
           "animation": {
             "animated": false
+          },
+          "vehicle": {
+            "class": "sports",
+            "mass": 1050,
+            "maxSpeed": 22.0,
+            "maxReverseSpeed": 8.5,
+            "acceleration": 16.5,
+            "throttleResponse": 6.0,
+            "brakeForce": 34.0,
+            "brakeResponse": 12.0,
+            "handbrakeForce": 15.0,
+            "engineBraking": 4.0,
+            "dragCoefficient": 0.01,
+            "handling": {
+              "wheelbase": 2.1,
+              "maxSteerAngle": 0.62,
+              "highSpeedSteerRatio": 0.34,
+              "steerResponse": 8.0,
+              "steerReturn": 10.0,
+              "maxYawRate": 2.5,
+              "grip": 10.0,
+              "driftGrip": 2.4,
+              "gripLimit": 19.0,
+              "slideFriction": 9.5,
+              "bodyRoll": 0.055,
+              "bodyPitch": 0.05,
+              "suspensionStiffness": 70.0,
+              "suspensionDamping": 9.0,
+              "wallBounce": 0.3,
+              "wallFriction": 0.88
+            },
+            "lights": {
+              "headlights": true,
+              "headlightColor": 16775080,
+              "headlightBeam": true,
+              "brakeLights": true,
+              "reverseLights": true,
+              "taillightColor": 16720418
+            },
+            "sound": {
+              "engineWave": "sawtooth",
+              "idleHz": 52,
+              "maxHz": 235,
+              "gears": 6,
+              "engineVolume": 0.055,
+              "lowpassHz": 1100,
+              "hornHz": [
+                392,
+                494
+              ],
+              "hornWave": "square",
+              "hornVolume": 0.06,
+              "skidVolume": 0.05,
+              "impactVolume": 0.12
+            },
+            "camera": {
+              "chaseDistance": 10.0,
+              "chaseHeight": 4.0,
+              "chaseLag": 4.5,
+              "fov": 64,
+              "fovSpeedBoost": 12,
+              "cockpitFov": 68,
+              "cockpitSway": 1.0,
+              "topHeight": 15.5,
+              "topLookAhead": 0.55
+            }
           }
         },
         "hex": "#e11d48"
@@ -6914,6 +6980,72 @@
           "cabinColor": 10980346,
           "animation": {
             "animated": false
+          },
+          "vehicle": {
+            "class": "sedan",
+            "mass": 1550,
+            "maxSpeed": 18.5,
+            "maxReverseSpeed": 7.0,
+            "acceleration": 11.5,
+            "throttleResponse": 4.0,
+            "brakeForce": 26.0,
+            "brakeResponse": 9.0,
+            "handbrakeForce": 12.0,
+            "engineBraking": 5.5,
+            "dragCoefficient": 0.014,
+            "handling": {
+              "wheelbase": 2.4,
+              "maxSteerAngle": 0.52,
+              "highSpeedSteerRatio": 0.42,
+              "steerResponse": 5.5,
+              "steerReturn": 7.0,
+              "maxYawRate": 2.0,
+              "grip": 7.0,
+              "driftGrip": 1.8,
+              "gripLimit": 15.0,
+              "slideFriction": 7.5,
+              "bodyRoll": 0.09,
+              "bodyPitch": 0.075,
+              "suspensionStiffness": 48.0,
+              "suspensionDamping": 6.5,
+              "wallBounce": 0.22,
+              "wallFriction": 0.82
+            },
+            "lights": {
+              "headlights": false,
+              "headlightColor": 16773300,
+              "headlightBeam": true,
+              "brakeLights": true,
+              "reverseLights": true,
+              "taillightColor": 16729156
+            },
+            "sound": {
+              "engineWave": "square",
+              "idleHz": 40,
+              "maxHz": 150,
+              "gears": 4,
+              "engineVolume": 0.05,
+              "lowpassHz": 700,
+              "hornHz": [
+                330,
+                415
+              ],
+              "hornWave": "sawtooth",
+              "hornVolume": 0.07,
+              "skidVolume": 0.06,
+              "impactVolume": 0.16
+            },
+            "camera": {
+              "chaseDistance": 11.0,
+              "chaseHeight": 4.4,
+              "chaseLag": 3.4,
+              "fov": 62,
+              "fovSpeedBoost": 8,
+              "cockpitFov": 66,
+              "cockpitSway": 1.4,
+              "topHeight": 16.5,
+              "topLookAhead": 0.45
+            }
           }
         },
         "hex": "#f59e0b"

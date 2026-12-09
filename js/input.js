@@ -851,7 +851,7 @@ window.InputEngine = (() => {
       if (!player.blockPickerTab) {
         player.blockPickerTab = window.UIEngine?.getTabForEditTileId
           ? window.UIEngine.getTabForEditTileId(player.editBlockType || state.editSelectedBlock || 'grass')
-          : 'build';
+          : (window.TilesetEngine?.getDefaultTabId?.() || 'map');
       }
       const pickerTiles = window.UIEngine?.getEditTilesForTab
         ? window.UIEngine.getEditTilesForTab(player.blockPickerTab)
@@ -941,7 +941,7 @@ window.InputEngine = (() => {
             window.UIEngine?.rotateActiveTilePreviewsByStick?.(rxStick, ryStick);
           }
           const tabsList = window.UIEngine?.EDIT_TILE_TABS || [{ id: 'map', label: 'Map' }];
-          const curTabIdx = Math.max(0, tabsList.findIndex(t => t.id === (player.blockPickerTab || 'map')));
+          const curTabIdx = Math.max(0, tabsList.findIndex(t => t.id === player.blockPickerTab));
           if (justPressed(4)) {
             player.blockPickerTab = tabsList[(curTabIdx - 1 + tabsList.length) % tabsList.length].id;
             player.blockPickerIndex = 0;
@@ -1060,11 +1060,12 @@ window.InputEngine = (() => {
       const squareBtnIdx = 2;
       const isSquareHeld = !!(pad.buttons[squareBtnIdx] && pad.buttons[squareBtnIdx].pressed);
       const wasSquareHeld = !!prevPadButtons[idx]?.[squareBtnIdx];
-      const isUseHeld = !!(
+      // While driving, Square is the accelerator - it must not charge a boomerang or raise a shield.
+      const isUseHeld = !player.drivingCarId && !!(
         (typeof useBtnIdx === 'number' && pad.buttons[useBtnIdx]?.pressed) ||
         isSquareHeld
       );
-      const wasUseHeld = !!(
+      const wasUseHeld = !player.drivingCarId && !!(
         (typeof useBtnIdx === 'number' && prevPadButtons[idx]?.[useBtnIdx]) ||
         wasSquareHeld
       );
@@ -1076,7 +1077,7 @@ window.InputEngine = (() => {
           window.GameplayEngine?.setBoomerangFireHeld?.(player, false);
         }
       }
-      if (eqNowId === 'shield') {
+      if (eqNowId === 'shield' && !player.drivingCarId) {
         player.shieldSquareHeld = isSquareHeld;
         if (isSquareHeld) {
           player.shieldActive = true;
@@ -1092,8 +1093,11 @@ window.InputEngine = (() => {
       }
       const l1Btn = typeof state.controls.prevItem?.padBtn === 'number' ? state.controls.prevItem.padBtn : 4;
       const r1Btn = typeof state.controls.nextItem?.padBtn === 'number' ? state.controls.nextItem.padBtn : 5;
-      if (justPressed(l1Btn) || (l1Btn !== 4 && justPressed(4))) cycleEquippedItem(player, -1);
-      if (justPressed(r1Btn) || (r1Btn !== 5 && justPressed(5))) cycleEquippedItem(player, 1);
+      // L1 = horn and R1 = headlights while driving, so they must not cycle weapons
+      if (!player.drivingCarId) {
+        if (justPressed(l1Btn) || (l1Btn !== 4 && justPressed(4))) cycleEquippedItem(player, -1);
+        if (justPressed(r1Btn) || (r1Btn !== 5 && justPressed(5))) cycleEquippedItem(player, 1);
+      }
 
       const isEditModeNow = (state.screen === 'edit' && !state.isPreviewingEdit);
       let suppressPlaceActionForEditGun = !!(isEditModeNow && eqItem && (eqItem.editOnly || String(eqItem.id || '').startsWith('edit_')));
@@ -1439,7 +1443,7 @@ window.InputEngine = (() => {
     window.addEventListener('keydown', (e) => {
       const p1 = players[0];
       if (!p1 || !p1.blockPickerOpen || state.screen !== 'edit' || state.isPreviewingEdit) return;
-      const pickerTiles = window.UIEngine?.getEditTilesForTab?.(p1.blockPickerTab || 'map') || [];
+      const pickerTiles = window.UIEngine?.getEditTilesForTab?.(p1.blockPickerTab) || [];
       if (!pickerTiles.length) return;
       const cols = (typeof window.UIEngine?.getTilePickerColumns === 'function')
         ? window.UIEngine.getTilePickerColumns()

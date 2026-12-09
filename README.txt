@@ -55,3 +55,19 @@ momentum, can steer a little, and bounces off walls at SLIDE_BOUNCE of their spe
 Stairs set the player height to the exact step under them, so they step up and down. Stair corners do not exist.
 Stair step count can also be overridden with meta.steps on a placed block.
 Tested with a mock three.js only (no WebGL); visuals not yet seen in a real browser.
+
+VEHICLES (data/tiles.json -> metadata.vehicle)
+----------------------------------------------
+Each vehicle tile (spawn_car_red, spawn_car_amber) has its own metadata.vehicle block: mass, maxSpeed, acceleration,
+brakeForce, handbrakeForce, engineBraking, handling {wheelbase, maxSteerAngle, steerResponse, grip, driftGrip,
+gripLimit, slideFriction, bodyRoll, bodyPitch, suspension*, wallBounce ...}, lights {headlights default on/off, colours,
+beam, brake/reverse lights}, sound {engineWave, idleHz, maxHz, gears, volumes, horn notes}, camera {chase distance,
+lag, FOV, cockpit FOV, top-view height}. Missing fields fall back to DEFAULT_VEHICLE_SPEC in js/gameplay.js.
+Controls (FPS, 3rd person and top view): Square accelerate, Triangle brake then reverse, Cross handbrake/drift,
+left stick or D-pad steer, L1 horn, R1 headlights, Circle exit. Keyboard: F/W accelerate, G/S brake, Space handbrake,
+A/D steer, B horn, L lights, X exit.
+
+TILE MENU TABS
+--------------
+One tab per unique "group" in tiles.json (built when tiles load). The internal fallback in js/tileset.js is a copy
+of tiles.json; regenerate it after editing the JSON.

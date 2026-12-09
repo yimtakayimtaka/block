@@ -518,6 +518,7 @@ window.GameplayEngine = (() => {
 
   function setBoomerangFireHeld(player, isHeld) {
     if (!player) return;
+    if (player.drivingCarId) isHeld = false;   // Square/F is the accelerator while driving
     const wasHeld = !!player.boomerangFireHeld;
     player.boomerangFireHeld = !!isHeld;
     const equipped = getEquippedItemForPlayer(player);
@@ -1351,14 +1352,19 @@ window.GameplayEngine = (() => {
   let driveableCars = WorldEngine.getActiveContext().driveableCars;
   let nextCarId = 1;
 
-  function createCarMesh() {
-    const carGroup = new THREE.Group();
+  const CAR_SPAWN_CONFIGS = [
+    { slot: 0, x: 26, z: 0, yaw: 0, bodyColor: 0xe11d48, cabinColor: 0x38bdf8 },
+    { slot: 1, x: 26, z: 8, yaw: 0, bodyColor: 0xf59e0b, cabinColor: 0xa78bfa }
+  ];
 
-    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xe11d48 });
-    const cabinMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+  function createCarMesh(bodyColor = 0xe11d48, cabinColor = 0x38bdf8) {
+    const carGroup = new THREE.Group();
+    carGroup.rotation.order = 'YXZ';
+
+    const bodyMat = new THREE.MeshLambertMaterial({ color: bodyColor });
+    const cabinMat = new THREE.MeshLambertMaterial({ color: cabinColor });
     const trimMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
     const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.52, 3.1), bodyMat);
     chassis.position.set(0, 0.56, 0);
@@ -1375,14 +1381,44 @@ window.GameplayEngine = (() => {
     bumper.position.set(0, 0.42, 1.58);
     carGroup.add(bumper);
 
-    const hlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.1), lightMat);
-    hlLeft.position.set(-0.56, 0.64, 1.56);
-    const hlRight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.1), lightMat);
-    hlRight.position.set(0.56, 0.64, 1.56);
-    carGroup.add(hlLeft, hlRight);
+    // Lamps. Each car owns its materials so lights can be switched per vehicle (see applyCarLamps).
+    // Headlights / brake lights / reverse lights are emissive meshes (no real light sources, so no shader
+    // recompiles when a car is added), with a faint additive beam in front of the headlights.
+    const lamps = { head: [], beams: [], tail: [], reverse: [] };
+    const lampMat = (hex) => new THREE.MeshBasicMaterial({ color: hex });
+    for (const sx of [-0.56, 0.56]) {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.1), lampMat(0xfef3b0));
+      hl.position.set(sx, 0.64, 1.56);
+      carGroup.add(hl);
+      lamps.head.push(hl);
+
+      const beamGeo = new THREE.ConeGeometry(1.0, 5.5, 14, 1, true);
+      beamGeo.translate(0, -2.75, 0);      // apex at the lamp
+      beamGeo.rotateX(-Math.PI / 2);       // open end points forwards (+z)
+      const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
+        color: 0xfff6c8, transparent: true, opacity: 0.09, depthWrite: false,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+      }));
+      beam.position.set(sx, 0.62, 1.62);
+      beam.visible = false;
+      carGroup.add(beam);
+      lamps.beams.push(beam);
+
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.15, 0.08), lampMat(0x7a1414));
+      tl.position.set(sx * 1.04, 0.64, -1.57);
+      carGroup.add(tl);
+      lamps.tail.push(tl);
+
+      const rv = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.07), lampMat(0x55555a));
+      rv.position.set(sx * 0.5, 0.5, -1.57);
+      carGroup.add(rv);
+      lamps.reverse.push(rv);
+    }
+    carGroup.userData.lamps = lamps;
 
     const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12);
     wheelGeo.rotateZ(Math.PI / 2);
+    // first two entries are the front wheels (they steer)
     const wheelOffsets = [
       [-0.95, 0.38, 1.02],
       [0.95, 0.38, 1.02],
@@ -1393,6 +1429,7 @@ window.GameplayEngine = (() => {
     for (const [wx, wy, wz] of wheelOffsets) {
       const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
       wMesh.position.set(wx, wy, wz);
+      wMesh.rotation.order = 'YXZ';
       wMesh.castShadow = true;
       carGroup.add(wMesh);
       wheels.push(wMesh);
@@ -1425,88 +1462,441 @@ window.GameplayEngine = (() => {
     promptSprite.visible = false;
     carGroup.add(promptSprite);
 
-    return { group: carGroup, wheels, promptSprite };
+    return { group: carGroup, wheels, promptSprite, lamps };
   }
 
-  const CAR_SPAWN_CONFIGS = [
-    { slot: 0, x: 26, z: 0, yaw: 0, bodyColor: 0xe11d48, cabinColor: 0x38bdf8 },
-    { slot: 1, x: 26, z: 8, yaw: 0, bodyColor: 0xf59e0b, cabinColor: 0xa78bfa }
-  ];
+  // ============================================================================================
+  // VEHICLES
+  // Every vehicle tile in data/tiles.json carries its own `metadata.vehicle` block: mass, top speed,
+  // acceleration, braking, handling, lights, engine sound and camera. Cars read that block through
+  // TilesetEngine (which falls back to the copy of tiles.json embedded in js/tileset.js), so editing
+  // the JSON changes how that vehicle drives. DEFAULT_VEHICLE_SPEC only fills in missing fields.
+  //
+  // Controls (any camera mode - FPS, 3rd person, top):
+  //   Square (or F / W)      accelerate          Triangle (or G / S)  brake, then reverse once stopped
+  //   Cross  (or Space)      handbrake / drift   Left stick / D-pad / A,D   steer
+  //   L1 (or B)              horn                R1 (or L)            headlights on/off
+  //   Circle (or X)          get out
+  // ============================================================================================
+  const DEFAULT_VEHICLE_SPEC = {
+    class: 'car',
+    mass: 1200,
+    maxSpeed: 20.0,
+    maxReverseSpeed: 8.0,
+    acceleration: 14.0,
+    throttleResponse: 5.0,
+    brakeForce: 30.0,
+    brakeResponse: 10.0,
+    handbrakeForce: 14.0,
+    engineBraking: 4.5,
+    dragCoefficient: 0.012,
+    handling: {
+      wheelbase: 2.2,
+      maxSteerAngle: 0.58,
+      highSpeedSteerRatio: 0.38,
+      steerResponse: 7.0,
+      steerReturn: 9.0,
+      maxYawRate: 2.4,
+      grip: 9.0,
+      driftGrip: 2.2,
+      gripLimit: 17.0,
+      slideFriction: 8.5,
+      bodyRoll: 0.06,
+      bodyPitch: 0.06,
+      suspensionStiffness: 60.0,
+      suspensionDamping: 8.0,
+      wallBounce: 0.28,
+      wallFriction: 0.86
+    },
+    lights: {
+      headlights: true,
+      headlightColor: 0xfef3b0,
+      headlightBeam: true,
+      brakeLights: true,
+      reverseLights: true,
+      taillightColor: 0xff2a2a
+    },
+    sound: {
+      engineWave: 'sawtooth',
+      idleHz: 48,
+      maxHz: 200,
+      gears: 5,
+      engineVolume: 0.05,
+      lowpassHz: 900,
+      hornHz: [392, 494],
+      hornWave: 'square',
+      hornVolume: 0.06,
+      skidVolume: 0.05,
+      impactVolume: 0.12
+    },
+    camera: {
+      chaseDistance: 10.5,
+      chaseHeight: 4.2,
+      chaseLag: 4.0,
+      fov: 64,
+      fovSpeedBoost: 10,
+      cockpitFov: 68,
+      cockpitSway: 1.0,
+      topHeight: 15.5,
+      topLookAhead: 0.5
+    }
+  };
 
-  function createCarMesh(bodyColor = 0xe11d48, cabinColor = 0x38bdf8) {
-    const carGroup = new THREE.Group();
+  function deepMergeSpec(base, over) {
+    const out = Array.isArray(base) ? base.slice() : Object.assign({}, base);
+    if (!over || typeof over !== 'object') return out;
+    for (const k of Object.keys(over)) {
+      const v = over[k];
+      if (v === undefined || v === null) continue;
+      const b = base ? base[k] : undefined;
+      if (v && typeof v === 'object' && !Array.isArray(v) && b && typeof b === 'object' && !Array.isArray(b)) {
+        out[k] = deepMergeSpec(b, v);
+      } else {
+        out[k] = Array.isArray(v) ? v.slice() : v;
+      }
+    }
+    return out;
+  }
 
-    const bodyMat = new THREE.MeshLambertMaterial({ color: bodyColor });
-    const cabinMat = new THREE.MeshLambertMaterial({ color: cabinColor });
-    const trimMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
-    const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  function getVehicleSpecForTile(tileId) {
+    const entry = window.TilesetEngine?.lookup?.(tileId);
+    return deepMergeSpec(DEFAULT_VEHICLE_SPEC, entry?.data?.metadata?.vehicle || null);
+  }
 
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.52, 3.1), bodyMat);
-    chassis.position.set(0, 0.56, 0);
-    chassis.castShadow = true;
-    chassis.receiveShadow = true;
-    carGroup.add(chassis);
+  // Cars are created in several places with slightly different bookkeeping (slot / variant / meta.carVariant),
+  // so the tile a car belongs to is worked out here in one place.
+  function resolveVehicleTileId(car) {
+    const raw = String(car?.vehicleTile || car?.variant || car?.meta?.carVariant || '').toLowerCase();
+    if (raw.startsWith('spawn_car_')) return raw;
+    if (raw === 'amber') return 'spawn_car_amber';
+    if (raw === 'red' || raw === 'crimson') return 'spawn_car_red';
+    if (raw) {
+      const guess = 'spawn_car_' + raw;
+      if (window.TilesetEngine?.lookup?.(guess)) return guess;
+    }
+    return (car && car.slot === 1) ? 'spawn_car_amber' : 'spawn_car_red';
+  }
 
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 1.5), cabinMat);
-    cabin.position.set(0, 1.02, -0.15);
-    cabin.castShadow = true;
-    carGroup.add(cabin);
+  function initCarVehicle(car) {
+    if (!car) return;
+    const tileId = resolveVehicleTileId(car);
+    if (car.vehicle && car.vehicleTile === tileId) return;
+    const first = !car.vehicle;
+    const spec = getVehicleSpecForTile(tileId);
+    car.vehicleTile = tileId;
+    car.vehicle = spec;
+    // keep the legacy fields other code reads in step with the spec
+    car.maxSpeed = spec.maxSpeed;
+    car.accel = spec.acceleration;
+    car.brakeDecel = spec.brakeForce;
+    car.coastDecel = spec.engineBraking;
+    car.mass = spec.mass;
+    if (first) {
+      const yaw = typeof car.yaw === 'number' ? car.yaw : 0;
+      const sp = typeof car.speed === 'number' ? car.speed : 0;
+      car.vx = Math.sin(yaw) * sp;
+      car.vz = Math.cos(yaw) * sp;
+      car.vy = 0;
+      car.speed = sp;
+      car.steer = 0;
+      car.yawRate = 0;
+      car.throttle = 0;
+      car.brakeAmt = 0;
+      car.handbrakeAmt = 0;
+      car.pitch = 0; car.pitchV = 0;
+      car.roll = 0; car.rollV = 0;
+      car.susp = 0; car.suspV = 0;
+      car.skid = 0;
+      car.aLong = 0;
+      car.airborne = false;
+      car.lightsOn = !!spec.lights.headlights;
+    }
+    applyCarLamps(car);
+  }
 
-    const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.22, 0.22), trimMat);
-    bumper.position.set(0, 0.42, 1.58);
-    carGroup.add(bumper);
+  function applyCarLamps(car) {
+    const lamps = car?.group?.userData?.lamps;
+    const V = car?.vehicle;
+    if (!lamps || !V) return;
+    const L = V.lights;
+    const on = !!car.lightsOn;
+    const braking = !!L.brakeLights && (car.brakeAmt > 0.12 || car.handbrakeAmt > 0.3);
+    const reversing = !!L.reverseLights && car.speed < -0.4;
+    const key = (on ? 1 : 0) | (braking ? 2 : 0) | (reversing ? 4 : 0);
+    if (car._lampKey === key) return;
+    car._lampKey = key;
+    for (const m of lamps.head) m.material.color.setHex(on ? L.headlightColor : 0x6b6a58);
+    for (const b of lamps.beams) b.visible = on && !!L.headlightBeam;
+    const tail = new THREE.Color(L.taillightColor);
+    const tailColor = braking ? tail.getHex() : (on ? tail.clone().multiplyScalar(0.5).getHex() : tail.clone().multiplyScalar(0.28).getHex());
+    for (const m of lamps.tail) m.material.color.setHex(tailColor);
+    for (const m of lamps.reverse) m.material.color.setHex(reversing ? 0xffffff : 0x55555a);
+  }
 
-    const hlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.1), lightMat);
-    hlLeft.position.set(-0.56, 0.64, 1.56);
-    const hlRight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.1), lightMat);
-    hlRight.position.set(0.56, 0.64, 1.56);
-    carGroup.add(hlLeft, hlRight);
+  function stopCarVoice(car) {
+    if (car && car._voice) {
+      try { car._voice.stop(); } catch (_) {}
+      car._voice = null;
+    }
+  }
 
-    const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const wheelOffsets = [
-      [-0.95, 0.38, 1.02],
-      [0.95, 0.38, 1.02],
-      [-0.95, 0.38, -1.02],
-      [0.95, 0.38, -1.02]
+  const CAR_CLAMP = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const CAR_FOOTPRINT_PTS = (() => {
+    const r = Math.SQRT1_2;
+    return [
+      [-1, 1, -r, r], [-0.5, 1, 0, 1], [0.5, 1, 0, 1], [1, 1, r, r],
+      [-1, 0, -1, 0], [1, 0, 1, 0],
+      [-1, -1, -r, -r], [-0.5, -1, 0, -1], [0.5, -1, 0, -1], [1, -1, r, -r]
     ];
-    const wheels = [];
-    for (const [wx, wy, wz] of wheelOffsets) {
-      const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
-      wMesh.position.set(wx, wy, wz);
-      wMesh.castShadow = true;
-      carGroup.add(wMesh);
-      wheels.push(wMesh);
+  })();
+
+  // Is the car's footprint free at this pose? Only the edge points facing the direction of travel are tested
+  // (so a car that is already touching something can always back away from it).
+  function isCarPoseClear(cx, curY, cz, yaw, sc, mdx, mdz) {
+    const halfW = 0.86 * sc;
+    const halfL = 1.55 * sc;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const mlen = Math.hypot(mdx, mdz);
+    const ux = mlen > 1e-6 ? mdx / mlen : 0;
+    const uz = mlen > 1e-6 ? mdz / mlen : 0;
+    for (const [px, pz, nx, nz] of CAR_FOOTPRINT_PTS) {
+      if (mlen > 1e-6) {
+        const nwx = nx * cosY + nz * sinY;
+        const nwz = -nx * sinY + nz * cosY;
+        if (nwx * ux + nwz * uz < 0.2) continue;
+      }
+      const lx = px * halfW;
+      const lz = pz * halfL;
+      const wx = cx + lx * cosY + lz * sinY;
+      const wz = cz - lx * sinY + lz * cosY;
+      if (isPointBlockedForCar(wx, wz, curY)) return false;
+    }
+    return true;
+  }
+
+  function carSurfaceHeight(wx, wz, fallbackY) {
+    const y = findSurfaceY(wx, wz);
+    return Number.isFinite(y) ? y : fallbackY;
+  }
+
+  const CAR_IDLE_INPUT = { throttle: 0, brake: 0.55, handbrake: 0, steer: 0, noReverse: true };
+
+  // One physics step for one car. `inp` = { throttle 0..1, brake 0..1, handbrake 0..1, steer -1..1 (+ = turn left) }.
+  function stepCarPhysics(car, dt, inp, driver, opts) {
+    const V = car.vehicle;
+    const H = V.handling;
+    const sc = (typeof car.scale === 'number' && car.scale > 0) ? car.scale : 1.0;
+    const massK = Math.sqrt(1000 / Math.max(200, V.mass));
+    let sinY = Math.sin(car.yaw);
+    let cosY = Math.cos(car.yaw);
+    let fwd = car.vx * sinY + car.vz * cosY;
+    let lat = car.vx * cosY - car.vz * sinY;
+    const absF = Math.abs(fwd);
+    const sp01 = CAR_CLAMP(absF / V.maxSpeed, 0, 1);
+    const grounded = !car.airborne;
+
+    // ---- pedals ramp in and out instead of snapping ----
+    car.throttle += (inp.throttle - car.throttle) * (1 - Math.exp(-V.throttleResponse * dt));
+    car.brakeAmt += (inp.brake - car.brakeAmt) * (1 - Math.exp(-V.brakeResponse * dt));
+    car.handbrakeAmt += (inp.handbrake - car.handbrakeAmt) * (1 - Math.exp(-14 * dt));
+    const th = car.throttle < 0.02 ? 0 : car.throttle;
+    const br = car.brakeAmt < 0.02 ? 0 : car.brakeAmt;
+    const hb = car.handbrakeAmt < 0.02 ? 0 : car.handbrakeAmt;
+    if (br === 0) car._stopHold = 0;
+
+    // ---- longitudinal: engine, brake, reverse, engine braking, handbrake ----
+    let a = 0;
+    let drivingForce = false;   // true when the engine is actively pushing (so speed may cross zero)
+    if (grounded) {
+      if (th > 0) {
+        if (fwd < -0.4) {
+          a += V.brakeForce * th;                       // rolling backwards: brake first, then drive forward
+        } else {
+          a += V.acceleration * th * Math.max(0, 1 - Math.pow(absF / V.maxSpeed, 1.7));
+          drivingForce = true;
+        }
+      }
+      if (br > 0) {
+        if (fwd > 0.05) {
+          a -= V.brakeForce * br;
+          car._stopHold = 0;
+        } else if (inp.noReverse) {
+          if (fwd < -0.05) a += V.brakeForce * br;     // unattended car: just roll to a stop
+        } else if (fwd > -0.5 && (car._stopHold || 0) < 0.3) {
+          car._stopHold = (car._stopHold || 0) + dt;    // hold at a standstill briefly before reversing
+        } else {
+          a -= V.acceleration * 0.6 * br * Math.max(0, 1 - Math.pow(absF / V.maxReverseSpeed, 1.4));
+          drivingForce = true;
+        }
+      }
+      if (th === 0 && br === 0 && absF > 0.001) {
+        a -= Math.sign(fwd) * (V.engineBraking + V.dragCoefficient * absF * absF);
+      }
+      if (hb > 0 && absF > 0.001) {
+        a -= Math.sign(fwd) * V.handbrakeForce * hb * Math.min(1, absF / 1.5);
+      }
+    }
+    let newFwd = fwd + a * dt;
+    if (!drivingForce && fwd !== 0 && newFwd * fwd < 0) newFwd = 0;   // brakes/drag can stop the car, never reverse it
+    if (br > 0 && !drivingForce && Math.abs(newFwd) < 0.05) newFwd = 0;
+    const aLongNow = (newFwd - fwd) / Math.max(dt, 1e-4);
+    car.aLong += (aLongNow - car.aLong) * (1 - Math.exp(-6 * dt));
+
+    // ---- steering: wheel angle slews towards the target; yaw follows a bicycle model, limited by tyre grip ----
+    const speedFactor = 1 + (H.highSpeedSteerRatio - 1) * Math.pow(sp01, 0.8);
+    const steerTarget = inp.steer * H.maxSteerAngle * speedFactor;
+    const steerRate = Math.abs(inp.steer) > 0.02 ? H.steerResponse : H.steerReturn;
+    car.steer += (steerTarget - car.steer) * (1 - Math.exp(-steerRate * dt));
+    let yawTarget = (newFwd / H.wheelbase) * Math.tan(car.steer);
+    yawTarget *= 1 + 0.45 * hb * Math.min(1, absF / 8);                  // handbrake: tail swings round
+    const gripCap = (H.gripLimit * (1.3 + 0.9 * hb)) / Math.max(Math.abs(newFwd), 3);
+    yawTarget = CAR_CLAMP(yawTarget, -Math.min(H.maxYawRate, gripCap), Math.min(H.maxYawRate, gripCap));
+    if (!grounded) yawTarget *= 0.25;
+    car.yawRate += (yawTarget - car.yawRate) * (1 - Math.exp(-9 * massK * dt));
+
+    // world velocity before rotating the car (the car turns, its momentum does not)
+    let wvx = sinY * newFwd + cosY * lat;
+    let wvz = cosY * newFwd - sinY * lat;
+
+    // ---- rotate (blocked if the new heading would push a corner into something) ----
+    if (Math.abs(car.yawRate) > 1e-4) {
+      const candYaw = car.yaw + car.yawRate * dt;
+      const vm = Math.hypot(wvx, wvz);
+      const mdx = vm > 0.2 ? wvx : Math.sin(candYaw) * (newFwd >= 0 ? 1 : -1);
+      const mdz = vm > 0.2 ? wvz : Math.cos(candYaw) * (newFwd >= 0 ? 1 : -1);
+      if (isCarPoseClear(car.pos.x, car.pos.y, car.pos.z, candYaw, sc, mdx, mdz)) {
+        car.yaw = candYaw;
+      } else {
+        car.yawRate *= 0.2;
+      }
+    }
+    sinY = Math.sin(car.yaw);
+    cosY = Math.cos(car.yaw);
+
+    // ---- tyre grip: pull the sideways slip back into the direction the car is facing ----
+    let fwd2 = wvx * sinY + wvz * cosY;
+    let lat2 = wvx * cosY - wvz * sinY;
+    const latAccel = Math.abs(car.yawRate * fwd2);
+    const over = CAR_CLAMP((latAccel - H.gripLimit) / (0.3 * H.gripLimit), 0, 1);
+    let g = H.grip * (1 - 0.65 * over);
+    g += (H.driftGrip - g) * hb;
+    if (!grounded) g = 0.3;
+    const speedBefore = Math.hypot(fwd2, lat2);
+    lat2 *= Math.exp(-g * dt);
+    const speedAfter = Math.hypot(fwd2, lat2);
+    if (speedAfter > 1e-4) {
+      const keep = speedBefore / speedAfter;
+      const k = 1 + (keep - 1) * 0.88;            // most of the redirected slip stays as forward speed
+      fwd2 *= k;
+      lat2 *= k;
+    }
+    if (grounded) {
+      // tyre scrub: a sideways slide loses energy, so drifts die away instead of gliding on forever
+      const scrub = H.slideFriction * dt;
+      lat2 = Math.abs(lat2) <= scrub ? 0 : lat2 - Math.sign(lat2) * scrub;
+    }
+    car.vx = sinY * fwd2 + cosY * lat2;
+    car.vz = cosY * fwd2 - sinY * lat2;
+    car.skid = CAR_CLAMP((Math.abs(lat2) - 2.0) / 5.0, 0, 1) + hb * Math.min(1, Math.abs(fwd2) / 10) * 0.7;
+
+    // ---- move with wall sliding ----
+    let hitX = false;
+    let hitZ = false;
+    const mvx = car.vx * dt;
+    const mvz = car.vz * dt;
+    const tryMove = (dx, dz) => {
+      if (dx === 0 && dz === 0) return true;
+      const nx = car.pos.x + dx;
+      const nz = car.pos.z + dz;
+      if (isCarPoseClear(nx, car.pos.y, nz, car.yaw, sc, dx, dz)) {
+        car.pos.x = nx;
+        car.pos.z = nz;
+        return true;
+      }
+      return false;
+    };
+    if (!tryMove(mvx, mvz)) {
+      if (mvx !== 0 && !tryMove(mvx, 0)) hitX = true;
+      if (mvz !== 0 && !tryMove(0, mvz)) hitZ = true;
+    }
+    if (hitX || hitZ) {
+      const vIn = Math.hypot(hitX ? car.vx : 0, hitZ ? car.vz : 0);
+      if (hitX) car.vx *= -H.wallBounce;
+      if (hitZ) car.vz *= -H.wallBounce;
+      if (hitX && !hitZ) car.vz *= H.wallFriction;
+      if (hitZ && !hitX) car.vx *= H.wallFriction;
+      if (vIn > 2.2 && (car._impactCd || 0) <= 0) {
+        car._impactCd = 0.25;
+        const heft = Math.sqrt(V.mass / 1200);
+        triggerCarImpactFeedback(car, driver, Math.min(1.8, (vIn / 9) * heft));
+        window.SoundEngine?.playVehicleImpact?.(vIn / 10, V.sound.impactVolume);
+      }
+    }
+    if (car._impactCd > 0) car._impactCd = Math.max(0, car._impactCd - dt);
+
+    // ---- vertical: follow slopes/stairs, drop off edges under gravity, bounce the suspension on landing ----
+    if (!opts?.freezeY) {
+      const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw, sc);
+      const gap = car.pos.y - floorY;
+      const climbRate = 7 + Math.abs(fwd2) * 0.6;
+      if (gap < -0.001) {
+        car.pos.y = Math.min(floorY, car.pos.y + climbRate * dt);
+        car.vy = 0;
+        car.airborne = false;
+      } else if (gap > 0.001) {
+        if (!car.airborne && gap <= 0.42) {
+          car.pos.y = Math.max(floorY, car.pos.y - (7 + Math.abs(fwd2) * 0.8) * dt);
+          car.vy = 0;
+        } else {
+          car.airborne = true;
+          car.vy -= 30 * dt;
+          car.pos.y += car.vy * dt;
+          if (car.pos.y <= floorY) {
+            const hit = -car.vy;
+            car.pos.y = floorY;
+            car.vy = 0;
+            car.airborne = false;
+            car.suspV -= Math.min(8, hit) * 0.5;
+            if (hit > 6) {
+              triggerCarImpactFeedback(car, driver, Math.min(1.4, hit / 14));
+              window.SoundEngine?.playVehicleImpact?.(hit / 14, V.sound.impactVolume);
+            }
+          }
+        }
+      } else {
+        car.vy = 0;
+        car.airborne = false;
+      }
     }
 
-    const promptCanvas = document.createElement('canvas');
-    promptCanvas.width = 96;
-    promptCanvas.height = 96;
-    const pCtx = promptCanvas.getContext('2d');
-    if (pCtx) {
-      pCtx.clearRect(0, 0, 96, 96);
-      pCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      pCtx.beginPath();
-      pCtx.arc(48, 48, 38, 0, Math.PI * 2);
-      pCtx.fill();
-      pCtx.lineWidth = 5;
-      pCtx.strokeStyle = '#38bdf8';
-      pCtx.stroke();
-      pCtx.fillStyle = '#f8fafc';
-      pCtx.font = 'bold 46px sans-serif';
-      pCtx.textAlign = 'center';
-      pCtx.textBaseline = 'middle';
-      pCtx.fillText('X', 48, 51);
+    // ---- body pitch / roll / ride height: springs driven by slope, acceleration and cornering ----
+    let pitchTarget = 0;
+    let rollTarget = 0;
+    if (!car.airborne) {
+      const hl = 1.4 * sc;
+      const hw = 0.8 * sc;
+      const sy = car.pos.y;
+      const hF = carSurfaceHeight(car.pos.x + sinY * hl, car.pos.z + cosY * hl, sy);
+      const hR = carSurfaceHeight(car.pos.x - sinY * hl, car.pos.z - cosY * hl, sy);
+      const hRt = carSurfaceHeight(car.pos.x + cosY * hw, car.pos.z - sinY * hw, sy);
+      const hLt = carSurfaceHeight(car.pos.x - cosY * hw, car.pos.z + sinY * hw, sy);
+      pitchTarget += CAR_CLAMP(-Math.atan2(hF - hR, 2 * hl), -0.45, 0.45);
+      rollTarget += CAR_CLAMP(Math.atan2(hRt - hLt, 2 * hw), -0.35, 0.35);
     }
-    const promptTex = new THREE.CanvasTexture(promptCanvas);
-    const promptSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: promptTex, transparent: true, depthTest: false }));
-    promptSprite.scale.set(0.85, 0.85, 1);
-    promptSprite.position.set(0, 2.05, 0);
-    promptSprite.visible = false;
-    carGroup.add(promptSprite);
+    pitchTarget += -CAR_CLAMP(car.aLong / 20, -1.5, 1.5) * H.bodyPitch;
+    rollTarget += CAR_CLAMP((car.yawRate * fwd2) / 18, -1.5, 1.5) * H.bodyRoll;
+    const kS = H.suspensionStiffness;
+    const cS = H.suspensionDamping;
+    car.pitchV += (kS * (pitchTarget - car.pitch) - cS * car.pitchV) * dt;
+    car.pitch += car.pitchV * dt;
+    car.rollV += (kS * (rollTarget - car.roll) - cS * car.rollV) * dt;
+    car.roll += car.rollV * dt;
+    car.suspV += (kS * 1.4 * (0 - car.susp) - cS * 1.3 * car.suspV) * dt;
+    car.susp = CAR_CLAMP(car.susp + car.suspV * dt, -0.35, 0.2);
 
-    return { group: carGroup, wheels, promptSprite };
+    car.speed = fwd2;
+    car.slip = lat2;
   }
 
   function spawnCarAtSlot(slotIndex) {
@@ -1549,11 +1939,13 @@ window.GameplayEngine = (() => {
         : null;
       if (drv) {
         drv.drivingCarId = null;
+        drv.driveState = null;
         drv.pos.set(car.spawnPos.x, car.spawnPos.y + 0.65, car.spawnPos.z);
         drv.vel.set(0, 0, 0);
       }
       car.driverId = null;
     }
+    stopCarVoice(car);
     if (car.group && scene) {
       scene.remove(car.group);
     }
@@ -1563,7 +1955,7 @@ window.GameplayEngine = (() => {
     window.SoundEngine?.playExplosion?.();
     if (car.isCustomPlaced && car.spawnPos && scene) {
       const cfg = CAR_SPAWN_CONFIGS[(car.slot ?? 0) % CAR_SPAWN_CONFIGS.length];
-      const useAmber = (car.slot === 1) || (car.meta?.carVariant === 'amber');
+      const useAmber = (car.slot === 1) || (car.meta?.carVariant === 'amber') || (car.variant === 'amber');
       const built = createCarMesh(
         useAmber ? 0xf59e0b : (cfg?.bodyColor ?? 0xe11d48),
         useAmber ? 0xa78bfa : (cfg?.cabinColor ?? 0x38bdf8)
@@ -1638,7 +2030,10 @@ window.GameplayEngine = (() => {
     if (player.zipState) {
       detachPlayerFromZipWire(player, 'release');
     }
+    initCarVehicle(car);
     car.driverId = player.id;
+    car.throttleLock = true;   // the Square press that got us in must not also floor the throttle
+    car._lightsHeld = true;    // same for a held R1
     player.drivingCarId = car.id;
     player.isClimbing = false;
     player.grounded = true;
@@ -1653,7 +2048,7 @@ window.GameplayEngine = (() => {
     if (player.id < 2 || state.playerCount <= 2) {
       window.UIEngine?.showPlayerToast?.(
         player.id,
-        'Entered Car — Hold Fire to drive • Triangle to reverse • Jump to brake • Circle to exit'
+        '□ Accelerate • △ Brake / Reverse • ✕ Handbrake • L1 Horn • R1 Lights • ○ Exit'
       );
     }
     return true;
@@ -1667,7 +2062,10 @@ window.GameplayEngine = (() => {
       return false;
     }
     car.driverId = null;
+    car.throttleLock = false;
+    stopCarVoice(car);
     player.drivingCarId = null;
+    player.driveState = null;
     const rightX = Math.cos(car.yaw) * 1.65;
     const rightZ = -Math.sin(car.yaw) * 1.65;
     const exitX = Math.max(-43, Math.min(43, car.pos.x + rightX));
@@ -1742,13 +2140,13 @@ window.GameplayEngine = (() => {
       }
     }
 
-    const absSpeed = Math.abs(car.speed);
+    const absSpeed = Math.hypot(car.vx || 0, car.vz || 0);
     if (absSpeed < 0.35) return;
 
-    const moveSign = car.speed >= 0 ? 1 : -1;
-    const fwdX = Math.sin(car.yaw) * moveSign;
-    const fwdZ = Math.cos(car.yaw) * moveSign;
-    const hitDmg = Math.max(15, Math.round(absSpeed * 1.8));
+    const fwdX = (car.vx || 0) / absSpeed;
+    const fwdZ = (car.vz || 0) / absSpeed;
+    // heavier vehicles hit harder
+    const hitDmg = Math.max(15, Math.round(absSpeed * 1.8 * Math.sqrt((car.vehicle?.mass || 1200) / 1200)));
 
     if (Array.isArray(animals)) {
       for (let i = animals.length - 1; i >= 0; i--) {
@@ -1845,66 +2243,6 @@ window.GameplayEngine = (() => {
     }
   }
 
-  function resolveCarToCarCollisions(carsList, playersList) {
-    const minSep = 2.65;
-    for (let i = 0; i < carsList.length; i++) {
-      for (let j = i + 1; j < carsList.length; j++) {
-        const a = carsList[i];
-        const b = carsList[j];
-        if (!a || !b) continue;
-        let dx = b.pos.x - a.pos.x;
-        let dz = b.pos.z - a.pos.z;
-        const dy = Math.abs(b.pos.y - a.pos.y);
-        let dist = Math.hypot(dx, dz);
-        if (dist < minSep && dy <= 2.5) {
-          if (dist < 0.001) {
-            dx = 1;
-            dz = 0;
-            dist = 1;
-          }
-          const nx = dx / dist;
-          const nz = dz / dist;
-          const overlap = (minSep - dist) * 0.5;
-          a.pos.x -= nx * overlap;
-          a.pos.z -= nz * overlap;
-          b.pos.x += nx * overlap;
-          b.pos.z += nz * overlap;
-
-          const relImpactSpeed = Math.abs(a.speed - b.speed);
-          const oldA = a.speed;
-          const oldB = b.speed;
-          a.speed = -oldA * 0.35 + oldB * 0.25;
-          b.speed = -oldB * 0.35 + oldA * 0.25;
-
-          if (relImpactSpeed > 1.2) {
-            const pA = (a.driverId !== null && a.driverId !== undefined) ? playersList.find(p => p && p.id === a.driverId) : null;
-            const pB = (b.driverId !== null && b.driverId !== undefined) ? playersList.find(p => p && p.id === b.driverId) : null;
-            triggerCarImpactFeedback(a, pA, Math.min(2.0, relImpactSpeed / 8));
-            triggerCarImpactFeedback(b, pB, Math.min(2.0, relImpactSpeed / 8));
-            const pairKey = `car_${a.id}_${b.id}`;
-            if ((a.hitCooldowns.get(pairKey) || 0) <= 0) {
-              a.hitCooldowns.set(pairKey, 0.35);
-              b.hitCooldowns.set(pairKey, 0.35);
-              const crashDmg = Math.max(8, Math.round(relImpactSpeed * 1.1));
-              if (b.driverId !== null && b.driverId !== undefined) {
-                const pB = playersList.find(p => p && p.id === b.driverId);
-                if (pB) {
-                  damagePlayer(pB, crashDmg, new THREE.Vector3(nx, 0.2, nz), 5, 'Car Collision', a.driverId ?? -1);
-                }
-              }
-              if (a.driverId !== null && a.driverId !== undefined) {
-                const pA = playersList.find(p => p && p.id === a.driverId);
-                if (pA) {
-                  damagePlayer(pA, crashDmg, new THREE.Vector3(-nx, 0.2, -nz), 5, 'Car Collision', b.driverId ?? -1);
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-
   function isPointBlockedForCar(wx, wz, curGroundY) {
     if (wx < -43.2 || wx > 43.2 || wz < -43.2 || wz > 43.2) {
       return true;
@@ -1975,8 +2313,129 @@ window.GameplayEngine = (() => {
     return bestY;
   }
 
-  function updateDriveableCarsSystem(dt, playersList) {
+  function resolveCarToCarCollisions(carsList, playersList) {
+    const minSep = 2.65;
+    for (let i = 0; i < carsList.length; i++) {
+      for (let j = i + 1; j < carsList.length; j++) {
+        const a = carsList[i];
+        const b = carsList[j];
+        if (!a || !b) continue;
+        initCarVehicle(a);
+        initCarVehicle(b);
+        let dx = b.pos.x - a.pos.x;
+        let dz = b.pos.z - a.pos.z;
+        const dy = Math.abs(b.pos.y - a.pos.y);
+        let dist = Math.hypot(dx, dz);
+        if (dist < minSep && dy <= 2.5) {
+          if (dist < 0.001) {
+            dx = 1;
+            dz = 0;
+            dist = 1;
+          }
+          const nx = dx / dist;
+          const nz = dz / dist;
+          const ma = a.vehicle.mass;
+          const mb = b.vehicle.mass;
+          // the lighter car gets shoved further
+          const overlap = minSep - dist;
+          a.pos.x -= nx * overlap * (mb / (ma + mb));
+          a.pos.z -= nz * overlap * (mb / (ma + mb));
+          b.pos.x += nx * overlap * (ma / (ma + mb));
+          b.pos.z += nz * overlap * (ma / (ma + mb));
+
+          // momentum exchange along the contact normal
+          const vn = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+          const relImpactSpeed = Math.abs(vn);
+          if (vn < 0) {
+            const e = 0.4;
+            const jImp = -(1 + e) * vn / (1 / ma + 1 / mb);
+            a.vx -= (jImp / ma) * nx;
+            a.vz -= (jImp / ma) * nz;
+            b.vx += (jImp / mb) * nx;
+            b.vz += (jImp / mb) * nz;
+          }
+
+          if (relImpactSpeed > 1.2) {
+            const pA = (a.driverId !== null && a.driverId !== undefined) ? playersList.find(p => p && p.id === a.driverId) : null;
+            const pB = (b.driverId !== null && b.driverId !== undefined) ? playersList.find(p => p && p.id === b.driverId) : null;
+            // a heavy car hits a light one harder than the other way round
+            triggerCarImpactFeedback(a, pA, Math.min(2.0, (relImpactSpeed / 8) * Math.sqrt(mb / 1200)));
+            triggerCarImpactFeedback(b, pB, Math.min(2.0, (relImpactSpeed / 8) * Math.sqrt(ma / 1200)));
+            window.SoundEngine?.playVehicleImpact?.(relImpactSpeed / 10, a.vehicle.sound.impactVolume);
+            const pairKey = `car_${a.id}_${b.id}`;
+            if ((a.hitCooldowns.get(pairKey) || 0) <= 0) {
+              a.hitCooldowns.set(pairKey, 0.35);
+              b.hitCooldowns.set(pairKey, 0.35);
+              const baseDmg = Math.max(8, Math.round(relImpactSpeed * 1.1));
+              if (b.driverId !== null && b.driverId !== undefined) {
+                const pB2 = playersList.find(p => p && p.id === b.driverId);
+                if (pB2) {
+                  damagePlayer(pB2, Math.round(baseDmg * Math.sqrt(ma / 1200)), new THREE.Vector3(nx, 0.2, nz), 5, 'Car Collision', a.driverId ?? -1);
+                }
+              }
+              if (a.driverId !== null && a.driverId !== undefined) {
+                const pA2 = playersList.find(p => p && p.id === a.driverId);
+                if (pA2) {
+                  damagePlayer(pA2, Math.round(baseDmg * Math.sqrt(mb / 1200)), new THREE.Vector3(-nx, 0.2, -nz), 5, 'Car Collision', b.driverId ?? -1);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Reads the driver's controls. Square = accelerate, Triangle = brake (and reverse once stopped),
+  // Cross = handbrake, left stick / D-pad / A,D = steer. Works the same in FPS, 3rd person and top view.
+  function readCarDriveInputs(driver, pad, ctrl, keysDown, car) {
+    const btn = (i) => typeof i === 'number' && !!(pad && pad.buttons && pad.buttons[i] && pad.buttons[i].pressed);
+    const isP1 = driver.id === 0;
+    const isP2 = driver.id === 1;
+    const kb = (action) => isP1 ? ctrl?.[action]?.p1Key : (isP2 ? ctrl?.[action]?.p2Key : null);
+    const down = (k) => !!k && keysDown.has(k);
+
+    const squareDown = btn(2) || btn(ctrl?.useAction?.padBtn) || down(kb('useAction')) || down(kb('forward'));
+    // ignore the square press that got us into the car until it is released once
+    if (car.throttleLock) {
+      if (!squareDown) car.throttleLock = false;
+    }
+    const throttle = (squareDown && !car.throttleLock) ? 1 : 0;
+    const brake = (btn(3) || btn(ctrl?.placeItem?.padBtn) || down(kb('placeItem')) || down(kb('backward'))) ? 1 : 0;
+    const handbrake = (btn(typeof ctrl?.jump?.padBtn === 'number' ? ctrl.jump.padBtn : 0) || down(kb('jump'))) ? 1 : 0;
+
+    let steer = 0;
+    if (down(kb('left'))) steer += 1;
+    if (down(kb('right'))) steer -= 1;
+    if (btn(14)) steer += 1;
+    if (btn(15)) steer -= 1;
+    const ax = pad?.axes?.[0];
+    if (typeof ax === 'number' && Math.abs(ax) > 0.14) {
+      const m = Math.min(1, (Math.abs(ax) - 0.14) / 0.86);
+      steer -= Math.sign(ax) * Math.pow(m, 1.25);
+    }
+    steer = CAR_CLAMP(steer, -1, 1);
+
+    const hornKey = isP1 ? 'KeyB' : (isP2 ? 'Numpad1' : null);
+    const lightKey = isP1 ? 'KeyL' : (isP2 ? 'Numpad2' : null);
+    const horn = btn(4) || down(hornKey);
+    const lightsBtn = btn(5) || down(lightKey);
+    if (lightsBtn && !car._lightsHeld) {
+      car.lightsOn = !car.lightsOn;
+      window.SoundEngine?.playVehicleToggle?.(car.lightsOn);
+      if (driver.id < 2 || state.playerCount <= 2) {
+        window.UIEngine?.showPlayerToast?.(driver.id, car.lightsOn ? 'Headlights ON' : 'Headlights OFF');
+      }
+    }
+    car._lightsHeld = lightsBtn;
+
+    const exit = btn(1) || down(kb('climb'));
+    return { throttle, brake, handbrake, steer, horn, exit };
+  }
+
+  function updateDriveableCarsSystem(dtRaw, playersList) {
     if (!mapClearedFlag) ensureCarSpawned();
+    const dt = Math.max(0, Math.min(0.1, dtRaw || 0));
     const pads = (typeof window.InputEngine?.pollJoypads === 'function') ? window.InputEngine.pollJoypads(dt) : [];
     const ctrl = state.controls;
     const keysDown = window.InputEngine?.keysDown || new Set();
@@ -1984,6 +2443,8 @@ window.GameplayEngine = (() => {
     for (let idx = 0; idx < driveableCars.length; idx++) {
       let car = driveableCars[idx];
       if (!car) continue;
+      initCarVehicle(car);
+      const V = car.vehicle;
 
       for (const [k, v] of car.hitCooldowns.entries()) {
         if (v - dt <= 0) car.hitCooldowns.delete(k);
@@ -2009,142 +2470,92 @@ window.GameplayEngine = (() => {
         car.promptSprite.visible = showPrompt;
       }
 
-      const quickReleaseDamp = 15.0;
-      const brakeRate = 32.0;
-
+      let inp = CAR_IDLE_INPUT;
+      let hornHeld = false;
       if (driver) {
         car._loadedTransformLock = false;
         const pad = pads[driver.id] || null;
-        const circlePressed = !!(pad && pad.buttons && pad.buttons[1] && pad.buttons[1].pressed);
-        if (circlePressed) {
+        const di = readCarDriveInputs(driver, pad, ctrl, keysDown, car);
+        if (di.exit) {
           exitCarForPlayer(driver, 'circle');
           continue;
         }
+        inp = di;
+        hornHeld = di.horn;
+      }
 
-        const fireHeld = isFireHeldForPlayer(driver, pad, keysDown, ctrl);
-        const triangleReversePressed = !!(pad && pad.buttons && pad.buttons[3] && pad.buttons[3].pressed);
-        const maxReverseSpeed = -(car.maxSpeed * 0.65);
-        const jumpBtnIdx = ctrl?.jump?.padBtn;
-        const brakePressed =
-          (driver.id === 0 && ctrl?.jump?.p1Key && keysDown.has(ctrl.jump.p1Key)) ||
-          (driver.id === 1 && ctrl?.jump?.p2Key && keysDown.has(ctrl.jump.p2Key)) ||
-          (typeof jumpBtnIdx === 'number' && !!(pad && pad.buttons && pad.buttons[jumpBtnIdx] && pad.buttons[jumpBtnIdx].pressed));
+      const isBeingDragged = !!(activeEditDrags && Array.from(activeEditDrags.values()).some(d => d && d.kind === 'car' && d.car === car));
+      if (isBeingDragged) {
+        car._loadedTransformLock = false;
+        car.vx = 0; car.vz = 0; car.speed = 0;
+      }
+      const idle = !driver && !car.airborne && Math.hypot(car.vx, car.vz) < 0.05 && Math.abs(car.yawRate) < 0.01;
 
-        let steerInput = 0;
-        if (driver.id === 0) {
-          if (ctrl?.left?.p1Key && keysDown.has(ctrl.left.p1Key)) steerInput += 1;
-          if (ctrl?.right?.p1Key && keysDown.has(ctrl.right.p1Key)) steerInput -= 1;
-        } else if (driver.id === 1) {
-          if (ctrl?.left?.p2Key && keysDown.has(ctrl.left.p2Key)) steerInput += 1;
-          if (ctrl?.right?.p2Key && keysDown.has(ctrl.right.p2Key)) steerInput -= 1;
-        }
-        if (pad?.axes && typeof pad.axes[0] === 'number' && Math.abs(pad.axes[0]) > 0.18) {
-          steerInput -= pad.axes[0];
-        }
-
-        const intendedSign = triangleReversePressed ? -1 : (fireHeld ? 1 : (car.speed >= 0 ? 1 : -1));
-        if (Math.abs(car.speed) > 0.15 && Math.abs(steerInput) > 0.05) {
-          const reverseSign = car.speed >= 0 ? 1 : -1;
-          const candYaw = car.yaw + steerInput * 2.35 * dt * reverseSign;
-          if (isDirectionalTravelClear(car.pos.x, car.pos.y, car.pos.z, candYaw, intendedSign, car.scale)) {
-            car.yaw = candYaw;
-          }
-        }
-
-        if (brakePressed) {
-          if (Math.abs(car.speed) <= brakeRate * dt) {
-            car.speed = 0;
-          } else {
-            car.speed -= Math.sign(car.speed) * brakeRate * dt;
-          }
-        } else if (triangleReversePressed) {
-          if (car.speed > 0) {
-            car.speed = Math.max(0, car.speed - quickReleaseDamp * dt);
-          }
-          car.speed = Math.max(maxReverseSpeed, car.speed - car.accel * 1.15 * dt);
-        } else if (fireHeld) {
-          if (car.speed < 0) {
-            car.speed = Math.min(0, car.speed + quickReleaseDamp * dt);
-          }
-          car.speed = Math.min(car.maxSpeed, car.speed + car.accel * 1.15 * dt);
-        } else {
-          if (Math.abs(car.speed) <= quickReleaseDamp * dt) {
-            car.speed = 0;
-          } else {
-            car.speed -= Math.sign(car.speed) * quickReleaseDamp * dt;
-          }
-        }
-
-        const dx = Math.sin(car.yaw) * car.speed * dt;
-        const dz = Math.cos(car.yaw) * car.speed * dt;
-        const nextX = car.pos.x + dx;
-        const nextZ = car.pos.z + dz;
-
-        if (Math.abs(nextX) > 43.6 || Math.abs(nextZ) > 43.6 || car.pos.y < -5) {
-          const respawned = destroyAndRespawnCar(car, playersList);
-          if (respawned) driveableCars[idx] = respawned;
-          continue;
-        }
-
-        const clampedX = Math.max(-43.6, Math.min(43.6, nextX));
-        const clampedZ = Math.max(-43.6, Math.min(43.6, nextZ));
-        const travelSign = Math.abs(car.speed) > 0.01 ? Math.sign(car.speed) : intendedSign;
-
-        if (!isDirectionalTravelClear(clampedX, car.pos.y, clampedZ, car.yaw, travelSign, car.scale)) {
-          if (Math.abs(car.speed) > 0.6) {
-            triggerCarImpactFeedback(car, driver, Math.min(1.8, Math.abs(car.speed) / 9));
-          }
-          car.speed = 0;
-        } else {
-          car.pos.x = clampedX;
-          car.pos.z = clampedZ;
-          const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw, car.scale);
-          if (floorY <= car.pos.y + 0.35) {
-            car.pos.y = floorY;
-          }
-        }
-
-        driver.pos.set(car.pos.x, car.pos.y + 0.65, car.pos.z);
-        driver.yaw = car.yaw;
-        driver.vel.set(Math.sin(car.yaw) * car.speed, 0, Math.cos(car.yaw) * car.speed);
-        if (driver.rig?.root) {
-          driver.rig.root.position.copy(driver.pos);
-          driver.rig.root.rotation.y = driver.yaw;
-        }
-
-        handleCarCollisionsAndPickups(car, driver);
-      } else {
-        if (Math.abs(car.speed) > 0.01) {
-          const coastSign = car.speed >= 0 ? 1 : -1;
-          if (Math.abs(car.speed) <= quickReleaseDamp * dt) {
-            car.speed = 0;
-          } else {
-            car.speed -= Math.sign(car.speed) * quickReleaseDamp * dt;
-          }
-          const nextX = car.pos.x + Math.sin(car.yaw) * car.speed * dt;
-          const nextZ = car.pos.z + Math.cos(car.yaw) * car.speed * dt;
-          if (Math.abs(nextX) > 43.6 || Math.abs(nextZ) > 43.6 || car.pos.y < -5) {
-            const respawned = destroyAndRespawnCar(car, playersList);
-            if (respawned) driveableCars[idx] = respawned;
-            continue;
-          }
-          if (!isDirectionalTravelClear(nextX, car.pos.y, nextZ, car.yaw, coastSign, car.scale)) {
-            car.speed = 0;
-          } else {
-            car.pos.x = nextX;
-            car.pos.z = nextZ;
-          }
-        }
-        const isBeingDragged = activeEditDrags && Array.from(activeEditDrags.values()).some(d => d && d.kind === 'car' && d.car === car);
-        if (isBeingDragged) {
-          car._loadedTransformLock = false;
-        }
+      if (idle) {
+        // Parked: settle pitch/roll, and keep the old "snap to the floor under it" behaviour for edited cars.
+        car.vx = 0; car.vz = 0; car.speed = 0; car.slip = 0;
+        car.throttle = 0; car.brakeAmt = 0; car.handbrakeAmt = 0; car.yawRate = 0;
+        car.steer *= Math.exp(-8 * dt);
+        car.pitchV += (V.handling.suspensionStiffness * (0 - car.pitch) - V.handling.suspensionDamping * car.pitchV) * dt;
+        car.pitch += car.pitchV * dt;
+        car.rollV += (V.handling.suspensionStiffness * (0 - car.roll) - V.handling.suspensionDamping * car.rollV) * dt;
+        car.roll += car.rollV * dt;
+        car.susp *= Math.exp(-8 * dt);
         if (!isBeingDragged && !car._loadedTransformLock) {
           const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw, car.scale);
           if (floorY <= car.pos.y + 0.35) {
             car.pos.y = floorY;
           }
         }
+      } else {
+        const frozen = isBeingDragged || (!driver && car._loadedTransformLock);
+        const steps = Math.max(1, Math.ceil(dt / 0.02));
+        const sdt = dt / steps;
+        for (let s = 0; s < steps; s++) {
+          stepCarPhysics(car, sdt, inp, driver, { freezeY: frozen });
+        }
+      }
+
+      if (driver) {
+        driver.pos.set(car.pos.x, car.pos.y + 0.65, car.pos.z);
+        driver.yaw = car.yaw;
+        driver.vel.set(car.vx, 0, car.vz);
+        if (driver.rig?.root) {
+          driver.rig.root.position.copy(driver.pos);
+          driver.rig.root.rotation.y = driver.yaw;
+        }
+        // read by the chase / cockpit / top-down cameras in ui.js
+        driver.driveState = {
+          speed: car.speed,
+          speed01: CAR_CLAMP(Math.abs(car.speed) / V.maxSpeed, 0, 1.3),
+          vx: car.vx,
+          vz: car.vz,
+          slip: car.slip || 0,
+          steer: car.steer,
+          yawRate: car.yawRate,
+          roll: car.roll,
+          pitch: car.pitch,
+          airborne: !!car.airborne,
+          camera: V.camera
+        };
+        handleCarCollisionsAndPickups(car, driver);
+      }
+
+      // ---- engine / skid / horn audio, one voice per driven vehicle ----
+      if (driver) {
+        if ((!car._voice || car._voice.isStopped()) && performance.now() >= (car._voiceRetryAt || 0)) {
+          car._voice = window.SoundEngine?.createVehicleVoice?.(V.sound) || null;
+          if (!car._voice) car._voiceRetryAt = performance.now() + 2000;
+        }
+        car._voice?.update?.({
+          speed01: CAR_CLAMP(Math.abs(car.speed) / V.maxSpeed, 0, 1),
+          throttle: car.throttle,
+          brake: car.brakeAmt,
+          skid: car.skid,
+          horn: hornHeld
+        });
+      } else if (car._voice) {
+        stopCarVoice(car);
       }
 
       if (Math.abs(car.pos.x) > 43.6 || Math.abs(car.pos.z) > 43.6 || car.pos.y < -5) {
@@ -2157,19 +2568,30 @@ window.GameplayEngine = (() => {
         car.shakeTimer = Math.max(0, car.shakeTimer - dt);
         if (car.shakeTimer === 0) car.shakeMag = 0;
       }
+      applyCarLamps(car);
+
       const cObj = car.group || car.mesh;
       if (cObj) {
         const mag = (car.shakeTimer > 0 && car.shakeMag) ? car.shakeMag : 0;
         const jx = mag > 0 ? (Math.random() * 2 - 1) * mag : 0;
         const jz = mag > 0 ? (Math.random() * 2 - 1) * mag : 0;
-        cObj.position.set(car.pos.x + jx, car.pos.y, car.pos.z + jz);
-        cObj.rotation.y = car.yaw;
+        cObj.position.set(car.pos.x + jx, car.pos.y + (car.susp || 0), car.pos.z + jz);
+        cObj.rotation.order = 'YXZ';
+        cObj.rotation.set(car.pitch || 0, car.yaw, car.roll || 0);
         cObj.scale.setScalar(typeof car.scale === 'number' ? car.scale : 1.0);
       }
       if (car.wheels) {
         const wheelSpin = (car.speed * dt) / 0.38;
-        for (const w of car.wheels) {
-          w.rotation.x += wheelSpin;
+        for (let wi = 0; wi < car.wheels.length; wi++) {
+          const w = car.wheels[wi];
+          const isFront = wi < 2;
+          if (isFront) {
+            w.rotation.order = 'YXZ';
+            w.rotation.y = car.steer;
+            w.rotation.x += wheelSpin;
+          } else {
+            w.rotation.x += wheelSpin * (1 - Math.min(1, car.handbrakeAmt * 1.15));   // handbrake locks the rear wheels
+          }
         }
       }
     }
@@ -7021,6 +7443,8 @@ window.GameplayEngine = (() => {
 
   function performPrimaryAction(player) {
     if (!player) return;
+    // While driving, Square is the accelerator (handled in updateDriveableCarsSystem), not an attack/interact button.
+    if (player.drivingCarId && (state.screen !== 'edit' || state.isPreviewingEdit)) return;
     const eqItem = getEquippedItemForPlayer(player);
     if (eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') {
       if (activeEditDrags.has(player.id)) {
@@ -7090,10 +7514,6 @@ window.GameplayEngine = (() => {
     }
     if (state.screen !== 'edit' || state.isPreviewingEdit) {
       if (player.drivingCarId) {
-        const car = driveableCars.find(c => c.id === player.drivingCarId);
-        if (car) {
-          car.speed = Math.min(car.maxSpeed, car.speed + 2.5);
-        }
         return;
       }
       const nearCar = findNearbyCarForPlayer(player, 3.2);
