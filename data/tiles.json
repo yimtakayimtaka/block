@@ -124,6 +124,11 @@
           "blockId": "ice",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "surface": {
+              "speedMultiplier": 1.28
+            }
           }
         },
         "hex": "#7dd3fc"
@@ -167,6 +172,11 @@
           "blockId": "mud",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "surface": {
+              "speedMultiplier": 0.42
+            }
           }
         },
         "hex": "#451a03"
@@ -688,6 +698,14 @@
             "speed2": 16,
             "baseScaleY": 0.85,
             "ampY": 0.25
+          },
+          "effects": {
+            "damage": {
+              "amount": 16,
+              "interval": 0.75,
+              "knockback": 4,
+              "label": "Fire Tile"
+            }
           }
         },
         "hex": "#f97316"
@@ -796,6 +814,14 @@
           "hazard": "spikes",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "damage": {
+              "amount": 22,
+              "interval": 0.75,
+              "knockback": 4,
+              "label": "Spike Trap"
+            }
           }
         },
         "hex": "#94a3b8"
@@ -839,6 +865,14 @@
           "blockId": "lava",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "damage": {
+              "amount": 38,
+              "interval": 0.75,
+              "knockback": 4,
+              "label": "Lava"
+            }
           }
         },
         "hex": "#dc2626"
@@ -908,6 +942,15 @@
           "trap": "arrow_trap",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "projectile": {
+              "damage": 22,
+              "interval": 2.6,
+              "speed": 19,
+              "life": 1.8,
+              "label": "Arrow Trap"
+            }
           }
         },
         "hex": "#334155"
@@ -964,6 +1007,11 @@
           "pad": "jump",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "jump": {
+              "velocity": 11.9
+            }
           }
         },
         "hex": "#a855f7"
@@ -1020,6 +1068,12 @@
           "pad": "sticky",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "sticky": {
+              "duration": 3.0,
+              "cooldown": 1.0
+            }
           }
         },
         "hex": "#84cc16"
@@ -4195,7 +4249,7 @@
       "name": "trap_grass",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Grass (Normal)",
+        "label": "🪤 Grass (Normal)",
         "color": 4906624,
         "isCollectible": false,
         "dimensions3d": {
@@ -4232,7 +4286,7 @@
       "name": "trap_dirt",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Dirt (Normal)",
+        "label": "🪤 Dirt (Normal)",
         "color": 8736014,
         "isCollectible": false,
         "dimensions3d": {
@@ -4269,7 +4323,7 @@
       "name": "trap_ice",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Ice Floor",
+        "label": "🪤 Ice Floor",
         "color": 8246268,
         "isCollectible": false,
         "dimensions3d": {
@@ -4306,7 +4360,7 @@
       "name": "trap_mud",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Mud Floor",
+        "label": "🪤 Mud Floor",
         "color": 4528643,
         "isCollectible": false,
         "dimensions3d": {
@@ -4343,7 +4397,7 @@
       "name": "trap_stone",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Stone",
+        "label": "🪤 Stone",
         "color": 6583435,
         "isCollectible": false,
         "dimensions3d": {
@@ -4380,7 +4434,7 @@
       "name": "trap_building",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Building Wall",
+        "label": "🪤 Building Wall",
         "color": 13358561,
         "isCollectible": false,
         "dimensions3d": {
@@ -4417,7 +4471,7 @@
       "name": "trap_wood",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Wood Log",
+        "label": "🪤 Wood Log",
         "color": 10576391,
         "isCollectible": false,
         "dimensions3d": {
@@ -4454,7 +4508,7 @@
       "name": "trap_leaves",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Leaves",
+        "label": "🪤 Leaves",
         "color": 1409085,
         "isCollectible": false,
         "dimensions3d": {
@@ -4491,7 +4545,7 @@
       "name": "trap_ladder",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Climb Wall",
+        "label": "🪤 Climb Wall",
         "color": 14251782,
         "isCollectible": false,
         "dimensions3d": {
@@ -4528,7 +4582,7 @@
       "name": "trap_water",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Water",
+        "label": "🪤 Water",
         "color": 959977,
         "isCollectible": false,
         "dimensions3d": {
@@ -4565,7 +4619,7 @@
       "name": "trap_crate",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Push Crate",
+        "label": "🪤 Push Crate",
         "color": 14251782,
         "isCollectible": false,
         "dimensions3d": {
@@ -4602,7 +4656,7 @@
       "name": "trap_bin",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Crouch Bin",
+        "label": "🪤 Crouch Bin",
         "color": 4674921,
         "isCollectible": false,
         "dimensions3d": {
@@ -4639,7 +4693,7 @@
       "name": "trap_iron",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Scrap Ore",
+        "label": "🪤 Scrap Ore",
         "color": 9741240,
         "isCollectible": false,
         "dimensions3d": {
@@ -4676,7 +4730,7 @@
       "name": "trap_spawn",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Spawn Point",
+        "label": "🪤 Spawn Point",
         "color": 1096065,
         "isCollectible": false,
         "dimensions3d": {
@@ -4713,7 +4767,7 @@
       "name": "trap_fire",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Fire Tile",
+        "label": "🪤 Fire Tile",
         "color": 16347926,
         "isCollectible": false,
         "dimensions3d": {
@@ -4750,7 +4804,7 @@
       "name": "trap_spikes",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Spike Tile",
+        "label": "🪤 Spike Tile",
         "color": 9741240,
         "isCollectible": false,
         "dimensions3d": {
@@ -4787,7 +4841,7 @@
       "name": "trap_lava",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Lava Hazard",
+        "label": "🪤 Lava Hazard",
         "color": 14427686,
         "isCollectible": false,
         "dimensions3d": {
@@ -4824,7 +4878,7 @@
       "name": "trap_arrow_trap",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Arrow Trap Blk",
+        "label": "🪤 Arrow Trap Blk",
         "color": 3359061,
         "isCollectible": false,
         "dimensions3d": {
@@ -4861,7 +4915,7 @@
       "name": "trap_jump_tile",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Jump Tile (2x)",
+        "label": "🪤 Jump Tile (2x)",
         "color": 11032055,
         "isCollectible": false,
         "dimensions3d": {
@@ -4898,7 +4952,7 @@
       "name": "trap_sticky_tile",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Sticky Tile (3s)",
+        "label": "🪤 Sticky Tile (3s)",
         "color": 8702998,
         "isCollectible": false,
         "dimensions3d": {
@@ -4935,7 +4989,7 @@
       "name": "trap_teleport_tile",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Teleport Tile",
+        "label": "🪤 Teleport Tile",
         "color": 440020,
         "isCollectible": false,
         "dimensions3d": {
@@ -4972,7 +5026,7 @@
       "name": "trap_teleportA",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Teleport A",
+        "label": "🪤 Teleport A",
         "color": 440020,
         "isCollectible": false,
         "dimensions3d": {
@@ -5009,7 +5063,7 @@
       "name": "trap_teleportB",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Teleport B",
+        "label": "🪤 Teleport B",
         "color": 1096065,
         "isCollectible": false,
         "dimensions3d": {
@@ -5046,7 +5100,7 @@
       "name": "trap_teleportC",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Teleport C",
+        "label": "🪤 Teleport C",
         "color": 16096779,
         "isCollectible": false,
         "dimensions3d": {
@@ -5083,7 +5137,7 @@
       "name": "trap_teleportD",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Teleport D",
+        "label": "🪤 Teleport D",
         "color": 11032055,
         "isCollectible": false,
         "dimensions3d": {
@@ -5120,7 +5174,7 @@
       "name": "trap_teleportE",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Teleport E",
+        "label": "🪤 Teleport E",
         "color": 16007006,
         "isCollectible": false,
         "dimensions3d": {
@@ -5157,7 +5211,7 @@
       "name": "trap_zip1",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Zip Wire 1",
+        "label": "🪤 Zip Wire 1",
         "color": 16436245,
         "isCollectible": false,
         "dimensions3d": {
@@ -5194,7 +5248,7 @@
       "name": "trap_zip2",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Zip Wire 2",
+        "label": "🪤 Zip Wire 2",
         "color": 15381256,
         "isCollectible": false,
         "dimensions3d": {
@@ -5231,7 +5285,7 @@
       "name": "trap_zip3",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Zip Wire 3",
+        "label": "🪤 Zip Wire 3",
         "color": 16638023,
         "isCollectible": false,
         "dimensions3d": {
@@ -5268,7 +5322,7 @@
       "name": "trap_zip4",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Zip Wire 4",
+        "label": "🪤 Zip Wire 4",
         "color": 16498468,
         "isCollectible": false,
         "dimensions3d": {
@@ -5305,7 +5359,7 @@
       "name": "trap_zip5",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Zip Wire 5",
+        "label": "🪤 Zip Wire 5",
         "color": 16096779,
         "isCollectible": false,
         "dimensions3d": {
@@ -5342,7 +5396,7 @@
       "name": "trap_zip6",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Zip Wire 6",
+        "label": "🪤 Zip Wire 6",
         "color": 15357964,
         "isCollectible": false,
         "dimensions3d": {
@@ -5379,7 +5433,7 @@
       "name": "trap_zip7",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Zip Wire 7",
+        "label": "🪤 Zip Wire 7",
         "color": 14251782,
         "isCollectible": false,
         "dimensions3d": {
@@ -5416,7 +5470,7 @@
       "name": "trap_zip8",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Zip Wire 8",
+        "label": "🪤 Zip Wire 8",
         "color": 13273604,
         "isCollectible": false,
         "dimensions3d": {
@@ -5453,7 +5507,7 @@
       "name": "trap_moving_lr",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Mover L/R",
+        "label": "🪤 Mover L/R",
         "color": 959977,
         "isCollectible": false,
         "dimensions3d": {
@@ -5490,7 +5544,7 @@
       "name": "trap_moving_ud",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Lift U/D",
+        "label": "🪤 Lift U/D",
         "color": 1357990,
         "isCollectible": false,
         "dimensions3d": {
@@ -5527,7 +5581,7 @@
       "name": "trap_moving_rot",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Spinner Bar",
+        "label": "🪤 Spinner Bar",
         "color": 16347926,
         "isCollectible": false,
         "dimensions3d": {
@@ -5564,7 +5618,7 @@
       "name": "trap_bamboo_stalk",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Bamboo Stalk",
+        "label": "🪤 Bamboo Stalk",
         "color": 2278750,
         "isCollectible": false,
         "dimensions3d": {
@@ -5601,7 +5655,7 @@
       "name": "trap_short_grass",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Short Grass (1 Tile)",
+        "label": "🪤 Short Grass (1 Tile)",
         "color": 2278750,
         "isCollectible": false,
         "dimensions3d": {
@@ -5638,7 +5692,7 @@
       "name": "trap_tall_grass",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Tall Grass (2 Tiles)",
+        "label": "🪤 Tall Grass (2 Tiles)",
         "color": 4906624,
         "isCollectible": false,
         "dimensions3d": {
@@ -5675,7 +5729,7 @@
       "name": "trap_scenery_pot",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Clay Pot",
+        "label": "🪤 Clay Pot",
         "color": 12730636,
         "isCollectible": false,
         "dimensions3d": {
@@ -5712,7 +5766,7 @@
       "name": "trap_scenery_vase",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Decor Vase",
+        "label": "🪤 Decor Vase",
         "color": 165063,
         "isCollectible": false,
         "dimensions3d": {
@@ -5749,7 +5803,7 @@
       "name": "trap_scenery_sign",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Wood Sign",
+        "label": "🪤 Wood Sign",
         "color": 11817737,
         "isCollectible": false,
         "dimensions3d": {
@@ -5786,7 +5840,7 @@
       "name": "trap_scenery_crate",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Decor Crate",
+        "label": "🪤 Decor Crate",
         "color": 14251782,
         "isCollectible": false,
         "dimensions3d": {
@@ -5823,7 +5877,7 @@
       "name": "trap_scenery_chest",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Decor Chest",
+        "label": "🪤 Decor Chest",
         "color": 10576391,
         "isCollectible": false,
         "dimensions3d": {
@@ -5860,7 +5914,7 @@
       "name": "trap_chair",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Wood Chair",
+        "label": "🪤 Wood Chair",
         "color": 11817737,
         "isCollectible": false,
         "dimensions3d": {
@@ -5897,7 +5951,7 @@
       "name": "trap_bench",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Park Bench",
+        "label": "🪤 Park Bench",
         "color": 9584654,
         "isCollectible": false,
         "dimensions3d": {
@@ -5934,7 +5988,7 @@
       "name": "trap_stool",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Round Stool",
+        "label": "🪤 Round Stool",
         "color": 14251782,
         "isCollectible": false,
         "dimensions3d": {
@@ -5971,7 +6025,7 @@
       "name": "trap_door",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Room Door",
+        "label": "🪤 Room Door",
         "color": 9584654,
         "isCollectible": false,
         "dimensions3d": {
@@ -6008,7 +6062,7 @@
       "name": "trap_simple_door",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Simple Door",
+        "label": "🪤 Simple Door",
         "color": 2450411,
         "isCollectible": false,
         "dimensions3d": {
@@ -6045,7 +6099,7 @@
       "name": "trap_gate",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Gate (2x2)",
+        "label": "🪤 Gate (2x2)",
         "color": 7877903,
         "isCollectible": false,
         "dimensions3d": {
@@ -6082,7 +6136,7 @@
       "name": "trap_window",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Window (2x1)",
+        "label": "🪤 Window (2x1)",
         "color": 3718648,
         "isCollectible": false,
         "dimensions3d": {
@@ -6119,7 +6173,7 @@
       "name": "trap_bed",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Cozy Bed",
+        "label": "🪤 Cozy Bed",
         "color": 3900150,
         "isCollectible": false,
         "dimensions3d": {
@@ -6156,7 +6210,7 @@
       "name": "trap_glass_clear",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Clear Glass Tile",
+        "label": "🪤 Clear Glass Tile",
         "color": 14870768,
         "isCollectible": false,
         "dimensions3d": {
@@ -6193,7 +6247,7 @@
       "name": "trap_glass_red",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Red Glass Tile",
+        "label": "🪤 Red Glass Tile",
         "color": 15680580,
         "isCollectible": false,
         "dimensions3d": {
@@ -6230,7 +6284,7 @@
       "name": "trap_glass_blue",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Blue Glass Tile",
+        "label": "🪤 Blue Glass Tile",
         "color": 3900150,
         "isCollectible": false,
         "dimensions3d": {
@@ -6267,7 +6321,7 @@
       "name": "trap_glass_green",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Green Glass Tile",
+        "label": "🪤 Green Glass Tile",
         "color": 2278750,
         "isCollectible": false,
         "dimensions3d": {
@@ -6304,7 +6358,7 @@
       "name": "trap_glass_yellow",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Yellow Glass Tile",
+        "label": "🪤 Yellow Glass Tile",
         "color": 15381256,
         "isCollectible": false,
         "dimensions3d": {
@@ -6341,7 +6395,7 @@
       "name": "trap_glass_purple",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Purple Glass Tile",
+        "label": "🪤 Purple Glass Tile",
         "color": 11032055,
         "isCollectible": false,
         "dimensions3d": {
@@ -6378,7 +6432,7 @@
       "name": "trap_glass_orange",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Orange Glass Tile",
+        "label": "🪤 Orange Glass Tile",
         "color": 16347926,
         "isCollectible": false,
         "dimensions3d": {
@@ -6415,7 +6469,7 @@
       "name": "trap_glass_pink",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Pink Glass Tile",
+        "label": "🪤 Pink Glass Tile",
         "color": 15485081,
         "isCollectible": false,
         "dimensions3d": {
@@ -6452,7 +6506,7 @@
       "name": "trap_slip",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Slip Trap",
+        "label": "🪤 Slip Trap",
         "color": 3718648,
         "isCollectible": false,
         "dimensions3d": {
@@ -6489,7 +6543,7 @@
       "name": "trap_stick",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Stick Trap",
+        "label": "🪤 Stick Trap",
         "color": 13273604,
         "isCollectible": false,
         "dimensions3d": {
@@ -6526,7 +6580,7 @@
       "name": "trap_hole",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Hole Trap",
+        "label": "🪤 Hole Trap",
         "color": 1973067,
         "isCollectible": false,
         "dimensions3d": {
@@ -6563,7 +6617,7 @@
       "name": "trap_clamp",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Clamp Trap",
+        "label": "🪤 Clamp Trap",
         "color": 16007006,
         "isCollectible": false,
         "dimensions3d": {
@@ -6600,7 +6654,7 @@
       "name": "trap_noose",
       "group": "surface",
       "data": {
-        "label": "\ud83e\udea4 Noose Trap",
+        "label": "🪤 Noose Trap",
         "color": 15381256,
         "isCollectible": false,
         "dimensions3d": {
@@ -6637,7 +6691,7 @@
       "name": "spawn_car_red",
       "group": "action",
       "data": {
-        "label": "\ud83d\ude97 Car (Crimson)",
+        "label": "🚗 Car (Crimson)",
         "color": 14753096,
         "isCollectible": false,
         "dimensions3d": {
@@ -6846,7 +6900,7 @@
       "name": "spawn_car_amber",
       "group": "action",
       "data": {
-        "label": "\ud83d\ude95 Car (Amber)",
+        "label": "🚕 Car (Amber)",
         "color": 16096779,
         "isCollectible": false,
         "dimensions3d": {
@@ -7055,7 +7109,7 @@
       "name": "spawn_swing",
       "group": "action",
       "data": {
-        "label": "\ud83c\udfa2 Swing Set",
+        "label": "🎢 Swing Set",
         "color": 15680580,
         "isCollectible": false,
         "dimensions3d": {
@@ -7157,7 +7211,7 @@
       "name": "spawn_slide",
       "group": "action",
       "data": {
-        "label": "\ud83d\udedd Slide & Ladder",
+        "label": "🛝 Slide & Ladder",
         "color": 3718648,
         "isCollectible": false,
         "dimensions3d": {
@@ -7298,7 +7352,7 @@
       "name": "collect_coin",
       "group": "collectable",
       "data": {
-        "label": "\ud83e\ude99 Gold Coin",
+        "label": "🪙 Gold Coin",
         "color": 16436245,
         "isCollectible": true,
         "dimensions3d": {
@@ -7330,6 +7384,21 @@
             "spinSpeed": 2.8,
             "bobSpeed": 4.2,
             "bobAmp": 0.14
+          },
+          "effects": {
+            "collect": {
+              "points": 15,
+              "coins": 1,
+              "heal": 0,
+              "materials": {
+                "coin": 1
+              },
+              "vehicle": {
+                "points": 10,
+                "heal": 0
+              },
+              "label": "Gold Coin"
+            }
           }
         },
         "hex": "#facc15"
@@ -7339,7 +7408,7 @@
       "name": "collect_apple",
       "group": "collectable",
       "data": {
-        "label": "\ud83c\udf4e Crisp Apple",
+        "label": "🍎 Crisp Apple",
         "color": 15680580,
         "isCollectible": true,
         "dimensions3d": {
@@ -7397,6 +7466,21 @@
             "spinSpeed": 2.8,
             "bobSpeed": 4.2,
             "bobAmp": 0.14
+          },
+          "effects": {
+            "collect": {
+              "points": 10,
+              "coins": 0,
+              "heal": 25,
+              "materials": {
+                "apple": 1
+              },
+              "vehicle": {
+                "points": 10,
+                "heal": 15
+              },
+              "label": "Crisp Apple"
+            }
           }
         },
         "hex": "#ef4444"
@@ -7406,7 +7490,7 @@
       "name": "animal_cow",
       "group": "animal",
       "data": {
-        "label": "\ud83d\udc04 Cow",
+        "label": "🐄 Cow",
         "color": 16317180,
         "isCollectible": false,
         "dimensions3d": {
@@ -7474,7 +7558,7 @@
       "name": "animal_sheep",
       "group": "animal",
       "data": {
-        "label": "\ud83d\udc11 Sheep",
+        "label": "🐑 Sheep",
         "color": 14870768,
         "isCollectible": false,
         "dimensions3d": {
@@ -7542,7 +7626,7 @@
       "name": "animal_chicken",
       "group": "animal",
       "data": {
-        "label": "\ud83d\udc14 Chicken",
+        "label": "🐔 Chicken",
         "color": 16707722,
         "isCollectible": false,
         "dimensions3d": {
@@ -7610,7 +7694,7 @@
       "name": "drop_egg",
       "group": "collectable",
       "data": {
-        "label": "\ud83e\udd5a Egg",
+        "label": "🥚 Egg",
         "color": 16710083,
         "isCollectible": true,
         "dimensions3d": {
@@ -7638,6 +7722,16 @@
           "dropType": "egg",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "collect": {
+              "points": 0,
+              "coins": 0,
+              "heal": 0,
+              "materials": {
+                "egg": 1
+              }
+            }
           }
         },
         "hex": "#fef9c3"
@@ -7647,7 +7741,7 @@
       "name": "drop_fiber",
       "group": "collectable",
       "data": {
-        "label": "\ud83c\udf3f Fiber",
+        "label": "🌿 Fiber",
         "color": 8702998,
         "isCollectible": true,
         "dimensions3d": {
@@ -7675,6 +7769,16 @@
           "dropType": "fiber",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "collect": {
+              "points": 0,
+              "coins": 0,
+              "heal": 0,
+              "materials": {
+                "fiber": 1
+              }
+            }
           }
         },
         "hex": "#84cc16"
@@ -7684,7 +7788,7 @@
       "name": "drop_leather",
       "group": "collectable",
       "data": {
-        "label": "\ud83d\udfeb Leather",
+        "label": "🟫 Leather",
         "color": 10105874,
         "isCollectible": true,
         "dimensions3d": {
@@ -7712,6 +7816,16 @@
           "dropType": "leather",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "collect": {
+              "points": 0,
+              "coins": 0,
+              "heal": 0,
+              "materials": {
+                "leather": 1
+              }
+            }
           }
         },
         "hex": "#9a3412"
@@ -7721,7 +7835,7 @@
       "name": "drop_meat",
       "group": "collectable",
       "data": {
-        "label": "\ud83e\udd69 Meat",
+        "label": "🥩 Meat",
         "color": 16007006,
         "isCollectible": true,
         "dimensions3d": {
@@ -7749,6 +7863,16 @@
           "dropType": "meat",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "collect": {
+              "points": 0,
+              "coins": 0,
+              "heal": 0,
+              "materials": {
+                "meat": 1
+              }
+            }
           }
         },
         "hex": "#f43f5e"
@@ -7758,7 +7882,7 @@
       "name": "drop_wood",
       "group": "collectable",
       "data": {
-        "label": "\ud83e\udeb5 Wood Scrap",
+        "label": "🪵 Wood Scrap",
         "color": 11817737,
         "isCollectible": true,
         "dimensions3d": {
@@ -7786,6 +7910,16 @@
           "dropType": "wood",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "collect": {
+              "points": 0,
+              "coins": 0,
+              "heal": 0,
+              "materials": {
+                "wood": 1
+              }
+            }
           }
         },
         "hex": "#b45309"
@@ -7795,7 +7929,7 @@
       "name": "drop_stone",
       "group": "collectable",
       "data": {
-        "label": "\ud83e\udea8 Stone Chunk",
+        "label": "🪨 Stone Chunk",
         "color": 9741240,
         "isCollectible": true,
         "dimensions3d": {
@@ -7823,6 +7957,16 @@
           "dropType": "stone",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "collect": {
+              "points": 0,
+              "coins": 0,
+              "heal": 0,
+              "materials": {
+                "stone": 1
+              }
+            }
           }
         },
         "hex": "#94a3b8"
@@ -7832,7 +7976,7 @@
       "name": "drop_scrap",
       "group": "collectable",
       "data": {
-        "label": "\u2699\ufe0f Metal Scrap",
+        "label": "⚙️ Metal Scrap",
         "color": 3718648,
         "isCollectible": true,
         "dimensions3d": {
@@ -7860,6 +8004,16 @@
           "dropType": "scrap",
           "animation": {
             "animated": false
+          },
+          "effects": {
+            "collect": {
+              "points": 0,
+              "coins": 0,
+              "heal": 0,
+              "materials": {
+                "scrap": 1
+              }
+            }
           }
         },
         "hex": "#38bdf8"

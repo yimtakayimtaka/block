@@ -15185,5 +15185,1148 @@
         ]
       }
     ]
+  },
+  "sidescroll": {
+    "label": "Side Scroller Demo (Mario style)",
+    "viewMode": "side",
+    "ranges": [
+      {
+        "type": "stone",
+        "xMin": -42,
+        "xMax": 9,
+        "yMin": -2,
+        "yMax": -1,
+        "zMin": -4,
+        "zMax": 0
+      },
+      {
+        "type": "grass",
+        "xMin": -42,
+        "xMax": 9,
+        "yMin": 0,
+        "yMax": 0,
+        "zMin": -4,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": 13,
+        "xMax": 30,
+        "yMin": -2,
+        "yMax": -1,
+        "zMin": -4,
+        "zMax": 0
+      },
+      {
+        "type": "grass",
+        "xMin": 13,
+        "xMax": 30,
+        "yMin": 0,
+        "yMax": 0,
+        "zMin": -4,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": 34,
+        "xMax": 42,
+        "yMin": -2,
+        "yMax": -1,
+        "zMin": -4,
+        "zMax": 0
+      },
+      {
+        "type": "grass",
+        "xMin": 34,
+        "xMax": 42,
+        "yMin": 0,
+        "yMax": 0,
+        "zMin": -4,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": 10,
+        "xMax": 12,
+        "yMin": -3,
+        "yMax": -2,
+        "zMin": -4,
+        "zMax": 0
+      },
+      {
+        "type": "lava",
+        "xMin": 10,
+        "xMax": 12,
+        "yMin": -1,
+        "yMax": -1,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": 31,
+        "xMax": 33,
+        "yMin": -3,
+        "yMax": -2,
+        "zMin": -4,
+        "zMax": 0
+      },
+      {
+        "type": "lava",
+        "xMin": 31,
+        "xMax": 33,
+        "yMin": -1,
+        "yMax": -1,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "grass",
+        "xMin": -30,
+        "xMax": -10,
+        "yMin": 1,
+        "yMax": 3,
+        "zMin": -4,
+        "zMax": -3
+      },
+      {
+        "type": "grass",
+        "xMin": 0,
+        "xMax": 22,
+        "yMin": 1,
+        "yMax": 5,
+        "zMin": -4,
+        "zMax": -3
+      },
+      {
+        "type": "grass",
+        "xMin": 24,
+        "xMax": 42,
+        "yMin": 1,
+        "yMax": 4,
+        "zMin": -4,
+        "zMax": -3
+      },
+      {
+        "type": "stone",
+        "xMin": -30,
+        "xMax": -28,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": -27,
+        "xMax": -25,
+        "yMin": 2,
+        "yMax": 2,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": -24,
+        "xMax": -22,
+        "yMin": 3,
+        "yMax": 3,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": -1,
+        "xMax": 3,
+        "yMin": 6,
+        "yMax": 6,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": 16,
+        "xMax": 18,
+        "yMin": 1,
+        "yMax": 6,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "grass",
+        "xMin": 16,
+        "xMax": 18,
+        "yMin": 7,
+        "yMax": 7,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "ladder",
+        "xMin": 15,
+        "xMax": 15,
+        "yMin": 1,
+        "yMax": 7,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": 38,
+        "xMax": 41,
+        "yMin": 1,
+        "yMax": 3,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": 39,
+        "xMax": 41,
+        "yMin": 4,
+        "yMax": 6,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": 40,
+        "xMax": 41,
+        "yMin": 7,
+        "yMax": 9,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": -43,
+        "xMax": -43,
+        "yMin": 1,
+        "yMax": 10,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": 42,
+        "xMax": 42,
+        "yMin": 1,
+        "yMax": 10,
+        "zMin": 0,
+        "zMax": 0
+      }
+    ],
+    "blocks": [
+      {
+        "type": "coin",
+        "x": -30,
+        "y": 2,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": -28,
+        "y": 2,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": -26,
+        "y": 3,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": -24,
+        "y": 3,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": -22,
+        "y": 4,
+        "z": 0
+      },
+      {
+        "type": "apple",
+        "x": -23,
+        "y": 5,
+        "z": 0
+      },
+      {
+        "type": "fire",
+        "x": -16,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "fire",
+        "x": -15,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "spikes",
+        "x": -8,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "spikes",
+        "x": -7,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "spikes",
+        "x": -6,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": -16,
+        "y": 3,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": -15,
+        "y": 3,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": -7,
+        "y": 3,
+        "z": 0
+      },
+      {
+        "type": "jump_tile",
+        "x": -3,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 7,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": 1,
+        "y": 7,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": 2,
+        "y": 7,
+        "z": 0
+      },
+      {
+        "type": "apple",
+        "x": 3,
+        "y": 7,
+        "z": 0
+      },
+      {
+        "type": "moving_lr",
+        "x": 11,
+        "y": 1,
+        "z": 0,
+        "meta": {
+          "ampX": 2.4,
+          "speed": 1.4,
+          "phase": 0,
+          "sizeX": 2.4,
+          "sizeY": 0.45,
+          "sizeZ": 1.4
+        }
+      },
+      {
+        "type": "coin",
+        "x": 11,
+        "y": 3,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": 17,
+        "y": 8,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": 17,
+        "y": 9,
+        "z": 0
+      },
+      {
+        "type": "sticky_tile",
+        "x": 21,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": 24,
+        "y": 2,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": 26,
+        "y": 2,
+        "z": 0
+      },
+      {
+        "type": "coin",
+        "x": 28,
+        "y": 2,
+        "z": 0
+      },
+      {
+        "type": "arrow_trap",
+        "x": 29,
+        "y": 1,
+        "z": 0,
+        "facingDir": {
+          "x": -1,
+          "z": 0
+        }
+      },
+      {
+        "type": "arrow_trap",
+        "x": -12,
+        "y": 1,
+        "z": 0,
+        "facingDir": {
+          "x": 1,
+          "z": 0
+        }
+      },
+      {
+        "type": "moving_lr",
+        "x": 32,
+        "y": 1,
+        "z": 0,
+        "meta": {
+          "ampX": 2.0,
+          "speed": 1.8,
+          "phase": 1.5,
+          "sizeX": 2.4,
+          "sizeY": 0.45,
+          "sizeZ": 1.4
+        }
+      },
+      {
+        "type": "coin",
+        "x": 40,
+        "y": 11,
+        "z": 0
+      },
+      {
+        "type": "apple",
+        "x": 41,
+        "y": 11,
+        "z": 0
+      },
+      {
+        "type": "spawn",
+        "x": -40,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "spawn",
+        "x": -39,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "spawn",
+        "x": -38,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "spawn",
+        "x": -37,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "spawn",
+        "x": -36,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "spawn",
+        "x": -35,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "spawn",
+        "x": -34,
+        "y": 1,
+        "z": 0
+      },
+      {
+        "type": "spawn",
+        "x": -33,
+        "y": 1,
+        "z": 0
+      }
+    ]
+  },
+  "skyshooter": {
+    "label": "Bullet Shooter Demo (auto-scroll)",
+    "viewMode": "shooter",
+    "ranges": [
+      {
+        "type": "stone",
+        "xMin": -16,
+        "xMax": 16,
+        "yMin": -2,
+        "yMax": -1,
+        "zMin": -43,
+        "zMax": 43
+      },
+      {
+        "type": "grass",
+        "xMin": -9,
+        "xMax": 9,
+        "yMin": 0,
+        "yMax": 0,
+        "zMin": -43,
+        "zMax": 43
+      },
+      {
+        "type": "water",
+        "xMin": -15,
+        "xMax": -10,
+        "yMin": 0,
+        "yMax": 0,
+        "zMin": -43,
+        "zMax": 43
+      },
+      {
+        "type": "water",
+        "xMin": 10,
+        "xMax": 15,
+        "yMin": 0,
+        "yMax": 0,
+        "zMin": -43,
+        "zMax": 43
+      },
+      {
+        "type": "stone",
+        "xMin": -16,
+        "xMax": -16,
+        "yMin": 1,
+        "yMax": 3,
+        "zMin": -43,
+        "zMax": 43
+      },
+      {
+        "type": "stone",
+        "xMin": 16,
+        "xMax": 16,
+        "yMin": 1,
+        "yMax": 3,
+        "zMin": -43,
+        "zMax": 43
+      },
+      {
+        "type": "stone",
+        "xMin": -9,
+        "xMax": -3,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 24,
+        "zMax": 24
+      },
+      {
+        "type": "stone",
+        "xMin": 3,
+        "xMax": 9,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 24,
+        "zMax": 24
+      },
+      {
+        "type": "stone",
+        "xMin": 2,
+        "xMax": 2,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 18,
+        "zMax": 18
+      },
+      {
+        "type": "stone",
+        "xMin": -8,
+        "xMax": -8,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 18,
+        "zMax": 18
+      },
+      {
+        "type": "stone",
+        "xMin": 0,
+        "xMax": 0,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 18,
+        "zMax": 18
+      },
+      {
+        "type": "lava",
+        "xMin": -9,
+        "xMax": 9,
+        "yMin": 0,
+        "yMax": 0,
+        "zMin": 12,
+        "zMax": 13
+      },
+      {
+        "type": "grass",
+        "xMin": -1,
+        "xMax": 1,
+        "yMin": 0,
+        "yMax": 0,
+        "zMin": 12,
+        "zMax": 13
+      },
+      {
+        "type": "stone",
+        "xMin": -6,
+        "xMax": -6,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 6,
+        "zMax": 6
+      },
+      {
+        "type": "stone",
+        "xMin": 4,
+        "xMax": 4,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 6,
+        "zMax": 6
+      },
+      {
+        "type": "stone",
+        "xMin": -2,
+        "xMax": -2,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 6,
+        "zMax": 6
+      },
+      {
+        "type": "stone",
+        "xMin": -2,
+        "xMax": -2,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": -6,
+        "xMax": -6,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": 0,
+        "xMax": 0,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": 0,
+        "zMax": 0
+      },
+      {
+        "type": "stone",
+        "xMin": -6,
+        "xMax": -6,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -12,
+        "zMax": -12
+      },
+      {
+        "type": "stone",
+        "xMin": -2,
+        "xMax": -2,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -12,
+        "zMax": -12
+      },
+      {
+        "type": "stone",
+        "xMin": 2,
+        "xMax": 2,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -12,
+        "zMax": -12
+      },
+      {
+        "type": "stone",
+        "xMin": -9,
+        "xMax": -3,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -24,
+        "zMax": -24
+      },
+      {
+        "type": "stone",
+        "xMin": 3,
+        "xMax": 9,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -24,
+        "zMax": -24
+      },
+      {
+        "type": "stone",
+        "xMin": 4,
+        "xMax": 4,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -30,
+        "zMax": -30
+      },
+      {
+        "type": "stone",
+        "xMin": -8,
+        "xMax": -8,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -30,
+        "zMax": -30
+      },
+      {
+        "type": "stone",
+        "xMin": -6,
+        "xMax": -6,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -30,
+        "zMax": -30
+      },
+      {
+        "type": "stone",
+        "xMin": 8,
+        "xMax": 8,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -36,
+        "zMax": -36
+      },
+      {
+        "type": "stone",
+        "xMin": -4,
+        "xMax": -4,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -36,
+        "zMax": -36
+      },
+      {
+        "type": "stone",
+        "xMin": 6,
+        "xMax": 6,
+        "yMin": 1,
+        "yMax": 1,
+        "zMin": -36,
+        "zMax": -36
+      }
+    ],
+    "blocks": [
+      {
+        "type": "fire",
+        "x": -4,
+        "y": 1,
+        "z": 30
+      },
+      {
+        "type": "fire",
+        "x": 4,
+        "y": 1,
+        "z": 30
+      },
+      {
+        "type": "fire",
+        "x": 2,
+        "y": 1,
+        "z": 30
+      },
+      {
+        "type": "fire",
+        "x": -8,
+        "y": 1,
+        "z": 30
+      },
+      {
+        "type": "fire",
+        "x": -7,
+        "y": 1,
+        "z": 30
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 1,
+        "z": 24
+      },
+      {
+        "type": "coin",
+        "x": -6,
+        "y": 1,
+        "z": 15
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 1,
+        "z": 15
+      },
+      {
+        "type": "coin",
+        "x": 6,
+        "y": 1,
+        "z": 15
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 1,
+        "z": 12
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 1,
+        "z": 13
+      },
+      {
+        "type": "coin",
+        "x": -6,
+        "y": 1,
+        "z": 3
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 1,
+        "z": 3
+      },
+      {
+        "type": "coin",
+        "x": 6,
+        "y": 1,
+        "z": 3
+      },
+      {
+        "type": "coin",
+        "x": -6,
+        "y": 1,
+        "z": -3
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 1,
+        "z": -3
+      },
+      {
+        "type": "coin",
+        "x": 6,
+        "y": 1,
+        "z": -3
+      },
+      {
+        "type": "spikes",
+        "x": -8,
+        "y": 1,
+        "z": -6
+      },
+      {
+        "type": "spikes",
+        "x": -5,
+        "y": 1,
+        "z": -6
+      },
+      {
+        "type": "spikes",
+        "x": -2,
+        "y": 1,
+        "z": -6
+      },
+      {
+        "type": "spikes",
+        "x": 1,
+        "y": 1,
+        "z": -6
+      },
+      {
+        "type": "spikes",
+        "x": 4,
+        "y": 1,
+        "z": -6
+      },
+      {
+        "type": "spikes",
+        "x": 7,
+        "y": 1,
+        "z": -6
+      },
+      {
+        "type": "apple",
+        "x": 0,
+        "y": 1,
+        "z": -8
+      },
+      {
+        "type": "coin",
+        "x": -6,
+        "y": 1,
+        "z": -15
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 1,
+        "z": -15
+      },
+      {
+        "type": "coin",
+        "x": 6,
+        "y": 1,
+        "z": -15
+      },
+      {
+        "type": "coin",
+        "x": -5,
+        "y": 1,
+        "z": -18
+      },
+      {
+        "type": "coin",
+        "x": -3,
+        "y": 1,
+        "z": -19
+      },
+      {
+        "type": "coin",
+        "x": -1,
+        "y": 1,
+        "z": -20
+      },
+      {
+        "type": "coin",
+        "x": 1,
+        "y": 1,
+        "z": -21
+      },
+      {
+        "type": "coin",
+        "x": 3,
+        "y": 1,
+        "z": -22
+      },
+      {
+        "type": "coin",
+        "x": 5,
+        "y": 1,
+        "z": -23
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 1,
+        "z": -24
+      },
+      {
+        "type": "coin",
+        "x": -6,
+        "y": 1,
+        "z": -33
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 1,
+        "z": -33
+      },
+      {
+        "type": "coin",
+        "x": 6,
+        "y": 1,
+        "z": -33
+      },
+      {
+        "type": "coin",
+        "x": -6,
+        "y": 1,
+        "z": -39
+      },
+      {
+        "type": "coin",
+        "x": 0,
+        "y": 1,
+        "z": -39
+      },
+      {
+        "type": "coin",
+        "x": 6,
+        "y": 1,
+        "z": -39
+      },
+      {
+        "type": "arrow_trap",
+        "x": -16,
+        "y": 1,
+        "z": 22,
+        "facingDir": {
+          "x": 1,
+          "z": 0
+        }
+      },
+      {
+        "type": "arrow_trap",
+        "x": 16,
+        "y": 1,
+        "z": 19,
+        "facingDir": {
+          "x": -1,
+          "z": 0
+        }
+      },
+      {
+        "type": "arrow_trap",
+        "x": -16,
+        "y": 1,
+        "z": 6,
+        "facingDir": {
+          "x": 1,
+          "z": 0
+        }
+      },
+      {
+        "type": "arrow_trap",
+        "x": 16,
+        "y": 1,
+        "z": 3,
+        "facingDir": {
+          "x": -1,
+          "z": 0
+        }
+      },
+      {
+        "type": "arrow_trap",
+        "x": -16,
+        "y": 1,
+        "z": -10,
+        "facingDir": {
+          "x": 1,
+          "z": 0
+        }
+      },
+      {
+        "type": "arrow_trap",
+        "x": 16,
+        "y": 1,
+        "z": -13,
+        "facingDir": {
+          "x": -1,
+          "z": 0
+        }
+      },
+      {
+        "type": "arrow_trap",
+        "x": -16,
+        "y": 1,
+        "z": -26,
+        "facingDir": {
+          "x": 1,
+          "z": 0
+        }
+      },
+      {
+        "type": "arrow_trap",
+        "x": 16,
+        "y": 1,
+        "z": -29,
+        "facingDir": {
+          "x": -1,
+          "z": 0
+        }
+      },
+      {
+        "type": "spawn",
+        "x": -4,
+        "y": 1,
+        "z": 40
+      },
+      {
+        "type": "spawn",
+        "x": -2,
+        "y": 1,
+        "z": 40
+      },
+      {
+        "type": "spawn",
+        "x": 0,
+        "y": 1,
+        "z": 40
+      },
+      {
+        "type": "spawn",
+        "x": 2,
+        "y": 1,
+        "z": 40
+      },
+      {
+        "type": "spawn",
+        "x": 4,
+        "y": 1,
+        "z": 40
+      },
+      {
+        "type": "spawn",
+        "x": -6,
+        "y": 1,
+        "z": 40
+      },
+      {
+        "type": "spawn",
+        "x": 6,
+        "y": 1,
+        "z": 40
+      },
+      {
+        "type": "spawn",
+        "x": -8,
+        "y": 1,
+        "z": 40
+      }
+    ]
   }
 }

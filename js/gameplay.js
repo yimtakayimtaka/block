@@ -2116,15 +2116,17 @@ window.GameplayEngine = (() => {
         const dy = Math.abs(c.pos.y - car.pos.y);
         if (dist <= carRadius + 0.55 && dy <= 2.5) {
           if (c.type === 'coin') {
-            state.coins = (state.coins || 0) + 1;
-            if (driverPlayer) awardPlayerPoints(driverPlayer.id, 10, 'coin');
+            const fx = window.TileEffects.collect('coin', true);
+            state.coins = (state.coins || 0) + fx.coins;
+            if (driverPlayer) awardPlayerPoints(driverPlayer.id, fx.points, 'coin');
             window.SoundEngine?.playCoin?.();
             window.UIEngine?.updateHudStats?.();
           } else if (c.type === 'apple') {
-            state.materials.apple = (state.materials.apple || 0) + 1;
+            const fx = window.TileEffects.collect('apple', true);
+            state.materials.apple = (state.materials.apple || 0) + (fx.materials.apple || 0);
             if (driverPlayer) {
-              driverPlayer.hp = Math.min(100, driverPlayer.hp + 15);
-              awardPlayerPoints(driverPlayer.id, 10, 'apple');
+              driverPlayer.hp = Math.min(100, driverPlayer.hp + fx.heal);
+              awardPlayerPoints(driverPlayer.id, fx.points, 'apple');
             }
             window.SoundEngine?.playPickup?.();
             window.UIEngine?.updateMaterialsHUD?.();
@@ -3245,23 +3247,25 @@ window.GameplayEngine = (() => {
         const cVDist = Math.abs(c.pos.y - bm.pos.y);
         if (cDist <= 1.35 && cVDist <= 1.45 && owner) {
           if (c.type === 'coin') {
-            state.materials.coin = (state.materials.coin || 0) + 1;
-            awardPlayerPoints(owner.id, 15);
+            const fx = window.TileEffects.collect('coin');
+            state.materials.coin = (state.materials.coin || 0) + (fx.materials.coin || 0);
+            awardPlayerPoints(owner.id, fx.points);
             window.SoundEngine?.playCollectCoin?.();
             if (owner.id < 2 || state.playerCount <= 2) {
-              window.UIEngine?.showToast(`P${owner.id + 1}'s Boomerang grabbed Gold Coin! (+15 pts)`);
+              window.UIEngine?.showToast(`P${owner.id + 1}'s Boomerang grabbed Gold Coin! (+${fx.points} pts)`);
             }
           } else {
-            state.materials.apple = (state.materials.apple || 0) + 1;
-            const healed = Math.min(25, 100 - owner.hp);
-            owner.hp = Math.min(100, owner.hp + 25);
-            awardPlayerPoints(owner.id, 10);
+            const fx = window.TileEffects.collect('apple');
+            state.materials.apple = (state.materials.apple || 0) + (fx.materials.apple || 0);
+            const healed = Math.min(fx.heal, 100 - owner.hp);
+            owner.hp = Math.min(100, owner.hp + fx.heal);
+            awardPlayerPoints(owner.id, fx.points);
             window.SoundEngine?.playCollectApple?.();
             if (owner.id < 2 || state.playerCount <= 2) {
               window.UIEngine?.showToast(
                 healed > 0
                   ? `P${owner.id + 1}'s Boomerang grabbed Crisp Apple (+${Math.round(healed)} HP)!`
-                  : `P${owner.id + 1}'s Boomerang grabbed Crisp Apple (+10 pts)!`
+                  : `P${owner.id + 1}'s Boomerang grabbed Crisp Apple (+${fx.points} pts)!`
               );
             }
           }
@@ -3658,7 +3662,8 @@ window.GameplayEngine = (() => {
     arrowGroup.lookAt(arrowGroup.position.clone().add(dir));
     scene.add(arrowGroup);
 
-    projectiles.push({ kind: 'trap_arrow', ownerId: -99, vel: dir.multiplyScalar(19), damage: 22, life: 1.8, mesh: arrowGroup });
+    const arrowFx = window.TileEffects?.projectile(trapBlock.type || 'arrow_trap') || { speed: 19, damage: 0, life: 1.8 };
+    projectiles.push({ kind: 'trap_arrow', ownerId: -99, vel: dir.multiplyScalar(arrowFx.speed), damage: arrowFx.damage, life: arrowFx.life, mesh: arrowGroup });
   }
 
   function initPlayerMatchStats(p) {
@@ -8466,6 +8471,7 @@ window.GameplayEngine = (() => {
         wantJump = false;
       }
     }
+    if (window.ViewModes?.blocksAllJump()) wantJump = false;   // bullet shooter: fixed layer, no jumping
     const jumpJustPressed = wantJump && !player.prevJumpHeld;
     player.prevJumpHeld = wantJump;
 
@@ -8490,7 +8496,9 @@ window.GameplayEngine = (() => {
           const nrAim = aimR / lenAim;
           let aimDirX = 0;
           let aimDirZ = 0;
-          if (state.cameraMode === 'overhead') {
+          if (window.ViewModes?.active()) {
+            [aimDirX, aimDirZ] = window.ViewModes.mapMove(player, nfAim, nrAim);
+          } else if (state.cameraMode === 'overhead') {
             aimDirX = nrAim;
             aimDirZ = -nfAim;
           } else if (state.cameraMode === 'fps') {
@@ -8550,7 +8558,7 @@ window.GameplayEngine = (() => {
 
     if (player.lastStickyTileKey && player.lastStickyTileKey !== stickyCandidateKey) {
       if (!player.stickyCooldowns[player.lastStickyTileKey]) {
-        player.stickyCooldowns[player.lastStickyTileKey] = 1.0;
+        player.stickyCooldowns[player.lastStickyTileKey] = window.TileEffects.sticky('sticky_tile').cooldown;
       }
       player.lastStickyTileKey = null;
     }
@@ -8572,7 +8580,7 @@ window.GameplayEngine = (() => {
       if (player.stickyTimer <= 0) {
         player.lastStickyTileKey = player.stickyTileKey;
         if (player.stickyTileKey) {
-          player.stickyCooldowns[player.stickyTileKey] = 1.0;
+          player.stickyCooldowns[player.stickyTileKey] = window.TileEffects.sticky('sticky_tile').cooldown;
         }
         player.stickyTileKey = null;
         window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Freed from Sticky Tile!');
@@ -8582,11 +8590,11 @@ window.GameplayEngine = (() => {
       if (stickyCandidate && stickyCandidateKey) {
         const cdLeft = player.stickyCooldowns[stickyCandidateKey] || 0;
         if (cdLeft <= 0 && player.lastStickyTileKey !== stickyCandidateKey) {
-          player.stickyTimer = 3.0;
+          player.stickyTimer = window.TileEffects.sticky('sticky_tile').duration;
           player.stickyTileKey = stickyCandidateKey;
           player.vel.x = 0;
           player.vel.z = 0;
-          window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Stuck on Sticky Tile (3.0s)! Wiggle/mash to break free!');
+          window.UIEngine?.showPlayerToast?.(player?.id ?? 0, `Stuck on Sticky Tile (${player.stickyTimer.toFixed(1)}s)! Wiggle/mash to break free!`);
         }
       }
     }
@@ -9040,6 +9048,9 @@ window.GameplayEngine = (() => {
         if (player.isBot && !pad) {
           dirX = Math.sin(player.yaw) * nf - Math.cos(player.yaw) * nr;
           dirZ = Math.cos(player.yaw) * nf + Math.sin(player.yaw) * nr;
+        } else if (window.ViewModes?.active()) {
+          // Side scroller / bullet shooter / isometric: see js/viewmodes.js
+          [dirX, dirZ] = window.ViewModes.mapMove(player, nf, nr);
         } else if (state.cameraMode === 'overhead') {
           dirX = nr;
           dirZ = -nf;
@@ -9074,9 +9085,9 @@ window.GameplayEngine = (() => {
       let baseSpeed = player.crouching ? 2.65 : (player.inWater ? 4.3 : (isActivelySprinting ? 10.6 : 6.6));
       if (player.isBot && !pad) baseSpeed *= 0.72;
       if (player.floorSurface === 'mud') {
-        baseSpeed *= 0.42;
+        baseSpeed *= window.TileEffects.speedMultiplier('mud');
       } else if (player.floorSurface === 'ice') {
-        baseSpeed *= 1.28;
+        baseSpeed *= window.TileEffects.speedMultiplier('ice');
       }
 
       const targetVx = dirX * baseSpeed;
@@ -9174,7 +9185,7 @@ window.GameplayEngine = (() => {
             const onJumpTile = player.floorSurface === 'jump' ||
               getBlock(Math.round(player.pos.x), Math.floor(player.pos.y - 0.15), Math.round(player.pos.z))?.type === 'jump_tile' ||
               getBlock(Math.round(player.pos.x), Math.floor(player.pos.y - 1.0), Math.round(player.pos.z))?.type === 'jump_tile';
-            player.vel.y = onJumpTile ? 11.9 : 8.4;
+            player.vel.y = onJumpTile ? window.TileEffects.jumpVelocity('jump_tile', 11.9) : 8.4;
             player.grounded = false;
             player.jumpCount = 1;
             player.peakAirY = player.pos.y;
@@ -9290,7 +9301,7 @@ window.GameplayEngine = (() => {
           player.pos.y = landY;
           player.peakAirY = landY;
           if (isJumpPadLanding && !player.inWater) {
-            player.vel.y = 11.9;
+            player.vel.y = window.TileEffects.jumpVelocity('jump_tile', 11.9);
             player.grounded = false;
             player.jumpCount = 1;
             window.SoundEngine?.playJump?.(true);
@@ -9347,12 +9358,12 @@ window.GameplayEngine = (() => {
       const hx = Math.round(player.pos.x);
       const hy = Math.round(player.pos.y);
       const hz = Math.round(player.pos.z);
-      const hazard = getHazardAt(hx, hy, hz) || getHazardAt(hx, hy - 1, hz);
-      if (hazard) {
-        player.hazardCooldown = 0.75;
-        const dmgMap = { fire: 16, spikes: 22, lava: 38 };
-        const labelMap = { fire: 'Fire Tile', spikes: 'Spike Trap', lava: 'Lava' };
-        damagePlayer(player, dmgMap[hazard] || 18, new THREE.Vector3(0, 0, 0), 4, labelMap[hazard] || 'Hazard', -1);
+      // Damage values live in data/tiles.json (metadata.effects.damage) - see js/tileeffects.js
+      const hzBlock = getBlock(hx, hy, hz) || getBlock(hx, hy - 1, hz);
+      const hzDmg = hzBlock ? window.TileEffects?.damage(hzBlock.type) : null;
+      if (hzDmg) {
+        player.hazardCooldown = hzDmg.interval;
+        damagePlayer(player, hzDmg.amount, new THREE.Vector3(0, 0, 0), hzDmg.knockback, hzDmg.label, -1);
       }
     }
 
@@ -10329,23 +10340,25 @@ window.GameplayEngine = (() => {
 
       if (collectedBy) {
         if (c.type === 'coin') {
-          state.materials.coin = (state.materials.coin || 0) + 1;
-          awardPlayerPoints(collectedBy.id, 15);
+          const fx = window.TileEffects.collect('coin');
+          state.materials.coin = (state.materials.coin || 0) + (fx.materials.coin || 0);
+          awardPlayerPoints(collectedBy.id, fx.points);
           window.SoundEngine?.playCollectCoin?.();
           if (collectedBy.id < 2 || state.playerCount <= 2) {
-            window.UIEngine?.showToast(`P${collectedBy.id + 1} collected Gold Coin! (+15 pts)`);
+            window.UIEngine?.showToast(`P${collectedBy.id + 1} collected Gold Coin! (+${fx.points} pts)`);
           }
         } else {
-          state.materials.apple = (state.materials.apple || 0) + 1;
-          const healed = Math.min(25, 100 - collectedBy.hp);
-          collectedBy.hp = Math.min(100, collectedBy.hp + 25);
-          awardPlayerPoints(collectedBy.id, 10);
+          const fx = window.TileEffects.collect('apple');
+          state.materials.apple = (state.materials.apple || 0) + (fx.materials.apple || 0);
+          const healed = Math.min(fx.heal, 100 - collectedBy.hp);
+          collectedBy.hp = Math.min(100, collectedBy.hp + fx.heal);
+          awardPlayerPoints(collectedBy.id, fx.points);
           window.SoundEngine?.playCollectApple?.();
           if (collectedBy.id < 2 || state.playerCount <= 2) {
             window.UIEngine?.showToast(
               healed > 0
-                ? `P${collectedBy.id + 1} ate Crisp Apple (+${Math.round(healed)} HP, +10 pts)!`
-                : `P${collectedBy.id + 1} collected Crisp Apple (+10 pts)!`
+                ? `P${collectedBy.id + 1} ate Crisp Apple (+${Math.round(healed)} HP, +${fx.points} pts)!`
+                : `P${collectedBy.id + 1} collected Crisp Apple (+${fx.points} pts)!`
             );
           }
         }
@@ -10361,7 +10374,7 @@ window.GameplayEngine = (() => {
     for (const tb of arrowTrapBlocks) {
       tb.fireCooldown -= dt;
       if (tb.fireCooldown <= 0) {
-        tb.fireCooldown = 2.6;
+        tb.fireCooldown = window.TileEffects?.projectile(tb.type || 'arrow_trap')?.interval ?? 2.6;
         if (state.screen === 'play' || state.isPreviewingEdit) {
           fireTrapArrow(tb);
         }
@@ -10539,10 +10552,14 @@ window.GameplayEngine = (() => {
       let picked = false;
       for (const p of players) {
         if (p.pos.distanceTo(d.pos) < 1.25) {
-          state.materials[d.matType] = (state.materials[d.matType] || 0) + 1;
+          const dfx = window.TileEffects.collect(d.matType);
+          const qtyGain = dfx.materials[d.matType] ?? 1;
+          state.materials[d.matType] = (state.materials[d.matType] || 0) + qtyGain;
+          if (dfx.points) awardPlayerPoints(p.id, dfx.points);
+          if (dfx.heal) p.hp = Math.min(100, p.hp + dfx.heal);
           window.SoundEngine?.playCollectMaterial?.();
           window.UIEngine?.updateMaterialsHUD();
-          if (p.id === 0) window.UIEngine?.showToast(`Collected +1 ${d.matType}`);
+          if (p.id === 0) window.UIEngine?.showToast(`Collected +${qtyGain} ${d.matType}`);
           picked = true;
           break;
         }

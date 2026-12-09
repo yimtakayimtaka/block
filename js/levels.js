@@ -492,6 +492,11 @@ window.LevelEngine = (() => {
         applyLevelDefinition(extLevels[def.basePreset]);
       }
       applyLevelDefinition(def);
+      // A level may ask for a screen mode (e.g. "viewMode": "side" | "shooter" | "iso" | "classic").
+      if (def.viewMode && window.ViewModes?.MODES.includes(def.viewMode)) {
+        if (window.UIEngine?.applyViewMode) window.UIEngine.applyViewMode(def.viewMode, false);
+        else window.ViewModes.setMode(def.viewMode);
+      }
     } else if (key === 'bar') {
       buildFallbackBarRoom();
     } else {

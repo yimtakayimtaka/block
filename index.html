@@ -257,6 +257,9 @@
         <button id="btn-cycle-cam" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-cyan-200 hover:bg-slate-800" title="Switch Camera View (V)">
           Cam: <span id="hud-cam-label">3rd Person</span>
         </button>
+        <button id="btn-cycle-view" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-pink-200 hover:bg-slate-800" title="Switch Screen Mode: Classic / Side Scroller / Bullet Shooter / Isometric (N)">
+          View: <span id="hud-view-label">Classic</span>
+        </button>
         <button id="btn-toggle-local-view" class="hidden glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-purple-200 hover:bg-slate-800" title="Switch Same Screen vs Split Screen">
           Local View: <span id="hud-local-view-label">Same Screen</span>
         </button>
@@ -343,6 +346,13 @@
             <div class="text-slate-400 text-[10px] uppercase font-mono-code">Active Character</div>
             <div id="menu-char-name" class="font-bold text-white text-sm">Ranger Vox</div>
             <div id="menu-session-summary" class="text-emerald-300 font-mono-code text-[11px]">1P Local &bull; 3rd Person</div>
+            <label for="menu-view-mode" class="block mt-1.5 text-slate-400 text-[10px] uppercase font-mono-code">Screen Mode</label>
+            <select id="menu-view-mode" class="mt-0.5 w-full px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-white font-mono-code text-[11px]">
+              <option value="classic">Classic (3rd / FPS / Top)</option>
+              <option value="side">Side Scroller</option>
+              <option value="shooter">Bullet Shooter</option>
+              <option value="iso">Isometric</option>
+            </select>
           </div>
         </div>
         </div>
@@ -356,6 +366,8 @@
             <option value="frontier">frontier</option>
             <option value="arena">arena</option>
             <option value="obstacle">obstacle</option>
+            <option value="sidescroll">sidescroll (side scroller demo)</option>
+            <option value="skyshooter">skyshooter (bullet shooter demo)</option>
           </select>
         </div>
         <div class="flex-1">
@@ -838,6 +850,8 @@
   <script src="js/config.js"></script>
   <script src="js/surfaces.js"></script>
   <script src="js/tileset.js"></script>
+  <script src="js/tileeffects.js"></script>
+  <script src="js/viewmodes.js"></script>
   <script src="js/state.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/world.js"></script>

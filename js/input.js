@@ -265,6 +265,8 @@ window.InputEngine = (() => {
       }
       if (e.code === state.controls.cameraMode.p1Key) {
         window.UIEngine?.cycleCameraMode();
+      } else if (state.controls.viewMode && (e.code === state.controls.viewMode.p1Key || (state.playerCount > 1 && e.code === state.controls.viewMode.p2Key))) {
+        window.UIEngine?.cycleViewMode();
       } else if (e.code === state.controls.climb?.p1Key) {
         window.GameplayEngine?.performPriorityAction?.(p1);
       } else if (e.code === state.controls.crouch?.p1Key || e.code === 'ControlLeft') {
@@ -1205,6 +1207,7 @@ window.InputEngine = (() => {
         if (justPressed(state.controls.pickupDrop.padBtn)) performPickupOrDropBlock(player);
       }
       if (idx === 0 && justPressed(state.controls.cameraMode.padBtn)) window.UIEngine?.cycleCameraMode();
+      if (idx === 0 && state.controls.viewMode && justPressed(state.controls.viewMode.padBtn)) window.UIEngine?.cycleViewMode();
 
       // Joypad Select (button 8): toggle F3 HUD menu bar and focus first menu button (e.g. World / Group)
       if (idx === 0 && justPressed(8)) {

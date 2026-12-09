@@ -25,6 +25,7 @@ window.StateStore = (() => {
     playerCount: 1,
     localLayout: 'same',
     cameraMode: 'third',
+    viewMode: 'classic',   // classic | side | shooter | iso  (see js/viewmodes.js)
     mapBounds: { minX: -43, maxX: 43, minZ: -43, maxZ: 43 },
     groupEditEnabled: false,
     roomCode: 'ROOM-FORGE-01',

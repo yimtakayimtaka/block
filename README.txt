@@ -71,3 +71,36 @@ TILE MENU TABS
 --------------
 One tab per unique "group" in tiles.json (built when tiles load). The internal fallback in js/tileset.js is a copy
 of tiles.json; regenerate it after editing the JSON.
+
+
+SCREEN MODES (js/viewmodes.js, state.viewMode)
+----------------------------------------------
+Pick one in the start menu ("Screen Mode"), with the HUD "View:" button, or the N key (P2: Numpad5, pad button 11).
+A level can also ask for one with  "viewMode": "side" | "shooter" | "iso" | "classic"  in data/levels.json.
+Modes only apply while playing / previewing; the editor and MouseMode always use the classic camera.
+- side     Mario style. A/D (or stick) move left/right, Jump jumps. Depth (Z) is locked to one lane per level; the camera
+           clips everything in front of the lane so foreground blocks never hide you.
+- shooter  Top-down, level auto-scrolls upwards (-Z). Height (Y) is locked, jumping is disabled, you always face up the
+           screen, so every weapon fires "up". Players are held inside the scroll window.
+- iso      True isometric view (35.26 deg). Movement follows the screen. Q / E (P1) turn the view in 90 degree steps.
+All three work in 1 player, split screen (each window has its own camera) and shared screen (one camera that
+zooms out / stretches so every player stays in view; players are tethered if they would exceed the maximum stretch).
+All camera / scroll numbers are in ViewModes.CONFIG at the top of js/viewmodes.js.
+Demo levels: "sidescroll" and "skyshooter" (choose them in the level list).
+
+TILE EFFECTS LIVE IN data/tiles.json (metadata.effects, read by js/tileeffects.js)
+----------------------------------------------------------------------------------
+  fire / spikes / lava : effects.damage      {amount, interval (s between hits), knockback, label}
+  arrow_trap           : effects.projectile  {damage, interval, speed, life, label}
+  collect_coin/apple   : effects.collect     {points, coins, heal, materials{...}, vehicle{points, heal}}  (vehicle = picked up while driving)
+  drop_*               : effects.collect     {materials{wood:1}, points, heal}
+  sticky_tile          : effects.sticky      {duration, cooldown}
+  jump_tile            : effects.jump        {velocity}
+  ice / mud            : effects.surface     {speedMultiplier}
+Add an effects.damage block to ANY tile to make it hurt; give any collectible tile effects.collect to change its reward.
+A tile without an effects block has no effect (the code keeps no copies of these numbers).
+
+AFTER EDITING data/tiles.json RUN:   python3 tools/sync-tiles-fallback.py
+This rewrites INTERNAL_BACKUP_TILES in js/tileset.js so the file:// fallback matches the JSON.
+(python3 tools/sync-tiles-fallback.py --check  reports whether they match.)
+node tools/test-viewmodes.js "$PWD"  runs the camera / mode logic tests (uses a mock of three.js).

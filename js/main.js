@@ -56,6 +56,8 @@ function animate(now) {
       playersByLevel.get(ctx).push(p);
     }
 
+    window.ViewModes?.tick(dt);
+
     for (const [ctx, levelPlayers] of playersByLevel.entries()) {
       // Activating the level rebinds blocks, entities and the scene group, and narrows
       // gameplay's `players` to this level, so combat and AI never see other levels.
@@ -63,7 +65,9 @@ function animate(now) {
       try {
         GameplayEngine.updateMovingBlocks(dt);
         for (const p of levelPlayers) {
+          window.ViewModes?.preStep(p, dt);
           GameplayEngine.updatePlayerPhysics(p, dt, activePads);
+          window.ViewModes?.postStep(p, dt);
         }
         UIEngine.setToastActor?.(null);
         GameplayEngine.updateWorldEntities(dt);
@@ -72,6 +76,8 @@ function animate(now) {
         GameplayEngine.endLevelSimulation();
       }
     }
+
+    window.ViewModes?.constrain();
 
     // Door transitions requested during the step are applied now that every level has run.
     LevelEngine.flushPendingLevelMoves();

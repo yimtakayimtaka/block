@@ -199,7 +199,8 @@ window.GameConfig = (() => {
     nextItem:  { label: 'Next Weapon Slot (R1)',     p1Key: 'BracketRight', p2Key: 'Equal',      padBtn: 5  },
     kickBlock: { label: 'Kick Block',                p1Key: 'KeyK',         p2Key: 'Comma',      padBtn: 6  },
     pickupDrop:{ label: 'Pick Up / Drop Blk',        p1Key: 'KeyR',         p2Key: 'Semicolon',  padBtn: 7  },
-    cameraMode:{ label: 'Cycle Camera View',         p1Key: 'KeyV',         p2Key: 'Enter',      padBtn: 9  }
+    cameraMode:{ label: 'Cycle Camera View',         p1Key: 'KeyV',         p2Key: 'Enter',      padBtn: 9  },
+    viewMode:  { label: 'Cycle Screen Mode (Side / Shooter / Iso)', p1Key: 'KeyN', p2Key: 'Numpad5', padBtn: 11 }
   };
 
   function isValidLevelDef(def) {

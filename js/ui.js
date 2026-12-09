@@ -176,6 +176,9 @@ function updatePlayerCamera(cam, player, aspect) {
       return;
     }
     if (!player) return;
+    if (window.ViewModes) {
+      if (window.ViewModes.updateCamera(cam, player, aspect)) return;   // side / shooter / iso
+    }
     if (!player.drivingCarId) player._driveCamInit = false;
     if (player.drivingCarId && updateDrivingCamera(cam, player, aspect)) {
       return;
@@ -1768,7 +1771,32 @@ function updatePlayerCamera(cam, player, aspect) {
     }
   }
 
+  function syncViewModeLabels() {
+    const name = window.ViewModes ? window.ViewModes.label() : 'Classic';
+    const hud = document.getElementById('hud-view-label');
+    if (hud) hud.textContent = name;
+    const sel = document.getElementById('menu-view-mode');
+    if (sel && sel.value !== (state.viewMode || 'classic')) sel.value = state.viewMode || 'classic';
+  }
+
+  function applyViewMode(mode, announce = true) {
+    window.ViewModes?.setMode(mode);
+    syncCameraModeLabel();
+    syncViewModeLabels();
+    updatePointerLockHint();
+    updateMenuSummary();
+    if (announce) showToast(`Screen Mode: ${window.ViewModes?.label() || mode}`);
+  }
+
+  function cycleViewMode() {
+    applyViewMode(window.ViewModes.MODES[(window.ViewModes.MODES.indexOf(state.viewMode || 'classic') + 1) % window.ViewModes.MODES.length]);
+  }
+
   function cycleCameraMode() {
+    if (window.ViewModes?.active()) {
+      showToast(`Camera is set by ${window.ViewModes.label()} mode (press ${state.controls.viewMode?.p1Key || 'N'} to change screen mode)`);
+      return;
+    }
     const order = ['third', 'fps', 'overhead', 'mouse'];
     const cur = order.indexOf(state.cameraMode);
     state.cameraMode = order[(cur + 1) % order.length];
@@ -1784,13 +1812,13 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   function updateMenuSummary() {
-    const camNames = { third: '3rd Person', fps: 'FPS', overhead: 'Overhead' };
+    const camNames = { third: '3rd Person', fps: 'FPS', overhead: 'Overhead', mouse: 'MouseMode' };
     const layoutText = state.playerCount > 1
       ? (state.localLayout === 'split' ? 'Split-Screen' : 'Same-Screen')
       : 'Local';
     document.getElementById('menu-char-name').textContent = state.character.name || 'Ranger Vox';
     document.getElementById('menu-session-summary').textContent =
-      `${state.playerCount}P ${layoutText} • ${camNames[state.cameraMode]}`;
+      `${state.playerCount}P ${layoutText} • ${(state.viewMode && state.viewMode !== 'classic') ? (window.ViewModes?.label() || state.viewMode) : camNames[state.cameraMode]}`;
   }
 
   function openModal(id) {
@@ -4273,6 +4301,8 @@ function updatePlayerCamera(cam, player, aspect) {
     });
 
     document.getElementById('btn-cycle-cam').addEventListener('click', cycleCameraMode);
+    document.getElementById('btn-cycle-view')?.addEventListener('click', cycleViewMode);
+    document.getElementById('menu-view-mode')?.addEventListener('change', (ev) => applyViewMode(ev.target.value, false));
     document.getElementById('btn-toggle-local-view').addEventListener('click', () => {
       state.localLayout = state.localLayout === 'same' ? 'split' : 'same';
       setScreenMode(state.screen);
@@ -4736,6 +4766,8 @@ function updatePlayerCamera(cam, player, aspect) {
     toggleControlsOverlay,
     setScreenMode,
     cycleCameraMode,
+    cycleViewMode,
+    applyViewMode,
     updateMenuSummary,
     openModal,
     closeModal,
