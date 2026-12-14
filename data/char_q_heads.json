@@ -1,0 +1,193 @@
+{
+ "version": 1,
+ "slot": "head",
+ "parts": [
+  {
+   "id": "dog_head",
+   "name": "Dog Head",
+   "sockets": {
+    "head_top": [
+     0,
+     0.28,
+     0.05
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.1,
+      0.05
+     ],
+     "size": [
+      0.36,
+      0.34,
+      0.36
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    },
+    {
+     "id": "snout",
+     "type": "box",
+     "pos": [
+      0,
+      0.02,
+      0.3
+     ],
+     "size": [
+      0.2,
+      0.16,
+      0.22
+     ],
+     "color": "@skin"
+    },
+    {
+     "id": "nose",
+     "type": "box",
+     "pos": [
+      0,
+      0.07,
+      0.42
+     ],
+     "size": [
+      0.08,
+      0.06,
+      0.04
+     ],
+     "color": "#0f172a"
+    },
+    {
+     "id": "ear",
+     "type": "box",
+     "pos": [
+      0.17,
+      0.26,
+      0
+     ],
+     "size": [
+      0.1,
+      0.22,
+      0.14
+     ],
+     "color": "@accent",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "pig_head",
+   "name": "Pig Head",
+   "sockets": {
+    "head_top": [
+     0,
+     0.26,
+     0.05
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.06,
+      0.05
+     ],
+     "size": [
+      0.4,
+      0.38,
+      0.38
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    },
+    {
+     "id": "snout",
+     "type": "box",
+     "pos": [
+      0,
+      -0.02,
+      0.28
+     ],
+     "size": [
+      0.22,
+      0.16,
+      0.1
+     ],
+     "color": "#fda4af"
+    },
+    {
+     "id": "ear",
+     "type": "cone",
+     "pos": [
+      0.17,
+      0.3,
+      -0.02
+     ],
+     "size": [
+      0.14,
+      0.14,
+      0.14
+     ],
+     "color": "@skin",
+     "seg": 3,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "cat_q_head",
+   "name": "Cat Head",
+   "sockets": {
+    "head_top": [
+     0,
+     0.24,
+     0.05
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.08,
+      0.05
+     ],
+     "size": [
+      0.32,
+      0.3,
+      0.3
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    },
+    {
+     "id": "ear",
+     "type": "cone",
+     "pos": [
+      0.12,
+      0.3,
+      0
+     ],
+     "size": [
+      0.12,
+      0.16,
+      0.12
+     ],
+     "color": "@skin",
+     "rot": [
+      0,
+      45,
+      0
+     ],
+     "seg": 4,
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

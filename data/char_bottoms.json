@@ -1,0 +1,254 @@
+{
+ "version": 1,
+ "slot": "bottoms",
+ "parts": [
+  {
+   "id": "trousers",
+   "name": "Trousers",
+   "prims": [
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.22,
+      0
+     ],
+     "size": [
+      0.25,
+      0.44,
+      0.26
+     ],
+     "color": "@pants",
+     "bone": "legR",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "shorts",
+   "name": "Shorts",
+   "prims": [
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.13,
+      0
+     ],
+     "size": [
+      0.25,
+      0.26,
+      0.26
+     ],
+     "color": "@pants",
+     "bone": "legR",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "cargo_pants",
+   "name": "Cargo Pants",
+   "prims": [
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.22,
+      0
+     ],
+     "size": [
+      0.29,
+      0.44,
+      0.26
+     ],
+     "color": "@pants",
+     "bone": "legR",
+     "mirror": true
+    },
+    {
+     "id": "pocket",
+     "type": "box",
+     "pos": [
+      0.02,
+      -0.24,
+      0
+     ],
+     "size": [
+      0.3306,
+      0.14,
+      0.2
+     ],
+     "color": "@accent",
+     "bone": "legR",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "joggers",
+   "name": "Joggers",
+   "prims": [
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.22,
+      0
+     ],
+     "size": [
+      0.22,
+      0.44,
+      0.26
+     ],
+     "color": "@pants",
+     "bone": "legR",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "dress_a_line",
+   "name": "A-Line Dress",
+   "prims": [
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.22,
+      0
+     ],
+     "size": [
+      0.25,
+      0.44,
+      0.26
+     ],
+     "color": "@pants",
+     "bone": "legR",
+     "mirror": true
+    }
+   ],
+   "overrides": {
+    "body": {
+     "size": [
+      0.62,
+      0.84,
+      0.34
+     ],
+     "pos": [
+      0,
+      -0.08,
+      0
+     ],
+     "color": "@pants"
+    }
+   }
+  },
+  {
+   "id": "dress_long",
+   "name": "Long Dress",
+   "prims": [],
+   "overrides": {
+    "body": {
+     "size": [
+      0.62,
+      0.96,
+      0.34
+     ],
+     "pos": [
+      0,
+      -0.14,
+      0
+     ],
+     "color": "@pants"
+    }
+   }
+  },
+  {
+   "id": "skirt_pleated",
+   "name": "Pleated Skirt",
+   "prims": [
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.22,
+      0
+     ],
+     "size": [
+      0.25,
+      0.44,
+      0.26
+     ],
+     "color": "@pants",
+     "bone": "legR",
+     "mirror": true
+    },
+    {
+     "id": "skirt",
+     "type": "cylinder",
+     "pos": [
+      0,
+      -0.42,
+      0
+     ],
+     "size": [
+      0.84,
+      0.34,
+      0.84
+     ],
+     "color": "@pants",
+     "seg": 8,
+     "taper": 0.667,
+     "bone": "torso"
+    }
+   ]
+  },
+  {
+   "id": "stilts",
+   "name": "Stilt Legs",
+   "prims": [
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.22,
+      0
+     ],
+     "size": [
+      0.14,
+      0.44,
+      0.26
+     ],
+     "color": "@pants",
+     "bone": "legR",
+     "mirror": true
+    },
+    {
+     "id": "kneepad",
+     "type": "box",
+     "pos": [
+      0,
+      -0.2,
+      0.0
+     ],
+     "size": [
+      0.2,
+      0.08,
+      0.3
+     ],
+     "color": "@accent",
+     "bone": "legR",
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

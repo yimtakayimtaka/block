@@ -1,0 +1,322 @@
+{
+ "version": 1,
+ "slot": "back",
+ "parts": [
+  {
+   "id": "backpack",
+   "name": "Backpack",
+   "attach": "back",
+   "prims": [
+    {
+     "id": "pack",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      -0.12
+     ],
+     "size": [
+      0.42,
+      0.52,
+      0.22
+     ],
+     "color": "@accent"
+    },
+    {
+     "id": "flap",
+     "type": "box",
+     "pos": [
+      0,
+      0.2,
+      -0.12
+     ],
+     "size": [
+      0.44,
+      0.14,
+      0.24
+     ],
+     "color": "@shirt"
+    },
+    {
+     "id": "pocket",
+     "type": "box",
+     "pos": [
+      0,
+      -0.12,
+      -0.25
+     ],
+     "size": [
+      0.3,
+      0.2,
+      0.06
+     ],
+     "color": "@shirt"
+    },
+    {
+     "id": "strap",
+     "type": "box",
+     "pos": [
+      0.17,
+      0.05,
+      0.0
+     ],
+     "size": [
+      0.07,
+      0.5,
+      0.05
+     ],
+     "color": "#1e293b",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "quiver",
+   "name": "Quiver",
+   "attach": "back",
+   "prims": [
+    {
+     "id": "tube",
+     "type": "cylinder",
+     "pos": [
+      0.08,
+      0.1,
+      -0.12
+     ],
+     "size": [
+      0.17,
+      0.62,
+      0.17
+     ],
+     "color": "#92400e",
+     "rot": [
+      0,
+      0,
+      -18
+     ],
+     "seg": 8
+    },
+    {
+     "id": "a1",
+     "type": "cone",
+     "pos": [
+      0.16,
+      0.48,
+      -0.12
+     ],
+     "size": [
+      0.05,
+      0.12,
+      0.05
+     ],
+     "color": "#e2e8f0",
+     "rot": [
+      0,
+      0,
+      -18
+     ],
+     "seg": 4
+    },
+    {
+     "id": "a2",
+     "type": "cone",
+     "pos": [
+      0.12,
+      0.5,
+      -0.17
+     ],
+     "size": [
+      0.05,
+      0.12,
+      0.05
+     ],
+     "color": "#e2e8f0",
+     "rot": [
+      0,
+      0,
+      -18
+     ],
+     "seg": 4
+    }
+   ]
+  },
+  {
+   "id": "cape",
+   "name": "Cape",
+   "attach": "back",
+   "motion": [
+    {
+     "axis": "x",
+     "amp": 5,
+     "speed": 3,
+     "base": 6
+    }
+   ],
+   "prims": [
+    {
+     "id": "cloth",
+     "type": "box",
+     "pos": [
+      0,
+      -0.22,
+      -0.04
+     ],
+     "size": [
+      0.6,
+      0.96,
+      0.05
+     ],
+     "color": "@accent"
+    },
+    {
+     "id": "collar",
+     "type": "box",
+     "pos": [
+      0,
+      0.28,
+      0.0
+     ],
+     "size": [
+      0.64,
+      0.1,
+      0.1
+     ],
+     "color": "#facc15"
+    }
+   ]
+  },
+  {
+   "id": "wings",
+   "name": "Wings",
+   "attach": "back",
+   "motion": [
+    {
+     "axis": "z",
+     "amp": 8,
+     "speed": 5
+    }
+   ],
+   "prims": [
+    {
+     "id": "wing",
+     "type": "box",
+     "pos": [
+      0.4,
+      0.25,
+      -0.06
+     ],
+     "size": [
+      0.7,
+      0.08,
+      0.5
+     ],
+     "color": "#e2e8f0",
+     "rot": [
+      0,
+      -15,
+      25
+     ],
+     "mirror": true
+    },
+    {
+     "id": "wing2",
+     "type": "box",
+     "pos": [
+      0.9,
+      0.38,
+      -0.06
+     ],
+     "size": [
+      0.5,
+      0.06,
+      0.4
+     ],
+     "color": "#cbd5e1",
+     "rot": [
+      0,
+      -15,
+      25
+     ],
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "air_tank",
+   "name": "Air Tanks",
+   "attach": "back",
+   "prims": [
+    {
+     "id": "t",
+     "type": "cylinder",
+     "pos": [
+      0.13,
+      0.05,
+      -0.16
+     ],
+     "size": [
+      0.18,
+      0.6,
+      0.18
+     ],
+     "color": "#38bdf8",
+     "seg": 10,
+     "mirror": true
+    },
+    {
+     "id": "valve",
+     "type": "box",
+     "pos": [
+      0,
+      0.34,
+      -0.14
+     ],
+     "size": [
+      0.28,
+      0.06,
+      0.06
+     ],
+     "color": "#facc15"
+    }
+   ]
+  },
+  {
+   "id": "turtle_shell",
+   "name": "Shell",
+   "attach": "back",
+   "prims": [
+    {
+     "id": "shell",
+     "type": "sphere",
+     "pos": [
+      0,
+      0,
+      -0.18
+     ],
+     "size": [
+      0.7,
+      0.7,
+      0.7
+     ],
+     "color": "#65a30d",
+     "seg": 10
+    },
+    {
+     "id": "rim",
+     "type": "box",
+     "pos": [
+      0,
+      -0.05,
+      -0.1
+     ],
+     "size": [
+      0.64,
+      0.1,
+      0.1
+     ],
+     "color": "@accent"
+    }
+   ]
+  }
+ ]
+}

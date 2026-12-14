@@ -1,0 +1,116 @@
+{
+ "version": 1,
+ "slot": "body",
+ "parts": [
+  {
+   "id": "dog_body",
+   "name": "Dog Body",
+   "prims": [
+    {
+     "id": "torso",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.5,
+      0.46,
+      1.0
+     ],
+     "color": "@skin"
+    },
+    {
+     "id": "patch",
+     "type": "box",
+     "pos": [
+      0.12,
+      0.2,
+      0.0
+     ],
+     "size": [
+      0.28,
+      0.14,
+      0.4
+     ],
+     "color": "@accent"
+    }
+   ]
+  },
+  {
+   "id": "pig_body",
+   "name": "Pig Body",
+   "prims": [
+    {
+     "id": "torso",
+     "type": "sphere",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.62,
+      0.56,
+      1.0
+     ],
+     "color": "@skin",
+     "seg": 10
+    }
+   ]
+  },
+  {
+   "id": "cow_body",
+   "name": "Cow Body",
+   "prims": [
+    {
+     "id": "torso",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.58,
+      0.54,
+      1.1
+     ],
+     "color": "#f8fafc"
+    },
+    {
+     "id": "spot1",
+     "type": "box",
+     "pos": [
+      0.2,
+      0.1,
+      0.1
+     ],
+     "size": [
+      0.2,
+      0.3,
+      0.34
+     ],
+     "color": "#1e293b",
+     "mirror": true
+    },
+    {
+     "id": "udder",
+     "type": "box",
+     "pos": [
+      0,
+      -0.3,
+      -0.2
+     ],
+     "size": [
+      0.2,
+      0.1,
+      0.2
+     ],
+     "color": "#fda4af"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,110 @@
+{
+ "version": 1,
+ "slot": "tail",
+ "parts": [
+  {
+   "id": "short_tail",
+   "name": "Short Tail",
+   "motion": [
+    {
+     "axis": "y",
+     "amp": 25,
+     "speed": 9,
+     "phaseById": true
+    }
+   ],
+   "prims": [
+    {
+     "id": "t",
+     "type": "box",
+     "pos": [
+      0,
+      0.04,
+      -0.1
+     ],
+     "size": [
+      0.08,
+      0.08,
+      0.24
+     ],
+     "color": "@skin",
+     "rot": [
+      -30,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "curly_tail",
+   "name": "Curly Tail",
+   "prims": [
+    {
+     "id": "t",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.08,
+      -0.06
+     ],
+     "size": [
+      0.14,
+      0.14,
+      0.14
+     ],
+     "color": "@skin",
+     "seg": 6
+    }
+   ]
+  },
+  {
+   "id": "bushy_tail",
+   "name": "Bushy Tail",
+   "motion": [
+    {
+     "axis": "y",
+     "amp": 20,
+     "speed": 5
+    }
+   ],
+   "prims": [
+    {
+     "id": "t",
+     "type": "box",
+     "pos": [
+      0,
+      0.1,
+      -0.2
+     ],
+     "size": [
+      0.18,
+      0.18,
+      0.44
+     ],
+     "color": "@skin",
+     "rot": [
+      -35,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "tip",
+     "type": "box",
+     "pos": [
+      0,
+      0.2,
+      -0.4
+     ],
+     "size": [
+      0.14,
+      0.14,
+      0.14
+     ],
+     "color": "@accent"
+    }
+   ]
+  }
+ ]
+}

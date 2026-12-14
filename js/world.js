@@ -801,8 +801,37 @@ window.WorldEngine = (() => {
     return true;
   }
 
+  const tileSigs = new Map();
+  const tileSig = (type) => { const d = window.TilesetEngine?.lookup?.(type)?.data; return d ? JSON.stringify([d.color, d.parts, d.dimensions3d, d.metadata && d.metadata.animation]) : ''; };
+  // Placed tiles that are drawn individually (not instanced) are rebuilt when their tile was edited in the studio.
+  function rebuildEditedTileMeshes() {
+    const types = new Set();
+    for (const ctx of contexts.values()) for (const b of ctx.blocksMap.values()) if (b && b.mesh && !b.isBatched) types.add(b.type);
+    const changed = new Set();
+    for (const t of types) { const sig = tileSig(t); if (tileSigs.has(t) && tileSigs.get(t) !== sig) changed.add(t); tileSigs.set(t, sig); }
+    if (!changed.size) return;
+    const prevCtx = activeCtx;
+    for (const ctx of contexts.values()) {
+      bindInternals(ctx);
+      for (const b of ctx.blocksMap.values()) {
+        if (!b || !b.mesh || b.isBatched || b.motion || !changed.has(b.type)) continue;
+        const old = b.mesh;
+        const mesh = createSpecialBlockMesh(b.type, b.facingDir, b.meta);
+        mesh.position.copy(old.position); mesh.rotation.copy(old.rotation); mesh.scale.copy(old.scale);
+        mesh.castShadow = old.castShadow; mesh.receiveShadow = false;
+        mesh.userData.gridPos = { x: b.x, y: b.y, z: b.z };
+        mesh.traverse(child => { if (child.isMesh) child.userData.gridPos = { x: b.x, y: b.y, z: b.z }; });
+        old.traverse(child => { if (child.isMesh && child.geometry) child.geometry.dispose(); });
+        worldGroup.remove(old); worldGroup.add(mesh);
+        b.mesh = mesh;
+      }
+    }
+    if (activeCtx !== prevCtx) bindInternals(prevCtx);
+  }
+
   function refreshTilesetOverride() {
     materialCache.clear();
+    try { rebuildEditedTileMeshes(); } catch (e) { console.warn('tile refresh', e); }
     for (const ctx of contexts.values()) {
       for (const [bType, im] of ctx.instancedBatches.entries()) {
         const def = getEffectiveTileDef(bType);
@@ -908,6 +937,7 @@ window.WorldEngine = (() => {
   }
 
   function createSpecialBlockMesh(type, facingDir = null, extraMeta = null) {
+    tileSigs.set(type, tileSig(type));
     if (type === 'spikes') {
       const group = new THREE.Group();
       const base = new THREE.Mesh(sharedSpecialGeo.spikeBase, sharedSpecialMat.spikeBase);
@@ -1367,6 +1397,16 @@ window.WorldEngine = (() => {
       return window.SurfaceEngine.buildGroup(surfSpec, typeof surfDef.color === 'number' ? surfDef.color : 0x94a3b8);
     }
 
+    // Tiles drawn from their `parts` (data/tiles.json, edited in the Character Studio): chest, oven, rope ... and anything the player creates.
+    if (type !== 'arrow_trap') {
+      const td = window.TilesetEngine?.lookup?.(type)?.data;
+      const ps = td && Array.isArray(td.parts) ? td.parts : null;
+      const custom = ps && (ps.length > 1 || ps.some(q => q && ((q.shape || 'box') !== 'box' || Math.abs((Number(q.x) || 1) - 1) > 0.01 || Math.abs((Number(q.y) || 1) - 1) > 0.01 || Math.abs((Number(q.z) || 1) - 1) > 0.01 || Math.abs(Number(q.py) || 0) > 0.01)));
+      if (custom) {
+        const obj = window.TilesetEngine.createObjectFromTileData(type);
+        if (obj) return obj;
+      }
+    }
     const mesh = new THREE.Mesh(unitBoxGeo, getCachedBlockMaterial(type));
     if (type === 'arrow_trap') {
       const fDir = facingDir || { x: 0, z: 1 };
@@ -1744,7 +1784,11 @@ window.WorldEngine = (() => {
     return true;
   }
 
+  let worldEpoch = 0;
+  function getWorldEpoch() { return worldEpoch; }
+
   function clearAllBlocks() {
+    worldEpoch++;
     for (const b of blocksMap.values()) {
       if (!b.isBatched && b.mesh) {
         worldGroup.remove(b.mesh);
@@ -1867,6 +1911,7 @@ window.WorldEngine = (() => {
     createBlockMesh: createSpecialBlockMesh,
     getBlock,
     isSolidAt,
+    getEffectiveTileDef,
     findNearestZipBlock(x, y, z, zipType) {
       if (!/^zip[1-8]$/.test(zipType || '')) return null;
       let best = null;
@@ -1906,6 +1951,7 @@ window.WorldEngine = (() => {
     syncPlayerSelectionVisuals,
     setActiveViewerSelectionVisibility,
     clearAllBlocks,
+    getWorldEpoch,
     rebuildDirtyBatches,
     refreshTilesetOverride,
     updateRendererPixelRatio,

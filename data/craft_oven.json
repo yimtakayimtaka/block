@@ -1,0 +1,116 @@
+{
+ "craft": "oven",
+ "notes": "extras: temp = oven temperature, time = game minutes (rounded down to the craft's timeStep). A number must match exactly, {min,max} is a range.",
+ "recipes": [
+  {
+   "id": "bread",
+   "name": "Bread",
+   "description": "Plain loaf.",
+   "ingredients": {
+    "flour": 2,
+    "water": 1
+   },
+   "output": {
+    "id": "bread",
+    "count": 1
+   },
+   "extras": {
+    "temp": 150,
+    "time": 30
+   }
+  },
+  {
+   "id": "burnt_bread",
+   "name": "Burnt Bread",
+   "description": "Left in too long.",
+   "ingredients": {
+    "flour": 2,
+    "water": 1
+   },
+   "output": {
+    "id": "burnt_cake",
+    "count": 1
+   },
+   "extras": {
+    "temp": 150,
+    "time": {
+     "min": 50,
+     "max": 999
+    }
+   }
+  },
+  {
+   "id": "cake",
+   "name": "Cake",
+   "description": "Bread, egg and sugar.",
+   "ingredients": {
+    "bread": 1,
+    "egg": 1,
+    "sugar": 1
+   },
+   "output": {
+    "id": "cake",
+    "count": 1
+   },
+   "extras": {
+    "temp": 100,
+    "time": 60
+   }
+  },
+  {
+   "id": "burnt_cake",
+   "name": "Burnt Cake",
+   "description": "Baked for too long.",
+   "ingredients": {
+    "bread": 1,
+    "egg": 1,
+    "sugar": 1
+   },
+   "output": {
+    "id": "burnt_cake",
+    "count": 1
+   },
+   "extras": {
+    "temp": 100,
+    "time": {
+     "min": 70,
+     "max": 999
+    }
+   }
+  },
+  {
+   "id": "apple_pie",
+   "name": "Apple Pie",
+   "description": "Flour, apples and sugar.",
+   "ingredients": {
+    "flour": 1,
+    "apple": 2,
+    "sugar": 1
+   },
+   "output": {
+    "id": "apple_pie",
+    "count": 1
+   },
+   "extras": {
+    "temp": 150,
+    "time": 40
+   }
+  },
+  {
+   "id": "roast_meat",
+   "name": "Roast Meat",
+   "description": "Slow roasted.",
+   "ingredients": {
+    "meat": 1
+   },
+   "output": {
+    "id": "roast_meat",
+    "count": 1
+   },
+   "extras": {
+    "temp": 200,
+    "time": 30
+   }
+  }
+ ]
+}

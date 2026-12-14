@@ -1,0 +1,65 @@
+{
+ "version": 1,
+ "notes": "A quest giver behaves like a craft machine with its own recipes: put the ingredients in the boxes and press Take This. say = what they tell you first.",
+ "givers": {
+  "farmer": {
+   "name": "Old Farmer Hob",
+   "description": "Always short of something.",
+   "say": [
+    "Hi there, traveller! Could you help me out?",
+    "I need a few things, and I'll make it worth your while."
+   ],
+   "slots": 3,
+   "recipes": [
+    {
+     "id": "apples",
+     "name": "Apples for the pie",
+     "description": "Bring 3 apples.",
+     "ingredients": {
+      "apple": 3
+     },
+     "output": {
+      "id": "coin",
+      "count": 20
+     }
+    },
+    {
+     "id": "meat",
+     "name": "Fresh meat",
+     "description": "Bring 2 raw meat and an egg.",
+     "ingredients": {
+      "meat": 2,
+      "egg": 1
+     },
+     "output": {
+      "id": "gem",
+      "count": 1
+     }
+    }
+   ]
+  },
+  "tailor": {
+   "name": "Tilly the Tailor",
+   "description": "Has a gem or two to spare.",
+   "say": [
+    "Oh good, a customer!"
+   ],
+   "slots": 3,
+   "recipes": [
+    {
+     "id": "scraps",
+     "name": "Spare leather",
+     "description": "2 leather and 2 fibre.",
+     "ingredients": {
+      "leather": 2,
+      "fiber": 2
+     },
+     "output": {
+      "id": "cloth_bag",
+      "count": 1
+     }
+    }
+   ]
+  }
+ }
+}

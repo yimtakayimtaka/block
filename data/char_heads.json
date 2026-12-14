@@ -1,0 +1,621 @@
+{
+ "version": 1,
+ "slot": "head",
+ "parts": [
+  {
+   "id": "cube",
+   "name": "Cube",
+   "sockets": {
+    "head_top": [
+     0,
+     0.5448,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.2648,
+      0
+     ],
+     "size": [
+      0.56,
+      0.56,
+      0.56
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    }
+   ]
+  },
+  {
+   "id": "helmet",
+   "name": "Helmet",
+   "sockets": {
+    "head_top": [
+     0,
+     0.61,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.2648,
+      0
+     ],
+     "size": [
+      0.56,
+      0.56,
+      0.56
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    },
+    {
+     "id": "cap",
+     "type": "box",
+     "pos": [
+      0,
+      0.5,
+      0
+     ],
+     "size": [
+      0.62,
+      0.22,
+      0.62
+     ],
+     "color": "@accent"
+    }
+   ]
+  },
+  {
+   "id": "horned",
+   "name": "Horned",
+   "sockets": {
+    "head_top": [
+     0,
+     0.5448,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.2648,
+      0
+     ],
+     "size": [
+      0.56,
+      0.56,
+      0.56
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    },
+    {
+     "id": "horn",
+     "type": "cone",
+     "pos": [
+      0.24,
+      0.66,
+      0
+     ],
+     "size": [
+      0.22,
+      0.34,
+      0.22
+     ],
+     "color": "@accent",
+     "rot": [
+      0,
+      0,
+      -20.1
+     ],
+     "seg": 5,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "cone_crest",
+   "name": "Cone Crest",
+   "sockets": {
+    "head_top": [
+     0,
+     0.86,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.2648,
+      0
+     ],
+     "size": [
+      0.56,
+      0.56,
+      0.56
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    },
+    {
+     "id": "crest",
+     "type": "cone",
+     "pos": [
+      0,
+      0.68,
+      0
+     ],
+     "size": [
+      0.52,
+      0.36,
+      0.52
+     ],
+     "color": "@accent",
+     "seg": 6
+    }
+   ]
+  },
+  {
+   "id": "tall_block",
+   "name": "Tall Block",
+   "sockets": {
+    "head_top": [
+     0,
+     0.6028,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.2728,
+      0
+     ],
+     "size": [
+      0.5,
+      0.66,
+      0.5
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    }
+   ]
+  },
+  {
+   "id": "wide_jaw",
+   "name": "Wide Jaw",
+   "sockets": {
+    "head_top": [
+     0,
+     0.5216,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.2616,
+      0
+     ],
+     "size": [
+      0.66,
+      0.52,
+      0.58
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    }
+   ]
+  },
+  {
+   "id": "round_dome",
+   "name": "Round Dome",
+   "sockets": {
+    "head_top": [
+     0,
+     0.58,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "dome",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.27,
+      0
+     ],
+     "size": [
+      0.62,
+      0.62,
+      0.62
+     ],
+     "color": "@skin",
+     "seg": 14
+    },
+    {
+     "id": "faceplate",
+     "type": "plane",
+     "pos": [
+      0,
+      0.27,
+      0.29
+     ],
+     "size": [
+      0.42,
+      0.34,
+      1
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    }
+   ]
+  },
+  {
+   "id": "robot",
+   "name": "Robot",
+   "sockets": {
+    "head_top": [
+     0,
+     0.54,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.2632,
+      0
+     ],
+     "size": [
+      0.58,
+      0.54,
+      0.54
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    },
+    {
+     "id": "antenna",
+     "type": "cylinder",
+     "pos": [
+      0,
+      0.62,
+      0
+     ],
+     "size": [
+      0.05,
+      0.22,
+      0.05
+     ],
+     "color": "#94a3b8",
+     "seg": 6
+    },
+    {
+     "id": "bulb",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.76,
+      0
+     ],
+     "size": [
+      0.12,
+      0.12,
+      0.12
+     ],
+     "color": "#f43f5e",
+     "seg": 8
+    },
+    {
+     "id": "ear",
+     "type": "box",
+     "pos": [
+      0.31,
+      0.26,
+      0
+     ],
+     "size": [
+      0.06,
+      0.2,
+      0.2
+     ],
+     "color": "@accent",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "cat",
+   "name": "Cat",
+   "sockets": {
+    "head_top": [
+     0,
+     0.52,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.26,
+      0
+     ],
+     "size": [
+      0.58,
+      0.5,
+      0.54
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    },
+    {
+     "id": "ear",
+     "type": "cone",
+     "pos": [
+      0.18,
+      0.62,
+      0
+     ],
+     "size": [
+      0.18,
+      0.2,
+      0.18
+     ],
+     "color": "@skin",
+     "rot": [
+      0,
+      45,
+      -8.6
+     ],
+     "seg": 4,
+     "mirror": true
+    },
+    {
+     "id": "ear_in",
+     "type": "cone",
+     "pos": [
+      0.18,
+      0.61,
+      0.03
+     ],
+     "size": [
+      0.1,
+      0.14,
+      0.1
+     ],
+     "color": "@accent",
+     "rot": [
+      0,
+      45,
+      -8.6
+     ],
+     "seg": 4,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "bunny",
+   "name": "Bunny",
+   "sockets": {
+    "head_top": [
+     0,
+     0.54,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0.2632,
+      0
+     ],
+     "size": [
+      0.54,
+      0.54,
+      0.52
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    },
+    {
+     "id": "ear",
+     "type": "box",
+     "pos": [
+      0.14,
+      0.82,
+      -0.02
+     ],
+     "size": [
+      0.12,
+      0.5,
+      0.07
+     ],
+     "color": "@skin",
+     "rot": [
+      0,
+      0,
+      -5.7
+     ],
+     "mirror": true
+    },
+    {
+     "id": "ear_in",
+     "type": "box",
+     "pos": [
+      0.14,
+      0.82,
+      0.02
+     ],
+     "size": [
+      0.06,
+      0.4,
+      0.03
+     ],
+     "color": "@accent",
+     "rot": [
+      0,
+      0,
+      -5.7
+     ],
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "pumpkin",
+   "name": "Pumpkin",
+   "sockets": {
+    "head_top": [
+     0,
+     0.6,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "gourd",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.28,
+      0
+     ],
+     "size": [
+      0.7,
+      0.7,
+      0.7
+     ],
+     "color": "#f97316",
+     "seg": 12
+    },
+    {
+     "id": "stem",
+     "type": "cylinder",
+     "pos": [
+      0,
+      0.64,
+      0
+     ],
+     "size": [
+      0.1,
+      0.12,
+      0.1
+     ],
+     "color": "#4d7c0f",
+     "seg": 6
+    },
+    {
+     "id": "faceplate",
+     "type": "plane",
+     "pos": [
+      0,
+      0.28,
+      0.345
+     ],
+     "size": [
+      0.5,
+      0.4,
+      1
+     ],
+     "color": "#f97316",
+     "faceTarget": true
+    }
+   ]
+  },
+  {
+   "id": "alien",
+   "name": "Alien",
+   "sockets": {
+    "head_top": [
+     0,
+     0.69,
+     0
+    ]
+   },
+   "prims": [
+    {
+     "id": "cranium",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.33,
+      0
+     ],
+     "size": [
+      0.72,
+      0.72,
+      0.72
+     ],
+     "color": "@skin",
+     "seg": 12
+    },
+    {
+     "id": "faceplate",
+     "type": "plane",
+     "pos": [
+      0,
+      0.28,
+      0.345
+     ],
+     "size": [
+      0.52,
+      0.42,
+      1
+     ],
+     "color": "@skin",
+     "faceTarget": true
+    },
+    {
+     "id": "chin",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.02,
+      0.06
+     ],
+     "size": [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "color": "@skin",
+     "seg": 8
+    }
+   ]
+  }
+ ]
+}

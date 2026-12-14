@@ -21,14 +21,23 @@ window.TileEffects = (() => {
     };
   }
 
+  // Projectile emitters (arrow trap ...). Tile data: metadata.effects.projectile
+  //   emitRate (seconds between shots; "interval" is the older name)   lifeOfProjectile (seconds; "life" is the older name)
+  //   maxProjectilesAllowed  how many of its projectiles may exist at once (default 1: it fires again only after the last one has died)
   function projectile(tileName) {
     const p = effectsOf(tileName)?.projectile;
     if (!p) return null;
+    const rate = Number(p.emitRate) > 0 ? Number(p.emitRate) : Number(p.interval);
+    const life = Number(p.lifeOfProjectile) > 0 ? Number(p.lifeOfProjectile) : Number(p.life);
+    const maxP = Number(p.maxProjectilesAllowed);
     return {
       damage: Number(p.damage) || 0,
-      interval: Number(p.interval) > 0 ? Number(p.interval) : 2.6,
+      interval: rate > 0 ? rate : 2.6,
+      emitRate: rate > 0 ? rate : 2.6,
       speed: Number(p.speed) > 0 ? Number(p.speed) : 19,
-      life: Number(p.life) > 0 ? Number(p.life) : 1.8,
+      life: life > 0 ? life : 1.8,
+      lifeOfProjectile: life > 0 ? life : 1.8,
+      maxProjectilesAllowed: Number.isFinite(maxP) && maxP >= 1 ? Math.floor(maxP) : 1,
       label: p.label || tileName
     };
   }

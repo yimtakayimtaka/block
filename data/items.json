@@ -1,0 +1,159 @@
+{
+ "version": 1,
+ "notes": "shared:true items live in the shared material pool (state.materials); every other item is carried per player. value = base price used for selling.",
+ "items": [
+  {
+   "id": "coin",
+   "name": "Gold Coin",
+   "description": "The common currency.",
+   "icon": "🪙",
+   "value": 1,
+   "kind": "material",
+   "shared": true
+  },
+  {
+   "id": "wood",
+   "name": "Wood",
+   "description": "Chopped logs. Used for tools and building.",
+   "icon": "🪵",
+   "value": 2,
+   "kind": "material",
+   "shared": true
+  },
+  {
+   "id": "stone",
+   "name": "Stone",
+   "description": "Rough stone from rocks.",
+   "icon": "🪨",
+   "value": 3,
+   "kind": "material",
+   "shared": true
+  },
+  {
+   "id": "scrap",
+   "name": "Scrap Metal",
+   "description": "Bits of salvaged metal.",
+   "icon": "🔩",
+   "value": 4,
+   "kind": "material",
+   "shared": true
+  },
+  {
+   "id": "fiber",
+   "name": "Plant Fiber",
+   "description": "Tough fibres from grass.",
+   "icon": "🌿",
+   "value": 2,
+   "kind": "material",
+   "shared": true
+  },
+  {
+   "id": "leather",
+   "name": "Leather",
+   "description": "Cured animal hide.",
+   "icon": "🟫",
+   "value": 5,
+   "kind": "material",
+   "shared": true
+  },
+  {
+   "id": "meat",
+   "name": "Raw Meat",
+   "description": "Needs cooking.",
+   "icon": "🥩",
+   "value": 6,
+   "kind": "material",
+   "shared": true
+  },
+  {
+   "id": "egg",
+   "name": "Egg",
+   "description": "A fresh egg.",
+   "icon": "🥚",
+   "value": 3,
+   "kind": "material",
+   "shared": true
+  },
+  {
+   "id": "apple",
+   "name": "Crisp Apple",
+   "description": "Restores a little health when eaten.",
+   "icon": "🍎",
+   "value": 3,
+   "kind": "material",
+   "shared": true
+  },
+  {
+   "id": "flour",
+   "name": "Flour",
+   "description": "Ground grain. A baker's staple.",
+   "icon": "🌾",
+   "value": 3,
+   "kind": "item",
+   "shared": false
+  },
+  {
+   "id": "sugar",
+   "name": "Sugar",
+   "description": "Sweet crystals.",
+   "icon": "🧂",
+   "value": 4,
+   "kind": "item",
+   "shared": false
+  },
+  {
+   "id": "water",
+   "name": "Water Flask",
+   "description": "Fresh water.",
+   "icon": "💧",
+   "value": 1,
+   "kind": "item",
+   "shared": false
+  },
+  {
+   "id": "fabric",
+   "name": "Fabric",
+   "description": "A roll of woven cloth.",
+   "icon": "🧵",
+   "value": 6,
+   "kind": "item",
+   "shared": false
+  },
+  {
+   "id": "thread",
+   "name": "Thread",
+   "description": "Strong sewing thread.",
+   "icon": "🪡",
+   "value": 2,
+   "kind": "item",
+   "shared": false
+  },
+  {
+   "id": "scarf",
+   "name": "Warm Scarf",
+   "description": "A cosy scarf. Pure style.",
+   "icon": "🧣",
+   "value": 18,
+   "kind": "item",
+   "shared": false
+  },
+  {
+   "id": "cloth_bag",
+   "name": "Cloth Bag",
+   "description": "A sturdy bag.",
+   "icon": "👜",
+   "value": 22,
+   "kind": "item",
+   "shared": false
+  },
+  {
+   "id": "gem",
+   "name": "Red Gem",
+   "description": "A sparkling gem, worth a fortune to the right buyer.",
+   "icon": "💎",
+   "value": 40,
+   "kind": "item",
+   "shared": false
+  }
+ ]
+}

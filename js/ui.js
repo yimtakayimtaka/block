@@ -193,8 +193,12 @@ function updatePlayerCamera(cam, player, aspect) {
       cam.updateProjectionMatrix();
     }
 
+    const camFocus = player.camFocus || null;   // steering a control rocket: the camera rides with it
     if (state.cameraMode === 'mouse') {
       return;
+    } else if (camFocus && player.camFocusDir && (state.cameraMode === 'fps' || player.sniperZoomActive)) {
+      cam.position.set(camFocus.x, camFocus.y + 0.25, camFocus.z);
+      cam.lookAt(camFocus.x + player.camFocusDir.x, camFocus.y + 0.25 + player.camFocusDir.y, camFocus.z + player.camFocusDir.z);
     } else if (state.cameraMode === 'fps' || player.sniperZoomActive) {
       const eyeY = player.crouching ? 0.30 : 1.52;
       cam.position.set(player.pos.x, player.pos.y + eyeY, player.pos.z);
@@ -223,8 +227,9 @@ function updatePlayerCamera(cam, player, aspect) {
       const zoomScale = sameScreenMulti ? Math.max(1.0, Math.min(2.6, 1.0 + span * 0.085)) : 1.0;
       const heightOff = 15.5 * zoomScale;
       const backOff = 8.5 * zoomScale;
-      cam.position.set(cx, avgY + heightOff, cz + backOff);
-      cam.lookAt(cx, avgY + 0.6, cz);
+      const ox2 = camFocus ? camFocus.x : cx, oz2 = camFocus ? camFocus.z : cz, oy2 = camFocus ? camFocus.y : avgY;
+      cam.position.set(ox2, oy2 + heightOff, oz2 + backOff);
+      cam.lookAt(ox2, oy2 + 0.6, oz2);
     } else {
       const sameScreenMulti = state.playerCount > 1 && state.localLayout === 'same';
       const activeList = sameScreenMulti ? players.filter(Boolean).slice(0, state.playerCount) : [player];
@@ -245,8 +250,9 @@ function updatePlayerCamera(cam, player, aspect) {
       const ox = Math.sin(player.orbitYaw) * Math.cos(player.orbitPitch) * dist;
       const oy = Math.sin(player.orbitPitch) * dist + 1.6;
       const oz = Math.cos(player.orbitYaw) * Math.cos(player.orbitPitch) * dist;
-      cam.position.set(cx + ox, avgY + oy, cz + oz);
-      cam.lookAt(cx, avgY + 1.0, cz);
+      const fx2 = camFocus ? camFocus.x : cx, fz2 = camFocus ? camFocus.z : cz, fy2 = camFocus ? camFocus.y : avgY;
+      cam.position.set(fx2 + ox, fy2 + oy, fz2 + oz);
+      cam.lookAt(fx2, fy2 + 1.0, fz2);
     }
   }
 
@@ -285,7 +291,8 @@ function updatePlayerCamera(cam, player, aspect) {
     const facingPosKey = (state.cameraMode === 'third' || state.cameraMode === 'overhead')
       ? players.slice(0, state.playerCount).map(pl => pl ? `${Math.round(pl.pos.x*4)}_${Math.round(pl.pos.z*4)}_${Math.round((pl.yaw||0)*12)}` : '').join('|')
       : '';
-    const sig = `${isSplit}-${state.playerCount}-${state.cameraMode}-${facingPosKey}`;
+    const editHudActive = (state.screen === 'edit' && !state.isPreviewingEdit);
+    const sig = `${isSplit}-${state.playerCount}-${state.cameraMode}-${facingPosKey}-${editHudActive ? 'e' : 'p'}`;
 
     if (!isSplit) {
       const p1 = players[0];
@@ -557,7 +564,7 @@ function updatePlayerCamera(cam, player, aspect) {
             active
               ? 'bg-emerald-500/35 border-emerald-300 text-white'
               : 'bg-slate-900/80 border-slate-700/80 text-slate-300 hover:bg-slate-800'
-          }" title="${item.name}">${item.icon}</button>`;
+          }" title="${item.name}">${item.icon}${weaponHud(p, itemId)}</button>`;
       }).join('');
 
       const activeSplitTab = resolveEditTabId(p.blockPickerTab);
@@ -595,7 +602,7 @@ function updatePlayerCamera(cam, player, aspect) {
 
       html += `
         <div style="position:fixed;left:${leftPct}%;top:${topPct}%;width:${wPct}%;height:${hPct}%;border:2px solid ${pal.dividerColor};pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;">
-          <div class="mt-2 mx-2 self-start inline-flex flex-wrap items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] font-mono-code border ${pal.badgeClass}">
+          ${editHudActive ? '' : `<div class="mt-2 mx-2 self-start inline-flex flex-wrap items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] font-mono-code border ${pal.badgeClass}">
             <strong>P${i + 1}</strong>
             <span>&#10084; <span id="split-hp-${i}">${Math.round(p.hp)}</span></span>
             <span>&#9733; <span id="split-pts-${i}">${p.points || 0}</span></span>
@@ -603,7 +610,7 @@ function updatePlayerCamera(cam, player, aspect) {
             <span>K:<span id="split-kills-${i}">${p.kills || 0}</span></span>
             <span>D:<span id="split-deaths-${i}">${p.deaths || 0}</span></span>
             ${renderSprintSquareHtml(p, `split-sprint-sq-${i}`, `split-jetpack-sq-${i}`)}
-          </div>
+          </div>`}
           ${pickerHtml}
           <div class="mb-2 mx-2 self-center flex flex-col items-center gap-1 pointer-events-none">
             <div id="split-toast-${i}" style="${(p._editToastBanner && p._editToastBanner.text && Date.now() < (p._editToastBanner.expiresAt || 0)) ? '' : 'display:none;'}" class="px-2.5 py-0.5 rounded-md border border-amber-400/70 bg-slate-950/95 text-amber-200 font-mono-code text-[10px] font-bold shadow">
@@ -684,7 +691,7 @@ function updatePlayerCamera(cam, player, aspect) {
 	function renderForPlayerView(targetCam, viewerPlayer) {
     if (!targetCam) return;
     const rig = viewerPlayer?.rig;
-    const hideOwnBodyExceptHands = state.screen !== 'menu' && (state.cameraMode === 'fps' || !!viewerPlayer?.sniperZoomActive) && !!rig;
+    const hideOwnBodyExceptHands = state.screen !== 'menu' && (state.cameraMode === 'fps' || !!viewerPlayer?.sniperZoomActive) && !!rig && !viewerPlayer?.ctlRocket;   // steering a rocket: you can see yourself, standing still
 
     const partsToHide = rig
       ? [rig.headGroup, rig.torso, rig.leftLegPivot, rig.rightLegPivot, rig.tailPivot].filter(Boolean)
@@ -917,6 +924,20 @@ function updatePlayerCamera(cam, player, aspect) {
     if (player.zipState) {
       return `P${player.id + 1} ZIP WIRE (${player.zipState.zipType.toUpperCase()}): Sliding down • Jump to leap off • Circle/X to disconnect`;
     }
+    if (player.uiOpen) return '';
+    if (player.activeInteract && window.InventoryEngine) { const ip = InventoryEngine.promptFor(player); if (ip) return ip; }
+    if (player.ropeState) {
+      return `P${player.id + 1} ROPE: W/S climb • A/D swing (hold with the swing) • Jump to let go`;
+    }
+    if (player.poleState) {
+      return `P${player.id + 1} POLE: hold a direction to swing faster • Jump to release`;
+    }
+    if (player.activeRope) {
+      return `P${player.id + 1} near Rope: Press X to grab (or Fire)`;
+    }
+    if (player.activePole) {
+      return `P${player.id + 1} near Pole: Press X to hold on (or Fire)`;
+    }
     if (player.activeZipWire) {
       return `P${player.id + 1} near Zip Wire (${player.activeZipWire.zipType.toUpperCase()}): Press X to attach (or Fire)`;
     }
@@ -1053,21 +1074,28 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   function updateMaterialsHUD() {
-    for (const [k, v] of Object.entries(state.materials)) {
+    for (const [k, v] of Object.entries(window.StateStore.matsOf(players[0]) || state.materials)) {
       const el = document.getElementById(`mat-${k}`);
       if (el) el.textContent = v;
     }
+  }
+
+  // ammo / charges / energy shown next to a weapon in the hotbars (nothing for unlimited weapons)
+  function weaponHud(p, itemId) {
+    const w = window.WeaponEngine && WeaponEngine.get(itemId);
+    if (!w || w.resourceModel === 'unlimited') return '';
+    return ` <span class="font-mono-code text-[10px] text-amber-300" data-wh="${p.id}|${itemId}">${WeaponEngine.hudText(p, itemId)}</span>`;
   }
 
   function renderHotbar() {
     const container = document.getElementById('hotbar-slots');
     const p1 = players[0];
     if (!container || !p1) return;
-    if (Array.isArray(p1.inventory) && !p1.inventory.includes('shield')) {
+    const isEditModeNow = (state.screen === 'edit' && !state.isPreviewingEdit);
+    if (!isEditModeNow && Array.isArray(p1.inventory) && !p1.inventory.includes('shield')) {
       p1.inventory.push('shield');
     }
 
-    const isEditModeNow = (state.screen === 'edit' && !state.isPreviewingEdit);
     const allDefIds = Object.keys(GameConfig.ITEM_DEFS || {});
     const shieldDefIdx = allDefIds.indexOf('shield');
     const filteredInv = p1.inventory.filter(id => {
@@ -1095,7 +1123,7 @@ function updatePlayerCamera(cam, player, aspect) {
           }">
           <span class="text-[10px] font-mono-code text-slate-400">${idx + 1}</span>
           <span>${item.icon}</span>
-          <span class="whitespace-nowrap">${item.name}</span>
+          <span class="whitespace-nowrap">${item.name}</span>${weaponHud(p1, itemId)}
         </button>
       `;
     }).join('');
@@ -1302,12 +1330,16 @@ function updatePlayerCamera(cam, player, aspect) {
   function updateHudStats() {
     const p1 = players[0];
     if (!p1) return;
+    // edit mode: no player info (P1 hp / points / weapon / kills / deaths / energy) - it comes back in play / preview
+    const statsBoxEl = document.getElementById('player-stats-box');
+    if (statsBoxEl) statsBoxEl.classList.toggle('hidden', state.screen === 'edit' && !state.isPreviewingEdit);
     const hpEl = document.getElementById('hud-hp');
     const ptsEl = document.getElementById('hud-p1-points');
     const slotEl = document.getElementById('hud-p1-slot');
     const surfEl = document.getElementById('hud-surface-badge');
 
     if (hpEl) hpEl.textContent = Math.round(p1.hp);
+    document.querySelectorAll('[data-wh]').forEach(el => { const [pid, id] = el.dataset.wh.split('|'); const pl = players[Number(pid)]; if (pl && window.WeaponEngine) el.textContent = WeaponEngine.hudText(pl, id); });
     if (ptsEl) ptsEl.textContent = p1.points || 0;
     const k1El = document.getElementById('hud-p1-kills');
     const d1El = document.getElementById('hud-p1-deaths');
@@ -1478,13 +1510,13 @@ function updatePlayerCamera(cam, player, aspect) {
     const count = Math.max(1, Math.min(players.length, state.playerCount || 1));
     const sliceWidthPct = 100 / count;
     const compactScale = count >= 4 ? 'text-[9px]' : (count === 3 ? 'text-[10px]' : 'text-[11px]');
-    const mats = state.materials || {};
-    const matSummary = `W:${mats.wood || 0} S:${mats.stone || 0} F:${mats.fiber || 0} Sc:${mats.scrap || 0} 🪙:${mats.coin || 0} 🍎:${mats.apple || 0}`;
 
     const sections = [];
     for (let i = 0; i < count; i++) {
       const p = players[i];
       if (!p) continue;
+      const mats = window.StateStore.matsOf(p);
+      const matSummary = `W:${mats.wood || 0} S:${mats.stone || 0} F:${mats.fiber || 0} Sc:${mats.scrap || 0} 🪙:${mats.coin || 0} 🍎:${mats.apple || 0}`;
       const pal = GameConfig.PLAYER_PALETTES[i] || GameConfig.PLAYER_PALETTES[0];
       const eq = getEquippedItemForPlayer(p);
 
@@ -1496,7 +1528,7 @@ function updatePlayerCamera(cam, player, aspect) {
             active
               ? 'bg-emerald-500/45 border-emerald-300 ring-2 ring-emerald-300 text-white'
               : 'bg-slate-900/85 border-slate-700/80 text-slate-300 hover:bg-slate-800'
-          }" title="${item.name}">${item.icon} ${item.name}</button>`;
+          }" title="${item.name}">${item.icon} ${item.name}${weaponHud(p, itemId)}</button>`;
       }).join('');
 
       const weaponRowHtml = `
@@ -1507,7 +1539,7 @@ function updatePlayerCamera(cam, player, aspect) {
 
       const matRowHtml = state.showPerfMetrics
         ? `<div style="max-width:100%;" class="mb-0.5 w-fit px-2 py-0.5 rounded-md border border-slate-600/70 bg-slate-950/85 text-slate-200 font-mono-code truncate ${compactScale}">
-             Mats: ${matSummary}
+             Mats: ${matSummary} ⛏${p.breakPoints === undefined ? 5 : p.breakPoints}
            </div>`
         : '';
 
@@ -1792,14 +1824,16 @@ function updatePlayerCamera(cam, player, aspect) {
     applyViewMode(window.ViewModes.MODES[(window.ViewModes.MODES.indexOf(state.viewMode || 'classic') + 1) % window.ViewModes.MODES.length]);
   }
 
+  // Start / V cycles every camera: 3rd person, FPS, top view, MouseMode, then the screen modes (side scroller, shooter, isometric), then round again.
   function cycleCameraMode() {
-    if (window.ViewModes?.active()) {
-      showToast(`Camera is set by ${window.ViewModes.label()} mode (press ${state.controls.viewMode?.p1Key || 'N'} to change screen mode)`);
-      return;
-    }
-    const order = ['third', 'fps', 'overhead', 'mouse'];
-    const cur = order.indexOf(state.cameraMode);
-    state.cameraMode = order[(cur + 1) % order.length];
+    const VM = window.ViewModes;
+    const seq = [['classic', 'third'], ['classic', 'fps'], ['classic', 'overhead'], ['classic', 'mouse']].concat((VM ? VM.MODES : []).filter(m => m !== 'classic').map(m => [m, 'third']));
+    const curVm = state.viewMode || 'classic';
+    let cur = seq.findIndex(q => q[0] === curVm && (curVm !== 'classic' || q[1] === state.cameraMode));
+    if (cur < 0) cur = 0;
+    const [vm, cam] = seq[(cur + 1) % seq.length];
+    if (vm !== curVm) applyViewMode(vm, false);
+    state.cameraMode = cam;
     syncCameraModeLabel();
     updatePointerLockHint();
     updateMenuSummary();
@@ -1808,7 +1842,7 @@ function updatePlayerCamera(cam, player, aspect) {
     } else if (state.cameraMode !== 'fps' && document.pointerLockElement === canvas) {
       try { document.exitPointerLock(); } catch {}
     }
-    showToast(`Camera Mode: ${({ third: '3rd Person', fps: 'FPS', overhead: 'Top View', mouse: 'MouseMode' })[state.cameraMode] || state.cameraMode}`);
+    showToast(vm === 'classic' ? `Camera Mode: ${({ third: '3rd Person', fps: 'FPS', overhead: 'Top View', mouse: 'MouseMode' })[state.cameraMode] || state.cameraMode}` : `Screen Mode: ${VM.label()}`);
   }
 
   function updateMenuSummary() {
@@ -3657,7 +3691,7 @@ function updatePlayerCamera(cam, player, aspect) {
     if (!grid) return;
 
     grid.innerHTML = GameConfig.RECIPES.map(r => {
-      const canCraft = Object.entries(r.cost).every(([m, amt]) => (state.materials[m] || 0) >= amt);
+      const canCraft = Object.entries(r.cost).every(([m, amt]) => ((window.StateStore.matsOf(players[0]) || state.materials)[m] || 0) >= amt);
       const costStr = Object.entries(r.cost).map(([m, amt]) => `${amt} ${m}`).join(' + ');
       return `
         <div class="p-3 rounded-xl bg-slate-900/90 border ${canCraft ? 'border-amber-400/45' : 'border-slate-800'} flex items-center justify-between gap-3">
@@ -3892,6 +3926,13 @@ function updatePlayerCamera(cam, player, aspect) {
     if (!c) return;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 54, 54);
+    if (window.CharRig?.isReady?.()) {
+      try {
+        const cfg = CharRig.normalizeChar(JSON.parse(JSON.stringify(state.character)));
+        const url = CharRig.renderThumb(cfg, {});
+        if (url) { const img = new Image(); img.onload = () => { ctx.clearRect(0, 0, 54, 54); ctx.drawImage(img, 0, 0, 54, 54); }; img.src = url; return; }
+      } catch (e) { /* fall through to the flat badge */ }
+    }
     ctx.fillStyle = state.character.shirtColor || '#10b981';
     ctx.fillRect(14, 28, 26, 20);
     ctx.fillStyle = state.character.skinColor || '#f59e0b';
@@ -4280,11 +4321,39 @@ function updatePlayerCamera(cam, player, aspect) {
       setScreenMode('play');
       if (state.cameraMode === 'fps') requestCanvasPointerLock();
     });
+    // Load Level: the typed name wins, otherwise the one picked in the list. data/<name>.json, levels.json, a built-in preset or a level saved in this browser.
+    document.getElementById('btn-load-level-choice')?.addEventListener('click', async () => {
+      const typed = document.getElementById('level-name-input')?.value.trim();
+      const picked = document.getElementById('level-name-select')?.value;
+      const raw = typed || picked || '';
+      if (!raw) { showToast('Pick or type a level name first'); return; }
+      let res = await LevelEngine.loadLevelByName(raw);
+      if (!res.ok) {
+        const saved = (state.savedLevels || []).find(l => l && l.name && l.name.toLowerCase() === raw.toLowerCase());
+        if (saved && saved.data && loadWorldSnapshot(saved.data)) res = { ok: true, name: saved.name };
+      }
+      const btn = document.getElementById('btn-load-level-choice');
+      let st = document.getElementById('level-load-status');
+      if (!st && btn) { st = document.createElement('div'); st.id = 'level-load-status'; st.className = 'mt-1 text-[11px] font-mono-code'; btn.parentElement.appendChild(st); }
+      if (st) { st.textContent = res.ok ? `Loaded "${res.name}"` : (res.error || 'Could not load that level'); st.style.color = res.ok ? '#6ee7b7' : '#fca5a5'; }
+      if (res.ok) {
+        state.currentLevelName = res.name;
+        try { WorldEngine.rebuildDirtyBatches(); } catch (e) { /* already rebuilt */ }
+        updateMenuSummary();
+        showToast(`Loaded level "${res.name}" — press PLAY or EDIT`);
+      } else {
+        showToast(res.error || 'Could not load that level');
+      }
+    });
     document.getElementById('menu-btn-edit').addEventListener('click', () => {
       setScreenMode('edit');
       if (state.cameraMode === 'fps') requestCanvasPointerLock();
     });
-    document.getElementById('menu-btn-character').addEventListener('click', () => openModal('modal-character'));
+    document.getElementById('menu-btn-character').addEventListener('click', () => {
+      if (window.CharStudio && window.CharRig) {
+        window.CharStudio.open().catch((e) => { console.error(e); openModal('modal-character'); });
+      } else openModal('modal-character');
+    });
     document.getElementById('menu-btn-controls').addEventListener('click', () => openModal('modal-controls'));
     document.getElementById('menu-btn-multiplayer').addEventListener('click', () => openModal('modal-world'));
 
@@ -4697,7 +4766,12 @@ function updatePlayerCamera(cam, player, aspect) {
     tbody.innerHTML = rows.map((r, idx) => `
       <tr class="${idx === 0 ? 'bg-emerald-500/10 font-bold' : ''}">
         <td class="py-2 px-3">#${idx + 1}</td>
-        <td class="py-2 px-3">${r.label}</td>
+        <td class="py-2 px-3">
+          <div class="flex items-center gap-2">
+            <canvas data-match-avatar="${r.id}" width="96" height="96" class="w-12 h-12 rounded-lg bg-slate-800/80 border border-slate-700 shrink-0"></canvas>
+            <span>${r.label}</span>
+          </div>
+        </td>
         <td class="py-2 px-3 text-emerald-300">${r.kills}</td>
         <td class="py-2 px-3 text-orange-300">${r.deaths}</td>
         <td class="py-2 px-3 text-amber-300">${r.netScore}</td>
@@ -4722,6 +4796,7 @@ function updatePlayerCamera(cam, player, aspect) {
 
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    startMatchSummaryAvatars(rows);
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
@@ -4729,7 +4804,44 @@ function updatePlayerCamera(cam, player, aspect) {
     syncTouchControlsVisibility();
   }
 
+  // Animated character avatars next to each player's name on the results screen: winners (top score, ties
+  // included, same rule the in-game emotes use) play their win animation, everyone else plays lose.
+  let matchAvatarRaf = 0;
+  let matchAvatars = [];
+
+  function stopMatchSummaryAvatars() {
+    if (matchAvatarRaf) cancelAnimationFrame(matchAvatarRaf);
+    matchAvatarRaf = 0;
+    for (const a of matchAvatars) { try { a.dispose(); } catch (e) { /* ignore */ } }
+    matchAvatars = [];
+  }
+
+  function startMatchSummaryAvatars(rows) {
+    stopMatchSummaryAvatars();
+    if (!window.CharRig?.createAvatar || !window.CharRig.isReady?.()) return;
+    const top = rows.length ? rows[0].netScore : null;
+    for (const r of rows) {
+      const canvas = document.querySelector(`#match-scoreboard-body canvas[data-match-avatar="${r.id}"]`);
+      if (!canvas || !r.charCfg) continue;
+      try {
+        const av = CharRig.createAvatar(r.charCfg, r.netScore === top ? 'win' : 'lose', canvas);
+        if (av) matchAvatars.push(av);
+      } catch (e) { console.warn('match avatar failed', e); }
+    }
+    if (matchAvatars.length === 0) return;
+    const t0 = performance.now();
+    const tick = () => {
+      const m = document.getElementById('modal-match-summary');
+      if (!m || m.classList.contains('hidden')) { stopMatchSummaryAvatars(); return; }
+      const t = (performance.now() - t0) / 1000;
+      for (const a of matchAvatars) a.draw(t);
+      matchAvatarRaf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
   function closeMatchSummaryModal() {
+    stopMatchSummaryAvatars();
     if (matchSummaryUnlockTimer) {
       clearInterval(matchSummaryUnlockTimer);
       matchSummaryUnlockTimer = null;

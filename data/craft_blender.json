@@ -1,0 +1,32 @@
+{
+ "craft": "blender",
+ "recipes": [
+  {
+   "id": "smoothie",
+   "name": "Apple Smoothie",
+   "description": "Apple, sugar and water.",
+   "ingredients": {
+    "apple": 2,
+    "sugar": 1,
+    "water": 1
+   },
+   "output": {
+    "id": "smoothie",
+    "count": 1
+   }
+  },
+  {
+   "id": "juice",
+   "name": "Apple Juice",
+   "description": "Pressed apples.",
+   "ingredients": {
+    "apple": 2,
+    "water": 1
+   },
+   "output": {
+    "id": "juice",
+    "count": 1
+   }
+  }
+ ]
+}

@@ -167,6 +167,18 @@ window.SoundEngine = (() => {
     });
   }
 
+  // data driven weapon sound: { preset } picks a built-in, { noise:{..}, tone:{..} } is played as given (see data/weapons.json)
+  function playWeaponSound(spec) {
+    spec = spec || {};
+    const p = spec.preset || 'gun';
+    if (spec.noise || spec.tone) { if (spec.noise) playNoise(spec.noise); if (spec.tone) playTone(spec.tone); return; }
+    if (p === 'none') return;
+    if (p === 'boom') { playExplosion(); return; }
+    if (p === 'swing') { playUseWeapon(); return; }
+    if (p === 'zap') { playTone({ freq: 880, endFreq: 220, duration: 0.14, type: 'square', gain: 0.07 }); playTone({ freq: 440, endFreq: 110, duration: 0.18, type: 'sine', gain: 0.08 }); return; }
+    playShoot(p === 'sniper' ? 'sniper' : p === 'bow' ? 'bow' : 'gun');
+  }
+
   function playExplosion() {
     playNoise({ duration: 0.45, filterFreq: 380, filterType: 'lowpass', q: 0.8, gain: 0.22 });
     playTone({ freq: 110, endFreq: 28, duration: 0.42, type: 'sine', gain: 0.2 });
@@ -396,6 +408,8 @@ window.SoundEngine = (() => {
 
   return {
     unlock,
+    playTone,
+    playNoise,
     createVehicleVoice,
     playVehicleImpact,
     playVehicleToggle,
@@ -408,6 +422,7 @@ window.SoundEngine = (() => {
     playFall,
     playDamaged,
     playUseWeapon,
+    playWeaponSound,
     playShoot,
     playExplosion,
     playCollectCoin,

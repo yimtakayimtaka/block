@@ -1,0 +1,441 @@
+{
+  "version": 1,
+  "skeletons": [
+    {
+      "id": "humanoid",
+      "name": "Humanoid",
+      "playable": true,
+      "rootBone": "pivot",
+      "view": {
+        "y": 0.85,
+        "d": 3.5
+      },
+      "bones": [
+        {
+          "id": "pivot",
+          "parent": null,
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "label": "Body root"
+        },
+        {
+          "id": "torso",
+          "parent": "pivot",
+          "pos": [
+            0,
+            0.76,
+            0
+          ],
+          "label": "Torso"
+        },
+        {
+          "id": "head",
+          "parent": "pivot",
+          "pos": [
+            0,
+            1.12,
+            0
+          ],
+          "label": "Head (neck pivot)"
+        },
+        {
+          "id": "armL",
+          "parent": "pivot",
+          "pos": [
+            -0.43,
+            1.04,
+            0
+          ],
+          "mirror": "armR",
+          "label": "Left arm (shoulder)"
+        },
+        {
+          "id": "armR",
+          "parent": "pivot",
+          "pos": [
+            0.43,
+            1.04,
+            0
+          ],
+          "mirror": "armL",
+          "label": "Right arm (shoulder)"
+        },
+        {
+          "id": "legL",
+          "parent": "pivot",
+          "pos": [
+            -0.16,
+            0.42,
+            0
+          ],
+          "mirror": "legR",
+          "label": "Left leg (hip)"
+        },
+        {
+          "id": "legR",
+          "parent": "pivot",
+          "pos": [
+            0.16,
+            0.42,
+            0
+          ],
+          "mirror": "legL",
+          "label": "Right leg (hip)"
+        },
+        {
+          "id": "tail",
+          "parent": "pivot",
+          "pos": [
+            0,
+            0.54,
+            -0.18
+          ],
+          "label": "Tail"
+        }
+      ],
+      "sockets": [
+        {
+          "id": "hand_r",
+          "bone": "armR",
+          "pos": [
+            0,
+            -0.52,
+            0.06
+          ]
+        },
+        {
+          "id": "head_top",
+          "bone": "head",
+          "pos": [
+            0,
+            0.545,
+            0
+          ]
+        },
+        {
+          "id": "back",
+          "bone": "torso",
+          "pos": [
+            0,
+            0.1,
+            -0.17
+          ]
+        }
+      ],
+      "slots": [
+        {
+          "id": "head",
+          "label": "Head",
+          "bone": "head",
+          "file": "char_heads.json",
+          "zoom": {
+            "y": 1.4,
+            "d": 1.5
+          }
+        },
+        {
+          "id": "face",
+          "label": "Face",
+          "kind": "face",
+          "file": "char_faces.json",
+          "zoom": {
+            "y": 1.4,
+            "d": 1.5
+          }
+        },
+        {
+          "id": "hair",
+          "label": "Hair",
+          "bone": "head",
+          "file": "char_hair.json",
+          "accessory": true,
+          "zoom": {
+            "y": 1.4,
+            "d": 1.6
+          }
+        },
+        {
+          "id": "hat",
+          "label": "Hat",
+          "bone": "head",
+          "file": "char_hats.json",
+          "accessory": true,
+          "zoom": {
+            "y": 1.5,
+            "d": 1.7
+          }
+        },
+        {
+          "id": "torso",
+          "label": "Shirt / Torso",
+          "bone": "torso",
+          "file": "char_torsos.json",
+          "zoom": {
+            "y": 0.95,
+            "d": 2.2
+          }
+        },
+        {
+          "id": "arms",
+          "label": "Arms",
+          "bone": "armR",
+          "file": "char_arms.json",
+          "zoom": {
+            "y": 0.9,
+            "d": 2.4
+          }
+        },
+        {
+          "id": "bottoms",
+          "label": "Legs / Skirt",
+          "bone": "legR",
+          "file": "char_bottoms.json",
+          "zoom": {
+            "y": 0.5,
+            "d": 2.4
+          }
+        },
+        {
+          "id": "shoes",
+          "label": "Shoes",
+          "bone": "legR",
+          "file": "char_shoes.json",
+          "zoom": {
+            "y": 0.15,
+            "d": 1.8
+          }
+        },
+        {
+          "id": "tail",
+          "label": "Tail",
+          "bone": "tail",
+          "file": "char_tails.json",
+          "zoom": {
+            "y": 0.6,
+            "d": 2.2
+          }
+        },
+        {
+          "id": "back",
+          "label": "Back item",
+          "bone": "torso",
+          "file": "char_backs.json",
+          "accessory": true,
+          "zoom": {
+            "y": 0.9,
+            "d": 2.4,
+            "yaw": 3.14
+          }
+        }
+      ],
+      "legacy": {
+        "headGroup": "head",
+        "torso": "torso",
+        "tailPivot": "tail",
+        "leftArmPivot": "armL",
+        "rightArmPivot": "armR",
+        "leftLegPivot": "legL",
+        "rightLegPivot": "legR",
+        "pivot": "pivot",
+        "heldToolHolder": "hand_r"
+      }
+    },
+    {
+      "id": "quadruped",
+      "name": "Quadruped (animals)",
+      "playable": false,
+      "rootBone": "body",
+      "view": {
+        "y": 0.6,
+        "d": 3.8
+      },
+      "bones": [
+        {
+          "id": "body",
+          "parent": null,
+          "pos": [
+            0,
+            0.62,
+            0
+          ],
+          "label": "Body"
+        },
+        {
+          "id": "head",
+          "parent": "body",
+          "pos": [
+            0,
+            0.16,
+            0.42
+          ],
+          "label": "Head"
+        },
+        {
+          "id": "legFL",
+          "parent": "body",
+          "pos": [
+            -0.2,
+            -0.12,
+            0.3
+          ],
+          "mirror": "legFR",
+          "label": "Front left leg"
+        },
+        {
+          "id": "legFR",
+          "parent": "body",
+          "pos": [
+            0.2,
+            -0.12,
+            0.3
+          ],
+          "mirror": "legFL",
+          "label": "Front right leg"
+        },
+        {
+          "id": "legBL",
+          "parent": "body",
+          "pos": [
+            -0.2,
+            -0.12,
+            -0.3
+          ],
+          "mirror": "legBR",
+          "label": "Back left leg"
+        },
+        {
+          "id": "legBR",
+          "parent": "body",
+          "pos": [
+            0.2,
+            -0.12,
+            -0.3
+          ],
+          "mirror": "legBL",
+          "label": "Back right leg"
+        },
+        {
+          "id": "tail",
+          "parent": "body",
+          "pos": [
+            0,
+            0.14,
+            -0.46
+          ],
+          "label": "Tail"
+        }
+      ],
+      "sockets": [
+        {
+          "id": "head_top",
+          "bone": "head",
+          "pos": [
+            0,
+            0.3,
+            0
+          ]
+        },
+        {
+          "id": "back",
+          "bone": "body",
+          "pos": [
+            0,
+            0.25,
+            0
+          ]
+        }
+      ],
+      "slots": [
+        {
+          "id": "body",
+          "label": "Body",
+          "bone": "body",
+          "file": "char_q_bodies.json",
+          "zoom": {
+            "y": 0.6,
+            "d": 3.2
+          }
+        },
+        {
+          "id": "head",
+          "label": "Head",
+          "bone": "head",
+          "file": "char_q_heads.json",
+          "zoom": {
+            "y": 0.8,
+            "d": 2.2
+          }
+        },
+        {
+          "id": "legs",
+          "label": "Legs",
+          "bone": "legFR",
+          "file": "char_q_legs.json",
+          "zoom": {
+            "y": 0.3,
+            "d": 3.0
+          }
+        },
+        {
+          "id": "tail",
+          "label": "Tail",
+          "bone": "tail",
+          "file": "char_q_tails.json",
+          "zoom": {
+            "y": 0.7,
+            "d": 2.8
+          }
+        },
+        {
+          "id": "back",
+          "label": "Back item",
+          "bone": "body",
+          "file": "char_backs.json",
+          "accessory": true,
+          "zoom": {
+            "y": 0.9,
+            "d": 3.0
+          }
+        }
+      ],
+      "legacy": {}
+    },
+    {
+      "id": "weapon",
+      "name": "Weapon model (used by the weapon editor)",
+      "playable": false,
+      "hidden": true,
+      "rootBone": "root",
+      "view": {
+        "y": 0.5,
+        "d": 2.4
+      },
+      "bones": [
+        {
+          "id": "root",
+          "parent": null,
+          "pos": [
+            0,
+            0.5,
+            0
+          ],
+          "label": "Hand / grip"
+        }
+      ],
+      "sockets": [],
+      "slots": [
+        {
+          "id": "weapon",
+          "label": "Weapon",
+          "file": "weapons.json",
+          "bone": "root",
+          "accessory": false
+        }
+      ],
+      "legacy": {}
+    }
+  ]
+}

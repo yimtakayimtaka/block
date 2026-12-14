@@ -340,19 +340,15 @@
           <button type="button" class="btn-toggle-touch-controls voxel-btn px-3 py-2 rounded-xl bg-teal-950/80 hover:bg-teal-900 border border-teal-400/50 text-xs font-bold text-teal-200">
             &#128241; Touch Controls: <span class="touch-status-label">OFF</span>
           </button>
+          <button type="button" class="btn-toggle-spell-help voxel-btn px-3 py-2 rounded-xl bg-violet-950/80 hover:bg-violet-900 border border-violet-400/50 text-xs font-bold text-violet-200" title="Wand / flute: show the spell list while casting (weaker spells) or cast from memory (stronger spells)">
+            &#129668; Spell Help: <span class="spell-help-label">ON</span>
+          </button>
           <div class="bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 flex items-center gap-3">
           <canvas id="menu-char-preview" width="54" height="54" class="rounded-lg bg-slate-800 border border-slate-600"></canvas>
           <div class="text-xs">
             <div class="text-slate-400 text-[10px] uppercase font-mono-code">Active Character</div>
             <div id="menu-char-name" class="font-bold text-white text-sm">Ranger Vox</div>
             <div id="menu-session-summary" class="text-emerald-300 font-mono-code text-[11px]">1P Local &bull; 3rd Person</div>
-            <label for="menu-view-mode" class="block mt-1.5 text-slate-400 text-[10px] uppercase font-mono-code">Screen Mode</label>
-            <select id="menu-view-mode" class="mt-0.5 w-full px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-white font-mono-code text-[11px]">
-              <option value="classic">Classic (3rd / FPS / Top)</option>
-              <option value="side">Side Scroller</option>
-              <option value="shooter">Bullet Shooter</option>
-              <option value="iso">Isometric</option>
-            </select>
           </div>
         </div>
         </div>
@@ -855,10 +851,26 @@
   <script src="js/state.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/chardata_fallback.js"></script>
+  <script src="js/charrig.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/spells_fallback.js"></script>
+  <script src="js/animals.js"></script>
+  <script src="js/spells.js"></script>
+  <script src="js/invdata_fallback.js"></script>
+  <script src="js/inventory.js"></script>
+  <script src="js/tilestore.js"></script>
   <script src="js/character.js"></script>
   <script src="js/gameplay.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/input.js"></script>
+  <script src="js/charstudio.js"></script>
+  <script src="js/charstudio_edit.js"></script>
+  <script src="js/charstudio_anim.js"></script>
+  <script src="js/charstudio_quick.js"></script>
+  <script src="js/charstudio_paint.js"></script>
+  <script src="js/charstudio_weapons.js"></script>
+  <script src="js/charstudio_world.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
 </body>

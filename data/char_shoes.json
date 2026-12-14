@@ -1,0 +1,225 @@
+{
+ "version": 1,
+ "slot": "shoes",
+ "parts": [
+  {
+   "id": "boots",
+   "name": "Boots",
+   "prims": [
+    {
+     "id": "shoe",
+     "type": "box",
+     "pos": [
+      0,
+      -0.36,
+      0.04
+     ],
+     "size": [
+      0.27,
+      0.12,
+      0.34
+     ],
+     "color": "@shoe",
+     "mirror": true,
+     "bone": "legR"
+    }
+   ]
+  },
+  {
+   "id": "sneakers",
+   "name": "Sneakers",
+   "prims": [
+    {
+     "id": "shoe",
+     "type": "box",
+     "pos": [
+      0,
+      -0.36,
+      0.04
+     ],
+     "size": [
+      0.27,
+      0.12,
+      0.34
+     ],
+     "color": "@shoe",
+     "mirror": true,
+     "bone": "legR"
+    },
+    {
+     "id": "stripe",
+     "type": "box",
+     "pos": [
+      0,
+      -0.37,
+      0.04
+     ],
+     "size": [
+      0.285,
+      0.03,
+      0.2
+     ],
+     "color": "#ffffff",
+     "bone": "legR",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "heavy_treads",
+   "name": "Heavy Treads",
+   "prims": [
+    {
+     "id": "shoe",
+     "type": "box",
+     "pos": [
+      0,
+      -0.34,
+      0.04
+     ],
+     "size": [
+      0.3,
+      0.16,
+      0.38
+     ],
+     "color": "@shoe",
+     "mirror": true,
+     "bone": "legR"
+    }
+   ]
+  },
+  {
+   "id": "high_tops",
+   "name": "High Tops",
+   "prims": [
+    {
+     "id": "shoe",
+     "type": "box",
+     "pos": [
+      0,
+      -0.31,
+      0.04
+     ],
+     "size": [
+      0.27,
+      0.22,
+      0.35
+     ],
+     "color": "@shoe",
+     "mirror": true,
+     "bone": "legR"
+    }
+   ]
+  },
+  {
+   "id": "sandals",
+   "name": "Sandals",
+   "prims": [
+    {
+     "id": "shoe",
+     "type": "box",
+     "pos": [
+      0,
+      -0.39,
+      0.04
+     ],
+     "size": [
+      0.27,
+      0.06,
+      0.32
+     ],
+     "color": "@shoe",
+     "mirror": true,
+     "bone": "legR"
+    }
+   ]
+  },
+  {
+   "id": "slippers",
+   "name": "Slippers",
+   "prims": [
+    {
+     "id": "shoe",
+     "type": "box",
+     "pos": [
+      0,
+      -0.37,
+      0.04
+     ],
+     "size": [
+      0.27,
+      0.1,
+      0.35
+     ],
+     "color": "@shoe",
+     "mirror": true,
+     "bone": "legR"
+    }
+   ]
+  },
+  {
+   "id": "flippers",
+   "name": "Flippers",
+   "prims": [
+    {
+     "id": "shoe",
+     "type": "box",
+     "pos": [
+      0,
+      -0.395,
+      0.04
+     ],
+     "size": [
+      0.34,
+      0.05,
+      0.56
+     ],
+     "color": "@shoe",
+     "mirror": true,
+     "bone": "legR"
+    }
+   ]
+  },
+  {
+   "id": "rocket_boots",
+   "name": "Rocket Boots",
+   "prims": [
+    {
+     "id": "shoe",
+     "type": "box",
+     "pos": [
+      0,
+      -0.34,
+      0.04
+     ],
+     "size": [
+      0.27,
+      0.16,
+      0.34
+     ],
+     "color": "@shoe",
+     "mirror": true,
+     "bone": "legR"
+    },
+    {
+     "id": "nozzle",
+     "type": "cylinder",
+     "pos": [
+      0,
+      -0.44,
+      -0.12
+     ],
+     "size": [
+      0.12,
+      0.1,
+      0.12
+     ],
+     "color": "#0f172a",
+     "seg": 8,
+     "bone": "legR",
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

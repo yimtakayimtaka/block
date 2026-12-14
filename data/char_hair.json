@@ -1,0 +1,395 @@
+{
+ "version": 1,
+ "slot": "hair",
+ "parts": [
+  {
+   "id": "short_crop",
+   "name": "Short Crop",
+   "prims": [
+    {
+     "id": "top",
+     "type": "box",
+     "pos": [
+      0,
+      0.54,
+      0
+     ],
+     "size": [
+      0.58,
+      0.14,
+      0.58
+     ],
+     "color": "@hair"
+    },
+    {
+     "id": "back",
+     "type": "box",
+     "pos": [
+      0,
+      0.36,
+      -0.25
+     ],
+     "size": [
+      0.58,
+      0.3,
+      0.12
+     ],
+     "color": "@hair"
+    }
+   ]
+  },
+  {
+   "id": "spiky",
+   "name": "Spiky",
+   "prims": [
+    {
+     "id": "s0",
+     "type": "cone",
+     "pos": [
+      -0.18,
+      0.62,
+      0.08
+     ],
+     "size": [
+      0.2,
+      0.26,
+      0.2
+     ],
+     "color": "@hair",
+     "rot": [
+      0,
+      0,
+      14.3
+     ],
+     "seg": 4
+    },
+    {
+     "id": "s1",
+     "type": "cone",
+     "pos": [
+      0,
+      0.66,
+      0.12
+     ],
+     "size": [
+      0.2,
+      0.26,
+      0.2
+     ],
+     "color": "@hair",
+     "rot": [
+      0,
+      0,
+      6.9
+     ],
+     "seg": 4
+    },
+    {
+     "id": "s2",
+     "type": "cone",
+     "pos": [
+      0.18,
+      0.62,
+      0.08
+     ],
+     "size": [
+      0.2,
+      0.26,
+      0.2
+     ],
+     "color": "@hair",
+     "rot": [
+      0,
+      0,
+      -14.3
+     ],
+     "seg": 4
+    },
+    {
+     "id": "s3",
+     "type": "cone",
+     "pos": [
+      -0.12,
+      0.62,
+      -0.14
+     ],
+     "size": [
+      0.2,
+      0.26,
+      0.2
+     ],
+     "color": "@hair",
+     "rot": [
+      0,
+      0,
+      17.2
+     ],
+     "seg": 4
+    },
+    {
+     "id": "s4",
+     "type": "cone",
+     "pos": [
+      0.12,
+      0.62,
+      -0.14
+     ],
+     "size": [
+      0.2,
+      0.26,
+      0.2
+     ],
+     "color": "@hair",
+     "rot": [
+      0,
+      0,
+      -17.2
+     ],
+     "seg": 4
+    }
+   ]
+  },
+  {
+   "id": "long_flowing",
+   "name": "Long Flowing",
+   "prims": [
+    {
+     "id": "crown",
+     "type": "box",
+     "pos": [
+      0,
+      0.54,
+      0
+     ],
+     "size": [
+      0.6,
+      0.16,
+      0.6
+     ],
+     "color": "@hair"
+    },
+    {
+     "id": "sheet",
+     "type": "box",
+     "pos": [
+      0,
+      0.16,
+      -0.26
+     ],
+     "size": [
+      0.6,
+      0.72,
+      0.14
+     ],
+     "color": "@hair"
+    },
+    {
+     "id": "side",
+     "type": "box",
+     "pos": [
+      0.28,
+      0.24,
+      -0.06
+     ],
+     "size": [
+      0.1,
+      0.52,
+      0.3
+     ],
+     "color": "@hair",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "ponytail",
+   "name": "Ponytail",
+   "motion": [
+    {
+     "prim": "tail",
+     "axis": "x",
+     "amp": 6,
+     "speed": 5
+    }
+   ],
+   "prims": [
+    {
+     "id": "top",
+     "type": "box",
+     "pos": [
+      0,
+      0.54,
+      0
+     ],
+     "size": [
+      0.58,
+      0.14,
+      0.58
+     ],
+     "color": "@hair"
+    },
+    {
+     "id": "tail",
+     "type": "box",
+     "pos": [
+      0,
+      0.38,
+      -0.44
+     ],
+     "size": [
+      0.2,
+      0.2,
+      0.44
+     ],
+     "color": "@hair",
+     "rot": [
+      -20.1,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mohawk",
+   "name": "Mohawk",
+   "prims": [
+    {
+     "id": "strip",
+     "type": "box",
+     "pos": [
+      0,
+      0.64,
+      0
+     ],
+     "size": [
+      0.14,
+      0.28,
+      0.56
+     ],
+     "color": "@hair"
+    }
+   ]
+  },
+  {
+   "id": "curly_puff",
+   "name": "Curly Puff",
+   "prims": [
+    {
+     "id": "puff",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.42,
+      -0.04
+     ],
+     "size": [
+      0.76,
+      0.76,
+      0.76
+     ],
+     "color": "@hair",
+     "seg": 12
+    }
+   ]
+  },
+  {
+   "id": "twin_tails",
+   "name": "Twin Tails",
+   "prims": [
+    {
+     "id": "top",
+     "type": "box",
+     "pos": [
+      0,
+      0.54,
+      0
+     ],
+     "size": [
+      0.58,
+      0.14,
+      0.58
+     ],
+     "color": "@hair"
+    },
+    {
+     "id": "bun",
+     "type": "box",
+     "pos": [
+      0.36,
+      0.3,
+      -0.08
+     ],
+     "size": [
+      0.2,
+      0.42,
+      0.2
+     ],
+     "color": "@hair",
+     "rot": [
+      0,
+      0,
+      -11.5
+     ],
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "messy_bangs",
+   "name": "Messy Bangs",
+   "prims": [
+    {
+     "id": "top",
+     "type": "box",
+     "pos": [
+      0,
+      0.54,
+      0
+     ],
+     "size": [
+      0.58,
+      0.14,
+      0.58
+     ],
+     "color": "@hair"
+    },
+    {
+     "id": "fringe",
+     "type": "box",
+     "pos": [
+      0,
+      0.48,
+      0.28
+     ],
+     "size": [
+      0.58,
+      0.1,
+      0.08
+     ],
+     "color": "@hair"
+    },
+    {
+     "id": "tuft",
+     "type": "box",
+     "pos": [
+      0.12,
+      0.62,
+      0.1
+     ],
+     "size": [
+      0.1,
+      0.12,
+      0.1
+     ],
+     "color": "@hair",
+     "rot": [
+      0,
+      0,
+      20
+     ]
+    }
+   ]
+  }
+ ]
+}

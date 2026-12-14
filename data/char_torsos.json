@@ -1,0 +1,368 @@
+{
+ "version": 1,
+ "slot": "torso",
+ "parts": [
+  {
+   "id": "tee",
+   "name": "T-Shirt",
+   "prims": [
+    {
+     "id": "body",
+     "type": "box",
+     "pos": [
+      0,
+      0.0,
+      0
+     ],
+     "size": [
+      0.62,
+      0.68,
+      0.34
+     ],
+     "color": "@shirt"
+    }
+   ],
+   "sockets": {
+    "back": [
+     0,
+     0.1,
+     -0.17
+    ]
+   }
+  },
+  {
+   "id": "hoodie",
+   "name": "Hoodie",
+   "prims": [
+    {
+     "id": "body",
+     "type": "box",
+     "pos": [
+      0,
+      0.0,
+      0
+     ],
+     "size": [
+      0.62,
+      0.68,
+      0.34
+     ],
+     "color": "@shirt"
+    },
+    {
+     "id": "hood",
+     "type": "box",
+     "pos": [
+      0,
+      0.22,
+      -0.18
+     ],
+     "size": [
+      0.66,
+      0.22,
+      0.16
+     ],
+     "color": "@accent"
+    }
+   ],
+   "sockets": {
+    "back": [
+     0,
+     0.1,
+     -0.17
+    ]
+   }
+  },
+  {
+   "id": "vest",
+   "name": "Vest",
+   "prims": [
+    {
+     "id": "body",
+     "type": "box",
+     "pos": [
+      0,
+      0.0,
+      0
+     ],
+     "size": [
+      0.62,
+      0.68,
+      0.34
+     ],
+     "color": "@shirt"
+    },
+    {
+     "id": "lapel",
+     "type": "box",
+     "pos": [
+      0.21,
+      0,
+      0
+     ],
+     "size": [
+      0.18,
+      0.66,
+      0.36
+     ],
+     "color": "@accent",
+     "mirror": true
+    }
+   ],
+   "sockets": {
+    "back": [
+     0,
+     0.1,
+     -0.17
+    ]
+   }
+  },
+  {
+   "id": "jacket",
+   "name": "Jacket",
+   "prims": [
+    {
+     "id": "body",
+     "type": "box",
+     "pos": [
+      0,
+      0.0,
+      0
+     ],
+     "size": [
+      0.62,
+      0.68,
+      0.34
+     ],
+     "color": "@shirt"
+    },
+    {
+     "id": "collar",
+     "type": "box",
+     "pos": [
+      0,
+      0.28,
+      0
+     ],
+     "size": [
+      0.66,
+      0.12,
+      0.38
+     ],
+     "color": "@accent"
+    }
+   ],
+   "sockets": {
+    "back": [
+     0,
+     0.1,
+     -0.17
+    ]
+   }
+  },
+  {
+   "id": "crop_top",
+   "name": "Crop Top",
+   "prims": [
+    {
+     "id": "body",
+     "type": "box",
+     "pos": [
+      0,
+      0.1,
+      0
+     ],
+     "size": [
+      0.62,
+      0.4896,
+      0.34
+     ],
+     "color": "@shirt"
+    }
+   ],
+   "sockets": {
+    "back": [
+     0,
+     0.1,
+     -0.17
+    ]
+   }
+  },
+  {
+   "id": "tunic",
+   "name": "Tunic",
+   "prims": [
+    {
+     "id": "body",
+     "type": "box",
+     "pos": [
+      0,
+      0.0,
+      0
+     ],
+     "size": [
+      0.62,
+      0.68,
+      0.34
+     ],
+     "color": "@shirt"
+    },
+    {
+     "id": "hem",
+     "type": "box",
+     "pos": [
+      0,
+      -0.3,
+      0
+     ],
+     "size": [
+      0.68,
+      0.2,
+      0.4
+     ],
+     "color": "@accent"
+    }
+   ],
+   "sockets": {
+    "back": [
+     0,
+     0.1,
+     -0.17
+    ]
+   }
+  },
+  {
+   "id": "armor",
+   "name": "Plate Armor",
+   "prims": [
+    {
+     "id": "body",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.62,
+      0.68,
+      0.34
+     ],
+     "color": "#94a3b8"
+    },
+    {
+     "id": "shoulder",
+     "type": "box",
+     "pos": [
+      0.38,
+      0.32,
+      0
+     ],
+     "size": [
+      0.22,
+      0.14,
+      0.34
+     ],
+     "color": "@accent",
+     "mirror": true
+    },
+    {
+     "id": "belt",
+     "type": "box",
+     "pos": [
+      0,
+      -0.26,
+      0
+     ],
+     "size": [
+      0.66,
+      0.1,
+      0.38
+     ],
+     "color": "@accent"
+    },
+    {
+     "id": "emblem",
+     "type": "box",
+     "pos": [
+      0,
+      0.08,
+      0.18
+     ],
+     "size": [
+      0.2,
+      0.2,
+      0.03
+     ],
+     "color": "@accent"
+    }
+   ],
+   "sockets": {
+    "back": [
+     0,
+     0.1,
+     -0.17
+    ]
+   }
+  },
+  {
+   "id": "overalls",
+   "name": "Overalls",
+   "prims": [
+    {
+     "id": "body",
+     "type": "box",
+     "pos": [
+      0,
+      0.0,
+      0
+     ],
+     "size": [
+      0.62,
+      0.68,
+      0.34
+     ],
+     "color": "@shirt"
+    },
+    {
+     "id": "bib",
+     "type": "box",
+     "pos": [
+      0,
+      -0.04,
+      0.18
+     ],
+     "size": [
+      0.4,
+      0.4,
+      0.03
+     ],
+     "color": "@accent"
+    },
+    {
+     "id": "strap",
+     "type": "box",
+     "pos": [
+      0.2,
+      0.2,
+      0.0
+     ],
+     "size": [
+      0.1,
+      0.3,
+      0.36
+     ],
+     "color": "@accent",
+     "mirror": true
+    }
+   ],
+   "sockets": {
+    "back": [
+     0,
+     0.1,
+     -0.17
+    ]
+   }
+  }
+ ]
+}

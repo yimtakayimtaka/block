@@ -1,0 +1,86 @@
+{
+ "version": 1,
+ "slot": "legs",
+ "parts": [
+  {
+   "id": "short_legs",
+   "name": "Short Legs",
+   "prims": [
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.16,
+      0
+     ],
+     "size": [
+      0.14,
+      0.34,
+      0.14
+     ],
+     "color": "@skin",
+     "bone": "legFR",
+     "mirror": true
+    },
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.16,
+      0
+     ],
+     "size": [
+      0.14,
+      0.34,
+      0.14
+     ],
+     "color": "@skin",
+     "bone": "legBR",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "long_legs",
+   "name": "Long Legs",
+   "prims": [
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.24,
+      0
+     ],
+     "size": [
+      0.12,
+      0.52,
+      0.12
+     ],
+     "color": "@skin",
+     "bone": "legFR",
+     "mirror": true
+    },
+    {
+     "id": "leg",
+     "type": "box",
+     "pos": [
+      0,
+      -0.24,
+      0
+     ],
+     "size": [
+      0.12,
+      0.52,
+      0.12
+     ],
+     "color": "@skin",
+     "bone": "legBR",
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

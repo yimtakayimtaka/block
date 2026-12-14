@@ -112,8 +112,31 @@ window.GameplayEngine = (() => {
     }
   }
 
+  // 'collect_coin' / 'collect_apple' as before; weapon and ammo pickups are tiles whose metadata says what they give
+  function pickupTileInfo(name) {
+    const m = window.TilesetEngine?.lookup?.(name)?.data?.metadata;
+    if (m && m.collectType === 'weapon' && m.weaponId) return { type: 'weapon', weaponId: m.weaponId };
+    if (m && m.collectType === 'ammo' && m.ammoType) return { type: 'ammo', ammoType: m.ammoType, amount: Number(m.amount) || 5 };
+    return null;
+  }
+  function collectKindOf(tileName) { // 'coin' | 'apple' | the tile name for weapon / ammo pickups | null
+    if (tileName === 'collect_coin') return 'coin';
+    if (tileName === 'collect_apple') return 'apple';
+    return pickupTileInfo(tileName) ? tileName : null;
+  }
   function spawnCollectible(type, x, y, z) {
     const group = new THREE.Group();
+    const pickup = pickupTileInfo(type);
+    if (pickup) {
+      let m = pickup.type === 'weapon' && window.WeaponEngine ? WeaponEngine.buildHeld(pickup.weaponId, null) : null;
+      if (m) { m.scale.setScalar(1.4); m.rotation.x = -0.4; } // weapons lie along +Z; tip them so they read well while spinning
+      else m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), new THREE.MeshLambertMaterial({ color: pickup.type === 'ammo' ? 0xfacc15 : 0x38bdf8 }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 20), new THREE.MeshBasicMaterial({ color: pickup.type === 'ammo' ? 0xfacc15 : 0x22d3ee }));
+      ring.rotation.x = Math.PI / 2; group.add(m, ring);
+      const by = y + 0.55; group.position.set(x, by, z); scene.add(group);
+      collectibles.push(Object.assign({ baseY: by, phase: Math.random() * Math.PI * 2, pos: group.position, mesh: group }, pickup));
+      return;
+    }
     if (type === 'coin') {
       const coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16);
       coinGeo.rotateX(Math.PI / 2);
@@ -248,7 +271,8 @@ window.GameplayEngine = (() => {
     if (Array.isArray(player.inventory) && !player.inventory.includes('bow')) {
       player.inventory.push('bow');
     }
-    state.materials.wood = (state.materials.wood || 0) + 1;
+    window.StateStore.matsOf(player).wood = (window.StateStore.matsOf(player).wood || 0) + 1;
+    window.WeaponEngine?.addAmmo?.(player, 'arrow', 1);
     window.SoundEngine?.playCollectCoin?.();
     window.UIEngine?.showPlayerToast?.(player.id, 'Collected Arrow!');
     window.UIEngine?.updateMaterialsHUD?.();
@@ -274,7 +298,19 @@ window.GameplayEngine = (() => {
     spawnExplosionEffect(center, radius);
     window.SoundEngine?.playExplosion?.();
 
+    // cars take blast damage directly (a driver inside is covered by this, so skip them below)
+    for (let ci = driveableCars.length - 1; ci >= 0; ci--) {
+      const car = driveableCars[ci];
+      if (!car || !car.pos) continue;
+      const dist = Math.max(0, Math.hypot(car.pos.x - center.x, car.pos.y + 0.6 - center.y, car.pos.z - center.z) - 1.3);
+      if (dist <= radius) {
+        const falloff = Math.max(0.35, 1 - (dist / (radius + 0.5)) * 0.65);
+        damageCar(car, Math.max(8, Math.round(damage * falloff)), ownerId, sourceLabel);
+      }
+    }
+
     for (const targetP of players) {
+      if (targetP.drivingCarId !== null && targetP.drivingCarId !== undefined) continue;
       const targetCenter = targetP.pos.clone().add(new THREE.Vector3(0, targetP.crouching ? 0.45 : 0.85, 0));
       const dist = targetCenter.distanceTo(center);
       if (dist <= radius) {
@@ -298,13 +334,7 @@ window.GameplayEngine = (() => {
         a.hitFlash = 0.25;
         if (a.hp <= 0) {
           if (ownerId >= 0) awardPlayerPoints(ownerId, 25, a.kind);
-          if (a.kind === 'chicken') {
-            spawnDroppedMaterial('egg', a.pos.x, a.pos.y, a.pos.z);
-            spawnDroppedMaterial('fiber', a.pos.x + 0.2, a.pos.y, a.pos.z);
-          } else {
-            spawnDroppedMaterial('leather', a.pos.x, a.pos.y, a.pos.z);
-            spawnDroppedMaterial('meat', a.pos.x + 0.25, a.pos.y, a.pos.z + 0.2);
-          }
+          dropAnimalLoot(a);
           scene.remove(a.mesh);
           animals.splice(i, 1);
         }
@@ -1480,6 +1510,7 @@ window.GameplayEngine = (() => {
   // ============================================================================================
   const DEFAULT_VEHICLE_SPEC = {
     class: 'car',
+    health: 220,            // hit points. Attacks on the car or its driver drain this; at 0 the driver is thrown out and the car blows up
     mass: 1200,
     maxSpeed: 20.0,
     maxReverseSpeed: 8.0,
@@ -1610,6 +1641,10 @@ window.GameplayEngine = (() => {
       car.aLong = 0;
       car.airborne = false;
       car.lightsOn = !!spec.lights.headlights;
+    }
+    if (typeof car.maxHp !== 'number' || car.maxHp <= 0) {
+      car.maxHp = Math.max(1, Number(spec.health) || 220);
+      car.hp = car.maxHp;
     }
     applyCarLamps(car);
   }
@@ -1931,6 +1966,57 @@ window.GameplayEngine = (() => {
     };
   }
 
+  // ---- car health -------------------------------------------------------------------------------------
+  // Anything that would hurt the driver (bullets, melee, explosions, traps ...) hurts the car instead while
+  // they are inside it, and attacks on the car body itself count too. At 0 HP the driver is thrown out and the
+  // car blows up and respawns.
+  function damageCar(car, amount, attackerId = -1, label = 'Attack') {
+    if (!car || !(amount > 0) || isInActiveEditMode()) return false;
+    initCarVehicle(car);
+    car.hp = Math.max(0, (typeof car.hp === 'number' ? car.hp : car.maxHp) - amount);
+    car.shakeTimer = Math.max(car.shakeTimer || 0, 0.2);
+    car.shakeMag = Math.max(car.shakeMag || 0, 0.06);
+    window.SoundEngine?.playHit?.();
+    const driver = (car.driverId !== null && car.driverId !== undefined) ? getPlayerById(car.driverId) : null;
+    if (driver) {
+      triggerJoypadRumble(driver.id, Math.min(1, Math.max(0.35, amount / 40)), 220);
+      window.UIEngine?.showPlayerToast?.(driver.id, `Car took ${Math.round(amount)} dmg from ${label} (${Math.round(car.hp)}/${Math.round(car.maxHp)} HP)`);
+    }
+    if (car.hp <= 0) wreckCar(car, attackerId, label);
+    return true;
+  }
+
+  function wreckCar(car, attackerId = -1, label = 'Attack') {
+    const driver = (car.driverId !== null && car.driverId !== undefined) ? getPlayerById(car.driverId) : null;
+    if (driver) {
+      exitCarForPlayer(driver, 'wrecked');
+      driver.vel.y = Math.max(driver.vel.y, 5);
+      driver.grounded = false;
+      window.UIEngine?.showPlayerToast?.(driver.id, 'Your car was destroyed!');
+    }
+    if (attackerId >= 0 && (!driver || attackerId !== driver.id)) awardPlayerPoints(attackerId, 50, 'Car destroyed');
+    const idx = driveableCars.indexOf(car);
+    const respawned = destroyAndRespawnCar(car, allPlayers);
+    if (idx >= 0) {
+      if (respawned) driveableCars[idx] = respawned;
+      else driveableCars.splice(idx, 1);
+    }
+  }
+
+  // the car whose body contains the world point (used by projectiles); cars driven by `ignoreOwnerId` are skipped
+  function findCarAtPoint(pt, ignoreOwnerId = -1) {
+    for (const car of driveableCars) {
+      if (!car || !car.pos) continue;
+      if (ignoreOwnerId >= 0 && car.driverId === ignoreOwnerId) continue;
+      const vols = [];
+      pushCarVolumes(vols, car);
+      for (const v of vols) {
+        if (pt.y >= v.y0 && pt.y <= v.y1 && insidePropVolume(v, pt.x, pt.z, 0.05)) return car;
+      }
+    }
+    return null;
+  }
+
   function destroyAndRespawnCar(car, playersList) {
     if (!car) return null;
     if (car.driverId !== null && car.driverId !== undefined) {
@@ -2123,7 +2209,7 @@ window.GameplayEngine = (() => {
             window.UIEngine?.updateHudStats?.();
           } else if (c.type === 'apple') {
             const fx = window.TileEffects.collect('apple', true);
-            state.materials.apple = (state.materials.apple || 0) + (fx.materials.apple || 0);
+            window.StateStore.matsOf(driverPlayer).apple = (window.StateStore.matsOf(driverPlayer).apple || 0) + (fx.materials.apple || 0);
             if (driverPlayer) {
               driverPlayer.hp = Math.min(100, driverPlayer.hp + fx.heal);
               awardPlayerPoints(driverPlayer.id, fx.points, 'apple');
@@ -2170,13 +2256,7 @@ window.GameplayEngine = (() => {
             }
             if (a.hp <= 0) {
               if (driverPlayer) awardPlayerPoints(driverPlayer.id, 25, a.kind);
-              if (a.kind === 'chicken') {
-                spawnDroppedMaterial('egg', a.pos.x, a.pos.y, a.pos.z);
-                spawnDroppedMaterial('fiber', a.pos.x + 0.2, a.pos.y, a.pos.z);
-              } else {
-                spawnDroppedMaterial('leather', a.pos.x, a.pos.y, a.pos.z);
-                spawnDroppedMaterial('meat', a.pos.x + 0.25, a.pos.y, a.pos.z + 0.2);
-              }
+              dropAnimalLoot(a);
               if (a.mesh) scene.remove(a.mesh);
               animals.splice(i, 1);
             }
@@ -2189,6 +2269,7 @@ window.GameplayEngine = (() => {
       if (!otherP || !otherP.pos) continue;
       if (driverPlayer && otherP.id === driverPlayer.id) continue;
       if (otherP.drivingCarId !== null && otherP.drivingCarId !== undefined) continue;
+      if (isPlayerAboveCar(car, otherP)) continue;
       const dist = Math.hypot(otherP.pos.x - car.pos.x, otherP.pos.z - car.pos.z);
       const dy = Math.abs(otherP.pos.y - car.pos.y);
       if (dist <= carRadius + 0.9 && dy <= 2.8) {
@@ -3048,10 +3129,1486 @@ window.GameplayEngine = (() => {
       }
     }
   }
+  // =====================================================================================
+  // Map mechanic tiles: rope, extended pole, collapsing tiles. All tuning comes from the
+  // tile's metadata in data/tiles.json (kind: 'rope' | 'pole' | 'collapsing').
+  // =====================================================================================
+  const MECH_G = 18;
+  const HAND_H = 1.15;
+  const mechByMap = new WeakMap();
+  const mechKindCache = new Map();
+
+  function mechKindOf(type) {
+    if (mechKindCache.has(type)) return mechKindCache.get(type);
+    const md = window.TilesetEngine?.lookup?.(type)?.data?.metadata || null;
+    const k = (md && (md.kind === 'rope' || md.kind === 'pole' || md.kind === 'collapsing')) ? md : null;
+    mechKindCache.set(type, k);
+    return k;
+  }
+
+  function getMech() {
+    let M = mechByMap.get(blocksMap);
+    if (!M) {
+      M = { scanT: 0, ropes: new Map(), poles: new Map(), collapse: new Map(), regen: [], destroyed: [], debris: [], visuals: new Map() };
+      mechByMap.set(blocksMap, M);
+    }
+    return M;
+  }
+
+  function mechScan(M) {
+    const seenRopes = new Set(), seenPoles = new Set();
+    for (const [k, b] of blocksMap.entries()) {
+      if (!b) continue;
+      const md = mechKindOf(b.type);
+      if (!md) continue;
+      if (md.kind === 'rope') {
+        seenRopes.add(k);
+        if (!M.ropes.has(k)) {
+          const L = Math.max(1, Number(md.length) || 6);
+          M.ropes.set(k, { key: k, b, md, L, d: new THREE.Vector3(0, -1, 0), v: new THREE.Vector3(), rider: null,
+            A: new THREE.Vector3(b.x, b.y + 0.55, b.z) });
+        } else {
+          M.ropes.get(k).b = b;
+        }
+      } else if (md.kind === 'pole') {
+        seenPoles.add(k);
+        if (!M.poles.has(k)) {
+          const L = Math.max(0.8, Number(md.length) || 3);
+          const yaw = ((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) * Math.PI) / 180;
+          const a = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+          const w = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+          M.poles.set(k, { key: k, b, md, L, a, w, C: new THREE.Vector3(b.x, b.y + 0.15, b.z), rider: null });
+        } else {
+          // keep the swing axis in step with the block's rotation (the block gun can rotate it after it was placed)
+          const r = M.poles.get(k);
+          r.b = b;
+          const yaw = ((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) * Math.PI) / 180;
+          r.a.set(Math.sin(yaw), 0, Math.cos(yaw));
+          r.w.set(Math.cos(yaw), 0, -Math.sin(yaw));
+        }
+      }
+    }
+    for (const [k, r] of M.ropes) {
+      if (!seenRopes.has(k)) { if (r.rider) clearHangStates(r.rider); mechDropVisual(M, 'r' + k); M.ropes.delete(k); }
+    }
+    for (const [k, r] of M.poles) {
+      if (!seenPoles.has(k)) { if (r.rider) clearHangStates(r.rider); mechDropVisual(M, 'p' + k); M.poles.delete(k); }
+    }
+  }
+
+  function mechDropVisual(M, vk) {
+    const v = M.visuals.get(vk);
+    if (v) { v.parent?.remove(v); v.traverse?.(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); M.visuals.delete(vk); }
+  }
+
+  function mechBar(M, vk, color, radius, withKnot) {
+    let g = M.visuals.get(vk);
+    if (g) return g;
+    g = new THREE.Group();
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 8), new THREE.MeshStandardMaterial({ color }));
+    cyl.name = 'bar';
+    g.add(cyl);
+    if (withKnot) {
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(radius * 2.2, 8, 6), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+      knot.name = 'knot';
+      g.add(knot);
+    }
+    scene.add(g);
+    M.visuals.set(vk, g);
+    return g;
+  }
+
+  function mechPlaceBar(g, p0, p1) {
+    const dir = new THREE.Vector3().subVectors(p1, p0);
+    const len = Math.max(0.01, dir.length());
+    const bar = g.getObjectByName('bar');
+    bar.scale.set(1, len, 1);
+    bar.position.copy(p0).addScaledVector(dir, 0.5);
+    bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    const knot = g.getObjectByName('knot');
+    if (knot) knot.position.copy(p1);
+  }
+
+  function clearHangStates(p) {
+    if (!p) return;
+    if (p.ropeState?.rope && p.ropeState.rope.rider === p) p.ropeState.rope.rider = null;
+    if (p.poleState?.pole && p.poleState.pole.rider === p) p.poleState.pole.rider = null;
+    p.ropeState = null;
+    p.poleState = null;
+  }
+
+  function mechCanGrab(p) {
+    if (!p || !p.pos || !(p.hp > 0)) return false;
+    if (p.ropeState || p.poleState) return false;
+    if (p.drivingCarId !== null && p.drivingCarId !== undefined) return false;
+    if (p.zipState || p.slideState || p.swingId || p.sittingChair || p.inBin) return false;
+    if (isInActiveEditMode()) return false;
+    return (p.hangCooldown || 0) <= 0;
+  }
+
+  function segDist(P, A, B, out) {
+    const ab = B.clone().sub(A);
+    const t = Math.max(0, Math.min(1, ab.lengthSq() > 1e-8 ? P.clone().sub(A).dot(ab) / ab.lengthSq() : 0));
+    const c = A.clone().addScaledVector(ab, t);
+    if (out) out.copy(c);
+    return { dist: c.distanceTo(P), t };
+  }
+
+  function findNearbyRope(p) {
+    const M = getMech();
+    const H = new THREE.Vector3(p.pos.x, p.pos.y + 0.9, p.pos.z);
+    let best = null, bd = Infinity;
+    for (const r of M.ropes.values()) {
+      if (r.rider) continue;
+      const tip = r.A.clone().addScaledVector(r.d, r.L);
+      const { dist } = segDist(H, r.A, tip);
+      const lim = Number(r.md.attachRadius) || 1.5;
+      if (dist <= lim && dist < bd) { bd = dist; best = r; }
+    }
+    return best;
+  }
+
+  function findNearbyPole(p) {
+    const M = getMech();
+    const H = new THREE.Vector3(p.pos.x, p.pos.y + 0.9, p.pos.z);
+    let best = null, bd = Infinity;
+    for (const r of M.poles.values()) {
+      if (r.rider) continue;
+      const end = r.C.clone().addScaledVector(r.a, r.L);
+      const { dist } = segDist(H, r.C, end);
+      const lim = Number(r.md.attachRadius) || 1.5;
+      if (dist <= lim && dist < bd) { bd = dist; best = r; }
+    }
+    return best;
+  }
+
+  function attachPlayerToRope(p, r) {
+    if (!r || !mechCanGrab(p)) return false;
+    const H = new THREE.Vector3(p.pos.x, p.pos.y + HAND_H, p.pos.z);
+    const rr = Math.max(0.6, Math.min(r.L - 0.05, H.clone().sub(r.A).dot(r.d)));
+    const v = new THREE.Vector3(p.vel.x, p.vel.y, p.vel.z);
+    // the rope's own swing is carried by the rider, so give it whatever the rope was doing too
+    v.addScaledVector(r.v, 0.5);
+    r.rider = p;
+    p.ropeState = { rope: r, r: rr, v, grace: 0.35 };
+    p.isClimbing = false; p.grounded = false; p.keepMomentum = false;
+    p.vel.set(0, 0, 0);
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showPlayerToast?.(p.id, `P${p.id + 1} on rope — W/S climb • A/D swing • Jump to let go`);
+    return true;
+  }
+
+  function attachPlayerToPole(p, r) {
+    if (!r || !mechCanGrab(p)) return false;
+    const rel = new THREE.Vector3(p.pos.x, p.pos.y, p.pos.z).sub(r.C);
+    const s = Math.max(0.2, Math.min(r.L, rel.dot(r.a)));
+    const dw = rel.dot(r.w);
+    const dy = rel.y;
+    let th = Math.atan2(dw, -dy);
+    if (!isFinite(th)) th = 0;
+    const R = HAND_H;
+    const t = new THREE.Vector3().addScaledVector(r.w, Math.cos(th)).setY(Math.sin(th));
+    const om = (p.vel.x * t.x + p.vel.y * t.y + p.vel.z * t.z) / R;
+    r.rider = p;
+    p.poleState = { pole: r, s, th, om: Math.max(-13, Math.min(13, om)), grace: 0.3 };
+    p.isClimbing = false; p.grounded = false; p.keepMomentum = false;
+    p.vel.set(0, 0, 0);
+    window.SoundEngine?.playUseWeapon?.();
+    window.UIEngine?.showPlayerToast?.(p.id, `P${p.id + 1} on pole — A/D or W/S to swing • Jump to release`);
+    return true;
+  }
+
+  function mechIntentToWorld(p, nf, nr) {
+    if (!nf && !nr) return [0, 0];
+    const len = Math.hypot(nf, nr);
+    nf /= len; nr /= len;
+    if (window.ViewModes?.active()) return window.ViewModes.mapMove(p, nf, nr);
+    if (state.cameraMode === 'overhead') return [nr, -nf];
+    if (state.cameraMode === 'fps') {
+      return [Math.sin(p.yaw) * nf - Math.cos(p.yaw) * nr, Math.cos(p.yaw) * nf + Math.sin(p.yaw) * nr];
+    }
+    const c = p.orbitYaw || 0;
+    return [-Math.sin(c) * nf + Math.cos(c) * nr, -Math.cos(c) * nf - Math.sin(c) * nr];
+  }
+
+  function mechReleaseToAir(p, vel, upKick) {
+    p.vel.set(vel.x, vel.y + (upKick || 0), vel.z);
+    p.grounded = false;
+    p.peakAirY = p.pos.y;
+    p.keepMomentum = true;
+    p.hangCooldown = 0.4;
+    p.isClimbing = false;
+  }
+
+  function mechApplyRigPose(p, yawTo, tilt, armsUp) {
+    const rig = p.rig;
+    if (!rig?.root) return;
+    rig.root.position.copy(p.pos);
+    rig.root.rotation.y = p.yaw;
+    if (armsUp) {
+      if (rig.leftArmPivot) rig.leftArmPivot.rotation.x = -Math.PI * 0.95;
+      if (rig.rightArmPivot) rig.rightArmPivot.rotation.x = -Math.PI * 0.95;
+      if (rig.leftLegPivot) rig.leftLegPivot.rotation.x = 0.25;
+      if (rig.rightLegPivot) rig.rightLegPivot.rotation.x = -0.1;
+    }
+    if (rig.pivot) rig.pivot.rotation.x = tilt || 0;
+  }
+
+  function mechResetRigPose(p) {
+    const rig = p.rig;
+    if (rig?.pivot) rig.pivot.rotation.x = 0;
+  }
+
+  // Standable spot beside / below the rope anchor, used when climbing over the top.
+  function ropeTopExit(r) {
+    const bx = r.b.x, by = r.b.y, bz = r.b.z;
+    for (const cy of [by - 1, by]) {
+      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const gx = bx + dx, gz = bz + dz;
+        if (!isSolidAt(gx, cy, gz)) continue;
+        if (isSolidAt(gx, cy + 1, gz) || isSolidAt(gx, cy + 2, gz)) continue;
+        if (dx === 0 && dz === 0 && cy === by - 1 && false) continue;
+        return new THREE.Vector3(gx, cy + 1, gz);
+      }
+    }
+    return null;
+  }
+
+  // returns true while the player is hanging (caller skips normal physics)
+  function handleHangingPlayer(p, dt, nf, nr, jumpJustPressed, pad) {
+    if (!p.ropeState && !p.poleState) return false;
+    if (!(p.hp > 0) || isInActiveEditMode() || p.drivingCarId || p.zipState) {
+      clearHangStates(p); mechResetRigPose(p); return false;
+    }
+    dt = Math.min(dt, 0.05);
+    const circle = !!(pad && pad.buttons && pad.buttons[1] && pad.buttons[1].pressed);
+    const wasCircle = !!p.prevHangCircle;
+    p.prevHangCircle = circle;
+    const release = jumpJustPressed || (circle && !wasCircle);
+    const [ix, iz] = mechIntentToWorld(p, nf, nr);
+    const mag = Math.min(1, Math.hypot(ix, iz));
+
+    if (p.ropeState) {
+      const rs = p.ropeState, r = rs.rope;
+      rs.grace = Math.max(0, rs.grace - dt);
+      const H = new THREE.Vector3(p.pos.x, p.pos.y + HAND_H, p.pos.z);
+      // controls: climb with forward/back while hanging gently, otherwise pump the swing
+      const sp = Math.hypot(rs.v.x, rs.v.z);
+      const climbMode = sp < 2.2;
+      const climbSpeed = Number(r.md.climbSpeed) || 2.6;
+      const pump = Number(r.md.pump) || 9;
+      let dr = 0;
+      let pdx = ix, pdz = iz;
+      if (climbMode) {
+        dr = -nf * climbSpeed * dt;
+        const [sx, sz] = mechIntentToWorld(p, 0, nr);
+        pdx = sx; pdz = sz;
+      }
+      rs.v.x += pdx * pump * dt;
+      rs.v.z += pdz * pump * dt;
+      rs.v.y -= MECH_G * dt;
+      const prevH = H.clone();
+      const Hn = H.clone().addScaledVector(rs.v, dt);
+      rs.r = Math.max(0.2, rs.r + dr);
+      const w = Hn.clone().sub(r.A);
+      const len = w.length();
+      const dnew = len > 1e-4 ? w.divideScalar(len) : new THREE.Vector3(0, -1, 0);
+      let Hc = r.A.clone().addScaledVector(dnew, rs.r);
+      rs.v.copy(Hc).sub(prevH).divideScalar(Math.max(dt, 1e-4));
+      if (dr !== 0) rs.v.multiplyScalar(0.98);
+      const vm = rs.v.length();
+      if (vm > 18) rs.v.multiplyScalar(18 / vm);
+      rs.v.multiplyScalar(Math.max(0, 1 - 0.22 * dt));
+      r.d.copy(dnew);
+      r.v.copy(rs.v).multiplyScalar(r.L / Math.max(rs.r, 0.6));
+
+      // wall hit: bounce back
+      const np = Hc.clone().sub(new THREE.Vector3(0, HAND_H, 0));
+      if (!canPlayerOccupyHorizontal(np.x, np.y, np.z, false)) {
+        Hc.copy(prevH);
+        rs.v.x *= -0.35; rs.v.z *= -0.35;
+        np.copy(Hc).sub(new THREE.Vector3(0, HAND_H, 0));
+      }
+      p.pos.set(np.x, np.y, np.z);
+      p.vel.set(0, 0, 0);
+      if (sp > 0.8) p.yaw = Math.atan2(rs.v.x, rs.v.z);
+
+      if (release) {
+        const v = rs.v.clone();
+        r.rider = null; p.ropeState = null;
+        mechResetRigPose(p);
+        mechReleaseToAir(p, v, 2.5);
+        window.SoundEngine?.playJump?.(false);
+        return false;
+      }
+      if (rs.r > r.L) {
+        const v = rs.v.clone();
+        r.rider = null; p.ropeState = null;
+        mechResetRigPose(p);
+        mechReleaseToAir(p, v, 0);
+        window.UIEngine?.showPlayerToast?.(p.id, `P${p.id + 1} slipped off the rope end`);
+        return false;
+      }
+      if (rs.r < 0.55 && nf > 0.3 && climbMode) {
+        const spot = ropeTopExit(r);
+        if (spot) {
+          r.rider = null; p.ropeState = null;
+          mechResetRigPose(p);
+          p.pos.set(spot.x, spot.y, spot.z);
+          p.vel.set(0, 0, 0);
+          p.grounded = true;
+          p.hangCooldown = 0.5;
+          window.UIEngine?.showPlayerToast?.(p.id, `P${p.id + 1} climbed up`);
+          return false;
+        }
+        rs.r = 0.55;
+      }
+      // touching the floor while heading down: let go and land
+      if (rs.grace <= 0) {
+        const cell = Math.round(p.pos.y - 1);
+        if (isSolidAt(Math.round(p.pos.x), cell, Math.round(p.pos.z)) && p.pos.y < cell + 1.06 && (rs.v.y < -0.3 || dr > 0)) {
+          const v = rs.v.clone();
+          r.rider = null; p.ropeState = null;
+          mechResetRigPose(p);
+          p.pos.y = cell + 1;
+          p.vel.set(v.x * 0.5, 0, v.z * 0.5);
+          p.grounded = true;
+          p.hangCooldown = 0.3;
+          return false;
+        }
+      }
+      mechApplyRigPose(p, 0, 0, true);
+      return true;
+    }
+
+    // ---- pole ----
+    const ps = p.poleState, r = ps.pole;
+    ps.grace = Math.max(0, ps.grace - dt);
+    const R = HAND_H;
+    const iw = ix * r.w.x + iz * r.w.z;
+    const ia = ix * r.a.x + iz * r.a.z;
+    const pump = Number(r.md.pump) || 12;
+    let acc = -(MECH_G / R) * Math.sin(ps.th);
+    if (mag > 0.1) {
+      const dir = Math.abs(ps.om) > 0.4 ? Math.sign(ps.om) : (Math.abs(iw) > 0.1 ? Math.sign(iw) : 1);
+      acc += dir * pump * 0.5 * mag + pump * 0.5 * iw * Math.cos(ps.th);
+    }
+    ps.om += acc * dt;
+    ps.om *= Math.max(0, 1 - 0.04 * dt);
+    ps.om = Math.max(-13, Math.min(13, ps.om));
+    ps.th += ps.om * dt;
+    if (ps.th > Math.PI * 4 || ps.th < -Math.PI * 4) ps.th = ((ps.th + Math.PI) % (Math.PI * 2)) - Math.PI;
+    const shim = Number(r.md.shimmySpeed) || 1.5;
+    ps.s = Math.max(0.2, Math.min(r.L, ps.s + ia * shim * dt * (Math.abs(ps.om) < 2 ? 1 : 0.4)));
+    const Q = r.C.clone().addScaledVector(r.a, ps.s);
+    const off = new THREE.Vector3().addScaledVector(r.w, Math.sin(ps.th) * R);
+    off.y = -Math.cos(ps.th) * R;
+    const np = Q.clone().add(off);
+    if (!canPlayerOccupyHorizontal(np.x, np.y, np.z, false)) {
+      ps.om *= -0.3;
+    } else {
+      p.pos.set(np.x, np.y, np.z);
+    }
+    p.vel.set(0, 0, 0);
+    p.yaw = Math.atan2(r.w.x, r.w.z) + (Math.sin(ps.th) >= 0 ? 0 : Math.PI);
+    if (release) {
+      const sv = ps.om * R;
+      const v = new THREE.Vector3().addScaledVector(r.w, Math.cos(ps.th) * sv);
+      v.y = Math.sin(ps.th) * sv;
+      r.rider = null; p.poleState = null;
+      mechResetRigPose(p);
+      mechReleaseToAir(p, v, 0);
+      window.SoundEngine?.playJump?.(false);
+      return false;
+    }
+    if (ps.grace <= 0) {
+      const cell = Math.round(p.pos.y - 1);
+      if (isSolidAt(Math.round(p.pos.x), cell, Math.round(p.pos.z)) && p.pos.y < cell + 1.06) {
+        r.rider = null; p.poleState = null;
+        mechResetRigPose(p);
+        p.pos.y = cell + 1; p.grounded = true; p.vel.set(0, 0, 0); p.hangCooldown = 0.3;
+        return false;
+      }
+    }
+    mechApplyRigPose(p, 0, -ps.th * Math.sign(Math.sin(ps.th) || 1) * 0, true);
+    return true;
+  }
+
+  function mechStartDebris(M, b, fallTime) {
+    const mesh = b.mesh;
+    if (!mesh) return;
+    mesh.position.set(b.x, b.y, b.z);
+    scene.add(mesh);
+    M.debris.push({ mesh, t: 0, life: fallTime, vy: 0, spin: new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 3) });
+  }
+
+  function mechMeshTint(mesh, on) {
+    mesh.traverse?.(o => {
+      const m = o.material;
+      if (!m) return;
+      for (const mm of (Array.isArray(m) ? m : [m])) {
+        if (mm.emissive) { mm.emissive.setHex(on ? 0xff2200 : 0x000000); mm.emissiveIntensity = on ? 0.7 : 0; }
+      }
+    });
+  }
+
+  function mechRestoreCollapsed(M, e) {
+    const ex = getBlock(e.x, e.y, e.z);
+    if (ex) return false;
+    const entry = setBlock(e.x, e.y, e.z, e.type, false, null, e.meta || null);
+    if (entry) {
+      entry.rotationDeg = e.rotationDeg || 0;
+      if (entry.mesh) entry.mesh.rotation.y = (entry.rotationDeg * Math.PI) / 180;
+    }
+    return !!entry;
+  }
+
+  function updateCollapsingTiles(M, dt, playersList) {
+    const nowEpoch = WorldEngine.getWorldEpoch?.() ?? 0;
+    // arm tiles under grounded players
+    for (const p of playersList) {
+      if (!p || !p.pos || !p.grounded || !(p.hp > 0)) continue;
+      const cy = Math.round(p.pos.y - 1);
+      for (const [dx, dz] of [[0.25, 0.25], [-0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]]) {
+        const gx = Math.round(p.pos.x + dx), gz = Math.round(p.pos.z + dz);
+        const k = `${gx},${cy},${gz}`;
+        if (M.collapse.has(k)) continue;
+        const b = getBlock(gx, cy, gz);
+        if (!b) continue;
+        const md = mechKindOf(b.type);
+        if (!md || md.kind !== 'collapsing') continue;
+        M.collapse.set(k, { b, md, t: 0, base: b.mesh ? b.mesh.position.clone() : null });
+      }
+    }
+    for (const [k, c] of M.collapse) {
+      const b = getBlock(c.b.x, c.b.y, c.b.z);
+      if (b !== c.b) { M.collapse.delete(k); continue; }
+      c.t += dt;
+      const delay = Math.max(0, Number(c.md.delay) || 1);
+      if (c.b.mesh && c.base) {
+        const amp = 0.02 + 0.05 * Math.min(1, c.t / delay);
+        c.b.mesh.position.set(c.base.x + (Math.random() - 0.5) * amp, c.base.y, c.base.z + (Math.random() - 0.5) * amp);
+        mechMeshTint(c.b.mesh, Math.sin(c.t * 18) > 0);
+      }
+      if (c.t >= delay) {
+        M.collapse.delete(k);
+        if (c.b.mesh) { c.b.mesh.position.copy(c.base || c.b.mesh.position); mechMeshTint(c.b.mesh, false); }
+        const rec = { x: c.b.x, y: c.b.y, z: c.b.z, type: c.b.type, rotationDeg: c.b.rotationDeg || 0, meta: c.b.meta || null, epoch: nowEpoch, map: blocksMap, at: 0 };
+        removeBlock(c.b.x, c.b.y, c.b.z, false);
+        mechStartDebris(M, c.b, Number(c.md.fallTime) || 1.4);
+        window.SoundEngine?.playJump?.(false);
+        if (c.md.regenerate) {
+          rec.at = performance.now() / 1000 + Math.max(0.1, Number(c.md.regenDelay) || 5);
+          M.regen.push(rec);
+        }
+        M.destroyed.push(rec);
+      }
+    }
+    // regeneration
+    if (M.regen.length) {
+      const now = performance.now() / 1000;
+      for (let i = M.regen.length - 1; i >= 0; i--) {
+        const e = M.regen[i];
+        if (e.epoch !== nowEpoch || e.map !== blocksMap) { M.regen.splice(i, 1); continue; }
+        if (now < e.at) continue;
+        const occupied = playersList.some(p => p && p.pos && Math.abs(p.pos.x - e.x) < 0.8 && Math.abs(p.pos.z - e.z) < 0.8 && p.pos.y > e.y - 0.6 && p.pos.y < e.y + 1.8);
+        if (occupied || getBlock(e.x, e.y, e.z)) { e.at = now + 0.5; continue; }
+        mechRestoreCollapsed(M, e);
+        M.regen.splice(i, 1);
+        const di = M.destroyed.indexOf(e);
+        if (di >= 0) M.destroyed.splice(di, 1);
+      }
+    }
+    // debris
+    for (let i = M.debris.length - 1; i >= 0; i--) {
+      const d = M.debris[i];
+      d.t += dt;
+      d.vy -= 20 * dt;
+      d.mesh.position.y += d.vy * dt;
+      d.mesh.rotation.x += d.spin.x * dt;
+      d.mesh.rotation.y += d.spin.y * dt;
+      d.mesh.rotation.z += d.spin.z * dt;
+      if (d.t >= d.life) {
+        scene.remove(d.mesh);
+        d.mesh.traverse?.(o => { o.geometry?.dispose?.(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => x.dispose?.()); });
+        M.debris.splice(i, 1);
+      }
+    }
+  }
+
+  function updateMechanicsSystem(dt, playersList) {
+    if (!blocksMap) return;
+    const M = getMech();
+    M.scanT -= dt;
+    if (M.scanT <= 0 || M.lastSize !== blocksMap.size) {
+      M.scanT = 0.4;
+      M.lastSize = blocksMap.size;
+      mechScan(M);
+    }
+    const editing = isInActiveEditMode();
+    if (editing) {
+      // the editor always shows the intact map
+      for (const p of playersList) if (p && (p.ropeState || p.poleState)) { clearHangStates(p); mechResetRigPose(p); }
+      if (M.destroyed.length || M.collapse.size || M.debris.length) {
+        const ep = WorldEngine.getWorldEpoch?.() ?? 0;
+        for (const e of M.destroyed) if (e.epoch === ep && e.map === blocksMap) mechRestoreCollapsed(M, e);
+        for (const c of M.collapse.values()) if (c.b.mesh && c.base) { c.b.mesh.position.copy(c.base); mechMeshTint(c.b.mesh, false); }
+        for (const d of M.debris) scene.remove(d.mesh);
+        M.destroyed.length = 0; M.regen.length = 0; M.debris.length = 0; M.collapse.clear();
+      }
+    } else {
+      updateCollapsingTiles(M, dt, playersList);
+    }
+
+    // rope / pole prompts and idle pendulum
+    for (const p of playersList) {
+      if (!p) continue;
+      if ((p.hangCooldown || 0) > 0) p.hangCooldown = Math.max(0, p.hangCooldown - dt);
+      if (p.keepMomentum && p.grounded) p.keepMomentum = false;
+      if (!editing && mechCanGrab(p) && (M.ropes.size || M.poles.size)) {
+        p.activeRope = M.ropes.size ? findNearbyRope(p) : null;
+        p.activePole = (!p.activeRope && M.poles.size) ? findNearbyPole(p) : null;
+      } else {
+        p.activeRope = null; p.activePole = null;
+      }
+    }
+    for (const r of M.ropes.values()) {
+      if (!r.rider) {
+        // damped pendulum
+        const tip = r.A.clone().addScaledVector(r.d, r.L);
+        r.v.y -= MECH_G * dt;
+        const nt = tip.clone().addScaledVector(r.v, dt);
+        const dn = nt.sub(r.A).normalize();
+        const pt = r.A.clone().addScaledVector(dn, r.L);
+        r.v.copy(pt).sub(tip).divideScalar(Math.max(dt, 1e-4)).multiplyScalar(Math.max(0, 1 - 0.7 * dt));
+        r.d.copy(dn);
+        if (r.v.lengthSq() < 1e-5 && Math.abs(r.d.x) + Math.abs(r.d.z) < 1e-3) r.d.set(0, -1, 0);
+      }
+      const g = mechBar(M, 'r' + r.key, 0xd6a35c, 0.05, true);
+      mechPlaceBar(g, r.A, r.A.clone().addScaledVector(r.d, r.L));
+    }
+    for (const r of M.poles.values()) {
+      const g = mechBar(M, 'p' + r.key, 0xcbd5e1, 0.07, false);
+      mechPlaceBar(g, r.C, r.C.clone().addScaledVector(r.a, r.L));
+    }
+    // players who are hanging but not driven by physics this frame (bots / safety)
+    for (const p of playersList) {
+      if (p && p.ropeState && !p.ropeState.rope.rider) p.ropeState = null;
+      if (p && p.poleState && !p.poleState.pole.rider) p.poleState = null;
+    }
+  }
+
+  // =====================================================================================
+  // Special weapons: ball mode, grapple gun, control rocket, magic wand, flute.
+  // All numbers come from data/weapons.json (ball / grapple / controlRocket / caster blocks);
+  // spells come from data/spells.json through SpellEngine (js/spells.js).
+  // =====================================================================================
+  const SPECIAL_TYPES = new Set(['ball', 'grapple', 'controlrocket', 'wand', 'flute']);
+  const swRockets = [];
+  const swFx = { marker: null, markerScene: null };
+  const SW_STICK_DIRS = { left: ['1', '2', '3', '4'], right: ['7', '8', '9', 'A'] };   // up, right, down, left
+  const SW_TWIRL = { left: ['5', '6'], right: ['B', 'C'] };                              // clockwise, anticlockwise
+
+  function swSpellHelpOn() {
+    if (typeof state.spellHelp !== 'boolean') {
+      let v = true;
+      try { v = localStorage.getItem('bf_spell_help') !== '0'; } catch (e) { /* ignore */ }
+      state.spellHelp = v;
+    }
+    return state.spellHelp;
+  }
+  function swSetSpellHelp(v) {
+    state.spellHelp = !!v;
+    try { localStorage.setItem('bf_spell_help', v ? '1' : '0'); } catch (e) { /* ignore */ }
+    document.querySelectorAll('.spell-help-label').forEach(el => { el.textContent = v ? 'ON' : 'OFF'; });
+  }
+
+  function swPad(p) {
+    try {
+      const raw = navigator.getGamepads ? navigator.getGamepads() : [];
+      const pads = [];
+      for (let i = 0; i < raw.length; i++) if (raw[i]) pads.push(raw[i]);
+      return pads[p.id] || latestActivePads[p.id] || null;
+    } catch (e) { return null; }
+  }
+  function swKeys() { return window.InputEngine?.keysDown || new Set(); }
+  // the flute is played with R2 (pad) - or the Fire key when the player has no pad
+  function swR2Held(p, pad) { return !!(pad && pad.buttons && pad.buttons[7] && (pad.buttons[7].pressed || pad.buttons[7].value > 0.4)); }
+  function swFluteHeld(p, pad) { return pad ? swR2Held(p, pad) : swFireHeld(p, pad); }
+  function swFireHeld(p, pad) {
+    const ctrl = state.controls;
+    if (p.mouseFireHeld && state.cameraMode === 'fps') return true;
+    if (p.id === 0) {
+      const ts = window.InputEngine?.getTouchState?.();
+      if (ts && ts.heldActions && ts.heldActions.has && ts.heldActions.has('useAction')) return true;
+    }
+    return isFireHeldForPlayer(p, pad, swKeys(), ctrl);
+  }
+  function swCircleHeld(p, pad) {
+    const k = swKeys();
+    return !!((pad && pad.buttons && pad.buttons[1] && pad.buttons[1].pressed) || (p.id === 0 && k.has('KeyX')) || (p.id === 1 && k.has('Slash')));
+  }
+  function swEyePos(p) { return new THREE.Vector3(p.pos.x, p.pos.y + (p.crouching ? 0.55 : 1.05), p.pos.z); }
+  function swFloorY(x, z, fromY) {
+    const gx = Math.round(x), gz = Math.round(z);
+    for (let y = Math.round(fromY); y >= -4; y--) if (isSolidAt(gx, y, gz)) return y + 1;
+    return 1;
+  }
+  function swLookDir(p) {
+    if (state.cameraMode === 'fps') {
+      const cp = Math.cos(p.pitch || 0);
+      return new THREE.Vector3(Math.sin(p.yaw) * cp, Math.sin(p.pitch || 0), Math.cos(p.yaw) * cp).normalize();
+    }
+    return new THREE.Vector3(Math.sin(p.yaw), -0.12, Math.cos(p.yaw)).normalize();
+  }
+
+  // target point for spells: the selected tile (3rd person) or where the view ray lands. Y is standing height on top of it.
+  function swAimPoint(p, maxRange) {
+    if (state.cameraMode !== 'fps') {
+      const sel = getSelectedTileBlock(p, maxRange + 4);
+      if (sel) return new THREE.Vector3(sel.x, sel.y + 1, sel.z);
+    }
+    const eye = swEyePos(p);
+    const dir = swLookDir(p);
+    const reach = state.cameraMode === 'fps' ? maxRange : Math.min(maxRange, 7);
+    let last = eye.clone();
+    for (let d = 0; d <= reach; d += 0.25) {
+      const q = eye.clone().addScaledVector(dir, d);
+      if (isSolidAt(Math.round(q.x), Math.round(q.y), Math.round(q.z))) {
+        return new THREE.Vector3(Math.round(last.x), swFloorY(last.x, last.z, Math.round(last.y) + 1), Math.round(last.z));
+      }
+      last = q;
+    }
+    const end = eye.clone().addScaledVector(dir, reach);
+    return new THREE.Vector3(Math.round(end.x), swFloorY(end.x, end.z, Math.round(end.y)), Math.round(end.z));
+  }
+
+  function swMarkerShow(p, pt, color) {
+    if (!swFx.marker || swFx.markerScene !== scene) {
+      if (swFx.marker && swFx.markerScene) swFx.markerScene.remove(swFx.marker);
+      swFx.marker = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+      swFx.marker.rotation.x = -Math.PI / 2;
+      swFx.marker.renderOrder = 6;
+      scene.add(swFx.marker);
+      swFx.markerScene = scene;
+    }
+    swFx.marker.visible = true;
+    swFx.marker.position.set(pt.x, pt.y - 0.45, pt.z);
+    swFx.marker.material.color.set(color || '#ffffff');
+    const s = 1 + Math.sin(performance.now() * 0.008) * 0.12;
+    swFx.marker.scale.set(s, s, s);
+  }
+  function swMarkerHide() { if (swFx.marker) swFx.marker.visible = false; }
+
+  // ---------------------------------------------------------------- stick reading for patterns
+  function swReadSticks(p, pad) {
+    const k = swKeys(), c = state.controls;
+    const axis = (v) => (Math.abs(v) < 0.12 ? 0 : v);
+    let L = { x: 0, y: 0 }, R = { x: 0, y: 0 };
+    if (pad && pad.axes) {
+      L.x = axis(pad.axes[0] || 0); L.y = -axis(pad.axes[1] || 0);
+      R.x = axis(pad.axes[2] || 0); R.y = -axis(pad.axes[3] || 0);
+    }
+    const key = (code) => !!(code && k.has(code));
+    if (p.id === 0) {
+      L.x += (key(c.right?.p1Key) ? 1 : 0) - (key(c.left?.p1Key) ? 1 : 0);
+      L.y += (key(c.forward?.p1Key) ? 1 : 0) - (key(c.backward?.p1Key) ? 1 : 0);
+      R.x += (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0);
+      R.y += (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
+    } else if (p.id === 1) {
+      L.x += (key(c.right?.p2Key) ? 1 : 0) - (key(c.left?.p2Key) ? 1 : 0);
+      L.y += (key(c.forward?.p2Key) ? 1 : 0) - (key(c.backward?.p2Key) ? 1 : 0);
+      R.x += (k.has('KeyL') ? 1 : 0) - (k.has('KeyJ') ? 1 : 0);
+      R.y += (k.has('KeyI') ? 1 : 0) - (k.has('KeyK') ? 1 : 0);
+    }
+    const clamp = (s) => { const m = Math.hypot(s.x, s.y); if (m > 1) { s.x /= m; s.y /= m; } return s; };
+    return { left: clamp(L), right: clamp(R) };
+  }
+
+  function swDirIndex(x, y) {   // 0 up, 1 right, 2 down, 3 left
+    if (Math.abs(y) >= Math.abs(x)) return y > 0 ? 0 : 2;
+    return x > 0 ? 1 : 3;
+  }
+
+  // feeds one stick into its gesture tracker; returns tokens that were produced (and tells how many provisional ones to undo)
+  function swStickGesture(g, side, x, y, cfg, allowTwirl, emit, retract) {
+    const mag = Math.hypot(x, y);
+    const ang = Math.atan2(y, x);
+    if (!g.out) {
+      if (mag >= cfg.threshold) {
+        g.out = true; g.last = ang; g.acc = 0; g.prov = true; g.twirled = false;
+        emit(SW_STICK_DIRS[side][swDirIndex(x, y)], true);
+      }
+      return;
+    }
+    if (mag < cfg.neutral) { g.out = false; g.prov = false; return; }
+    if (mag < cfg.threshold * 0.7) return;
+    let d = ang - g.last;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    g.last = ang;
+    g.acc += d;
+    if (allowTwirl && Math.abs(g.acc) >= (cfg.twirlDegrees * Math.PI) / 180) {
+      if (g.prov) { retract(); g.prov = false; }
+      emit(g.acc < 0 ? SW_TWIRL[side][0] : SW_TWIRL[side][1], false);   // y is up, so a negative sweep is clockwise
+      g.twirled = true; g.acc = 0;
+    }
+  }
+
+  // ---------------------------------------------------------------- HUD for casting
+  function swHudEl(p) {
+    let el = document.getElementById('cast-hud-' + p.id);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'cast-hud-' + p.id;
+      el.style.cssText = 'position:fixed;bottom:96px;z-index:60;pointer-events:none;min-width:190px;max-width:260px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.86);border:1px solid rgba(167,139,250,0.7);color:#e9d5ff;font:12px/1.35 ui-monospace,monospace;display:none;' + (p.id === 1 ? 'right:12px;' : 'left:12px;');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function swHudHide(p) { const el = document.getElementById('cast-hud-' + p.id); if (el) el.style.display = 'none'; }
+  function swUpdateHud(p, c, wd) {
+    const el = swHudEl(p);
+    const help = swSpellHelpOn();
+    const cfgMp = SpellEngine.cfg().mp;
+    const mp = Math.round(p.mp === undefined ? cfgMp.max : p.mp);
+    const pct = Math.max(0, Math.min(100, (mp / cfgMp.max) * 100));
+    const tokens = c.tokens;
+    const isFlute = wd.type === 'flute';
+    const shown = isFlute ? tokens.join(' ') : SpellEngine.glyphs(tokens.join(''));
+    let html = `<div style="font-weight:700;color:#fff">${wd.icon || ''} ${wd.name}</div>`;
+    html += `<div style="margin:3px 0;height:6px;background:#1e293b;border-radius:3px;overflow:hidden"><div style="width:${pct}%;height:100%;background:#60a5fa"></div></div><div style="font-size:10px;color:#93c5fd">MP ${mp}/${cfgMp.max}</div>`;
+    html += `<div style="margin-top:4px;min-height:16px;color:#fde68a;letter-spacing:1px">${help ? (shown || '&nbsp;') : '&bull;'.repeat(tokens.length) || '&nbsp;'}</div>`;
+    if (help) {
+      const pat = tokens.join('');
+      for (const s of SpellEngine.list(wd.caster?.weapon || wd.type)) {
+        const alive = s.pattern.startsWith(pat);
+        const pshow = isFlute ? s.pattern.split('').join(' ') : SpellEngine.glyphs(s.pattern);
+        html += `<div style="opacity:${alive ? 1 : 0.35};margin-top:2px"><span style="color:#fff">${s.name}</span> <span style="color:#c4b5fd">${pshow}</span> <span style="color:#7dd3fc">${s.mp}mp</span></div>`;
+      }
+    } else {
+      html += `<div style="font-size:10px;color:#a78bfa;margin-top:2px">Casting from memory: +damage</div>`;
+    }
+    html += `<div style="font-size:10px;color:#94a3b8;margin-top:3px">&#9201; ${(c.time || 0).toFixed(1)}s</div>`;
+    el.innerHTML = html;
+    el.style.display = 'block';
+  }
+
+  // ---------------------------------------------------------------- per player state
+  function swOf(p) { return p.sw || (p.sw = {}); }
+
+  function swReset(p) {
+    if (!p) return;
+    const s = p.sw;
+    if (s) {
+      if (s.ball) swBallEnd(p, true);
+      if (s.grapple) swGrappleDetach(p, true);
+      if (s.cast) swCastCancel(p);
+    }
+    if (p.ctlRocket) { swRocketKill(p.ctlRocket, false); }
+    p.ballState = null; p.grappleState = null; p.ctlRocket = null; p.camFocus = null; p.castInputActive = false;
+    p.sw = null;
+  }
+
+  function swToast(p, msg) {
+    if (!p.isBot && (p.id < 2 || state.playerCount <= 2)) window.UIEngine?.showPlayerToast?.(p.id, msg);
+  }
+
+  // ================================================================ BALL MODE
+  function swBallBegin(p, wd) {
+    const cfg = wd.ball || {};
+    const s = swOf(p);
+    if (s.ball) return;
+    const r = Number(cfg.radius) || 0.55;
+    let mesh = new THREE.Group();
+    if (Array.isArray(wd.ballPrims) && wd.ballPrims.length && window.CharRig?.buildPrimsGroup) {
+      // the ball's own model (edited in the Character Studio): modelled with a ball of diameter 1, scaled to the configured radius
+      mesh.add(CharRig.buildPrimsGroup(wd.ballPrims, {}));
+      mesh.scale.setScalar(r * 2);
+    } else {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), new THREE.MeshLambertMaterial({ color: new THREE.Color(wd.color || '#38bdf8') }));
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r * 1.001, r * 0.08, 8, 24), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+      mesh.add(orb, band);
+    }
+    const arrow = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 8), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 }));
+    shaft.rotation.x = Math.PI / 2; shaft.position.z = 0.5;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 10), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    head.rotation.x = Math.PI / 2; head.position.z = 1.0;
+    arrow.add(shaft, head);
+    scene.add(mesh, arrow);
+    s.ball = { phase: 'aim', power: 0, prevHeld: true, aimYaw: p.yaw || 0, aimPitch: 0, pulseT: 0, vibT: 0, mesh, arrow, shaft, head, wd, cfg, dir: new THREE.Vector3(), remaining: 0, hit: new Set(), scene };
+    p.ballState = s.ball;
+    if (p.rig?.root) p.rig.root.visible = false;
+    p.isClimbing = false;
+    p.vel.set(0, 0, 0);
+    window.SoundEngine?.playTone?.({ freq: 330, endFreq: 220, duration: 0.12, type: 'sine', gain: 0.1 });
+    swToast(p, 'Ball mode: aim, hold Fire to charge, release to roll • Circle cancels');
+  }
+
+  function swBallDir(p, b) {
+    const cp = Math.cos(b.aimPitch);
+    return b.dir.set(Math.sin(b.aimYaw) * cp, Math.sin(b.aimPitch), Math.cos(b.aimYaw) * cp).normalize();
+  }
+
+  function swBallEnd(p, silent) {
+    const b = p.sw && p.sw.ball;
+    if (!b) { p.ballState = null; return; }
+    b.scene.remove(b.mesh, b.arrow);
+    b.mesh.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+    b.arrow.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+    if (p.rig?.root) p.rig.root.visible = true;
+    p.sw.ball = null; p.ballState = null;
+    if (!silent) p.vel.set(0, 0, 0);
+  }
+
+  function swBallBlocked(x, y, z) {
+    const gx = Math.round(x), gz = Math.round(z);
+    return isSolidAt(gx, Math.round(y + 0.1), gz) || isSolidAt(gx, Math.round(y + 0.95), gz);
+  }
+
+  function swBallPulse(p, b, ratio, dt) {
+    const cfg = b.cfg, au = cfg.audio || {}, vi = cfg.vibration || {};
+    const levels = Math.max(2, cfg.levels | 0 || 8);
+    const lvl = Math.min(levels - 1, Math.floor(ratio * levels));
+    const t = lvl / (levels - 1);
+    const fMin = Number(au.freqMin) || 220, fMax = Number(au.freqMax) || 1320;
+    const freq = fMin * Math.pow(fMax / fMin, t);
+    const pHz = (Number(au.pulseMinHz) || 3) + ((Number(au.pulseMaxHz) || 14) - (Number(au.pulseMinHz) || 3)) * t;
+    b.pulseT -= dt;
+    if (b.pulseT <= 0) {
+      b.pulseT = 1 / pHz;
+      window.SoundEngine?.playTone?.({ freq, duration: Math.min(0.09, 0.7 / pHz), type: au.wave || 'square', gain: Number(au.gain) || 0.07 });
+    }
+    const vHz = (Number(vi.minHz) || 3) + ((Number(vi.maxHz) || 14) - (Number(vi.minHz) || 3)) * t;
+    b.vibT -= dt;
+    if (b.vibT <= 0) {
+      b.vibT = 1 / vHz;
+      const str = (Number(vi.minStrength) || 0.25) + ((Number(vi.maxStrength) || 1) - (Number(vi.minStrength) || 0.25)) * t;
+      const ms = Math.max(20, Math.min(90, 450 / vHz));
+      const hasPad = !!swPad(p);
+      if (hasPad) triggerJoypadRumble(p.id, str, ms);
+      else if (p.id === 0 && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* ignore */ } }
+    }
+    return lvl;
+  }
+
+  function swBallUpdate(p, dt, pad) {
+    const b = p.sw.ball;
+    const cfg = b.cfg;
+    const held = swFireHeld(p, pad);
+    if (swCircleHeld(p, pad)) { swBallEnd(p, false); swToast(p, 'Ball mode cancelled'); p.hangCooldown = 0.2; return; }
+    const r = Number(cfg.radius) || 0.55;
+    if (b.phase === 'aim') {
+      const maxP = Number(cfg.maxCharge) || 100;
+      if (held) {
+        b.power = Math.min(maxP, b.power + (Number(cfg.chargeRate) || 50) * dt);
+        swBallPulse(p, b, b.power / maxP, dt);
+      } else if (b.prevHeld) {
+        // released
+        if (b.power >= (Number(cfg.minCharge) || 5)) {
+          const ratio = b.power / maxP;
+          b.remaining = (Number(cfg.minDistance) || 2) + ((Number(cfg.maxDistance) || 24) - (Number(cfg.minDistance) || 2)) * ratio;
+          swBallDir(p, b);
+          b.phase = 'travel';
+          window.SoundEngine?.playTone?.({ freq: 180, endFreq: 520, duration: 0.25, type: 'sawtooth', gain: 0.09 });
+          triggerJoypadRumble(p.id, 0.8, 160);
+        } else {
+          b.power = 0; b.pulseT = 0; b.vibT = 0;
+        }
+      } else {
+        b.power = 0;
+      }
+      b.prevHeld = held;
+      swBallDir(p, b);
+      p.yaw = b.aimYaw;
+      const ratio = b.power / (Number(cfg.maxCharge) || 100);
+      b.arrow.position.set(p.pos.x, p.pos.y + r, p.pos.z);
+      b.arrow.lookAt(b.arrow.position.clone().add(b.dir));
+      b.shaft.scale.y = 0.6 + ratio * 2.4; b.shaft.position.z = b.shaft.scale.y / 2 + 0.3;
+      b.head.position.z = b.shaft.scale.y + 0.4;
+    } else if (b.phase === 'travel') {
+      b.arrow.visible = false;
+      const speed = Number(cfg.speed) || 22;
+      let step = Math.min(b.remaining, speed * dt);
+      const sub = Math.max(1, Math.ceil(step / 0.25));
+      let stopped = false;
+      for (let i = 0; i < sub && !stopped; i++) {
+        const s = step / sub;
+        const nx = p.pos.x + b.dir.x * s, nz = p.pos.z + b.dir.z * s;
+        let ny = p.pos.y + b.dir.y * s;
+        if (Math.abs(b.dir.y) < 0.15) {   // rolling: follow the floor
+          const cell = Math.round(ny - 1);
+          if (!isSolidAt(Math.round(nx), cell, Math.round(nz))) ny -= Math.min(0.3, s + 0.05);
+          else if (ny < cell + 1) ny = cell + 1;
+        }
+        if (swBallBlocked(nx, ny, nz)) { stopped = true; break; }
+        p.pos.set(nx, ny, nz);
+        b.remaining -= s;
+        for (const o of players) {
+          if (!o || o === p || b.hit.has(o.id) || !(o.hp > 0)) continue;
+          if (Math.hypot(o.pos.x - nx, o.pos.y + 0.6 - (ny + r), o.pos.z - nz) < 1.05) {
+            b.hit.add(o.id);
+            damagePlayer(o, Number(b.wd.damage) || 18, new THREE.Vector3(b.dir.x, 0, b.dir.z).normalize(), Number(b.wd.knockback) || 10, 'Ball', p.id);
+          }
+        }
+      }
+      if (b.remaining <= 0.01) stopped = true;
+      b.mesh.rotation.x += dt * speed / r * 0.8;
+      if (stopped) {
+        window.SoundEngine?.playVehicleImpact?.(0.5, 0.08);
+        const dir = b.dir.clone();
+        swBallEnd(p, true);
+        p.vel.set(dir.x * 5, Math.max(0, dir.y) * 5, dir.z * 5);
+        p.grounded = false; p.keepMomentum = true; p.peakAirY = p.pos.y;
+        return;
+      }
+    }
+    b.mesh.position.set(p.pos.x, p.pos.y + r, p.pos.z);
+  }
+
+  // ================================================================ GRAPPLE GUN
+  function swGrappleTarget(p, maxDist) {
+    // the hook lands exactly where the cursor is (the point on the tile surface), not on the tile's centre
+    const sel = getSelectedTileBlock(p, maxDist + 2);
+    if (sel && getBlock(sel.x, sel.y, sel.z)) {
+      const pt = window.InputEngine?.getAimedPointForPlayer?.(p.id);
+      if (pt && Math.abs(pt.x - sel.x) <= 0.6 && Math.abs(pt.y - sel.y) <= 0.6 && Math.abs(pt.z - sel.z) <= 0.6) return Object.assign({}, sel, { point: pt });
+      return sel;
+    }
+    const eye = swEyePos(p);
+    const dir = swLookDir(p);
+    if (state.cameraMode !== 'fps') dir.y = 0.35, dir.normalize();   // 3rd person: reach up and forward
+    for (let d = 0.3; d <= maxDist; d += 0.25) {
+      const q = eye.clone().addScaledVector(dir, d);
+      const gx = Math.round(q.x), gy = Math.round(q.y), gz = Math.round(q.z);
+      if (isSolidAt(gx, gy, gz)) {
+        // refine: walk back to the surface along the ray
+        let lo = Math.max(0, d - 0.25), hi = d;
+        for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2, m = eye.clone().addScaledVector(dir, mid); if (isSolidAt(Math.round(m.x), Math.round(m.y), Math.round(m.z))) hi = mid; else lo = mid; }
+        const pt = eye.clone().addScaledVector(dir, hi);
+        return { x: gx, y: gy, z: gz, point: { x: pt.x, y: pt.y, z: pt.z } };
+      }
+    }
+    return null;
+  }
+
+  function swGrapplePress(p, wd) {
+    const s = swOf(p);
+    if (s.grapple) return;
+    const cfg = wd.grapple || {};
+    const maxD = Number(cfg.maxDistance) || 18;
+    const t = swGrappleTarget(p, maxD);
+    if (!t) { swToast(p, 'Grapple: no tile in reach'); return; }
+    const anchor = t.point ? new THREE.Vector3(t.point.x, t.point.y, t.point.z) : new THREE.Vector3(t.x, t.y, t.z);
+    const eye = swEyePos(p);
+    const dist = eye.distanceTo(anchor);
+    if (dist > maxD) { swToast(p, `Grapple: too far (max ${maxD})`); return; }
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([eye, anchor]), new THREE.LineBasicMaterial({ color: 0xfbbf24 }));
+    line.frustumCulled = false;
+    let hook;
+    if (Array.isArray(wd.hookPrims) && wd.hookPrims.length && window.CharRig?.buildPrimsGroup) hook = CharRig.buildPrimsGroup(wd.hookPrims, {});   // +Z of the model faces the player
+    else hook = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 6), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+    hook.position.copy(anchor);
+    scene.add(line, hook);
+    s.grapple = { blk: { x: t.x, y: t.y, z: t.z }, anchor, key: `${t.x},${t.y},${t.z}`, len: dist, cfg, wd, line, hook, t: 0, reeling: false, scene };
+    p.grappleState = s.grapple;
+    window.SoundEngine?.playWeaponSound?.(wd.sound) || window.SoundEngine?.playUseWeapon?.();
+    swToast(p, 'Hooked! Hold Fire to reel in • Jump or Circle to let go');
+  }
+
+  function swGrappleDetach(p, silent) {
+    const g = p.sw && p.sw.grapple;
+    if (!g) { p.grappleState = null; return; }
+    g.scene.remove(g.line, g.hook);
+    g.line.geometry.dispose(); g.line.material.dispose(); g.hook.traverse(o => { if (o.isMesh) { if (!(o.geometry && o.geometry.userData && o.geometry.userData.shared)) o.geometry && o.geometry.dispose(); o.material && o.material.dispose && o.material.dispose(); } });
+    p.sw.grapple = null; p.grappleState = null;
+    if (!silent) { p.hangCooldown = 0.25; }
+  }
+
+  function swGrappleUpdate(p, dt, pad) {
+    const g = p.sw.grapple;
+    g.t += dt;
+    if (!getBlock(g.blk.x, g.blk.y, g.blk.z) || swCircleHeld(p, pad)) {
+      const wasReel = g.reeling;
+      const dir = g.anchor.clone().sub(swEyePos(p)).normalize();
+      swGrappleDetach(p, false);
+      if (wasReel) { p.vel.set(dir.x * 4, dir.y * 4, dir.z * 4); p.keepMomentum = true; p.grounded = false; }
+      return;
+    }
+    g.reeling = g.t > 0.2 && swFireHeld(p, pad);
+    const eye = swEyePos(p);
+    const dist = eye.distanceTo(g.anchor);
+    if (!g.reeling) {
+      // rope as a length limit: only pulls back when you are further away than the rope allows
+      if (dist > g.len + 0.05) {
+        const n = eye.clone().sub(g.anchor).divideScalar(dist);
+        const target = g.anchor.clone().addScaledVector(n, g.len);
+        const dx = target.x - eye.x, dy = target.y - eye.y, dz = target.z - eye.z;
+        if (canPlayerOccupyHorizontal(p.pos.x + dx, p.pos.y, p.pos.z + dz, false)) { p.pos.x += dx; p.pos.z += dz; }
+        if (!isSolidAt(Math.round(p.pos.x), Math.round(p.pos.y + dy + 1.4), Math.round(p.pos.z)) && !(dy < 0 && isSolidAt(Math.round(p.pos.x), Math.round(p.pos.y + dy - 0.5), Math.round(p.pos.z)))) p.pos.y += dy;
+        const vn = p.vel.x * n.x + p.vel.y * n.y + p.vel.z * n.z;
+        if (vn > 0) { p.vel.x -= n.x * vn; p.vel.y -= n.y * vn; p.vel.z -= n.z * vn; }
+      }
+    }
+    // rope visual
+    const pos = g.line.geometry.attributes.position;
+    pos.setXYZ(0, p.pos.x, p.pos.y + 1.0, p.pos.z);
+    pos.setXYZ(1, g.anchor.x, g.anchor.y, g.anchor.z);
+    pos.needsUpdate = true;
+    g.hook.lookAt(p.pos.x, p.pos.y + 1, p.pos.z);
+  }
+
+  // movement while being reeled in (called from the physics hook; returns true to skip normal physics)
+  function swGrappleReelMove(p, dt, jumpJustPressed) {
+    const g = p.sw && p.sw.grapple;
+    if (!g) return false;
+    if (jumpJustPressed) {
+      const dir = g.anchor.clone().sub(swEyePos(p)).normalize();
+      const reeling = g.reeling;
+      swGrappleDetach(p, false);
+      if (reeling) { p.vel.set(dir.x * 6, 8.4, dir.z * 6); p.keepMomentum = true; p.grounded = false; p.peakAirY = p.pos.y; window.SoundEngine?.playJump?.(false); return true; }
+      return false;
+    }
+    if (!g.reeling) return false;
+    const cfg = g.cfg;
+    const eye = swEyePos(p);
+    const to = g.anchor.clone().sub(eye);
+    const d = to.length();
+    if (d <= (Number(cfg.stopDistance) || 1.6)) { p.vel.set(0, 0, 0); p.grounded = false; g.len = Math.min(g.len, d); return true; }
+    to.divideScalar(d);
+    const sp = Math.min(d - 0.2, (Number(cfg.reelSpeed) || 11) * dt);
+    const dx = to.x * sp, dy = to.y * sp, dz = to.z * sp;
+    if (canPlayerOccupyHorizontal(p.pos.x + dx, p.pos.y, p.pos.z, false)) p.pos.x += dx;
+    if (canPlayerOccupyHorizontal(p.pos.x, p.pos.y, p.pos.z + dz, false)) p.pos.z += dz;
+    const ny = p.pos.y + dy;
+    const gx = Math.round(p.pos.x), gz = Math.round(p.pos.z);
+    if (dy > 0 ? !isSolidAt(gx, Math.round(ny + 1.4), gz) : !isSolidAt(gx, Math.round(ny - 0.5), gz)) p.pos.y = ny;
+    p.vel.set(0, 0, 0);
+    p.grounded = false;
+    p.peakAirY = p.pos.y;
+    g.len = Math.min(g.len, eye.distanceTo(g.anchor));
+    if (Math.abs(to.x) + Math.abs(to.z) > 0.05) p.yaw = Math.atan2(to.x, to.z);
+    return true;
+  }
+
+  // ================================================================ CONTROL ROCKET
+  function swRocketFire(p, wd) {
+    if (p.ctlRocket || swRockets.some(r => r.ownerId === p.id && !r.dead)) { swToast(p, 'Control Rocket: one at a time'); return; }
+    const cfg = wd.controlRocket || {};
+    const vm = window.ViewModes?.active?.();
+    let dir = computeProjectileAimDirection(p, false).clone();
+    if (vm === 'side') { dir.z = 0; if (dir.lengthSq() < 0.01) dir.set(Math.sin(p.yaw) >= 0 ? 1 : -1, 0, 0); }
+    else if (vm === 'shooter' || state.cameraMode === 'overhead') dir.y = 0;
+    dir.normalize();
+    const yaw = Math.atan2(dir.x, dir.z), pitch = Math.asin(Math.max(-1, Math.min(1, dir.y)));
+    let mesh = window.WeaponEngine?.buildBullet?.(wd, p) || null;
+    if (!mesh) {
+      mesh = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.54, 10), new THREE.MeshLambertMaterial({ color: 0x475569 }));
+      body.rotation.x = Math.PI / 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 10), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+      tip.rotation.x = Math.PI / 2; tip.position.z = 0.36;
+      mesh.add(body, tip);
+    }
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 8), new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85 }));
+    flame.rotation.x = -Math.PI / 2; flame.position.z = -0.42;
+    mesh.add(flame);
+    const eyeH = p.crouching ? 0.48 : 1.15;
+    const pos = new THREE.Vector3(p.pos.x + dir.x * 0.95, p.pos.y + eyeH + dir.y * 0.5, p.pos.z + dir.z * 0.95);
+    mesh.position.copy(pos);
+    scene.add(mesh);
+    const rk = { ownerId: p.id, owner: p, wd, cfg, pos, yaw, pitch, speed: Number(cfg.speed) || 13, fuel: Number(cfg.fuel) || 6, controlT: 0, dist: 0, controlling: true, age: 0, afterT: 0,
+      vy: 0, mesh, flame, scene, dead: false, vm, lockZ: pos.z, input: { f: 0, r: 0 } };
+    swRockets.push(rk);
+    p.ctlRocket = rk;
+    p.camFocus = rk.pos;
+    p.camFocusDir = new THREE.Vector3(dir.x, dir.y, dir.z);
+    window.SoundEngine?.playShoot?.('bazooka');
+    triggerWeaponAnimation(p, 'shoot', 0.28);
+    swToast(p, 'Steering rocket — you cannot move until it lands');
+  }
+
+  function swRocketKill(rk, explode) {
+    if (!rk || rk.dead) return;
+    rk.dead = true;
+    if (explode) {
+      const w = rk.wd;
+      detonateAt(rk.pos.clone(), Number(w.radius) || 3.6, Number(w.damage) || 50, rk.ownerId, Number(w.knockback) || 14, 'Control Rocket');
+    } else {
+      spawnExplosionEffect(rk.pos.clone(), 0.8);
+    }
+    rk.scene.remove(rk.mesh);
+    rk.mesh.traverse(o => { o.geometry?.dispose?.(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => x.dispose?.()); });
+    const p = rk.owner;
+    if (p && p.ctlRocket === rk) { p.ctlRocket = null; p.camFocus = null; p.camFocusDir = null; }
+  }
+
+  function swRocketUpdate(rk, dt) {
+    if (rk.dead) return;
+    const p = rk.owner;
+    rk.age += dt;
+    if (rk.controlling && (!p || !(p.hp > 0) || p.ctlRocket !== rk || isInActiveEditMode())) { swRocketKill(rk, false); return; }
+    const turn = Number(rk.cfg.turnRate) || 2.2;
+    if (rk.controlling) {
+      const f = rk.input.f, r = rk.input.r;
+      const vm = rk.vm;
+      if (vm === 'side') {
+        rk.pitch = Math.max(-1.45, Math.min(1.45, rk.pitch + f * turn * dt));
+      } else if (vm === 'shooter' || state.cameraMode === 'overhead') {
+        rk.yaw -= r * turn * dt;
+      } else {
+        rk.yaw -= r * turn * dt;
+        rk.pitch = Math.max(-1.45, Math.min(1.45, rk.pitch + f * turn * dt));
+      }
+      rk.controlT += dt;
+      if (rk.controlT >= (Number(rk.cfg.controlTime) || 8) || rk.dist >= (Number(rk.cfg.controlDistance) || 45)) {
+        rk.controlling = false;
+        p.ctlRocket = null; p.camFocus = null; p.camFocusDir = null;
+        swToast(p, 'Rocket out of control range');
+      }
+    }
+    if (rk.fuel > 0) rk.fuel -= dt;
+    const thrust = rk.fuel > 0;
+    if (!thrust && rk.controlling) {
+      rk.controlling = false;
+      p.ctlRocket = null; p.camFocus = null; p.camFocusDir = null;
+      swToast(p, 'Rocket out of fuel');
+    }
+    rk.flame.visible = thrust;
+    const cp = Math.cos(rk.pitch);
+    const dir = new THREE.Vector3(Math.sin(rk.yaw) * cp, Math.sin(rk.pitch), Math.cos(rk.yaw) * cp);
+    if (rk.vm === 'side') dir.z = 0;
+    if (!thrust) { rk.vy -= 18 * dt; }
+    if (!rk.controlling) rk.afterT += dt;
+    const vel = new THREE.Vector3(dir.x * rk.speed, dir.y * rk.speed + rk.vy, dir.z * rk.speed);
+    if (!thrust) vel.multiplyScalar(0.9);
+    const step = vel.length() * dt;
+    const sub = Math.max(1, Math.ceil(step / 0.3));
+    for (let i = 0; i < sub; i++) {
+      rk.pos.addScaledVector(vel, dt / sub);
+      if (rk.vm === 'side') rk.pos.z = rk.lockZ;
+      rk.dist += (vel.length() * dt) / sub;
+      const gx = Math.round(rk.pos.x), gy = Math.round(rk.pos.y), gz = Math.round(rk.pos.z);
+      let hit = isSolidAt(gx, gy, gz) || rk.pos.y < -4 || Math.abs(rk.pos.x) > 60 || Math.abs(rk.pos.z) > 60;
+      if (!hit) {
+        for (const o of players) {
+          if (!o || !o.pos || !(o.hp > 0)) continue;
+          if (o.id === rk.ownerId && rk.age < 0.7) continue;
+          if (Math.hypot(o.pos.x - rk.pos.x, o.pos.y + 0.8 - rk.pos.y, o.pos.z - rk.pos.z) < 0.95) { hit = true; break; }
+        }
+      }
+      if (!hit) for (const a of animals) { if (a && a.pos && a.pos.distanceTo(rk.pos) < 1.0) { hit = true; break; } }
+      if (hit) { swRocketKill(rk, true); return; }
+    }
+    if (rk.afterT > (Number(rk.cfg.lifeAfterControl) || 4)) { swRocketKill(rk, true); return; }
+    rk.mesh.position.copy(rk.pos);
+    rk.mesh.lookAt(rk.pos.clone().add(vel.lengthSq() > 1e-6 ? vel : dir));
+    if (p && p.camFocusDir) p.camFocusDir.copy(dir);
+    if (rk.flame.visible) rk.flame.scale.setScalar(0.8 + Math.random() * 0.5);
+  }
+
+  // ================================================================ WAND / FLUTE
+  function swCastBegin(p, wd) {
+    const s = swOf(p);
+    if (s.cast) return;
+    const caster = wd.caster || {};
+    s.cast = { wd, tokens: [], gl: { left: {}, right: {} }, prevHeld: true, time: 0, noteWeapon: wd.type, lock: { yaw: p.yaw, pitch: p.pitch, oy: p.orbitYaw, op: p.orbitPitch }, caster };
+    p.castInputActive = true;
+    p.vel.x = 0; p.vel.z = 0;
+    if (p.mp === undefined) p.mp = SpellEngine.cfg().mp.max;
+  }
+
+  function swCastCancel(p) {
+    if (p.sw) p.sw.cast = null;
+    p.castInputActive = false;
+    swHudHide(p);
+    swMarkerHide();
+  }
+
+  function swPlayNote(wd, note) {
+    const c = wd.caster || {};
+    const f = c.noteFreq && c.noteFreq[note];
+    if (f) window.SoundEngine?.playTone?.({ freq: f, duration: Number(c.noteLen) || 0.35, type: c.wave || 'triangle', gain: Number(c.gain) || 0.14 });
+  }
+
+  function swCastUpdate(p, dt, pad) {
+    const c = p.sw.cast, wd = c.wd;
+    const isFlute = wd.type === 'flute';
+    const held = isFlute ? swFluteHeld(p, pad) : swFireHeld(p, pad);
+    c.time += dt;
+    // keep the view and the aim where they were: the sticks are busy writing the pattern
+    if (typeof c.lock.yaw === 'number') p.yaw = c.lock.yaw;
+    if (typeof c.lock.pitch === 'number') p.pitch = c.lock.pitch;
+    if (typeof c.lock.oy === 'number') p.orbitYaw = c.lock.oy;
+    if (typeof c.lock.op === 'number') p.orbitPitch = c.lock.op;
+    if (swCircleHeld(p, pad)) { swCastCancel(p); swToast(p, 'Cast cancelled'); return; }
+    const maxRange = Number(wd.caster?.maxRange) || Number(wd.range) || 20;
+    const aim = swAimPoint(p, maxRange);
+    swMarkerShow(p, aim, isFlute ? '#22d3ee' : '#c084fc');
+    if (held) {
+      const sticks = swReadSticks(p, pad);
+      const icfg = SpellEngine.cfg().input;
+      const emit = (tok, prov) => {
+        if (isFlute) {
+          const names = { '1': 'leftUp', '2': 'leftRight', '3': 'leftDown', '4': 'leftLeft', '7': 'rightUp', '8': 'rightRight', '9': 'rightDown', 'A': 'rightLeft' };
+          const note = wd.caster?.notes?.[names[tok]];
+          if (!note) return;
+          c.tokens.push(note);
+          swPlayNote(wd, note);
+        } else {
+          c.tokens.push(tok);
+          const base = { '1': 523, '2': 587, '3': 392, '4': 440, '5': 659, '6': 330, '7': 698, '8': 784, '9': 349, 'A': 494, 'B': 880, 'C': 294 }[tok] || 440;
+          window.SoundEngine?.playTone?.({ freq: base, duration: 0.09, type: 'sine', gain: 0.08 });
+        }
+        c.provisional = prov;
+        if (c.tokens.length > 12) c.tokens.shift();
+      };
+      const retract = () => { if (c.tokens.length) c.tokens.pop(); };
+      swStickGesture(c.gl.left, 'left', sticks.left.x, sticks.left.y, icfg, !isFlute, emit, retract);
+      swStickGesture(c.gl.right, 'right', sticks.right.x, sticks.right.y, icfg, !isFlute, emit, retract);
+      swUpdateHud(p, c, wd);
+    } else if (c.prevHeld) {
+      swCastFinish(p, c, wd, aim, maxRange);
+      return;
+    }
+    c.prevHeld = held;
+    if (!held) swUpdateHud(p, c, wd);
+  }
+
+  function swCastFinish(p, c, wd, aim, maxRange) {
+    const pattern = c.tokens.join('');
+    swCastCancel(p);
+    if (!pattern) return;
+    const spell = SpellEngine.match(wd.caster?.weapon || wd.type, pattern);
+    if (!spell) {
+      window.SoundEngine?.playTone?.({ freq: 160, endFreq: 90, duration: 0.25, type: 'sawtooth', gain: 0.09 });
+      swToast(p, 'The magic fizzles…');
+      return;
+    }
+    const mpCfg = SpellEngine.cfg().mp;
+    if (p.mp === undefined) p.mp = mpCfg.max;
+    if (p.mp < spell.mp) { swToast(p, `Not enough MP for ${spell.name} (${Math.floor(p.mp)}/${spell.mp})`); window.SoundEngine?.playTone?.({ freq: 200, duration: 0.15, type: 'square', gain: 0.07 }); return; }
+    p.mp -= spell.mp;
+    p.mpIdle = 0;
+    // keep the target within the spell's range
+    const range = Math.min(Number(spell.range) || maxRange, maxRange);
+    const centre = aim.clone();
+    const dv = new THREE.Vector3(centre.x - p.pos.x, 0, centre.z - p.pos.z);
+    if (dv.length() > range) { dv.setLength(range); centre.x = Math.round(p.pos.x + dv.x); centre.z = Math.round(p.pos.z + dv.z); centre.y = swFloorY(centre.x, centre.z, Math.round(p.pos.y + 2)); }
+    const rating = swSpellRating(spell, c.time || 0);
+    swCastSpell(p, spell, centre, true, rating);
+  }
+
+  // how quickly the pattern was finished compared with the spell's maxTime -> { name, mult }
+  function swSpellRating(spell, elapsed) {
+    const r = SpellEngine.cfg().difficulty.ratings;
+    const maxT = Number(spell.maxTime) || 0;
+    if (!(maxT > 0)) return { name: '', mult: 1 };
+    const ratio = elapsed / maxT;
+    if (ratio <= r.perfect) return { name: 'PERFECT', mult: r.perfectDamage };
+    if (ratio <= r.good) return { name: 'GOOD', mult: r.goodDamage };
+    return { name: 'POOR', mult: r.poorDamage };
+  }
+
+  function swHurtAnimal(a, dmg, owner, dir, kb) {
+    a.hp = (a.hp || 30) - dmg;
+    a.hitFlash = 0.25;
+    if (a.hp > 0) return;
+    const i = animals.indexOf(a);
+    if (owner) awardPlayerPoints(owner.id, 25, a.kind);
+    dropAnimalLoot(a);
+    if (a.mesh) scene.remove(a.mesh);
+    if (a.group) scene.remove(a.group);
+    if (i >= 0) animals.splice(i, 1);
+  }
+
+  // tiles in the spell's area: breakable ones break, burnable ones burn (fire spells), switches flip
+  function swSpellTiles(p, spell, centre, base) {
+    const elem = String(spell.element || '');
+    const doors = [];
+    let changed = false;
+    for (const t of SpellEngine.areaTiles(spell, centre)) {
+      const b = getBlock(t.x, t.y, t.z);
+      if (!b || !b.type || ['spawn', 'water'].includes(b.type) || t.y <= 0) continue;
+      const md = window.TilesetEngine?.lookup?.(b.type)?.data?.metadata || {};
+      if (md.switch) { swFlipSwitch(p, b); continue; }
+      const burns = md.burnable && elem === 'fire';
+      if ((md.breakable && base > 0) || burns) {
+        if (!spendBreakPoint(p, true)) continue;
+        const def = GameConfig.BLOCK_DEFS[b.type];
+        if (def?.drop) spawnDroppedMaterial(def.drop, t.x, t.y, t.z);
+        removeBlock(t.x, t.y, t.z, true);
+        if (burns) spawnExplosionEffect(new THREE.Vector3(t.x, t.y, t.z), 0.9);
+        changed = true;
+      }
+    }
+    if (changed) window.SoundEngine?.playCollectMaterial?.();
+  }
+
+  // a switch toggles on / off and opens or closes doors / gates with the same channel (or all within 8 tiles when it has none)
+  function swFlipSwitch(p, sw) {
+    sw.meta = sw.meta || {};
+    sw.meta.on = !sw.meta.on;
+    const ch = sw.meta.channel || '';
+    window.SoundEngine?.playTone?.({ freq: sw.meta.on ? 780 : 420, duration: 0.12, type: 'square', gain: 0.08 });
+    if (sw.mesh) sw.mesh.traverse(o => { if (o.isMesh && o.material && o.material.emissive) { o.material.emissive.setHex(sw.meta.on ? 0x22c55e : 0x000000); } });
+    for (const d of blocksMap.values()) {
+      if (!d || !(d.type === 'door' || d.type === 'simple_door' || d.type === 'gate')) continue;
+      const same = ch ? (d.meta && d.meta.channel === ch) : (Math.hypot(d.x - sw.x, d.y - sw.y, d.z - sw.z) <= 8);
+      if (!same) continue;
+      d.meta = Object.assign({ isOpen: false }, d.meta || {});
+      d.meta.isOpen = !!sw.meta.on;
+      WorldEngine.setDoorOpenVisual?.(d, d.meta.isOpen);
+    }
+    swToast(p, sw.meta.on ? 'Switch ON' : 'Switch OFF');
+  }
+
+  function swCastSpell(p, spell, centre, countHelp, rating) {
+    const dmgCfg = SpellEngine.cfg().difficulty;
+    const scale = (countHelp ? (swSpellHelpOn() ? dmgCfg.helpDamageScale : dmgCfg.noHelpDamageScale) : 1) * (rating ? rating.mult : 1);
+    const targets = [];
+    for (const o of players) {
+      if (!o || !o.pos || !(o.hp > 0)) continue;
+      if (o === p && !spell.hitsCaster) continue;
+      if (SpellEngine.inArea(spell, centre, o.pos)) targets.push({ pos: o.pos.clone(), ref: o, kind: 'player' });
+    }
+    for (const a of animals) { if (a && a.pos && SpellEngine.inArea(spell, centre, a.pos)) targets.push({ pos: a.pos.clone(), ref: a, kind: 'animal' }); }
+    for (const car of driveableCars) { if (car && car.pos && !(car.dead) && SpellEngine.inArea(spell, centre, car.pos)) targets.push({ pos: car.pos.clone(), ref: car, kind: 'car' }); }
+    const snd = spell.sound || {};
+    if (snd.tone) window.SoundEngine?.playTone?.({ freq: snd.tone[0], endFreq: snd.tone[1], duration: 0.5, type: 'triangle', gain: 0.12 });
+    if (snd.noise) window.SoundEngine?.playNoise?.({ duration: 0.5, filterFreq: 900, gain: 0.1 * snd.noise });
+    triggerWeaponAnimation(p, 'swing', 0.3);
+    swToast(p, `${rating && rating.name ? rating.name + '! ' : ''}${spell.name}${swSpellHelpOn() ? '' : ' (from memory!)'}`);
+    const base = ((Number(spell.damage) || 0) + (Number(spell.elementalDamage) || 0)) * (Number(spell.damage) < 0 ? 1 : scale);
+    SpellEngine.schedule(Number(spell.cast && spell.cast.hitDelay) || 0.3, () => swSpellTiles(p, spell, centre, base));
+    SpellEngine.cast(spell, {
+      scene, centre, targets,
+      onHit: (t) => {
+        const o = t.ref;
+        if (!o) return;
+        if (t.kind === 'animal') { if (base > 0) swHurtAnimal(o, Math.round(base), p); return; }
+        if (t.kind === 'car') { if (base > 0) damageCar(o, Math.round(base), p.id, spell.name); return; }
+        if (!(o.hp > 0)) return;
+        if (base < 0) {
+          o.hp = Math.min(100, o.hp - base);
+          window.UIEngine?.updateHudStats?.();
+        } else if (base > 0) {
+          const dir = new THREE.Vector3(o.pos.x - centre.x, 0, o.pos.z - centre.z);
+          if (dir.lengthSq() < 0.01) dir.set(Math.sin(o.yaw || 0), 0, Math.cos(o.yaw || 0)); else dir.normalize();
+          damagePlayer(o, Math.round(base), dir, Number(spell.knockback) || 0, spell.name, p.id);
+        }
+      },
+    });
+  }
+
+  // ================================================================ per frame
+  function swPress(p, wd) {
+    switch (wd.type) {
+      case 'ball': swBallBegin(p, wd); break;
+      case 'grapple': swGrapplePress(p, wd); break;
+      case 'controlrocket': swRocketFire(p, wd); break;
+      case 'wand':
+        if (!p.sw || !p.sw.cast) swCastBegin(p, wd);
+        break;
+      case 'flute':   // started by holding R2 (see updateSpecialWeaponsSystem); the Fire key only when there is no pad
+        if (!swPad(p) && (!p.sw || !p.sw.cast)) swCastBegin(p, wd);
+        break;
+      default: break;
+    }
+  }
+
+  function updateSpecialWeaponsSystem(dt, playersList) {
+    SpellEngine?.update?.(dt);
+    const editing = isInActiveEditMode();
+    for (const p of playersList) {
+      if (!p || !p.pos) continue;
+      // MP regeneration
+      const mpc = SpellEngine.cfg().mp;
+      if (p.mp === undefined) p.mp = mpc.max;
+      p.mpIdle = (p.mpIdle || 0) + dt;
+      if (p.mp < mpc.max && p.mpIdle > mpc.regenDelay) p.mp = Math.min(mpc.max, p.mp + mpc.regen * dt);
+      {   // flute: hold R2 to play, release to cast
+        const pd0 = swPad(p), r2 = !!(pd0 && swR2Held(p, pd0));
+        if (r2 && !p.fluteR2Prev && !editing && p.hp > 0 && !p.drivingCarId && !p.uiOpen && !(p.sw && p.sw.cast)) {
+          const eq0 = getEquippedItemForPlayer(p), wd0 = eq0 && window.WeaponEngine && WeaponEngine.get(eq0.id);
+          if (wd0 && wd0.type === 'flute') swCastBegin(p, wd0);
+        }
+        p.fluteR2Prev = r2;
+      }
+      const s = p.sw;
+      if (!s) continue;
+      if (editing || !(p.hp > 0) || p.drivingCarId || p.uiOpen) { swReset(p); continue; }
+      const eq = getEquippedItemForPlayer(p);
+      const pad = swPad(p);
+      if (s.ball && eq?.id !== s.ball.wd.id) swBallEnd(p, false);
+      if (s.grapple && eq?.id !== s.grapple.wd.id) swGrappleDetach(p, false);
+      if (s.cast && eq?.id !== s.cast.wd.id) swCastCancel(p);
+      if (s.ball) swBallUpdate(p, dt, pad);
+      if (s.grapple) swGrappleUpdate(p, dt, pad);
+      if (s.cast) swCastUpdate(p, dt, pad);
+    }
+    for (let i = swRockets.length - 1; i >= 0; i--) {
+      const rk = swRockets[i];
+      swRocketUpdate(rk, dt);
+      if (rk.dead) swRockets.splice(i, 1);
+    }
+    if (!playersList.some(q => q && q.sw && q.sw.cast)) swMarkerHide();
+  }
+
+  // called from updatePlayerPhysics. returns 'skip' (do not run physics), 'freeze' (run physics without input) or null
+  function swPhysicsHook(p, dt, nf, nr, jumpJustPressed) {
+    if (p.ctlRocket) {
+      p.ctlRocket.input.f = nf; p.ctlRocket.input.r = nr;
+      return 'freeze';
+    }
+    if (p.sw) {
+      if (p.sw.cast) return 'freeze';
+      const b = p.sw.ball;
+      if (b) {
+        if (b.phase === 'aim') {
+          // aiming / charging: the LEFT stick (WASD) turns the view and tilts the aim; the right stick is ignored (see input.js)
+          const turn = 2.6;
+          b.aimYaw -= nr * turn * dt;
+          const k = swKeys();
+          let up = nf;
+          if (p.id === 0) up += (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
+          b.aimPitch = Math.max(-0.9, Math.min(0.9, b.aimPitch + up * 1.5 * dt));
+          if (state.cameraMode === 'fps') { p.yaw = b.aimYaw; p.pitch = b.aimPitch; }
+          else { p.orbitYaw -= nr * turn * dt; }
+        }
+        return 'skip';
+      }
+      if (p.sw.grapple) {
+        if (swGrappleReelMove(p, dt, jumpJustPressed)) return 'skip';
+      }
+    }
+    return null;
+  }
+
+  (function swWire() {
+    window.addEventListener('mousedown', (e) => { if (e.button === 0 && players[0] && state.cameraMode === 'fps' && e.target && e.target.tagName === 'CANVAS') players[0].mouseFireHeld = true; });
+    window.addEventListener('mouseup', (e) => { if (e.button === 0 && players[0]) players[0].mouseFireHeld = false; });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyH' && state.screen !== 'menu' && !e.repeat && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) {
+        const eq = players[0] ? getEquippedItemForPlayer(players[0]) : null;
+        if (eq && (eq.weaponType === 'wand' || eq.weaponType === 'flute')) {
+          swSetSpellHelp(!swSpellHelpOn());
+          window.UIEngine?.showPlayerToast?.(0, swSpellHelpOn() ? 'Spell help ON (weaker spells)' : 'Spell help OFF (stronger spells)');
+        }
+      }
+    });
+    document.querySelectorAll('.btn-toggle-spell-help').forEach(btn => btn.addEventListener('click', () => swSetSpellHelp(!swSpellHelpOn())));
+    swSetSpellHelp(swSpellHelpOn());
+  })();
+
   function updateBoomerangs(dt) {
     updateFartGasSystem(dt);
     updateTripWires(dt);
     updateZipWiresSystem(dt, players);
+    updateMechanicsSystem(dt, players);
+    updateSpecialWeaponsSystem(dt, players);
+    window.InventoryEngine?.update?.(dt, players);
     updateDriveableCarsSystem(dt, players);
     updateSwingAndSlideSystem(dt, players);
 
@@ -3248,7 +4805,7 @@ window.GameplayEngine = (() => {
         if (cDist <= 1.35 && cVDist <= 1.45 && owner) {
           if (c.type === 'coin') {
             const fx = window.TileEffects.collect('coin');
-            state.materials.coin = (state.materials.coin || 0) + (fx.materials.coin || 0);
+            window.StateStore.matsOf(owner).coin = (window.StateStore.matsOf(owner).coin || 0) + (fx.materials.coin || 0);
             awardPlayerPoints(owner.id, fx.points);
             window.SoundEngine?.playCollectCoin?.();
             if (owner.id < 2 || state.playerCount <= 2) {
@@ -3256,7 +4813,7 @@ window.GameplayEngine = (() => {
             }
           } else {
             const fx = window.TileEffects.collect('apple');
-            state.materials.apple = (state.materials.apple || 0) + (fx.materials.apple || 0);
+            window.StateStore.matsOf(owner).apple = (window.StateStore.matsOf(owner).apple || 0) + (fx.materials.apple || 0);
             const healed = Math.min(fx.heal, 100 - owner.hp);
             owner.hp = Math.min(100, owner.hp + fx.heal);
             awardPlayerPoints(owner.id, fx.points);
@@ -3286,7 +4843,7 @@ window.GameplayEngine = (() => {
           if (dDist <= 1.35 && dVDist <= 1.45) {
             const matKey = di.matType || di.type || 'scrap';
             const qty = di.qty || 1;
-            state.materials[matKey] = (state.materials[matKey] || 0) + qty;
+            window.StateStore.matsOf(owner || players[0])[matKey] = (window.StateStore.matsOf(owner || players[0])[matKey] || 0) + qty;
             window.SoundEngine?.playCollectCoin?.();
             window.UIEngine?.updateMaterialsHUD();
             scene.remove(di.mesh);
@@ -3563,11 +5120,14 @@ window.GameplayEngine = (() => {
         p.swingId = null;
         p.slideState = null;
         p.zipState = null;
+        clearHangStates(p);
+        swReset(p);
       });
     }
   }
 
-  function spawnAnimal(kind, waypoints) {
+  // ---------- animals: models come from characters.json "animals" (AnimalEngine); boxes are only the fallback ----------
+  function buildBoxAnimal(kind) {
     const isCow = kind === 'cow';
     const isSheep = kind === 'sheep';
     const group = new THREE.Group();
@@ -3597,22 +5157,85 @@ window.GameplayEngine = (() => {
     head.position.set(0, isCow ? 0.95 : (isSheep ? 0.76 : 0.62), isCow ? 0.72 : (isSheep ? 0.58 : 0.32));
 
     group.add(body, patch, head);
+    return group;
+  }
+  const BOX_STATS = { cow: [50, 2.1], sheep: [35, 2.5], chicken: [20, 3.2] };
+
+  function animalApplyModel(a, ref) {
+    const old = a.mesh;
+    let built = null;
+    try { built = window.AnimalEngine?.build?.(ref); } catch (e) { built = null; }
+    const grp = built ? built.group : buildBoxAnimal(a.kind);
+    if (old) { scene.remove(old); old.traverse?.(o => { if (o.geometry && !built) { /* box geometry is cheap */ } }); }
+    grp.position.copy(a.pos);
+    if (old) grp.rotation.y = old.rotation.y;
+    scene.add(grp);
+    a.mesh = grp;
+    a.actor = built ? built.actor : null;
+    a.model = ref;
+  }
+
+  function dropAnimalLoot(a, only) {
+    const d = window.AnimalEngine?.get?.(a.kind);
+    let drops = (d && Array.isArray(d.drops)) ? d.drops : (a.kind === 'chicken' ? ['egg', 'fiber'] : ['leather', 'meat']);
+    if (only) drops = drops.slice(0, 1);
+    drops.forEach((m, i) => spawnDroppedMaterial(m, a.pos.x + i * 0.22, a.pos.y, a.pos.z + (i % 2) * 0.2));
+  }
+
+  // node actions stack on top of the plain "walk to the point" behaviour and run in order when the animal arrives:
+  //   wait {time} • sleep {time} • animate {anim:'hop'|'spin'|'nod', time} • speed {value} • model {ref}
+  const ANIMAL_ACTION_TYPES = ['wait', 'sleep', 'hop', 'spin', 'nod', 'speed', 'model'];
+  function animalRunAction(a, dt) {
+    const act = a.act;
+    act.t = (act.t || 0) + dt;
+    const m = a.mesh;
+    const dur = Math.max(0.1, Number(act.time) || 2);
+    const done = act.t >= dur;
+    if (m) {
+      m.rotation.z = 0; m.position.y = a.pos.y;
+      if (!done) {
+        if (act.type === 'sleep') { m.rotation.z = 1.25; m.position.y = a.pos.y + 0.18; }
+        else if (act.type === 'hop') m.position.y = a.pos.y + Math.abs(Math.sin(act.t * 7)) * 0.6;
+        else if (act.type === 'spin') m.rotation.y += dt * 7;
+        else if (act.type === 'nod') m.rotation.x = Math.sin(act.t * 6) * 0.25;
+      } else m.rotation.x = 0;
+    }
+    if (a.actor) a.actor.update(dt, 0);
+    if (done) { a.act = a.actQueue.shift() || null; if (a.act) { a.act.t = 0; animalEnterAction(a, a.act); } }
+  }
+  function animalEnterAction(a, act) {
+    if (act.type === 'speed') { a.speedMul = Math.max(0.1, Number(act.value) || 1); act.time = 0.1; }
+    else if (act.type === 'model') { if (act.ref) animalApplyModel(a, act.ref); act.time = 0.1; }
+  }
+  function animalStartNode(a, w) {
+    a.actQueue = Array.isArray(w && w.actions) ? w.actions.map(x => ({ ...x })) : [];
+    a.act = a.actQueue.shift() || null;
+    if (a.act) { a.act.t = 0; animalEnterAction(a, a.act); }
+  }
+
+  function spawnAnimal(kind, waypoints, opts) {
+    opts = opts || {};
+    const def = window.AnimalEngine?.get?.(kind) || null;
+    const stats = BOX_STATS[kind] || [30, 2.4];
     const startWp = waypoints[0];
     const sy = findSurfaceY(startWp.x, startWp.z);
-    group.position.set(startWp.x, sy, startWp.z);
-    scene.add(group);
-
-    animals.push({
+    const animal = {
       kind,
-      hp: isCow ? 50 : (isSheep ? 35 : 20),
-      speed: isCow ? 2.1 : (isSheep ? 2.5 : 3.2),
-      waypoints: waypoints.map(w => ({ ...w })), // own copy so path edits never touch the source level data
+      hp: def && Number(def.hp) > 0 ? Number(def.hp) : stats[0],
+      speed: def && Number(def.speed) > 0 ? Number(def.speed) : stats[1],
+      speedMul: 1,
+      waypoints: waypoints.map(w => JSON.parse(JSON.stringify(w))), // own copy (incl. node actions) so path edits never touch the source level data
       wpIndex: 1 % waypoints.length,
       pos: new THREE.Vector3(startWp.x, sy, startWp.z),
       vel: new THREE.Vector3(),
-      mesh: group,
+      mesh: null, actor: null, model: null,
+      act: null, actQueue: [],
       hitFlash: 0
-    });
+    };
+    animalApplyModel(animal, opts.model || kind);
+    animal.model = opts.model || null; // null = the animal's own model
+    animals.push(animal);
+    return animal;
   }
 
   function spawnDroppedMaterial(matType, x, y, z) {
@@ -3663,7 +5286,7 @@ window.GameplayEngine = (() => {
     scene.add(arrowGroup);
 
     const arrowFx = window.TileEffects?.projectile(trapBlock.type || 'arrow_trap') || { speed: 19, damage: 0, life: 1.8 };
-    projectiles.push({ kind: 'trap_arrow', ownerId: -99, vel: dir.multiplyScalar(arrowFx.speed), damage: arrowFx.damage, life: arrowFx.life, mesh: arrowGroup });
+    projectiles.push({ kind: 'trap_arrow', trapRef: trapBlock, ownerId: -99, vel: dir.multiplyScalar(arrowFx.speed), damage: arrowFx.damage, life: arrowFx.life, mesh: arrowGroup });
   }
 
   function initPlayerMatchStats(p) {
@@ -3699,7 +5322,11 @@ window.GameplayEngine = (() => {
   }
 
   function respawnPlayerAtSpawn(targetPlayer, reasonLabel = 'Hazard') {
-    const sp = findSpawnPointForPlayer(targetPlayer.id);
+    if (targetPlayer.drivingCarId !== null && targetPlayer.drivingCarId !== undefined) exitCarForPlayer(targetPlayer, 'respawn');
+    const sp = findSpawnPointForPlayer(targetPlayer.id, { respawn: true });
+    clearHangStates(targetPlayer);
+    swReset(targetPlayer);
+    targetPlayer.keepMomentum = false;
     targetPlayer.hp = 100;
     targetPlayer.isClimbing = false;
     targetPlayer.crouching = false;
@@ -3721,6 +5348,14 @@ window.GameplayEngine = (() => {
   function damagePlayer(targetPlayer, amount, knockbackDir = null, knockbackForce = 8, sourceLabel = 'Attack', attackerId = -1) {
     if (!targetPlayer) return;
     if (isInActiveEditMode()) return;
+    if (targetPlayer.drivingCarId !== null && targetPlayer.drivingCarId !== undefined) {
+      // the car takes the hit while the driver is inside it
+      const hitCar = driveableCars.find(c => c && c.id === targetPlayer.drivingCarId);
+      if (hitCar) {
+        damageCar(hitCar, amount, attackerId, sourceLabel);
+        return;
+      }
+    }
     targetPlayer.hp = Math.max(0, targetPlayer.hp - amount);
     targetPlayer.hitFlash = 0.25;
     if (amount > 0) window.SoundEngine?.playDamaged?.();
@@ -4011,7 +5646,7 @@ window.GameplayEngine = (() => {
   }
 
   function cycleEquippedItem(player, delta) {
-    if (!player) return;
+    if (!player || player.uiOpen) return;
     selectPlayerWeaponSlot(player, (player.selectedSlotIndex || 0) + delta);
   }
 
@@ -4042,7 +5677,8 @@ window.GameplayEngine = (() => {
     const targetY = Math.round(player.pos.y + 0.2);
     const targetZ = Math.round(player.pos.z + stepZ);
 
-    const b = getBlock(targetX, targetY, targetZ) || getBlock(targetX, targetY - 1, targetZ);
+    const selKick = getSelectedTileBlock(player, 3.2);
+    const b = (selKick && getBlock(selKick.x, selKick.y, selKick.z)) || getBlock(targetX, targetY, targetZ) || getBlock(targetX, targetY - 1, targetZ);
     if (b && (GameConfig.BLOCK_DEFS[b.type]?.pushable || b.type === 'stone' || b.type === 'crate' || b.type === 'bin')) {
       if (pushBlockInDirection(b, stepX || 1, stepZ || 0, 9.5)) {
         triggerWeaponAnimation(player, 'swing', 0.28);
@@ -4053,28 +5689,66 @@ window.GameplayEngine = (() => {
     window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'No kickable block directly ahead');
   }
 
+  // In edit mode and in 3rd-person (non-first-person) views every tile action works on the tile that is currently
+  // selected (the highlighted one), not on the cell in front of the player's feet.
+  function usesSelectedTile(player) {
+    return isInActiveEditMode() || state.cameraMode !== 'fps';
+  }
+
+  function getSelectedTileBlock(player, maxDist = Infinity) {
+    if (!player || !usesSelectedTile(player)) return null;
+    const pid = (typeof player.id === 'number') ? player.id : 0;
+    const aimed = window.InputEngine?.getAimedBlockForPlayer?.(pid);
+    if (!aimed) return null;
+    if (maxDist !== Infinity && player.pos) {
+      if (Math.hypot(aimed.x - player.pos.x, aimed.y - player.pos.y, aimed.z - player.pos.z) > maxDist) return null;
+    }
+    return { x: aimed.x, y: aimed.y, z: aimed.z };
+  }
+
+  function getSelectedTilePlacePos(player, maxDist = Infinity) {
+    if (!player || !usesSelectedTile(player)) return null;
+    const pid = (typeof player.id === 'number') ? player.id : 0;
+    const pp = window.InputEngine?.getAimedPlacePositionForPlayer?.(pid);
+    if (!pp) return null;
+    if (maxDist !== Infinity && player.pos) {
+      if (Math.hypot(pp.x - player.pos.x, pp.y - player.pos.y, pp.z - player.pos.z) > maxDist) return null;
+    }
+    return { x: pp.x, y: pp.y, z: pp.z };
+  }
+
   function performPickupOrDropBlock(player) {
+    const reach = isInActiveEditMode() ? 40 : 6;
     if (state.heldBlockType) {
-      const placePos = getForwardGridCell(player, 1.4);
+      // drop onto the selected tile (on the face that is highlighted); fall back to the cell in front of the player
+      const placePos = getSelectedTilePlacePos(player, reach) || getForwardGridCell(player, 1.4);
       if (!getBlock(placePos.x, placePos.y, placePos.z)) {
         setBlock(placePos.x, placePos.y, placePos.z, state.heldBlockType, true);
         window.UIEngine?.showPlayerToast?.(player?.id ?? 0, `Dropped ${GameConfig.BLOCK_DEFS[state.heldBlockType]?.label || state.heldBlockType}`);
         state.heldBlockType = null;
         ensureShieldInInventories();
-    window.UIEngine?.renderHotbar();
+        window.UIEngine?.renderHotbar();
         return;
       }
     }
 
-    const cell = getForwardGridCell(player, 1.5);
-    const b = getBlock(cell.x, cell.y, cell.z) || getBlock(cell.x, cell.y - 1, cell.z);
-    if (b && b.type !== 'water' && b.y >= 0) {
+    const selected = getSelectedTileBlock(player, reach);
+    let b = null;
+    if (selected) {
+      b = getBlock(selected.x, selected.y, selected.z);
+    } else if (!usesSelectedTile(player)) {
+      const cell = getForwardGridCell(player, 1.5);
+      b = getBlock(cell.x, cell.y, cell.z) || getBlock(cell.x, cell.y - 1, cell.z);
+    }
+    if (b && b.type !== 'water' && b.y >= 0 && spendBreakPoint(player)) {
       const bType = b.type;
       removeBlock(b.x, b.y, b.z, true);
       state.heldBlockType = bType;
       triggerWeaponAnimation(player, 'swing', 0.25);
       window.UIEngine?.showPlayerToast?.(player?.id ?? 0, `Picked up ${GameConfig.BLOCK_DEFS[bType]?.label || bType} (press R again to drop)`);
       window.UIEngine?.renderHotbar();
+    } else if (usesSelectedTile(player)) {
+      window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'No tile selected to pick up');
     }
   }
 
@@ -4105,8 +5779,10 @@ window.GameplayEngine = (() => {
       return true;
     };
 
-    if (player.id === 0 && state.cameraMode === 'fps' && window.InputEngine) {
-      const aimed = window.InputEngine.getAimedBlock();
+    if (window.InputEngine && ((player.id === 0 && state.cameraMode === 'fps') || usesSelectedTile(player))) {
+      const aimed = usesSelectedTile(player)
+        ? window.InputEngine.getAimedBlockForPlayer?.(player.id)
+        : window.InputEngine.getAimedBlock();
       if (aimed) {
         const distToAimed = eyeOrigin.distanceTo(new THREE.Vector3(aimed.x, aimed.y, aimed.z));
         if (distToAimed <= maxReach) {
@@ -4472,10 +6148,12 @@ window.GameplayEngine = (() => {
 
  function syncShieldVisual(player) {
     if (!player) return;
+    if (isInActiveEditMode()) player.shieldActive = false;   // the shield is never shown in edit mode
     const active = !!player.shieldActive;
     const isFpsShieldView = !!(active && state.cameraMode === 'fps');
     const sh = player.rig?.shieldGroup;
     if (sh) {
+      window.CharacterEngine?.applyShieldSkin?.(sh, player);
       sh.visible = active;
       applyShieldPitchOrientation(player, sh, isFpsShieldView);
     }
@@ -4593,7 +6271,8 @@ window.GameplayEngine = (() => {
     const allowed = getModeAllowedWeaponIds();
     if (allowed.length === 0) return;
     const prevItemId = Array.isArray(player.inventory) ? player.inventory[player.selectedSlotIndex || 0] : null;
-    player.inventory = [...allowed];
+    player.inventory = window.WeaponEngine ? WeaponEngine.filterForPlayer(player, allowed) : [...allowed];
+    if (player.stash && player.stash.size) player.inventory = player.inventory.filter(id => !player.stash.has(id));   // weapons put into a chest / sold
     const nextIdx = prevItemId ? player.inventory.indexOf(prevItemId) : -1;
     player.selectedSlotIndex = nextIdx >= 0 ? nextIdx : 0;
   }
@@ -7095,7 +8774,7 @@ window.GameplayEngine = (() => {
     pe.sel = target;
     pe.menuOpen = true;
     window.SoundEngine?.playUseWeapon?.();
-    window.UIEngine?.showPlayerToast?.(player.id, `Point ${target.idx + 1}: Square = add BEFORE • Triangle = add AFTER • X = delete • Circle = cancel`, 600000);
+    pathMenuToast(player);
     return true;
   }
 
@@ -7131,6 +8810,69 @@ window.GameplayEngine = (() => {
     pe.menuOpen = false;
     window.SoundEngine?.playUseWeapon?.();
     window.UIEngine?.showPlayerToast?.(player.id, `Added path point (${wps.length} total)`);
+    return true;
+  }
+
+  // ---- path menu: model + stacked node actions (pad: L1/R1 = model prev/next • R2 = add action • L2 = remove last • Square on menu = add before ...)
+  function pathMenuInfo(player) {
+    const pe = pathEdits.get(player?.id);
+    if (!pe || !pe.menuOpen || !pe.sel || pe.sel.kind !== 'animal') return null;
+    const a = pe.sel.ref, w = a.waypoints[pe.sel.idx];
+    return w ? { pe, a, w } : null;
+  }
+  function pathMenuToast(player) {
+    const i = pathMenuInfo(player);
+    if (!i) return;
+    const acts = (i.w.actions || []).map(x => x.type + (x.type === 'model' ? ':' + x.ref : x.type === 'speed' ? ':x' + x.value : ' ' + (x.time || 2) + 's')).join(' → ') || 'none';
+    window.UIEngine?.showPlayerToast?.(player.id, `Point ${i.pe.sel.idx + 1} • Model: ${i.a.model || i.a.kind} • Actions: ${acts}\nSquare add BEFORE • Triangle add AFTER • X delete • L1/R1 model • R2 add action • L2 remove action • D-Pad Up = change last action's time/speed • Circle close`, 600000);
+  }
+  function pathMenuCycleModel(player, dir) {
+    const i = pathMenuInfo(player);
+    if (!i) return false;
+    const choices = window.AnimalEngine?.modelChoices?.() || [];
+    if (!choices.length) return true;
+    const cur = choices.findIndex(c => c.ref === (i.a.model || i.a.kind));
+    const next = choices[(cur + (dir > 0 ? 1 : -1) + choices.length) % choices.length];
+    animalApplyModel(i.a, next.ref);
+    window.SoundEngine?.playUseWeapon?.();
+    pathMenuToast(player);
+    return true;
+  }
+  function pathMenuAddAction(player) {
+    const i = pathMenuInfo(player);
+    if (!i) return false;
+    if (!Array.isArray(i.w.actions)) i.w.actions = [];
+    const last = i.w.actions[i.w.actions.length - 1];
+    const ti = last ? (ANIMAL_ACTION_TYPES.indexOf(last.type) + 1) % ANIMAL_ACTION_TYPES.length : 0;
+    const type = ANIMAL_ACTION_TYPES[ti];
+    const act = { type, time: 2 };
+    if (type === 'speed') { act.value = 2; delete act.time; }
+    if (type === 'model') { act.ref = i.a.model || i.a.kind; delete act.time; }
+    i.w.actions.push(act);
+    window.SoundEngine?.playUseWeapon?.();
+    pathMenuToast(player);
+    return true;
+  }
+  function pathMenuRemoveAction(player) {
+    const i = pathMenuInfo(player);
+    if (!i || !i.w.actions || !i.w.actions.length) return !!i;
+    i.w.actions.pop();
+    if (!i.w.actions.length) delete i.w.actions;
+    pathMenuToast(player);
+    return true;
+  }
+  // tweak the LAST action: time +1s (wraps 10 → 1), speed x1/x2/x3/x0.5, model → next model
+  function pathMenuTweakAction(player) {
+    const i = pathMenuInfo(player);
+    const last = i && i.w.actions && i.w.actions[i.w.actions.length - 1];
+    if (!last) return !!i;
+    if (last.type === 'speed') { const v = [0.5, 1, 2, 3]; last.value = v[(v.indexOf(last.value) + 1) % v.length]; }
+    else if (last.type === 'model') {
+      const ch = window.AnimalEngine?.modelChoices?.() || [];
+      const k = ch.findIndex(c => c.ref === last.ref);
+      if (ch.length) last.ref = ch[(k + 1) % ch.length].ref;
+    } else last.time = (Number(last.time) || 2) >= 10 ? 1 : (Number(last.time) || 2) + 1;
+    pathMenuToast(player);
     return true;
   }
 
@@ -7446,8 +9188,56 @@ window.GameplayEngine = (() => {
     }
   }
 
+  // how many of a player's projectiles / bombs of one weapon exist right now (WeaponEngine.maxLiveBullets)
+  if (window.WeaponEngine) {
+    WeaponEngine.hooks.liveCount = (player, id) => {
+      let n = projectiles.filter(pr => pr.weaponId === id && pr.ownerId === player.id).length;
+      n += activeBombs.filter(b => b.kind === id && b.ownerId === player.id).length;
+      if (id === 'boomerang' && hasActiveBoomerangForPlayer(player)) n++;
+      return n;
+    };
+    WeaponEngine.hooks.onDrop = (player, id, why) => {
+      const d = GameConfig.ITEM_DEFS[id];
+      window.UIEngine?.showPlayerToast?.(player.id, `${d ? d.icon + ' ' + d.name : id} ${why === 'replaced' ? 'was replaced' : why === 'expired' ? 'ran out of time' : 'is gone'}`);
+      window.UIEngine?.renderHotbar?.(); window.UIEngine?.updateSplitScreenOverlays?.(true);
+    };
+  }
+
+  // Fires a gun / bow style weapon from its data (speed, life, damage, bullet skin ...). The bullet keeps the older kinds
+  // ('gun' bullet, 'bow' arrow, 'rocket' explosive) so hit, shield and impact handling all keep working.
+  function fireDataProjectile(player, item, wd) {
+    const behaviour = (wd.projectile && wd.projectile.behaviour) || (wd.type === 'bow' ? 'arrow' : 'bullet');
+    const isArrow = behaviour === 'arrow', isRocket = behaviour === 'rocket';
+    if (!WeaponEngine.playSound(wd)) window.SoundEngine?.playShoot?.(isArrow ? 'bow' : 'gun');
+    const dir = computeProjectileAimDirection(player, isArrow);
+    let mesh = WeaponEngine.buildBullet(wd, player);
+    if (!mesh) {
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(isArrow ? 0.1 : 0.16, isArrow ? 0.1 : 0.16, isArrow ? 0.72 : 0.44), new THREE.MeshBasicMaterial({ color: isArrow ? 0xfde047 : 0x38bdf8 }));
+    }
+    const useEye = state.cameraMode === 'fps' || player.sniperZoomActive;
+    const eyeH = player.crouching ? (useEye ? 0.36 : 0.48) : (useEye ? 1.45 : 1.15);
+    mesh.position.set(player.pos.x + dir.x * 0.95, player.pos.y + eyeH + dir.y * 0.4, player.pos.z + dir.z * 0.95);
+    mesh.lookAt(mesh.position.clone().add(dir));
+    scene.add(mesh);
+    const speed = Number(wd.speed) || 30;
+    projectiles.push({
+      kind: isArrow ? 'bow' : (isRocket ? 'rocket' : 'gun'),
+      weaponId: wd.id,
+      ownerId: player.id,
+      vel: dir.multiplyScalar(speed),
+      damage: player.isBot ? Math.round((wd.damage || 20) * 0.55) : (wd.damage || 20),
+      radius: wd.radius || GameConfig.EXPLOSION_RADIUS,
+      life: Number(wd.life) || 1.6,
+      gravity: isArrow ? ((wd.projectile && Number(wd.projectile.gravity)) || 6.5) : 0,
+      label: (wd.projectile && wd.projectile.label) || wd.name,
+      mesh
+    });
+  }
+
   function performPrimaryAction(player) {
     if (!player) return;
+    if (player.uiOpen) return;
+    if (window.InventoryEngine && (state.screen !== 'edit' || state.isPreviewingEdit) && InventoryEngine.tryInteract(player)) return;
     // While driving, Square is the accelerator (handled in updateDriveableCarsSystem), not an attack/interact button.
     if (player.drivingCarId && (state.screen !== 'edit' || state.isPreviewingEdit)) return;
     const eqItem = getEquippedItemForPlayer(player);
@@ -7462,7 +9252,7 @@ window.GameplayEngine = (() => {
     if (eqItem?.editOnly && handleEditGunPrimaryAction(player, eqItem.id)) {
       return;
     }
-    if (eqItem?.id === 'shield') {
+    if (eqItem?.id === 'shield' && !isInActiveEditMode()) {
       player.shieldActive = true;
       syncShieldVisual(player);
       return;
@@ -7526,7 +9316,14 @@ window.GameplayEngine = (() => {
         return;
       }
     }
+    if (player.ropeState || player.poleState) return;   // hanging: Jump / Circle lets go
     if (state.screen !== 'edit' || state.isPreviewingEdit) {
+      if (mechCanGrab(player) && !player.zipState) {
+        const nr = player.activeRope || findNearbyRope(player);
+        if (nr && attachPlayerToRope(player, nr)) return;
+        const np = player.activePole || findNearbyPole(player);
+        if (np && attachPlayerToPole(player, np)) return;
+      }
       if (!player.zipState && (player.zipCooldown || 0) <= 0) {
         const nearbyZip = player.activeZipWire || findNearbyZipWireForPlayer(player, 3.6);
         if (nearbyZip && attachPlayerToZipWire(player, nearbyZip)) {
@@ -7537,9 +9334,10 @@ window.GameplayEngine = (() => {
 
     if (state.screen === 'edit' && !state.isPreviewingEdit) {
       if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget(null);
-      const hit = (player.id === 0 && state.cameraMode === 'fps')
-        ? (window.InputEngine?.getAimedBlock() || getFacingBlockPos(player, 1.25))
-        : getFacingBlockPos(player, 1.25);
+      const hit = getSelectedTileBlock(player)
+        || ((player.id === 0 && state.cameraMode === 'fps')
+          ? (window.InputEngine?.getAimedBlock() || getFacingBlockPos(player, 1.25))
+          : getFacingBlockPos(player, 1.25));
       if (hit && removeBlock(hit.x, hit.y, hit.z, true)) {
         triggerWeaponAnimation(player, 'chop', 0.28);
       }
@@ -7547,6 +9345,27 @@ window.GameplayEngine = (() => {
     }
 
     const item = getEquippedItemForPlayer(player);
+
+    // data/weapons.json: the weapon's rule decides whether it may fire (ammo / charge / shared energy / live bullet limit)
+    const wd = (window.WeaponEngine && item && item.fromWeaponData) ? WeaponEngine.get(item.id) : null;
+    if (wd && wd.type !== 'shield') {
+      const isRemoteDetonate = item.id === 'remote_bomb' && activeBombs.some(b => b.kind === 'remote_bomb' && b.ownerId === player.id);
+      if (!isRemoteDetonate) {
+        const verdict = WeaponEngine.canUse(player, wd);
+        if (verdict !== true) {
+          if (verdict !== 'wait' && !player.isBot && (player.id < 2 || state.playerCount <= 2)) window.UIEngine?.showPlayerToast?.(player.id, `${item.icon || ''} ${item.name}: ${verdict}`);
+          return;
+        }
+        const spent = WeaponEngine.use(player, wd);
+        if (spent.broke) window.UIEngine?.showPlayerToast?.(player.id, `${item.name} broke!`);
+        window.UIEngine?.updateHudStats?.();
+      }
+    }
+
+    if (wd && SPECIAL_TYPES.has(wd.type)) {
+      if (!player.ctlRocket && !player.ropeState && !player.poleState) swPress(player, wd);
+      return;
+    }
 
     if (item && item.id === 'glider') {
       toggleGliderOnFire(player);
@@ -7561,8 +9380,8 @@ window.GameplayEngine = (() => {
     }
 
     if (item.id === 'place_apple') {
-      if ((state.materials.apple || 0) > 0 && player.hp < 100) {
-        state.materials.apple--;
+      if ((window.StateStore.matsOf(player).apple || 0) > 0 && player.hp < 100) {
+        window.StateStore.matsOf(player).apple--;
         player.hp = Math.min(100, player.hp + 25);
         window.UIEngine?.updateMaterialsHUD();
         window.UIEngine?.updateHudStats();
@@ -7607,11 +9426,17 @@ window.GameplayEngine = (() => {
     }
 
     triggerWeaponAnimation(player, item.animType || 'swing', item.animType === 'shoot' ? 0.28 : 0.34);
-    if (!['bazooka', 'bow', 'gun', 'simple_gun', 'sniper'].includes(item.id)) {
+    const dataProjectile = !!(wd && (wd.type === 'gun' || wd.type === 'bow') && !wd.special);
+    if (!dataProjectile && !['bazooka', 'bow', 'gun', 'simple_gun', 'sniper'].includes(item.id)) {
       window.SoundEngine?.playUseWeapon?.();
     }
 
     const forwardVec = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+
+    if (dataProjectile) {
+      fireDataProjectile(player, item, wd);
+      return;
+    }
 
     if (item.id === 'bazooka') {
       window.SoundEngine?.playShoot?.('bazooka');
@@ -7710,6 +9535,19 @@ window.GameplayEngine = (() => {
       }
     }
 
+    for (const car of driveableCars) {
+      if (!car || !car.pos || car.driverId === player.id) continue;
+      const toCar = new THREE.Vector3(car.pos.x - player.pos.x, 0, car.pos.z - player.pos.z);
+      const dist = toCar.length();
+      if (dist <= meleeReach + 1.4 && Math.abs(car.pos.y - player.pos.y) <= 2.0) {
+        const align = dist > 0.01 ? forwardVec.dot(toCar.normalize()) : 1;
+        if (align > 0.35) {
+          damageCar(car, player.isBot ? Math.round((item.damage || 15) * 0.6) : (item.damage || 16), player.id, `P${player.id + 1}'s ${item.name}`);
+          return;
+        }
+      }
+    }
+
     if (item.id === 'sword') {
       const grassTarget = findNearbyMeleeBlock(player, meleeReach, null);
       if (grassTarget && (grassTarget.type === 'short_grass' || grassTarget.type === 'tall_grass')) {
@@ -7727,15 +9565,7 @@ window.GameplayEngine = (() => {
         a.hitFlash = 0.2;
         if (a.hp <= 0) {
           awardPlayerPoints(player.id, 25, a.kind);
-          if (a.kind === 'chicken') {
-            spawnDroppedMaterial('egg', a.pos.x, a.pos.y, a.pos.z);
-            spawnDroppedMaterial('fiber', a.pos.x + 0.2, a.pos.y, a.pos.z);
-            window.UIEngine?.showToast('Chicken defeated — dropped Egg & Fiber!');
-          } else {
-            spawnDroppedMaterial('leather', a.pos.x, a.pos.y, a.pos.z);
-            spawnDroppedMaterial('meat', a.pos.x + 0.25, a.pos.y, a.pos.z + 0.2);
-            window.UIEngine?.showToast('Cow defeated — dropped Leather & Meat!');
-          }
+          dropAnimalLoot(a);
           scene.remove(a.mesh);
           animals.splice(i, 1);
         } else {
@@ -7748,6 +9578,7 @@ window.GameplayEngine = (() => {
     if (item.id === 'axe' || item.id === 'pickaxe') {
       if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget(null);
       const nearbyBlock = findNearbyMeleeBlock(player, meleeReach, item.id);
+      if (nearbyBlock && !spendBreakPoint(player)) return;
       if (nearbyBlock) {
         const bDef = GameConfig.BLOCK_DEFS[nearbyBlock.type];
         const label = bDef.label;
@@ -7767,6 +9598,7 @@ window.GameplayEngine = (() => {
     if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget(null);
     const nearbyBlock = findNearbyMeleeBlock(player, meleeReach, null);
 
+    if (nearbyBlock && !spendBreakPoint(player)) return;
     if (nearbyBlock) {
       const bDef = GameConfig.BLOCK_DEFS[nearbyBlock.type];
       const toolMatch = item.gather && bDef.tool === item.gather;
@@ -7838,7 +9670,8 @@ window.GameplayEngine = (() => {
   }
 
   function performPlaceAction(player) {
-    if (!player || player.drivingCarId) return;
+    if (!player || player.drivingCarId || player.uiOpen) return;
+    if (window.InventoryEngine && (state.screen !== 'edit' || state.isPreviewingEdit) && InventoryEngine.tryEdit(player)) return;
     if (isInActiveEditMode()) {
       const eq = getEquippedItemForPlayer(player);
       if (eq?.editOnly || eq?.id === 'edit_create_gun' || eq?.id === 'edit_rotate_gun' || eq?.id === 'edit_scale_gun' || eq?.id === 'edit_replace_gun' || eq?.id === 'edit_delete_gun' || eq?.id === 'edit_mass_delete_gun' || eq?.id === 'edit_mass_select_gun' || eq?.id === 'edit_special_rotate_gun' || eq?.id === 'edit_special_scale_gun' || eq?.id === 'edit_special_replace_gun' || eq?.id === 'edit_drag_gun' || eq?.id === 'edit_special_drag_gun') {
@@ -7852,8 +9685,8 @@ window.GameplayEngine = (() => {
         pos = { x: pos.x, y: pos.y + 1, z: pos.z };
       }
       const sel = state.editSelectedBlock || player.editBlockType || 'grass';
-      if (sel === 'collect_coin' || sel === 'collect_apple') {
-        spawnCollectible(sel === 'collect_coin' ? 'coin' : 'apple', pos.x, pos.y, pos.z);
+      if (collectKindOf(sel)) {
+        spawnCollectible(collectKindOf(sel), pos.x, pos.y, pos.z);
         triggerWeaponAnimation(player, 'swing', 0.22);
         return;
       }
@@ -7943,7 +9776,7 @@ window.GameplayEngine = (() => {
     }
 
     if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget(null);
-    const pos = (player.id === 0 ? window.InputEngine?.getAimedPlacePosition() : null) || getForwardGridCell(player, 1.5);
+    const pos = getSelectedTilePlacePos(player, 40) || (player.id === 0 ? window.InputEngine?.getAimedPlacePosition() : null) || getForwardGridCell(player, 1.5);
 
     if (item.category === 'trap' && item.trapType) {
       placeTrapInWorld(item.trapType, pos.x, Math.max(0, pos.y - 1), pos.z, player.id);
@@ -7961,14 +9794,14 @@ window.GameplayEngine = (() => {
       return;
     }
 
-    if (state.materials.wood > 0) {
-      state.materials.wood--;
+    if (window.StateStore.matsOf(player).wood > 0) {
+      window.StateStore.matsOf(player).wood--;
       setBlock(pos.x, pos.y, pos.z, 'wood', true);
       triggerWeaponAnimation(player, 'swing', 0.24);
       window.UIEngine?.updateMaterialsHUD();
       window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Placed Wood block (-1 Wood)');
-    } else if (state.materials.stone > 0) {
-      state.materials.stone--;
+    } else if (window.StateStore.matsOf(player).stone > 0) {
+      window.StateStore.matsOf(player).stone--;
       setBlock(pos.x, pos.y, pos.z, 'stone', true);
       triggerWeaponAnimation(player, 'swing', 0.24);
       window.UIEngine?.updateMaterialsHUD();
@@ -7983,14 +9816,14 @@ window.GameplayEngine = (() => {
     if (!r) return;
 
     for (const [mat, amt] of Object.entries(r.cost)) {
-      if ((state.materials[mat] || 0) < amt) {
+      if ((window.StateStore.matsOf(players[0])[mat] || 0) < amt) {
         window.UIEngine?.showToast(`Need ${amt} ${mat} to craft ${r.label}`);
         return;
       }
     }
 
     for (const [mat, amt] of Object.entries(r.cost)) {
-      state.materials[mat] -= amt;
+      window.StateStore.matsOf(players[0])[mat] -= amt;
     }
 
     if (r.out === 'hat') {
@@ -8000,7 +9833,7 @@ window.GameplayEngine = (() => {
       state.character.wearTail = true;
       syncPlayerRigsWithCharacter();
     } else if (r.out === 'place_apple') {
-      state.materials.apple = (state.materials.apple || 0) + (r.qty || 1);
+      window.StateStore.matsOf(players[0]).apple = (window.StateStore.matsOf(players[0]).apple || 0) + (r.qty || 1);
     }
 
     for (const p of players) {
@@ -8033,7 +9866,7 @@ window.GameplayEngine = (() => {
   }
 
   function ensureShieldInInventories() {
-    if (!Array.isArray(players)) return;
+    if (!Array.isArray(players) || isInActiveEditMode()) return;   // no shield in edit mode
     for (const p of players) {
       if (p && Array.isArray(p.inventory) && !p.inventory.includes('shield')) {
         p.inventory.push('shield');
@@ -8126,6 +9959,147 @@ window.GameplayEngine = (() => {
       return surfY > py + maxRise;
     }
     return isSolidAt(gx, gy, gz);
+  }
+
+  // ---- solid props: cars, swing sets, slides and furniture (chairs, beds, benches, crates ...) -------------
+  // These are not blocks in the grid, so they get oriented box "volumes" (position space, y0..y1 = feet height range).
+  // A player cannot walk into a volume whose top is more than PROP_STEP above their feet, but CAN jump on top of
+  // the ones marked `standable` (cars and furniture) and stand there.
+  const PROP_STEP = 0.2;
+  const PROP_PLAYER_R = 0.26;
+  const PROP_DECOR_TYPES = new Set(['scenery_pot', 'scenery_vase', 'scenery_sign', 'scenery_crate', 'scenery_chest']);
+  const PROP_FURNITURE_KINDS = new Set(['chair', 'bench', 'stool', 'bed']);
+  const furnitureCache = { map: null, size: -1, t: 0, list: [] };
+
+  function isFurniturePropBlock(b) {
+    if (!b || b.type === 'trap_bed' || b.type === 'trap_chair') return false;
+    if (PROP_DECOR_TYPES.has(b.type)) return true;
+    const def = GameConfig.BLOCK_DEFS[b.type];
+    if (def?.sittable) return true;
+    const kind = window.TilesetEngine?.lookup?.(b.type)?.data?.metadata?.interactive;
+    return PROP_FURNITURE_KINDS.has(kind);
+  }
+
+  function getFurnitureBlocks() {
+    const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+    if (furnitureCache.map !== blocksMap || furnitureCache.size !== blocksMap.size || now - furnitureCache.t > 400) {
+      furnitureCache.map = blocksMap;
+      furnitureCache.size = blocksMap.size;
+      furnitureCache.t = now;
+      const list = [];
+      for (const b of blocksMap.values()) {
+        if (b && !b.isBatched && isFurniturePropBlock(b)) list.push(b);
+      }
+      furnitureCache.list = list;
+    }
+    return furnitureCache.list;
+  }
+
+  function pushPropVolume(out, ox, oz, yaw, sc, lx, lz, hx, hz, y0, y1, extra) {
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    out.push(Object.assign({
+      cx: ox + (lx * c + lz * s) * sc,
+      cz: oz + (-lx * s + lz * c) * sc,
+      c, s, hx: hx * sc, hz: hz * sc, y0, y1
+    }, extra || null));
+  }
+
+  function insidePropVolume(v, x, z, margin) {
+    const dx = x - v.cx;
+    const dz = z - v.cz;
+    const lx = dx * v.c - dz * v.s;
+    const lz = dx * v.s + dz * v.c;
+    return Math.abs(lx) <= v.hx + margin && Math.abs(lz) <= v.hz + margin;
+  }
+
+  function pushCarVolumes(out, car) {
+    const sc = (typeof car.scale === 'number' && car.scale > 0) ? car.scale : 1;
+    const yaw = car.yaw || 0;
+    // chassis (full footprint) and the smaller cabin on top of it
+    pushPropVolume(out, car.pos.x, car.pos.z, yaw, sc, 0, 0, 0.88, 1.58, car.pos.y, car.pos.y + 0.86 * sc, { standable: true, car });
+    pushPropVolume(out, car.pos.x, car.pos.z, yaw, sc, 0, -0.15, 0.72, 0.78, car.pos.y + 0.86 * sc, car.pos.y + 1.3 * sc, { standable: true, car });
+  }
+
+  function collectPropVolumes(exceptPlayer) {
+    const out = [];
+    for (const car of driveableCars) {
+      if (!car || !car.pos) continue;
+      if (exceptPlayer && car.driverId === exceptPlayer.id) continue;
+      pushCarVolumes(out, car);
+    }
+    for (const sw of swingProps) {
+      if (!sw || !sw.pos) continue;
+      const sc = (typeof sw.scale === 'number' && sw.scale > 0) ? sw.scale : 1;
+      const yaw = sw.yaw || 0;
+      pushPropVolume(out, sw.pos.x, sw.pos.z, yaw, sc, -1.1, 0, 0.13, 0.13, sw.pos.y, sw.pos.y + 3.2 * sc, { swing: sw });
+      pushPropVolume(out, sw.pos.x, sw.pos.z, yaw, sc, 1.1, 0, 0.13, 0.13, sw.pos.y, sw.pos.y + 3.2 * sc, { swing: sw });
+      if (sw.riderId === null || sw.riderId === undefined) {
+        pushPropVolume(out, sw.pos.x, sw.pos.z, yaw, sc, 0, 0, 0.48, 0.26, sw.pos.y + 0.92 * sc, sw.pos.y + 1.08 * sc, { swing: sw });
+      }
+    }
+    for (const sl of slideProps) {
+      if (!sl || !sl.pos) continue;
+      const sc = (typeof sl.scale === 'number' && sl.scale > 0) ? sl.scale : 1;
+      const yaw = sl.yaw || 0;
+      // ladder
+      pushPropVolume(out, sl.pos.x, sl.pos.z, yaw, sc, 0, -2.2, 0.66, 0.14, sl.pos.y, sl.pos.y + 2.7 * sc, { slide: sl });
+      // the chute is tilted (see createSlideMesh): approximate it with a run of short boxes that follow it down
+      const tilt = Math.tan(0.52);
+      const zA = -1.56, zB = 2.26, n = 6;
+      for (let i = 0; i < n; i++) {
+        const za = zA + (zB - zA) * (i / n);
+        const zb = zA + (zB - zA) * ((i + 1) / n);
+        const yHi = 1.35 - (za - 0.35) * tilt + 0.1;
+        const yLo = 1.35 - (zb - 0.35) * tilt - 0.1;
+        pushPropVolume(out, sl.pos.x, sl.pos.z, yaw, sc, 0, (za + zb) * 0.5, 0.66, (zb - za) * 0.5, sl.pos.y + yLo * sc, sl.pos.y + yHi * sc, { slide: sl });
+      }
+    }
+    for (const b of getFurnitureBlocks()) {
+      const def = WorldEngine.getEffectiveTileDef ? WorldEngine.getEffectiveTileDef(b.type) : null;
+      const dims = def?.dimensions3d || { x: 0.8, y: 0.8, z: 0.8 };
+      const sc = (typeof b.tileScale === 'number' && b.tileScale > 0) ? b.tileScale : 1;
+      let yaw = 0;
+      if (b.mesh && typeof b.mesh.rotation?.y === 'number') yaw = b.mesh.rotation.y;
+      else if (typeof b.rotationDeg === 'number') yaw = (b.rotationDeg * Math.PI) / 180;
+      const y0 = b.y - 0.5 * sc;
+      pushPropVolume(out, b.x, b.z, yaw, sc, 0, 0, Math.max(0.12, dims.x * 0.5), Math.max(0.12, dims.z * 0.5), y0, y0 + Math.max(0.2, dims.y) * sc, { standable: true, block: b });
+    }
+    return out;
+  }
+
+  // true when moving the player (feet at py) to (tx,tz) would walk them into a prop. A player who is already
+  // overlapping that prop (exited a seat, was dropped there ...) may always walk out of it.
+  function propBlocksMove(player, tx, tz, py, isCrawling) {
+    const vols = collectPropVolumes(player);
+    if (vols.length === 0) return false;
+    const bodyTop = py + (isCrawling ? 0.75 : 1.5);
+    for (const v of vols) {
+      if (v.y1 <= py + PROP_STEP || v.y0 >= bodyTop) continue;
+      if (!insidePropVolume(v, tx, tz, PROP_PLAYER_R)) continue;
+      if (insidePropVolume(v, player.pos.x, player.pos.z, PROP_PLAYER_R)) continue;
+      return true;
+    }
+    return false;
+  }
+
+  // Top height of a standable prop under (x,z) that a player falling from py to nextY lands on, or null.
+  function propStandHeight(player, x, z, py, nextY) {
+    const vols = collectPropVolumes(player);
+    let best = null;
+    for (const v of vols) {
+      if (!v.standable) continue;
+      if (!insidePropVolume(v, x, z, 0.1)) continue;
+      if (py >= v.y1 - PROP_STEP && nextY <= v.y1 + 0.02 && (best === null || v.y1 > best)) best = v.y1;
+    }
+    return best;
+  }
+
+  // a player standing on / jumping over a car roof is not "hit" by the car underneath
+  function isPlayerAboveCar(car, p) {
+    const vols = [];
+    pushCarVolumes(vols, car);
+    return vols.some(v => p.pos.y >= v.y1 - PROP_STEP - 0.05 && insidePropVolume(v, p.pos.x, p.pos.z, 0.1));
   }
 
   function canPlayerOccupyHorizontal(tx, py, tz, isCrawling, ridingPlatform = null) {
@@ -8472,12 +10446,19 @@ window.GameplayEngine = (() => {
       }
     }
     if (window.ViewModes?.blocksAllJump()) wantJump = false;   // bullet shooter: fixed layer, no jumping
+    if (player.uiOpen) { moveForward = 0; moveRight = 0; wantJump = false; }   // inventory / shop / craft screen is open
     const jumpJustPressed = wantJump && !player.prevJumpHeld;
     player.prevJumpHeld = wantJump;
+    if ((player.ropeState || player.poleState) && handleHangingPlayer(player, dt, moveForward, moveRight, jumpJustPressed, pad)) return;
+    if (player.sw || player.ctlRocket) {
+      const swr = swPhysicsHook(player, dt, moveForward, moveRight, jumpJustPressed);
+      if (swr === 'skip') { if (player.rig?.root && !player.ballState) { player.rig.root.position.copy(player.pos); player.rig.root.rotation.y = player.yaw; } return; }
+      if (swr === 'freeze') { moveForward = 0; moveRight = 0; wantJump = false; if (player.grounded) { player.vel.x = 0; player.vel.z = 0; } }
+    }
 
     const equippedNow = getEquippedItemForPlayer(player);
     const fireHeldNow = isFireHeldForPlayer(player, pad, keysDown, ctrl);
-    if (equippedNow?.id === 'shield' && fireHeldNow && !inTileSelect) {
+    if (equippedNow?.id === 'shield' && fireHeldNow && !inTileSelect && !isInActiveEditMode()) {
       player.shieldActive = true;
       if (!(state.cameraMode === 'fps' && isSquareShieldHeldForPlayer(player, pad))) {
         let aimF = moveForward;
@@ -9145,7 +11126,7 @@ window.GameplayEngine = (() => {
         player.vel.x += (glideVx - player.vel.x) * glideBlend;
         player.vel.z += (glideVz - player.vel.z) * glideBlend;
       } else {
-        const airOrNormalBlend = player.grounded ? Math.min(1, 22.0 * dt) : Math.min(1, 5.5 * dt);
+        const airOrNormalBlend = player.grounded ? Math.min(1, 22.0 * dt) : Math.min(1, (player.keepMomentum ? 0.7 : 5.5) * dt);
         player.vel.x += (targetVx - player.vel.x) * airOrNormalBlend;
         player.vel.z += (targetVz - player.vel.z) * airOrNormalBlend;
       }
@@ -9227,14 +11208,16 @@ window.GameplayEngine = (() => {
 
       applyGliderFacingMotion(player, dt);
       const nextX = player.pos.x + player.vel.x * dt;
-      if (canPlayerOccupyHorizontal(nextX, player.pos.y, player.pos.z, player.crouching, player.ridingMovingBlock)) {
+      if (canPlayerOccupyHorizontal(nextX, player.pos.y, player.pos.z, player.crouching, player.ridingMovingBlock) &&
+          !propBlocksMove(player, nextX, player.pos.z, player.pos.y, player.crouching)) {
         player.pos.x = Math.max(-43, Math.min(43, nextX));
       } else {
         player.vel.x = player.slideActive ? -player.vel.x * SLIDE_BOUNCE : 0;
       }
 
       const nextZ = player.pos.z + player.vel.z * dt;
-      if (canPlayerOccupyHorizontal(player.pos.x, player.pos.y, nextZ, player.crouching, player.ridingMovingBlock)) {
+      if (canPlayerOccupyHorizontal(player.pos.x, player.pos.y, nextZ, player.crouching, player.ridingMovingBlock) &&
+          !propBlocksMove(player, player.pos.x, nextZ, player.pos.y, player.crouching)) {
         player.pos.z = Math.max(-43, Math.min(43, nextZ));
       } else {
         player.vel.z = player.slideActive ? -player.vel.z * SLIDE_BOUNCE : 0;
@@ -9270,12 +11253,17 @@ window.GameplayEngine = (() => {
           stick: player.grounded && !player.inWater
         });
         if (stickFloorY !== null) { fullSolidBelow = true; }
-        if (fullSolidBelow || surfHit) {
+        const propTopY = propStandHeight(player, player.pos.x, player.pos.z, player.pos.y, nextY);
+        if (fullSolidBelow || surfHit || propTopY !== null) {
           let landY = fullSolidBelow ? (stickFloorY !== null ? stickFloorY + 1.0 : floorY + 1.0) : -Infinity;
           if (surfHit && surfHit.y > landY) {
             landY = surfHit.y;
             player.surfaceUnder = surfHit;
           } else {
+            player.surfaceUnder = null;
+          }
+          if (propTopY !== null && propTopY > landY) {   // standing on a car / furniture
+            landY = propTopY;
             player.surfaceUnder = null;
           }
           if (!player.grounded && !player.inWater) {
@@ -9396,7 +11384,7 @@ window.GameplayEngine = (() => {
     }
 
     updatePlayerHeldToolVisual(player, equipped.id);
-    if (isP1) syncFpsViewModel(equipped.id);
+    if (isP1) syncFpsViewModel(equipped.id, player);
 
     player.rig.root.position.copy(player.pos);
     player.rig.root.rotation.y = player.yaw;
@@ -9446,7 +11434,12 @@ window.GameplayEngine = (() => {
       player.rig.leftArmPivot.rotation.x = player.isClimbing ? Math.cos(player.walkCycle) * 0.9 - 1.4 : -swing * 0.8;
     }
 
-    if (player.rig.tailPivot?.visible) {
+    const isDataRig = !!(player.rig.bones && window.CharRig);
+    if (isDataRig) {
+      // data-driven idle/walk (only if the character has them assigned), then per-part procedural motion (tails, ponytails...)
+      if (!player.isClimbing && !player.seat) window.CharRig.locomotion(player, dt, horizSpeed, player.walkCycle);
+      window.CharRig.updateMotion(player.rig, performance.now() / 1000, player.id);
+    } else if (player.rig.tailPivot?.visible) {
       player.rig.tailPivot.rotation.y = Math.sin(performance.now() * 0.007 + player.id) * 0.35;
     }
 
@@ -9472,6 +11465,11 @@ window.GameplayEngine = (() => {
       }
     }
 
+    // win / lose / taunt emotes (animations from char_animations.json) take over the skeleton while they play
+    if (isDataRig && player.emote) {
+      window.CharRig.updateEmote(player, dt, horizSpeed > 0.25 || player.isClimbing);
+    }
+
     // In 1st-person mode, hide own headGroup (including hat brim) for all players so it never clips into their camera,
     // and hide full body rig in solo/same-screen 1st-person view
     const isOwnFpsCamera = (state.cameraMode === 'fps') && (
@@ -9484,12 +11482,13 @@ window.GameplayEngine = (() => {
     const isDisguisedNow = !!(player.disguiseActive && player.clonedSceneryType);
     const showShieldInOwnFps = !!(isP1 && state.cameraMode === 'fps' && player.shieldActive);
     player.rig.root.visible = !isDisguisedNow && (
-      showShieldInOwnFps ||
+      showShieldInOwnFps || !!player.ctlRocket ||
       !(isP1 && (state.cameraMode === 'fps' || player.sniperZoomActive) && (state.playerCount === 1 || state.localLayout === 'same'))
     );
     if (showShieldInOwnFps && player.rig.headGroup) {
       player.rig.headGroup.visible = false;
     }
+    if (isInActiveEditMode() && player.shieldActive) player.shieldActive = false;
     if (player.rig?.shieldGroup) {
       player.rig.shieldGroup.visible = !!player.shieldActive;
       applyShieldPitchOrientation(player, player.rig.shieldGroup, !!(player.shieldActive && state.cameraMode === 'fps'));
@@ -9502,7 +11501,7 @@ window.GameplayEngine = (() => {
       syncPlayerDisguiseVisual(player);
     }
     if (isP1) {
-      fpsViewModel.visible = (state.cameraMode === 'fps' && !player.sniperZoomActive && state.screen !== 'menu');
+      fpsViewModel.visible = (state.cameraMode === 'fps' && !player.sniperZoomActive && !player.ctlRocket && state.screen !== 'menu');
     }
 
     updateBombTrajectoryPreview(player);
@@ -9897,7 +11896,8 @@ window.GameplayEngine = (() => {
     player.sittingChair = null;
     const fwdX = Math.sin(player.yaw || 0);
     const fwdZ = Math.cos(player.yaw || 0);
-    player.pos.set(sc.x + fwdX * 0.85, sc.y + 0.5, sc.z + fwdZ * 0.85);
+    const exitDist = sc.type === 'bed' ? 1.5 : 0.85;   // clear of the (longer) bed
+    player.pos.set(sc.x + fwdX * exitDist, sc.y + 0.5, sc.z + fwdZ * exitDist);
     player.vel.set(0, 0, 0);
     player.grounded = true;
     if (player.rig?.root) {
@@ -9990,7 +11990,7 @@ window.GameplayEngine = (() => {
   }
 
   function performPriorityAction(player) {
-    if (!player) return false;
+    if (!player || player.uiOpen) return false;
     if (player.drivingCarId) return false;
 
     const nearArrow = findNearbyStuckArrow(player, 1.85);
@@ -10299,6 +12299,7 @@ window.GameplayEngine = (() => {
     if (typeof updatePathGizmos === 'function') updatePathGizmos(players);
     const nowSec = performance.now() * 0.001;
     for (const p of players) {
+      if (window.WeaponEngine) WeaponEngine.tickPlayer(p, dt); // ammo / charge / energy recharge, timed weapons
       syncPlayerDisguiseVisual(p);
       if (p?.disguiseActive && p?.clonedSceneryType && p?.rig?.root) {
         p.rig.root.visible = false;
@@ -10339,9 +12340,14 @@ window.GameplayEngine = (() => {
       }
 
       if (collectedBy) {
-        if (c.type === 'coin') {
+        if (c.type === 'weapon' || c.type === 'ammo') {
+          const msg = c.type === 'weapon' ? WeaponEngine.pickupWeapon(collectedBy, c.weaponId) : (WeaponEngine.addAmmo(collectedBy, c.ammoType, c.amount), `Picked up ${c.amount} ${c.ammoType} ammo`);
+          window.SoundEngine?.playCollectCoin?.();
+          if (msg && (collectedBy.id < 2 || state.playerCount <= 2)) window.UIEngine?.showToast(`P${collectedBy.id + 1} ${msg}`);
+          window.UIEngine?.renderHotbar?.(); window.UIEngine?.updateSplitScreenOverlays?.(true);
+        } else if (c.type === 'coin') {
           const fx = window.TileEffects.collect('coin');
-          state.materials.coin = (state.materials.coin || 0) + (fx.materials.coin || 0);
+          window.StateStore.matsOf(collectedBy).coin = (window.StateStore.matsOf(collectedBy).coin || 0) + (fx.materials.coin || 0);
           awardPlayerPoints(collectedBy.id, fx.points);
           window.SoundEngine?.playCollectCoin?.();
           if (collectedBy.id < 2 || state.playerCount <= 2) {
@@ -10349,7 +12355,7 @@ window.GameplayEngine = (() => {
           }
         } else {
           const fx = window.TileEffects.collect('apple');
-          state.materials.apple = (state.materials.apple || 0) + (fx.materials.apple || 0);
+          window.StateStore.matsOf(collectedBy).apple = (window.StateStore.matsOf(collectedBy).apple || 0) + (fx.materials.apple || 0);
           const healed = Math.min(fx.heal, 100 - collectedBy.hp);
           collectedBy.hp = Math.min(100, collectedBy.hp + fx.heal);
           awardPlayerPoints(collectedBy.id, fx.points);
@@ -10376,28 +12382,39 @@ window.GameplayEngine = (() => {
       if (tb.fireCooldown <= 0) {
         tb.fireCooldown = window.TileEffects?.projectile(tb.type || 'arrow_trap')?.interval ?? 2.6;
         if (state.screen === 'play' || state.isPreviewingEdit) {
-          fireTrapArrow(tb);
+          // at most maxProjectilesAllowed of this trap's projectiles may exist; it fires again once one has died
+          const fx = window.TileEffects?.projectile(tb.type || 'arrow_trap');
+          const live = projectiles.reduce((n, pr) => n + (pr.trapRef === tb ? 1 : 0), 0);
+          if (live < (fx ? fx.maxProjectilesAllowed : 1)) fireTrapArrow(tb);
+          else tb.fireCooldown = 0.1; // check again shortly: the next one goes out as soon as one dies
         }
       }
     }
 
     for (const a of animals) {
       if (a.hitFlash > 0) a.hitFlash -= dt;
+      if (a.act) { animalRunAction(a, dt); continue; }
       const target = a.waypoints[a.wpIndex];
       if (!target) continue;
       const dx = target.x - a.pos.x;
       const dz = target.z - a.pos.z;
       const dist = Math.hypot(dx, dz);
       if (dist < 0.35) {
+        const arrived = target;
         a.wpIndex = (a.wpIndex + 1) % a.waypoints.length;
+        if (a.mesh) { a.mesh.rotation.x = 0; a.mesh.rotation.z = 0; }
+        if (a.actor) a.actor.update(dt, 0);
+        if (arrived.actions && arrived.actions.length) animalStartNode(a, arrived);
       } else {
-        const vx = (dx / dist) * a.speed;
-        const vz = (dz / dist) * a.speed;
+        const spd = a.speed * (a.speedMul || 1);
+        const vx = (dx / dist) * spd;
+        const vz = (dz / dist) * spd;
         a.pos.x += vx * dt;
         a.pos.z += vz * dt;
         a.pos.y = findSurfaceY(a.pos.x, a.pos.z);
         a.mesh.position.copy(a.pos);
         a.mesh.rotation.y = Math.atan2(vx, vz);
+        if (a.actor) a.actor.update(dt, spd);
       }
     }
 
@@ -10407,7 +12424,7 @@ window.GameplayEngine = (() => {
       const isArrow = proj.kind === 'bow' || proj.kind === 'trap_arrow';
       const isBullet = proj.kind === 'gun' || proj.kind === 'simple_gun' || proj.kind === 'sniper';
       if (isArrow) {
-        proj.vel.y -= 6.5 * dt;
+        proj.vel.y -= (proj.gravity !== undefined ? proj.gravity : 6.5) * dt;
         if (proj.vel.lengthSq() > 0.01) {
           proj.mesh.lookAt(proj.mesh.position.clone().add(proj.vel));
         }
@@ -10420,7 +12437,7 @@ window.GameplayEngine = (() => {
 
       if (!removeProj && isSolidAt(Math.round(pos.x), Math.round(pos.y), Math.round(pos.z))) {
         if (proj.kind === 'rocket') {
-          detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, 'Bazooka');
+          detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
         } else if (isBullet) {
           spawnBulletImpactEffect(pos.clone(), 'surface');
         } else if (isArrow) {
@@ -10447,7 +12464,7 @@ window.GameplayEngine = (() => {
               break;
             }
             if (proj.kind === 'rocket') {
-              detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, 'Bazooka');
+              detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
             } else {
               const kb = proj.vel.clone().setY(0).normalize();
               damagePlayer(targetP, proj.damage, kb, 6, proj.kind === 'trap_arrow' ? 'Arrow Trap' : 'Projectile', proj.ownerId);
@@ -10467,12 +12484,25 @@ window.GameplayEngine = (() => {
         }
       }
 
+      if (!removeProj && driveableCars.length > 0) {
+        const hitCar = findCarAtPoint(pos, proj.ownerId);
+        if (hitCar) {
+          if (proj.kind === 'rocket') {
+            detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
+          } else {
+            damageCar(hitCar, proj.damage || 10, proj.ownerId, proj.kind === 'trap_arrow' ? 'Arrow Trap' : 'Projectile');
+            if (isBullet) spawnBulletImpactEffect(pos.clone(), 'surface');
+          }
+          removeProj = true;
+        }
+      }
+
       if (!removeProj && proj.ownerId >= 0) {
         for (let j = animals.length - 1; j >= 0; j--) {
           const a = animals[j];
           if (a.pos.clone().add(new THREE.Vector3(0, 0.5, 0)).distanceTo(pos) < 0.85) {
             if (proj.kind === 'rocket') {
-              detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, 'Bazooka');
+              detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
             } else {
               a.hp -= proj.damage;
               if (isBullet) {
@@ -10480,7 +12510,7 @@ window.GameplayEngine = (() => {
               }
               if (a.hp <= 0) {
                 awardPlayerPoints(proj.ownerId, 25, a.kind);
-                spawnDroppedMaterial(a.kind === 'chicken' ? 'egg' : 'meat', a.pos.x, a.pos.y, a.pos.z);
+                dropAnimalLoot(a, 1);
                 if (isArrow) {
                   lodgeArrowProjectile(proj, pos.clone(), null, 'ground');
                   keepStuckMesh = true;
@@ -10554,7 +12584,7 @@ window.GameplayEngine = (() => {
         if (p.pos.distanceTo(d.pos) < 1.25) {
           const dfx = window.TileEffects.collect(d.matType);
           const qtyGain = dfx.materials[d.matType] ?? 1;
-          state.materials[d.matType] = (state.materials[d.matType] || 0) + qtyGain;
+          window.StateStore.matsOf(p)[d.matType] = (window.StateStore.matsOf(p)[d.matType] || 0) + qtyGain;
           if (dfx.points) awardPlayerPoints(p.id, dfx.points);
           if (dfx.heal) p.hp = Math.min(100, p.hp + dfx.heal);
           window.SoundEngine?.playCollectMaterial?.();
@@ -10581,6 +12611,19 @@ window.GameplayEngine = (() => {
     }
   }
 
+  // ---- break points: every player may break 5 blocks per match (play mode only)
+  const START_BREAK_POINTS = 5;
+  function breakPointsOf(p) { if (p.breakPoints === undefined) p.breakPoints = START_BREAK_POINTS; return p.breakPoints; }
+  // true when the player may break a block right now; spends one point
+  function spendBreakPoint(p, quiet) {
+    if (!p || isInActiveEditMode()) return true;
+    if (breakPointsOf(p) <= 0) { if (!quiet) window.UIEngine?.showPlayerToast?.(p.id, 'No break points left — you cannot break any more blocks'); return false; }
+    p.breakPoints -= 1;
+    window.UIEngine?.showPlayerToast?.(p.id, `Break points left: ${p.breakPoints}`);
+    window.UIEngine?.updateSplitScreenOverlays?.(true);
+    return true;
+  }
+
   function resetMatchStatsAndTimer(durationSec = StateStore.state.matchDurationSec || 180) {
     const st = StateStore.state;
     st.matchDurationSec = durationSec;
@@ -10588,10 +12631,12 @@ window.GameplayEngine = (() => {
     st.matchTimeRemainingSec = durationSec;
     st.matchEnded = false;
     st.matchSummaryOpen = false;
+    for (const p of players) { if (p && p.emote) window.CharRig?.stopEmote?.(p); }
     window.SoundEngine?.resetCountdownTracker?.();
 
     for (const p of players) {
       initPlayerMatchStats(p);
+      if (p) p.breakPoints = START_BREAK_POINTS;
     }
     window.UIEngine?.updateHudStats?.();
   }
@@ -10615,7 +12660,19 @@ window.GameplayEngine = (() => {
     if (st.matchTimeRemainingSec <= 0) {
       st.matchEnded = true;
       st.matchSummaryOpen = true;
+      try {
+        const board = getMatchScoreboard();
+        const topScore = board.length ? board[0].netScore : null;
+        for (const p of players) {
+          if (!p || !p.rig) continue;
+          const mine = board.find(r => r.id === p.id);
+          const won = mine && topScore !== null && mine.netScore === topScore;
+          window.CharRig?.startEmote?.(p, won ? 'win' : 'lose');
+        }
+      } catch (e) { console.warn('emote start failed', e); }
       window.SoundEngine?.playGameOver?.();
+      try { window.InventoryEngine?.close?.(); } catch (e) { /* craft / shop screen closes so the results can show */ }
+      for (const p of players) { if (p) p.uiOpen = false; }
       window.UIEngine?.openMatchSummaryModal?.();
     }
   }
@@ -10632,7 +12689,8 @@ window.GameplayEngine = (() => {
           deaths,
           netScore: kills - deaths,
           killsByTarget: { ...(p.killsByTarget || {}) },
-          killedByBreakdown: { ...(p.killedByBreakdown || {}) }
+          killedByBreakdown: { ...(p.killedByBreakdown || {}) },
+          charCfg: (p.rig && p.rig.cfg) ? p.rig.cfg : null   // for the animated avatar on the results screen
         };
       })
       .sort((a, b) => {
@@ -10716,6 +12774,8 @@ window.GameplayEngine = (() => {
         p.swingId = null;
         p.slideState = null;
         p.zipState = null;
+        clearHangStates(p);
+        swReset(p);
       }
     }
 
@@ -10760,6 +12820,7 @@ window.GameplayEngine = (() => {
 
 
   function removeBlockAtCoords(player, x, y, z) {
+    if (player && !spendBreakPoint(player)) return false;
     if (typeof removeBlock === 'function' && removeBlock(x, y, z, true)) {
       if (player) triggerWeaponAnimation(player, 'swing', 0.2);
       return true;
@@ -10785,8 +12846,8 @@ window.GameplayEngine = (() => {
       window.UIEngine?.showPlayerToast?.(player.id, `Spawned ${kind}`);
       return true;
     }
-    if (sel === 'collect_coin' || sel === 'collect_apple') {
-      spawnCollectible(sel === 'collect_coin' ? 'coin' : 'apple', pos.x, pos.y, pos.z);
+    if (collectKindOf(sel)) {
+      spawnCollectible(collectKindOf(sel), pos.x, pos.y, pos.z);
       triggerWeaponAnimation(player, 'swing', 0.22);
       return true;
     }
@@ -10901,7 +12962,7 @@ window.GameplayEngine = (() => {
     const hit = window.InputEngine?.getAimedBlockForPlayer?.(player.id)
       || (player.id === 0 ? window.InputEngine?.getAimedBreakBlock?.() : null)
       || getFacingBlockPos(player, 2.2);
-    if (hit && typeof removeBlock === 'function') {
+    if (hit && typeof removeBlock === 'function' && spendBreakPoint(player)) {
       removeBlock(hit.x, hit.y, hit.z, true);
       triggerWeaponAnimation(player, 'swing', 0.2);
     }
@@ -11142,6 +13203,7 @@ window.GameplayEngine = (() => {
     adjustPathHandleForPlayer,
     openPathMenuForPlayer,
     closePathMenuForPlayer,
+    pathMenuCycleModel, pathMenuAddAction, pathMenuRemoveAction, pathMenuTweakAction,
     addPathPointForPlayer,
     getEquippedItemForPlayer,
     selectPlayerWeaponSlot,

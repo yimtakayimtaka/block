@@ -1,0 +1,92 @@
+{
+ "version": 1,
+ "notes": "sellRatio = share of an item's price the keeper pays when you sell to them. stock: how many the keeper has (omit for unlimited). Prices of items the keeper does not list come from the item's own value.",
+ "shops": {
+  "general": {
+   "name": "Marlo's General Store",
+   "description": "Everything a traveller needs.",
+   "sellRatio": 0.5,
+   "maxItems": 60,
+   "items": [
+    {
+     "id": "flour",
+     "price": 6,
+     "stock": 12
+    },
+    {
+     "id": "sugar",
+     "price": 8,
+     "stock": 10
+    },
+    {
+     "id": "water",
+     "price": 2,
+     "stock": 20
+    },
+    {
+     "id": "fabric",
+     "price": 12,
+     "stock": 6
+    },
+    {
+     "id": "thread",
+     "price": 4,
+     "stock": 10
+    },
+    {
+     "id": "wood",
+     "price": 4,
+     "stock": 30
+    },
+    {
+     "id": "stone",
+     "price": 5,
+     "stock": 30
+    },
+    {
+     "id": "apple",
+     "price": 5,
+     "stock": 15
+    },
+    {
+     "id": "bread",
+     "price": 14,
+     "stock": 5
+    }
+   ]
+  },
+  "smith": {
+   "name": "Brenna's Forge",
+   "description": "Steel, scrap and sharp things.",
+   "sellRatio": 0.4,
+   "maxItems": 40,
+   "items": [
+    {
+     "id": "scrap",
+     "price": 8,
+     "stock": 20
+    },
+    {
+     "id": "sword",
+     "price": 60,
+     "stock": 2
+    },
+    {
+     "id": "pickaxe",
+     "price": 45,
+     "stock": 2
+    },
+    {
+     "id": "bazooka",
+     "price": 180,
+     "stock": 1
+    },
+    {
+     "id": "mine",
+     "price": 40,
+     "stock": 4
+    }
+   ]
+  }
+ }
+}

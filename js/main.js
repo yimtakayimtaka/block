@@ -100,7 +100,14 @@ function animate(now) {
 
 (async function bootstrapGame() {
   await GameConfig.loadExternalData();
+  try { await window.InventoryEngine?.load?.(); } catch (e) { console.warn('inventory data failed to load; using the built-in copy', e); }
+  try { await window.SpellEngine?.load?.(); } catch (e) { console.warn('spells.json failed to load; using the built-in copy', e); }
+  try { await window.AnimalEngine?.load?.(); } catch (e) { console.warn("animals failed to load; using built-in animals", e); }
+  try { await window.CharRig?.load?.(); } catch (e) { console.warn('CharRig data failed to load; using the built-in rig', e); }
+  window.WeaponEngine?.install?.();
+  window.CharRig?.onChange?.((what) => { if (what === 'saved' || what === 'removed' || what === 'loaded') window.WeaponEngine?.changed?.(); });
   window.TilesetEngine?.ensureLoaded?.();
+  window.TileStore?.boot?.();
   StateStore.syncLoadedDefaults();
   UIEngine.bindUIEvents();
   LevelEngine.buildPresetWorld('frontier');

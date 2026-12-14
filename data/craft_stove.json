@@ -1,0 +1,85 @@
+{
+ "craft": "stove",
+ "notes": "extras: temp, time (game minutes), quality = low | mid | high (earned by pressing left / right while it cooks).",
+ "recipes": [
+  {
+   "id": "steak_good",
+   "name": "Perfect Steak",
+   "description": "Cooked with care.",
+   "ingredients": {
+    "meat": 1
+   },
+   "output": {
+    "id": "steak",
+    "count": 1
+   },
+   "extras": {
+    "temp": 150,
+    "time": {
+     "min": 10,
+     "max": 20
+    },
+    "quality": "high"
+   }
+  },
+  {
+   "id": "steak_ok",
+   "name": "Roast Meat",
+   "description": "Cooked.",
+   "ingredients": {
+    "meat": 1
+   },
+   "output": {
+    "id": "roast_meat",
+    "count": 1
+   },
+   "extras": {
+    "temp": 150,
+    "time": {
+     "min": 10,
+     "max": 20
+    }
+   }
+  },
+  {
+   "id": "steak_over",
+   "name": "Tough Steak",
+   "description": "Overdone.",
+   "ingredients": {
+    "meat": 1
+   },
+   "output": {
+    "id": "tough_steak",
+    "count": 1
+   },
+   "extras": {
+    "temp": 150,
+    "time": {
+     "min": 30,
+     "max": 999
+    }
+   }
+  },
+  {
+   "id": "stew_good",
+   "name": "Hearty Stew",
+   "description": "Meat, apple and water.",
+   "ingredients": {
+    "meat": 1,
+    "apple": 1,
+    "water": 1
+   },
+   "output": {
+    "id": "stew",
+    "count": 1
+   },
+   "extras": {
+    "temp": 100,
+    "time": {
+     "min": 30,
+     "max": 60
+    }
+   }
+  }
+ ]
+}

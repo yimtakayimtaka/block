@@ -89,6 +89,7 @@ window.InputEngine = (() => {
   function getListeningBinding() { return listeningBinding; }
 
   function isObjMenuBlockingWorld() {
+    if (window.CharStudio?.isOpen?.()) return true;
     if (window.UIEngine?.isObjSelectionMenuOpen?.()) return true;
     const ov = document.getElementById('obj-selection-overlay');
     if (ov && !ov.classList.contains('hidden') && ov.style.display !== 'none') return true;
@@ -215,6 +216,12 @@ window.InputEngine = (() => {
 
     if (e.code === 'KeyH') {
       window.UIEngine?.toggleControlsOverlay();
+      return;
+    }
+
+    // Taunt emote (Y key): plays the taunt animation chosen in the Character Studio
+    if (e.code === 'KeyY' && state.screen !== 'menu' && !e.repeat && players[0] && !isAnyModalOpen()) {
+      window.CharRig?.startEmote?.(players[0], 'taunt');
       return;
     }
 
@@ -501,7 +508,7 @@ window.InputEngine = (() => {
         z: Math.round(blk.z + hit.face.normal.z)
       };
     }
-    return { hit, block: blk, placePos, normal };
+    return { hit, block: blk, placePos, normal, point: hit && hit.point ? { x: hit.point.x, y: hit.point.y, z: hit.point.z } : null };
   }
 
   function applyHighlightToWorldMeshes(targetCube, normal, specialObj, isEditActive, showFace) {
@@ -659,7 +666,7 @@ window.InputEngine = (() => {
       }
     }
 
-    playerRaycastMap.set(pid, { block: blk, placePos, normal });
+    playerRaycastMap.set(pid, { block: blk, placePos, normal, point: rcResult.block ? rcResult.point : null });
 
     const aimedSpecial = isEditActiveFrame
       ? window.GameplayEngine?.getAimedSpecialObject?.(player)
@@ -685,6 +692,13 @@ window.InputEngine = (() => {
     if (entry?.block) return { ...entry.block };
     if (pid === 0) return getAimedBlock();
     return null;
+  }
+
+  // exact world point under the cursor (not the tile centre)
+  function getAimedPointForPlayer(playerOrId) {
+    const pid = (typeof playerOrId === 'object' && playerOrId !== null) ? (typeof playerOrId.id === 'number' ? playerOrId.id : 0) : (typeof playerOrId === 'number' ? playerOrId : 0);
+    const entry = playerRaycastMap.get(pid);
+    return entry && entry.point ? { ...entry.point } : null;
   }
 
   function getAimedPlacePositionForPlayer(playerOrId) {
@@ -838,7 +852,7 @@ window.InputEngine = (() => {
 
       const player = players[idx];
       window.UIEngine?.setToastActor?.(player);
-      if (!player || state.screen === 'menu') {
+      if (!player || state.screen === 'menu' || player.uiOpen) {   // a craft / shop / chest screen owns every button
         const nextState = pad.buttons.map(b => !!(b && b.pressed));
         nextState._stickX = pad.axes && typeof pad.axes[0] === 'number' ? pad.axes[0] : 0;
         nextState._stickY = pad.axes && typeof pad.axes[1] === 'number' ? pad.axes[1] : 0;
@@ -884,6 +898,11 @@ window.InputEngine = (() => {
           else if (justPressed(3)) GE.addPathPointForPlayer(player, 'after');
           else if (justPressed(0)) GE.deletePathPointForPlayer(player); // X deletes this point
           else if (justPressed(1) || justPressed(11)) GE.closePathMenuForPlayer(player);
+          else if (justPressed(4)) GE.pathMenuCycleModel?.(player, -1);
+          else if (justPressed(5)) GE.pathMenuCycleModel?.(player, 1);
+          else if (justPressed(7)) GE.pathMenuAddAction?.(player);
+          else if (justPressed(12)) GE.pathMenuTweakAction?.(player);
+          else if (justPressed(6)) GE.pathMenuRemoveAction?.(player);
           storePadState();
           return;
         }
@@ -1204,10 +1223,16 @@ window.InputEngine = (() => {
         }
       } else {
         if (justPressed(state.controls.kickBlock.padBtn)) performKickBlock(player);
-        if (justPressed(state.controls.pickupDrop.padBtn)) performPickupOrDropBlock(player);
+        const eqForR2 = getEquippedItemForPlayer(player);
+        const fluteOut = window.WeaponEngine?.get?.(eqForR2?.id)?.type === 'flute';   // R2 plays the flute
+        if (!fluteOut && justPressed(state.controls.pickupDrop.padBtn)) performPickupOrDropBlock(player);
       }
       if (idx === 0 && justPressed(state.controls.cameraMode.padBtn)) window.UIEngine?.cycleCameraMode();
-      if (idx === 0 && state.controls.viewMode && justPressed(state.controls.viewMode.padBtn)) window.UIEngine?.cycleViewMode();
+      // (R3 is crouch; Start above now cycles the screen modes too)
+      // D-pad up: taunt emote
+      if (idx === 0 && state.screen !== 'menu' && !state.showPerfMetrics && !isAnyModalOpen() && justPressed(12) && players[0]) {
+        window.CharRig?.startEmote?.(players[0], 'taunt');
+      }
 
       // Joypad Select (button 8): toggle F3 HUD menu bar and focus first menu button (e.g. World / Group)
       if (idx === 0 && justPressed(8)) {
@@ -1246,7 +1271,7 @@ window.InputEngine = (() => {
       // Right analogue stick camera movement (slower when zoomed in with scope gun)
       const lookX = shapeStickAxis(pad.axes[2], 0.14);
       const lookY = shapeStickAxis(pad.axes[3], 0.14);
-      if (lookX !== 0 || lookY !== 0) {
+      if ((lookX !== 0 || lookY !== 0) && !player.castInputActive && !(player.sw && player.sw.ball && player.sw.ball.phase === 'aim')) {
         const item = getEquippedItemForPlayer(player);
         const isZoomed = !!(player.sniperZoomActive && item?.id === 'sniper');
         const zoomPct = Math.max(5, Math.min(80, player.sniperZoomPct || 20));
@@ -1428,6 +1453,7 @@ window.InputEngine = (() => {
     updateRaycastTarget,
     computePlayerViewportHighlight,
     getAimedBlockForPlayer,
+    getAimedPointForPlayer,
     getAimedPlacePositionForPlayer,
     getAimedBlock,
     getAimedIntersection,

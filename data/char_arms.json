@@ -1,0 +1,324 @@
+{
+ "version": 1,
+ "slot": "arms",
+ "parts": [
+  {
+   "id": "blocky",
+   "name": "Blocky",
+   "sockets": {
+    "hand_r": [
+     0,
+     -0.52,
+     0.06
+    ]
+   },
+   "prims": [
+    {
+     "id": "arm",
+     "type": "box",
+     "pos": [
+      0.0,
+      -0.2688,
+      0
+     ],
+     "size": [
+      0.24,
+      0.64,
+      0.24
+     ],
+     "color": "@shirt",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "slim",
+   "name": "Slim",
+   "sockets": {
+    "hand_r": [
+     0,
+     -0.52,
+     0.06
+    ]
+   },
+   "prims": [
+    {
+     "id": "arm",
+     "type": "box",
+     "pos": [
+      -0.035,
+      -0.2688,
+      0
+     ],
+     "size": [
+      0.17,
+      0.64,
+      0.17
+     ],
+     "color": "@shirt",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "mechanical",
+   "name": "Mechanical",
+   "sockets": {
+    "hand_r": [
+     0,
+     -0.52,
+     0.06
+    ]
+   },
+   "prims": [
+    {
+     "id": "arm",
+     "type": "box",
+     "pos": [
+      0.0,
+      -0.2688,
+      0
+     ],
+     "size": [
+      0.24,
+      0.64,
+      0.24
+     ],
+     "color": "@accent",
+     "mirror": true
+    },
+    {
+     "id": "cuff",
+     "type": "box",
+     "pos": [
+      0,
+      -0.4608,
+      0
+     ],
+     "size": [
+      0.2832,
+      0.18,
+      0.2832
+     ],
+     "color": "@accent",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "bulky_gauntlet",
+   "name": "Bulky Gauntlet",
+   "sockets": {
+    "hand_r": [
+     0,
+     -0.52,
+     0.06
+    ]
+   },
+   "prims": [
+    {
+     "id": "arm",
+     "type": "box",
+     "pos": [
+      0.02,
+      -0.2688,
+      0
+     ],
+     "size": [
+      0.28,
+      0.64,
+      0.28
+     ],
+     "color": "@shirt",
+     "mirror": true
+    },
+    {
+     "id": "cuff",
+     "type": "box",
+     "pos": [
+      0.02,
+      -0.4608,
+      0
+     ],
+     "size": [
+      0.3304,
+      0.18,
+      0.3304
+     ],
+     "color": "@accent",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "long_reach",
+   "name": "Long Reach",
+   "sockets": {
+    "hand_r": [
+     0,
+     -0.52,
+     0.06
+    ]
+   },
+   "prims": [
+    {
+     "id": "arm",
+     "type": "box",
+     "pos": [
+      -0.02,
+      -0.3108,
+      0
+     ],
+     "size": [
+      0.2,
+      0.74,
+      0.2
+     ],
+     "color": "@shirt",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "clawed",
+   "name": "Clawed",
+   "sockets": {
+    "hand_r": [
+     0,
+     -0.52,
+     0.06
+    ]
+   },
+   "prims": [
+    {
+     "id": "arm",
+     "type": "box",
+     "pos": [
+      -0.015,
+      -0.2772,
+      0
+     ],
+     "size": [
+      0.21,
+      0.66,
+      0.21
+     ],
+     "color": "@shirt",
+     "mirror": true
+    },
+    {
+     "id": "claw0",
+     "type": "cone",
+     "pos": [
+      -0.075,
+      -0.6072,
+      0.04
+     ],
+     "size": [
+      0.06,
+      0.14,
+      0.06
+     ],
+     "color": "@accent",
+     "rot": [
+      180,
+      0,
+      0
+     ],
+     "seg": 4,
+     "mirror": true
+    },
+    {
+     "id": "claw1",
+     "type": "cone",
+     "pos": [
+      -0.015,
+      -0.6072,
+      0.04
+     ],
+     "size": [
+      0.06,
+      0.14,
+      0.06
+     ],
+     "color": "@accent",
+     "rot": [
+      180,
+      0,
+      0
+     ],
+     "seg": 4,
+     "mirror": true
+    },
+    {
+     "id": "claw2",
+     "type": "cone",
+     "pos": [
+      0.045,
+      -0.6072,
+      0.04
+     ],
+     "size": [
+      0.06,
+      0.14,
+      0.06
+     ],
+     "color": "@accent",
+     "rot": [
+      180,
+      0,
+      0
+     ],
+     "seg": 4,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "puffy",
+   "name": "Puffy Sleeves",
+   "sockets": {
+    "hand_r": [
+     0,
+     -0.52,
+     0.06
+    ]
+   },
+   "prims": [
+    {
+     "id": "arm",
+     "type": "box",
+     "pos": [
+      -0.02,
+      -0.2688,
+      0
+     ],
+     "size": [
+      0.2,
+      0.64,
+      0.2
+     ],
+     "color": "@shirt",
+     "mirror": true
+    },
+    {
+     "id": "puff",
+     "type": "sphere",
+     "pos": [
+      0.0,
+      0.0,
+      0
+     ],
+     "size": [
+      0.36,
+      0.36,
+      0.36
+     ],
+     "color": "@accent",
+     "seg": 8,
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

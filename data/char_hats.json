@@ -1,0 +1,481 @@
+{
+ "version": 1,
+ "slot": "hat",
+ "parts": [
+  {
+   "id": "classic_hat",
+   "name": "Classic Hat",
+   "attach": "head_top",
+   "prims": [
+    {
+     "id": "brim",
+     "type": "box",
+     "pos": [
+      0,
+      0.025,
+      0
+     ],
+     "size": [
+      0.76,
+      0.07,
+      0.76
+     ],
+     "color": "@accent"
+    },
+    {
+     "id": "crown",
+     "type": "box",
+     "pos": [
+      0,
+      0.155,
+      0
+     ],
+     "size": [
+      0.46,
+      0.24,
+      0.46
+     ],
+     "color": "@accent"
+    }
+   ]
+  },
+  {
+   "id": "top_hat",
+   "name": "Top Hat",
+   "attach": "head_top",
+   "prims": [
+    {
+     "id": "brim",
+     "type": "cylinder",
+     "pos": [
+      0,
+      0.02,
+      0
+     ],
+     "size": [
+      0.84,
+      0.05,
+      0.84
+     ],
+     "color": "#111827",
+     "seg": 14
+    },
+    {
+     "id": "crown",
+     "type": "cylinder",
+     "pos": [
+      0,
+      0.27,
+      0
+     ],
+     "size": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "color": "#111827",
+     "seg": 14
+    },
+    {
+     "id": "band",
+     "type": "cylinder",
+     "pos": [
+      0,
+      0.1,
+      0
+     ],
+     "size": [
+      0.52,
+      0.09,
+      0.52
+     ],
+     "color": "@accent",
+     "seg": 14
+    }
+   ]
+  },
+  {
+   "id": "wizard_hat",
+   "name": "Wizard Hat",
+   "attach": "head_top",
+   "prims": [
+    {
+     "id": "brim",
+     "type": "cylinder",
+     "pos": [
+      0,
+      0.02,
+      0
+     ],
+     "size": [
+      0.9,
+      0.04,
+      0.9
+     ],
+     "color": "@accent",
+     "seg": 12
+    },
+    {
+     "id": "cone",
+     "type": "cone",
+     "pos": [
+      0,
+      0.42,
+      0
+     ],
+     "size": [
+      0.58,
+      0.82,
+      0.58
+     ],
+     "color": "@accent",
+     "rot": [
+      6.9,
+      0,
+      0
+     ],
+     "seg": 10
+    },
+    {
+     "id": "buckle",
+     "type": "box",
+     "pos": [
+      0,
+      0.1,
+      0.27
+     ],
+     "size": [
+      0.14,
+      0.1,
+      0.03
+     ],
+     "color": "#facc15"
+    }
+   ]
+  },
+  {
+   "id": "crown",
+   "name": "Crown",
+   "attach": "head_top",
+   "prims": [
+    {
+     "id": "band",
+     "type": "box",
+     "pos": [
+      0,
+      0.07,
+      0
+     ],
+     "size": [
+      0.62,
+      0.14,
+      0.62
+     ],
+     "color": "#facc15"
+    },
+    {
+     "id": "p0",
+     "type": "cone",
+     "pos": [
+      -0.24,
+      0.24,
+      -0.24
+     ],
+     "size": [
+      0.14,
+      0.2,
+      0.14
+     ],
+     "color": "#facc15",
+     "seg": 4
+    },
+    {
+     "id": "p1",
+     "type": "cone",
+     "pos": [
+      0.24,
+      0.24,
+      -0.24
+     ],
+     "size": [
+      0.14,
+      0.2,
+      0.14
+     ],
+     "color": "#facc15",
+     "seg": 4
+    },
+    {
+     "id": "p2",
+     "type": "cone",
+     "pos": [
+      -0.24,
+      0.24,
+      0.24
+     ],
+     "size": [
+      0.14,
+      0.2,
+      0.14
+     ],
+     "color": "#facc15",
+     "seg": 4
+    },
+    {
+     "id": "p3",
+     "type": "cone",
+     "pos": [
+      0.24,
+      0.24,
+      0.24
+     ],
+     "size": [
+      0.14,
+      0.2,
+      0.14
+     ],
+     "color": "#facc15",
+     "seg": 4
+    },
+    {
+     "id": "p4",
+     "type": "cone",
+     "pos": [
+      0,
+      0.24,
+      0.27
+     ],
+     "size": [
+      0.14,
+      0.2,
+      0.14
+     ],
+     "color": "#facc15",
+     "seg": 4
+    },
+    {
+     "id": "p5",
+     "type": "cone",
+     "pos": [
+      0,
+      0.24,
+      -0.27
+     ],
+     "size": [
+      0.14,
+      0.2,
+      0.14
+     ],
+     "color": "#facc15",
+     "seg": 4
+    },
+    {
+     "id": "gem",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.09,
+      0.32
+     ],
+     "size": [
+      0.1,
+      0.1,
+      0.1
+     ],
+     "color": "#ef4444",
+     "seg": 6
+    }
+   ]
+  },
+  {
+   "id": "beanie",
+   "name": "Beanie",
+   "attach": "head_top",
+   "prims": [
+    {
+     "id": "dome",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.02,
+      0
+     ],
+     "size": [
+      0.66,
+      0.66,
+      0.66
+     ],
+     "color": "@accent",
+     "seg": 10
+    },
+    {
+     "id": "cuff",
+     "type": "box",
+     "pos": [
+      0,
+      0.0,
+      0
+     ],
+     "size": [
+      0.62,
+      0.12,
+      0.62
+     ],
+     "color": "@shirt"
+    },
+    {
+     "id": "pom",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.36,
+      0
+     ],
+     "size": [
+      0.18,
+      0.18,
+      0.18
+     ],
+     "color": "@shirt",
+     "seg": 8
+    }
+   ]
+  },
+  {
+   "id": "baseball_cap",
+   "name": "Baseball Cap",
+   "attach": "head_top",
+   "prims": [
+    {
+     "id": "dome",
+     "type": "box",
+     "pos": [
+      0,
+      0.09,
+      0
+     ],
+     "size": [
+      0.6,
+      0.2,
+      0.6
+     ],
+     "color": "@accent"
+    },
+    {
+     "id": "bill",
+     "type": "box",
+     "pos": [
+      0,
+      0.01,
+      0.4
+     ],
+     "size": [
+      0.5,
+      0.04,
+      0.26
+     ],
+     "color": "@accent"
+    }
+   ]
+  },
+  {
+   "id": "party_hat",
+   "name": "Party Hat",
+   "attach": "head_top",
+   "prims": [
+    {
+     "id": "cone",
+     "type": "cone",
+     "pos": [
+      0,
+      0.22,
+      0
+     ],
+     "size": [
+      0.36,
+      0.46,
+      0.36
+     ],
+     "color": "@accent",
+     "seg": 8
+    },
+    {
+     "id": "pom",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.48,
+      0
+     ],
+     "size": [
+      0.1,
+      0.1,
+      0.1
+     ],
+     "color": "#facc15",
+     "seg": 6
+    }
+   ]
+  },
+  {
+   "id": "viking_helm",
+   "name": "Viking Helm",
+   "attach": "head_top",
+   "prims": [
+    {
+     "id": "dome",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.03,
+      0
+     ],
+     "size": [
+      0.64,
+      0.64,
+      0.64
+     ],
+     "color": "#94a3b8",
+     "seg": 10
+    },
+    {
+     "id": "nose",
+     "type": "box",
+     "pos": [
+      0,
+      -0.1,
+      0.32
+     ],
+     "size": [
+      0.06,
+      0.2,
+      0.04
+     ],
+     "color": "#94a3b8"
+    },
+    {
+     "id": "horn",
+     "type": "cone",
+     "pos": [
+      0.3,
+      0.12,
+      0
+     ],
+     "size": [
+      0.14,
+      0.34,
+      0.14
+     ],
+     "color": "#fef3c7",
+     "rot": [
+      0,
+      0,
+      -51.6
+     ],
+     "seg": 5,
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

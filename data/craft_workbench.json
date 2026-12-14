@@ -1,0 +1,214 @@
+{
+ "craft": "workbench",
+ "recipes": [
+  {
+   "id": "axe",
+   "name": "Wood Axe",
+   "description": "Cuts trees and logs.",
+   "ingredients": {
+    "wood": 2,
+    "stone": 2
+   },
+   "output": {
+    "id": "axe",
+    "count": 1
+   }
+  },
+  {
+   "id": "pickaxe",
+   "name": "Pickaxe",
+   "description": "Breaks stone and ore.",
+   "ingredients": {
+    "wood": 2,
+    "stone": 3
+   },
+   "output": {
+    "id": "pickaxe",
+    "count": 1
+   }
+  },
+  {
+   "id": "sword",
+   "name": "Sword",
+   "description": "Fast slash.",
+   "ingredients": {
+    "wood": 1,
+    "scrap": 2
+   },
+   "output": {
+    "id": "sword",
+    "count": 1
+   }
+  },
+  {
+   "id": "hammer",
+   "name": "Heavy Hammer",
+   "description": "Hits hard.",
+   "ingredients": {
+    "wood": 2,
+    "stone": 4,
+    "scrap": 1
+   },
+   "output": {
+    "id": "hammer",
+    "count": 1
+   }
+  },
+  {
+   "id": "scythe",
+   "name": "Scythe",
+   "description": "Cuts grass.",
+   "ingredients": {
+    "wood": 2,
+    "scrap": 2
+   },
+   "output": {
+    "id": "scythe",
+    "count": 1
+   }
+  },
+  {
+   "id": "stick",
+   "name": "Sticks",
+   "description": "Two sturdy sticks.",
+   "ingredients": {
+    "wood": 2
+   },
+   "output": {
+    "id": "stick",
+    "count": 2
+   }
+  },
+  {
+   "id": "bow",
+   "name": "Bow & Arrow",
+   "description": "Ranged weapon.",
+   "ingredients": {
+    "wood": 3,
+    "fiber": 3
+   },
+   "output": {
+    "id": "bow",
+    "count": 1
+   }
+  },
+  {
+   "id": "boomerang",
+   "name": "Boomerang",
+   "description": "Charge, throw, recall.",
+   "ingredients": {
+    "wood": 3,
+    "scrap": 2
+   },
+   "output": {
+    "id": "boomerang",
+    "count": 1
+   }
+  },
+  {
+   "id": "simple_gun",
+   "name": "Simple Gun",
+   "description": "Standard pistol.",
+   "ingredients": {
+    "wood": 1,
+    "scrap": 3
+   },
+   "output": {
+    "id": "simple_gun",
+    "count": 1
+   }
+  },
+  {
+   "id": "gun",
+   "name": "Blaster Gun",
+   "description": "Rapid blaster.",
+   "ingredients": {
+    "scrap": 5,
+    "stone": 2
+   },
+   "output": {
+    "id": "gun",
+    "count": 1
+   }
+  },
+  {
+   "id": "sniper",
+   "name": "Sniper Rifle",
+   "description": "Scope zoom.",
+   "ingredients": {
+    "scrap": 6,
+    "stone": 3
+   },
+   "output": {
+    "id": "sniper",
+    "count": 1
+   }
+  },
+  {
+   "id": "bazooka",
+   "name": "Bazooka",
+   "description": "Radius blast.",
+   "ingredients": {
+    "scrap": 6,
+    "stone": 3
+   },
+   "output": {
+    "id": "bazooka",
+    "count": 1
+   }
+  },
+  {
+   "id": "mine",
+   "name": "Proximity Mine",
+   "description": "Triggers on any step.",
+   "ingredients": {
+    "scrap": 4,
+    "stone": 2
+   },
+   "output": {
+    "id": "mine",
+    "count": 1
+   }
+  },
+  {
+   "id": "time_bomb",
+   "name": "Time Bomb",
+   "description": "5 second fuse.",
+   "ingredients": {
+    "scrap": 3,
+    "wood": 2,
+    "fiber": 2
+   },
+   "output": {
+    "id": "time_bomb",
+    "count": 1
+   }
+  },
+  {
+   "id": "remote_bomb",
+   "name": "Remote Bomb",
+   "description": "Sticky, remote trigger.",
+   "ingredients": {
+    "scrap": 4,
+    "fiber": 2
+   },
+   "output": {
+    "id": "remote_bomb",
+    "count": 1
+   }
+  },
+  {
+   "id": "glider",
+   "name": "Glider",
+   "description": "Glide from heights.",
+   "ingredients": {
+    "wood": 4,
+    "fiber": 4
+   },
+   "output": {
+    "id": "glider",
+    "count": 1
+   }
+  }
+ ]
+}

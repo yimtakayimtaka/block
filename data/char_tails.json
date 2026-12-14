@@ -1,0 +1,230 @@
+{
+ "version": 1,
+ "slot": "tail",
+ "parts": [
+  {
+   "id": "fox_tail",
+   "name": "Fox Tail",
+   "motion": [
+    {
+     "axis": "y",
+     "amp": 20,
+     "speed": 7,
+     "phaseById": true
+    }
+   ],
+   "prims": [
+    {
+     "id": "seg1",
+     "type": "box",
+     "pos": [
+      0,
+      0.05,
+      -0.16
+     ],
+     "size": [
+      0.16,
+      0.16,
+      0.36
+     ],
+     "color": "@accent",
+     "rot": [
+      20.1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "tip",
+     "type": "box",
+     "pos": [
+      0,
+      0.15,
+      -0.38
+     ],
+     "size": [
+      0.18,
+      0.18,
+      0.24
+     ],
+     "color": "@shirt"
+    }
+   ]
+  },
+  {
+   "id": "cat_tail",
+   "name": "Cat Tail",
+   "motion": [
+    {
+     "axis": "x",
+     "amp": 8,
+     "speed": 4
+    },
+    {
+     "axis": "y",
+     "amp": 14,
+     "speed": 3
+    }
+   ],
+   "prims": [
+    {
+     "id": "a",
+     "type": "box",
+     "pos": [
+      0,
+      0.1,
+      -0.2
+     ],
+     "size": [
+      0.08,
+      0.08,
+      0.42
+     ],
+     "color": "@skin",
+     "rot": [
+      28.6,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "b",
+     "type": "box",
+     "pos": [
+      0,
+      0.32,
+      -0.42
+     ],
+     "size": [
+      0.08,
+      0.08,
+      0.34
+     ],
+     "color": "@skin",
+     "rot": [
+      -22.9,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "tip",
+     "type": "box",
+     "pos": [
+      0,
+      0.48,
+      -0.44
+     ],
+     "size": [
+      0.09,
+      0.09,
+      0.12
+     ],
+     "color": "@accent"
+    }
+   ]
+  },
+  {
+   "id": "dragon_tail",
+   "name": "Dragon Tail",
+   "motion": [
+    {
+     "axis": "y",
+     "amp": 18,
+     "speed": 3.5,
+     "phaseById": true
+    }
+   ],
+   "prims": [
+    {
+     "id": "a",
+     "type": "box",
+     "pos": [
+      0,
+      0.0,
+      -0.22
+     ],
+     "size": [
+      0.22,
+      0.2,
+      0.46
+     ],
+     "color": "@skin"
+    },
+    {
+     "id": "b",
+     "type": "box",
+     "pos": [
+      0,
+      -0.02,
+      -0.58
+     ],
+     "size": [
+      0.16,
+      0.15,
+      0.4
+     ],
+     "color": "@skin"
+    },
+    {
+     "id": "c",
+     "type": "box",
+     "pos": [
+      0,
+      -0.04,
+      -0.88
+     ],
+     "size": [
+      0.1,
+      0.1,
+      0.34
+     ],
+     "color": "@skin"
+    },
+    {
+     "id": "spike",
+     "type": "cone",
+     "pos": [
+      0,
+      -0.04,
+      -1.1
+     ],
+     "size": [
+      0.14,
+      0.26,
+      0.14
+     ],
+     "color": "@accent",
+     "rot": [
+      -90,
+      0,
+      0
+     ],
+     "seg": 4
+    }
+   ]
+  },
+  {
+   "id": "bunny_tail",
+   "name": "Bunny Tail",
+   "prims": [
+    {
+     "id": "puff",
+     "type": "sphere",
+     "pos": [
+      0,
+      -0.02,
+      -0.14
+     ],
+     "size": [
+      0.26,
+      0.26,
+      0.26
+     ],
+     "color": "#ffffff",
+     "seg": 8
+    }
+   ]
+  }
+ ]
+}

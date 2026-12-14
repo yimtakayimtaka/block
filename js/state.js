@@ -77,5 +77,11 @@ window.StateStore = (() => {
     localStorage.setItem('bf3d_saved_objects_store_v1', JSON.stringify(state.savedObjects || []));
   }
 
-  return { state, saveAllSettings, syncLoadedDefaults };
+  // Materials and coins belong to each player: state.materials is only the starting stock every new player gets.
+  function matsOf(p) {
+    if (!p) return state.materials;
+    if (!p.materials) p.materials = Object.assign({}, state.materials);
+    return p.materials;
+  }
+  return { state, saveAllSettings, syncLoadedDefaults, matsOf };
 })();

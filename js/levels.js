@@ -98,7 +98,7 @@ window.LevelEngine = (() => {
     }
 
     if (Array.isArray(lvl.animals)) {
-      for (const a of lvl.animals) spawnAnimal(a.kind, a.waypoints);
+      for (const a of lvl.animals) spawnAnimal(a.kind, a.waypoints, { model: a.model || null });
     }
 
     if (Array.isArray(lvl.cars)) {
@@ -863,6 +863,7 @@ window.LevelEngine = (() => {
       blocks: allTileBlocks,
       animals: animals.map(a => ({
         kind: a.kind,
+        model: a.model || null,
         waypoints: Array.isArray(a.waypoints) ? JSON.parse(JSON.stringify(a.waypoints)) : [],
         meta: a.meta ? JSON.parse(JSON.stringify(a.meta)) : null
       })),
@@ -921,7 +922,7 @@ window.LevelEngine = (() => {
     }
     if (Array.isArray(data.animals)) {
       for (const a of data.animals) {
-        if (a && a.kind) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }]);
+        if (a && a.kind) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }], { model: a.model || null });
       }
     }
     const targetScene = WorldEngine.levelScene;
