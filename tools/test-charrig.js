@@ -28,9 +28,21 @@ load('character.js');
   await CharRig.load();
   ok(CharRig.isReady(), 'CharRig loaded data/*.json');
   const skel = CharRig.getSkeleton('humanoid');
-  ok(skel.bones.length === 8 && skel.slots.length === 10, 'humanoid skeleton: ' + skel.bones.length + ' bones, ' + skel.slots.length + ' slots');
+  ok(skel.bones.length === 12 && skel.slots.length === 10, 'humanoid skeleton: ' + skel.bones.length + ' bones, ' + skel.slots.length + ' slots');
   for (const sl of skel.slots) { if (sl.kind === 'face') continue; ok(CharRig.listParts(skel, sl.id).length >= 4, 'slot ' + sl.id + ' has ' + CharRig.listParts(skel, sl.id).length + ' parts'); }
 
+  // ---------------- elbows and knees
+  {
+    const jr = CharRig.buildRig({ ...JSON.parse(fs.readFileSync(path.join(root, 'data/characters.json'), 'utf8')).defaultCharacter, wearHat: false, wearTail: false }, { bare: true });
+    ok(!!(jr.bones.elbowL && jr.bones.elbowR && jr.bones.kneeL && jr.bones.kneeR), 'humanoid rig has elbow and knee bones');
+    const onBone = (id) => { let n = 0; (function w(o) { if (o.isMesh) n++; o.children.forEach(w); })(jr.bones[id]); return n; };
+    const own = (id) => jr.bones[id].children.reduce((n, c) => n + (c.isMesh ? 1 : c.children.filter(x => x.isMesh).length), 0);
+    ok(own('elbowR') >= 1 && own('kneeR') >= 1 && own('elbowL') >= 1 && own('kneeL') >= 1, 'lower arm / lower leg meshes ride on the elbow / knee bones');
+    ok(jr.sockets.hand_r.bone === 'elbowR', 'hand socket moved to the elbow bone (' + jr.sockets.hand_r.bone + ')');
+    CharRig.resetBones(jr); jr.bones.legL.rotation.x = 0.6; jr.bones.armL.rotation.x = -1; CharRig.jointBend(jr);
+    ok(jr.bones.kneeL.rotation.x > 0.3 && jr.bones.elbowL.rotation.x < -0.2, 'jointBend bends knee and elbow with the swing');
+    ok(!!CharRig.resolveAnim(jr.cfg, 'death'), 'a death animation exists');
+  }
   // ---------------- parity with the legacy hard-coded rig
   const SKIP = new Set();
   function collect(rig, isNew) {
@@ -68,7 +80,7 @@ load('character.js');
   const keyOf = (d) => d.kind + '|' + d.seg + '|' + d.e.map(x => (Math.round(x * 400) / 400).toFixed(2)).join(',');
   function compare(cfg, label, opts = {}) {
     const legacy = CharacterEngine.buildLegacyBlockyRig(JSON.parse(JSON.stringify(cfg)));
-    const fresh = CharRig.buildRig(JSON.parse(JSON.stringify(cfg)), { bare: true });
+    const fresh = CharRig.buildRig(JSON.parse(JSON.stringify(cfg)), { bare: true, noJoints: true });
     let a = collect(legacy, false), b = collect(fresh, true);
     b = b.filter(d => d.pid !== 'stripe'); // the sneaker stripe is a new detail
     if (opts.dropShoes) { // shoe width follows the leg width in the old code; in the new data it is a fixed part
@@ -130,7 +142,7 @@ load('character.js');
   for (const k of ['root', 'pivot', 'headGroup', 'hatGroup', 'torso', 'tailPivot', 'leftArmPivot', 'rightArmPivot', 'leftLegPivot', 'rightLegPivot', 'heldToolHolder', 'currentToolMesh', 'gliderGroup', 'jetpackGroup', 'shieldGroup'])
     ok(!!rig[k], 'rig.' + k + ' present');
   ok(rig.leftArmPivot.position.x === -0.43 && rig.leftLegPivot.position.y === 0.42 && rig.headGroup.position.y === 1.12, 'bone pivot positions match the old hard-coded rig');
-  ok(rig.heldToolHolder.parent === rig.rightArmPivot && Math.abs(rig.heldToolHolder.position.y + 0.52) < 1e-9, 'tool holder is on the right hand socket');
+  ok(rig.heldToolHolder.parent === rig.bones.elbowR && Math.abs(rig.heldToolHolder.position.y + 0.24) < 1e-9, 'tool holder is on the right hand socket (now on the elbow bone)');
 
   // ---------------- attachments snap to the head / back sockets of the chosen parts
   const withHat = (head, hat) => CharRig.buildRig({ ...base, wearHat: false, parts: { ...CharRig.normalizeChar({ ...base, wearHat: false, wearTail: false }).parts, head, hat } }, { bare: true });
@@ -232,6 +244,18 @@ load('character.js');
   ok(!/_tracks/.test(lsData['bf3d_chardata_overlay_v1']), 'cached animation tracks are never serialised');
   await CharRig.removeItem('char_hats.json', 'top_hat_2');
   ok(!CharRig.getItem('char_hats.json', 'top_hat_2'), 'removeItem deletes it again');
+
+  // ---------------- "part" shapes + motion (spell effects / tiles / weapons share this)
+  CharRig.registerPartSource('t', { label: 'Test', list: () => [{ v: 'a', l: 'A' }], prims: (id) => (id === 'a' ? [{ id: 's1', type: 'sphere', size: [1, 1, 1], color: '#ff0000' }, { id: 's2', type: 'ring', size: [1, 1, 1], color: '#00ff00' }] : []) });
+  const pg = CharRig.buildPrimsGroup([{ id: 'p1', type: 'part', ref: { src: 't', id: 'a' }, pos: [1, 0, 0], size: [2, 2, 2] }, { id: 'p2', type: 'torus', size: [1, 1, 1], color: '#fff' }], {}, [{ prim: 'p1', axis: 'y', amp: 10, speed: 1 }]);
+  ok(pg.children.length === 2, 'part + torus shapes both build');
+  ok(pg.children[0].children.length === 1 && pg.children[0].children[0].children.length === 2, 'a part shape contains the referenced model');
+  ok(pg.children[0].scale.x === 2 && pg.children[0].position.x === 1, 'part shape is positioned and scaled');
+  CharRig.animateGroup(pg, 1.2);
+  ok(pg.userData.motions && pg.userData.motions.length === 1, 'motion list builds');
+  const cyc = CharRig.buildPrimsGroup([{ id: 'c', type: 'part', ref: { src: 'cyc', id: 'x' } }], {});
+  CharRig.registerPartSource('cyc', { list: () => [], prims: () => [{ id: 'c', type: 'part', ref: { src: 'cyc', id: 'x' } }] });
+  ok(!!CharRig.buildPrimsGroup([{ id: 'c', type: 'part', ref: { src: 'cyc', id: 'x' } }], {}), 'a part containing itself stops instead of looping');
 
   console.log(fails ? '\n' + fails + ' FAILED' : '\nALL PASSED');
   process.exit(fails ? 1 : 0);

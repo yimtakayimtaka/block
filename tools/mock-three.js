@@ -50,7 +50,7 @@
   class BufferAttribute { constructor(array, itemSize) { this.array = array; this.itemSize = itemSize; this.count = array.length / itemSize; } setXYZ(i, x, y, z) { this.array[i * 3] = x; this.array[i * 3 + 1] = y; this.array[i * 3 + 2] = z; } }
   class BufferGeometry extends Geo { constructor() { super('BufferGeometry'); this.attributes = {}; this.index = null; } setAttribute(n, a) { this.attributes[n] = a; return this; } setIndex(i) { this.index = { array: Array.isArray(i) ? i : i.array }; return this; } computeVertexNormals() { } computeBoundingSphere() { } }
   const geos = {};
-  for (const n of ['Box', 'Sphere', 'Cylinder', 'Cone', 'Plane', 'Circle', 'Ring', 'Dodecahedron', 'Shape', 'Edges', 'Wireframe']) geos[n + 'Geometry'] = class extends Geo { constructor(...p) { super(n + 'Geometry', ...p); } };
+  for (const n of ['Box', 'Sphere', 'Cylinder', 'Cone', 'Plane', 'Circle', 'Ring', 'Torus', 'Dodecahedron', 'Shape', 'Edges', 'Wireframe']) geos[n + 'Geometry'] = class extends Geo { constructor(...p) { super(n + 'Geometry', ...p); } };
   class Mat { constructor(o = {}) { Object.assign(this, o); this.uuid = 'm' + (uid++); this.userData = {}; } dispose() { this.disposed = true; } clone() { return new this.constructor(this); } }
   class MeshLambertMaterial extends Mat { } class MeshBasicMaterial extends Mat { } class LineBasicMaterial extends Mat { } class PointsMaterial extends Mat { } class MeshStandardMaterial extends Mat { }
   class CanvasTexture { constructor(c) { this.image = c; this.uuid = 't' + (uid++); this.needsUpdate = false; } dispose() { } }
@@ -61,10 +61,25 @@
     constructor(o = {}) { this.domElement = o.canvas || (typeof document !== 'undefined' ? document.createElement('canvas') : {}); this.shadowMap = { enabled: false }; this.renders = 0; }
     setSize() { } setPixelRatio() { } setClearColor() { } setViewport() { } setScissor() { } setScissorTest() { } render() { this.renders++; } dispose() { }
   }
+  // --- additions used by particles.js (update 13)
+  Vector3.prototype.addScaledVector = function (o, k) { this.x += o.x * k; this.y += o.y * k; this.z += o.z * k; return this; };
+  Vector3.prototype.crossVectors = function (a, b) { return this.set(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x); };
+  Vector3.prototype.applyQuaternion = function () { return this; };
+  Vector3.prototype.applyMatrix4 = function (m) { const e = m.e; return this.set(this.x + e[12], this.y + e[13], this.z + e[14]); };
+  class Quaternion { constructor() { this.x = 0; this.y = 0; this.z = 0; this.w = 1; } setFromUnitVectors() { return this; } copy() { return this; } invert() { return this; } multiply() { return this; } }
+  Color.prototype.copy = function (o) { this.value = o.value; return this; };
+  Color.prototype.lerp = function () { return this; };
+  const prevCtor = Object3D.prototype;
+  Vector3.prototype.setScalar = function (k) { return this.set(k, k, k); };
+  Object.defineProperty(Object3D.prototype, 'quaternion', { get() { return this._q || (this._q = new Quaternion()); }, configurable: true });
+  const origAdd = Object3D.prototype.add;
+  Object3D.prototype.getWorldQuaternion = function () { return new Quaternion(); };
+  Object3D.prototype.rotateZ = function () { return this; };
+  Object3D.prototype.updateMatrixWorld = Object3D.prototype.updateMatrixWorld;
   root.THREE = Object.assign({
     Vector3, Vector2, Euler, Color, Matrix4, Object3D, Group, Scene, Mesh, Line, LineSegments, Points, Camera, PerspectiveCamera, OrthographicCamera, BufferGeometry, BufferAttribute,
     Float32BufferAttribute: BufferAttribute, MeshLambertMaterial, MeshBasicMaterial, MeshStandardMaterial, LineBasicMaterial, PointsMaterial, CanvasTexture, Shape: ShapePath, Raycaster, WebGLRenderer,
     HemisphereLight: Light, DirectionalLight: Light, AmbientLight: Light, PointLight: Light,
-    DoubleSide: 2, FrontSide: 0, NearestFilter: 1003, LinearFilter: 1006,
+    Quaternion, AdditiveBlending: 2, NormalBlending: 1, DoubleSide: 2, FrontSide: 0, NearestFilter: 1003, LinearFilter: 1006,
   }, geos);
 })(typeof window !== 'undefined' ? window : globalThis);
