@@ -61,5 +61,123 @@
     }
    ]
   }
- }
+ },
+ "questSettings": {
+  "maxActive": 5,
+  "checkSeconds": 2,
+  "noticeSeconds": 1,
+  "maxNotices": 5
+ },
+ "quests": [
+  {
+   "id": "first_steps",
+   "name": "First steps",
+   "description": "Have a wander and stretch your legs.",
+   "level": 1,
+   "giver": "",
+   "timeLimit": 0,
+   "autoStart": true,
+   "addOnTalk": false,
+   "startWhen": "1",
+   "requirements": [
+    {
+     "check": "jumped 6",
+     "text": "Jump 6 times"
+    },
+    {
+     "check": "walked 100",
+     "text": "Walk 100 steps"
+    }
+   ],
+   "rewardMode": "auto",
+   "reward": {
+    "items": {
+     "coin": 10
+    },
+    "xp": 20,
+    "script": ""
+   },
+   "next": []
+  },
+  {
+   "id": "apples_5",
+   "name": "Collect 5 apples",
+   "description": "You found an apple. Get five.",
+   "level": 1,
+   "giver": "",
+   "timeLimit": 0,
+   "autoStart": true,
+   "addOnTalk": false,
+   "startWhen": "hasinventory apple 1",
+   "requirements": [
+    {
+     "check": "hasinventory apple 5",
+     "text": "Have 5 apples"
+    }
+   ],
+   "rewardMode": "log",
+   "reward": {
+    "items": {
+     "coin": 15
+    },
+    "xp": 30,
+    "script": ""
+   },
+   "next": [
+    "apples_10"
+   ]
+  },
+  {
+   "id": "apples_10",
+   "name": "Collect 10 apples",
+   "description": "Now for a bigger basket.",
+   "level": 1,
+   "giver": "",
+   "timeLimit": 0,
+   "autoStart": true,
+   "addOnTalk": false,
+   "startWhen": "",
+   "requirements": [
+    {
+     "check": "hasinventory apple 10",
+     "text": "Have 10 apples"
+    }
+   ],
+   "rewardMode": "log",
+   "reward": {
+    "items": {
+     "coin": 40
+    },
+    "xp": 60,
+    "script": ""
+   },
+   "next": []
+  },
+  {
+   "id": "bridge_supplies",
+   "name": "Supplies for the builder",
+   "description": "Bring 2 wood to the Bridge Builder. You have 10 minutes once it starts.",
+   "level": 1,
+   "giver": "Bridge Builder",
+   "timeLimit": 600,
+   "autoStart": true,
+   "addOnTalk": true,
+   "startWhen": "",
+   "requirements": [
+    {
+     "check": "hasinventory wood 2",
+     "text": "Have 2 wood"
+    }
+   ],
+   "rewardMode": "giver",
+   "reward": {
+    "items": {
+     "coin": 25
+    },
+    "xp": 40,
+    "script": ""
+   },
+   "next": []
+  }
+ ]
 }
