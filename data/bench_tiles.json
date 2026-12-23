@@ -1,0 +1,24 @@
+{
+ "id": "tiles",
+ "name": "Every tile type",
+ "description": "One of every tile from tiles.json (repeated) laid out in a grid behind the arena.",
+ "level": "arena",
+ "screen": "single",
+ "players": 1,
+ "camera": "overhead",
+ "seed": 5,
+ "ramp": {
+  "start": 20,
+  "step": 20,
+  "every": 3,
+  "settle": 1,
+  "max": 800,
+  "stopBelowFps": 20
+ },
+ "spawners": [
+  {
+   "kind": "tile",
+   "weight": 1
+  }
+ ]
+}

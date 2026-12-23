@@ -1,0 +1,44 @@
+{
+ "id": "everything_split4",
+ "name": "Everything - 4 player split screen",
+ "description": "The same mix rendered through four split-screen viewports (the scene is drawn four times).",
+ "level": "arena",
+ "screen": "split",
+ "players": 4,
+ "camera": "third",
+ "seed": 1234,
+ "ramp": {
+  "start": 8,
+  "step": 8,
+  "every": 3,
+  "settle": 1,
+  "max": 480,
+  "stopBelowFps": 20
+ },
+ "spawners": [
+  {
+   "kind": "ball",
+   "weight": 4
+  },
+  {
+   "kind": "car",
+   "weight": 1
+  },
+  {
+   "kind": "character",
+   "weight": 2
+  },
+  {
+   "kind": "animal",
+   "weight": 1
+  },
+  {
+   "kind": "tile",
+   "weight": 3
+  },
+  {
+   "kind": "particle",
+   "weight": 1
+  }
+ ]
+}

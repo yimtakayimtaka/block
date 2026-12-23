@@ -1,0 +1,161 @@
+{
+ "version": 1,
+ "views": [
+  {
+   "id": "third",
+   "name": "Third person",
+   "description": "The standard 3rd person view.",
+   "base": "third",
+   "builtin": true,
+   "props": {
+    "distance": 0,
+    "pitch": 0,
+    "height": 1.6,
+    "lookUp": 1,
+    "fov": 62,
+    "spanZoom": 0.95,
+    "carChase": 1,
+    "carDistance": 0,
+    "carHeight": 0,
+    "carFov": 0,
+    "carLag": 0
+   }
+  },
+  {
+   "id": "first_person",
+   "name": "First person",
+   "description": "The standard first person view.",
+   "base": "fps",
+   "builtin": true,
+   "props": {
+    "fov": 62,
+    "eyeHeight": 1.52,
+    "carChase": 1
+   }
+  },
+  {
+   "id": "top_view",
+   "name": "Top view",
+   "description": "The standard overhead view.",
+   "base": "overhead",
+   "builtin": true,
+   "props": {
+    "fov": 62,
+    "height": 15.5,
+    "back": 8.5,
+    "carChase": 1
+   }
+  },
+  {
+   "id": "side",
+   "name": "Side scroller",
+   "description": "The standard side scroller view.",
+   "base": "side",
+   "builtin": true,
+   "props": {
+    "fov": 38,
+    "minDist": 13,
+    "maxDist": 46,
+    "margin": 3,
+    "lookUp": 1.6,
+    "smooth": 7
+   }
+  },
+  {
+   "id": "shooter",
+   "name": "Shooter",
+   "description": "The standard top-down shooter view.",
+   "base": "shooter",
+   "builtin": true,
+   "props": {
+    "fov": 50,
+    "baseHalfDepth": 11,
+    "scrollSpeed": 1.6,
+    "maxStretch": 1.9,
+    "margin": 2,
+    "smooth": 6
+   }
+  },
+  {
+   "id": "iso",
+   "name": "Isometric",
+   "description": "The standard isometric view.",
+   "base": "iso",
+   "builtin": true,
+   "props": {
+    "fov": 22,
+    "pitch": 0.6155,
+    "baseYaw": 0.7854,
+    "minDist": 24,
+    "maxDist": 90,
+    "margin": 3,
+    "lookUp": 0.8,
+    "smooth": 6,
+    "yawSmooth": 9
+   }
+  },
+  {
+   "id": "beltscroll",
+   "name": "Beat em up",
+   "description": "The standard beat em up (side) view.",
+   "base": "beltscroll",
+   "builtin": true,
+   "props": {
+    "fov": 32,
+    "pitch": 0.3,
+    "minDist": 16,
+    "maxDist": 60,
+    "margin": 3.2,
+    "lookUp": 0.8,
+    "smooth": 6,
+    "yawSmooth": 9,
+    "laneDepth": 4
+   }
+  },
+  {
+   "id": "fighter",
+   "name": "Fighter",
+   "description": "The standard fighter view.",
+   "base": "fighter",
+   "builtin": true,
+   "props": {
+    "fov": 30,
+    "minDist": 6.5,
+    "maxDist": 26,
+    "margin": 1.1,
+    "lookUp": 0.75,
+    "smooth": 8
+   }
+  },
+  {
+   "id": "cgi",
+   "name": "CGI scene",
+   "description": "The standard cgi scene view.",
+   "base": "cgi",
+   "builtin": true,
+   "props": {
+    "tetherRadius": 14
+   }
+  },
+  {
+   "id": "car_view",
+   "name": "Car view",
+   "description": "3rd person that snaps to the car you drive: chase camera, closer and lower than the standard one.",
+   "base": "third",
+   "builtin": false,
+   "props": {
+    "distance": 0,
+    "pitch": 0,
+    "height": 1.6,
+    "lookUp": 1,
+    "fov": 62,
+    "spanZoom": 0.95,
+    "carChase": 1,
+    "carDistance": 8.5,
+    "carHeight": 3.2,
+    "carFov": 70,
+    "carLag": 5
+   }
+  }
+ ]
+}

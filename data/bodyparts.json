@@ -1,0 +1,84 @@
+{
+ "version": 1,
+ "notes": "tags: label + damage group.  multipliers: damage factor per group (head highest, body normal, limb least).  hitText: show \"HEAD 25\" where a projectile hits.",
+ "tags": {
+  "head": {
+   "label": "Head",
+   "group": "head"
+  },
+  "neck": {
+   "label": "Neck",
+   "group": "head"
+  },
+  "torso": {
+   "label": "Torso",
+   "group": "body"
+  },
+  "pelvis": {
+   "label": "Pelvis",
+   "group": "body"
+  },
+  "body": {
+   "label": "Body",
+   "group": "body"
+  },
+  "larm": {
+   "label": "Left arm",
+   "group": "limb"
+  },
+  "rarm": {
+   "label": "Right arm",
+   "group": "limb"
+  },
+  "lhand": {
+   "label": "Left hand",
+   "group": "limb"
+  },
+  "rhand": {
+   "label": "Right hand",
+   "group": "limb"
+  },
+  "lleg": {
+   "label": "Left leg",
+   "group": "limb"
+  },
+  "rleg": {
+   "label": "Right leg",
+   "group": "limb"
+  },
+  "lfoot": {
+   "label": "Left foot",
+   "group": "limb"
+  },
+  "rfoot": {
+   "label": "Right foot",
+   "group": "limb"
+  },
+  "tail": {
+   "label": "Tail",
+   "group": "limb"
+  },
+  "wing": {
+   "label": "Wing",
+   "group": "limb"
+  },
+  "other": {
+   "label": "Other",
+   "group": "limb"
+  }
+ },
+ "multipliers": {
+  "head": 2,
+  "body": 1,
+  "limb": 0.5
+ },
+ "hitText": true,
+ "mountTags": {
+  "pelvis": "pelvis",
+  "seat": "pelvis",
+  "foot": "foot",
+  "pedal": "foot",
+  "hand": "hand",
+  "wheel": "hand"
+ }
+}

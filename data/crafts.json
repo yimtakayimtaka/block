@@ -1,94 +1,97 @@
 {
- "version": 1,
- "notes": "Each craft reads its recipes from craft_<id>.json (or `recipes`). ui: boxes (fill boxes, press Make) | animated (press Start, animation, then recipe) | timed (set temperature, Start / Stop; auto: set a time). gameMinutesPerSecond converts real seconds to game minutes.",
- "crafts": {
-  "workbench": {
-   "name": "Workbench",
-   "description": "Make tools and weapons.",
-   "ui": "boxes",
-   "slots": 3,
-   "recipes": "craft_workbench.json"
-  },
-  "oven": {
-   "name": "Oven",
-   "description": "Add ingredients, set a temperature, turn it on and turn it off at the right moment.",
-   "ui": "timed",
-   "mode": "manual",
-   "slots": 3,
-   "temps": [
-    50,
-    100,
-    150,
-    200,
-    250
-   ],
-   "timeStep": 10,
-   "gameMinutesPerSecond": 10,
-   "recipes": "craft_oven.json"
-  },
-  "oven_auto": {
-   "name": "Automatic Oven",
-   "description": "Like the oven, but turns itself off after the time you set.",
-   "ui": "timed",
-   "mode": "auto",
-   "slots": 3,
-   "temps": [
-    50,
-    100,
-    150,
-    200,
-    250
-   ],
-   "timeStep": 10,
-   "times": [
-    10,
-    20,
-    30,
-    40,
-    50,
-    60,
-    70,
-    80,
-    90,
-    120
-   ],
-   "gameMinutesPerSecond": 10,
-   "recipes": "craft_oven.json"
-  },
-  "blender": {
-   "name": "Blender",
-   "description": "Blend ingredients.",
-   "ui": "animated",
-   "slots": 3,
-   "animSeconds": 2.5,
-   "verb": "Blend",
-   "recipes": "craft_blender.json"
-  },
-  "sewing": {
-   "name": "Sewing Machine",
-   "description": "Sew fabric, thread and materials.",
-   "ui": "animated",
-   "slots": 3,
-   "animSeconds": 3,
-   "verb": "Sew",
-   "recipes": "craft_sewing.json"
-  },
-  "stove": {
-   "name": "Stove",
-   "description": "Cook on a flame. Press left / right while it cooks to improve the result.",
-   "ui": "timed",
-   "mode": "manual",
-   "slots": 3,
-   "temps": [
-    50,
-    100,
-    150,
-    200
-   ],
-   "timeStep": 5,
-   "gameMinutesPerSecond": 5,
-   "quality": true,
-   "recipes": "craft_stove.json"
+  "version": 1,
+  "notes": "Each craft reads its recipes from craft_<id>.json (or `recipes`). ui: boxes (fill boxes, press Make) | animated (press Start, animation, then recipe) | timed (set temperature, Start / Stop; auto: set a time). gameMinutesPerSecond converts real seconds to game minutes.",
+  "crafts": {
+    "workbench": {
+      "name": "Workbench",
+      "description": "Make tools and weapons.",
+      "ui": "boxes",
+      "slots": 3,
+      "recipes": "craft_workbench.json"
+    },
+    "oven": {
+      "name": "Oven",
+      "description": "Add ingredients, set a temperature, turn it on and turn it off at the right moment.",
+      "ui": "timed",
+      "mode": "manual",
+      "slots": 3,
+      "temps": [
+        50,
+        100,
+        150,
+        200,
+        250
+      ],
+      "timeStep": 10,
+      "gameMinutesPerSecond": 10,
+      "recipes": "craft_oven.json"
+    },
+    "oven_auto": {
+      "name": "Automatic Oven",
+      "description": "Like the oven, but turns itself off after the time you set.",
+      "ui": "timed",
+      "mode": "auto",
+      "slots": 3,
+      "temps": [
+        50,
+        100,
+        150,
+        200,
+        250
+      ],
+      "timeStep": 10,
+      "times": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60,
+        70,
+        80,
+        90,
+        120
+      ],
+      "gameMinutesPerSecond": 10,
+      "recipes": "craft_oven.json"
+    },
+    "blender": {
+      "name": "Blender",
+      "description": "Blend ingredients.",
+      "ui": "animated",
+      "slots": 3,
+      "animSeconds": 2.5,
+      "verb": "Blend",
+      "recipes": "craft_blender.json"
+    },
+    "sewing": {
+      "name": "Sewing Machine",
+      "description": "Sew fabric, thread and materials.",
+      "ui": "animated",
+      "slots": 3,
+      "animSeconds": 3,
+      "verb": "Sew",
+      "recipes": "craft_sewing.json",
+      "minigame": "sewing",
+      "minigameMode": "choose",
+      "passScore": 50
+    },
+    "stove": {
+      "name": "Stove",
+      "description": "Cook on a flame. Press left / right while it cooks to improve the result.",
+      "ui": "timed",
+      "mode": "manual",
+      "slots": 3,
+      "temps": [
+        50,
+        100,
+        150,
+        200
+      ],
+      "timeStep": 5,
+      "gameMinutesPerSecond": 5,
+      "quality": true,
+      "recipes": "craft_stove.json"
+    }
   }
- }
 }

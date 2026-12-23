@@ -1,0 +1,28 @@
+{
+ "id": "characters",
+ "name": "Characters and creatures with animations",
+ "description": "Every saved character and creature animating through every animation (skeleton, elbows and knees included).",
+ "level": "arena",
+ "screen": "single",
+ "players": 1,
+ "camera": "third",
+ "seed": 21,
+ "ramp": {
+  "start": 4,
+  "step": 4,
+  "every": 3,
+  "settle": 1,
+  "max": 200,
+  "stopBelowFps": 20
+ },
+ "spawners": [
+  {
+   "kind": "character",
+   "weight": 3
+  },
+  {
+   "kind": "animal",
+   "weight": 1
+  }
+ ]
+}

@@ -36,18 +36,18 @@
   "C": "Right stick twirl anticlockwise"
  },
  "glyphs": {
-  "1": "L↑",
-  "2": "L→",
-  "3": "L↓",
-  "4": "L←",
-  "5": "L↻",
-  "6": "L↺",
-  "7": "R↑",
-  "8": "R→",
-  "9": "R↓",
-  "A": "R←",
-  "B": "R↻",
-  "C": "R↺"
+  "1": "L\u2191",
+  "2": "L\u2192",
+  "3": "L\u2193",
+  "4": "L\u2190",
+  "5": "L\u21bb",
+  "6": "L\u21ba",
+  "7": "R\u2191",
+  "8": "R\u2192",
+  "9": "R\u2193",
+  "A": "R\u2190",
+  "B": "R\u21bb",
+  "C": "R\u21ba"
  },
  "notation": "Each spell's `pattern` is a string. Wand: one character per motion (see motions). Flute: one character per note (see weapons.json flute.caster.notes). x/y/z = size of the affected area in tiles (centred on the target, y goes up from the target). `tiles` (optional) = explicit [dx,dy,dz] offsets instead of the x/y/z box. damage < 0 heals. cast.scope: area | group | character; cast.multi (for scope character): simultaneous | sequential. Effect anchors: ground | under | over | center | target. anim: opacity[a,b], scale[a,b] (number or [x,y,z]), tint[c0,c1], move[dx,dy,dz], spin[dx,dy,dz] degrees/second, easing linear|in|out. elementalDamage is added to damage (before the help / from-memory multiplier). maxTime = seconds allowed from starting to cast (holding Fire / R2) to finishing the pattern. Finishing within difficulty.ratings.perfect x maxTime is PERFECT, within maxTime is GOOD, slower is POOR; damage is multiplied by perfectDamage / goodDamage / poorDamage.",
  "spells": [
@@ -81,14 +81,11 @@
    },
    "effects": [
     {
-     "type": "decal",
-     "shape": "ring",
      "size": [
       3.4,
       3.4,
       1
      ],
-     "color": "#f97316",
      "opacity": 0.85,
      "anchor": "ground",
      "offset": [
@@ -113,17 +110,40 @@
        40
       ],
       "easing": "out"
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "ring",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#f97316",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     },
     {
-     "type": "object",
-     "shape": "sphere",
      "size": [
       1.1,
       1.1,
       1.1
      ],
-     "color": "#fb923c",
      "opacity": 0.9,
      "anchor": "over",
      "offset": [
@@ -151,17 +171,40 @@
        1,
        0.9
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "sphere",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#fb923c",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     },
     {
-     "type": "object",
-     "shape": "sphere",
      "size": [
       2.2,
       2.2,
       2.2
      ],
-     "color": "#f97316",
      "opacity": 0.8,
      "anchor": "under",
      "offset": [
@@ -185,6 +228,32 @@
        "#7f1d1d"
       ],
       "easing": "out"
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "sphere",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#f97316",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     }
    ],
@@ -221,14 +290,11 @@
    },
    "effects": [
     {
-     "type": "decal",
-     "shape": "ring",
      "size": [
       3.6,
       3.6,
       1
      ],
-     "color": "#38bdf8",
      "opacity": 0.7,
      "anchor": "ground",
      "offset": [
@@ -248,17 +314,40 @@
        1.0
       ],
       "easing": "out"
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "ring",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#38bdf8",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     },
     {
-     "type": "object",
-     "shape": "cylinder",
      "size": [
       2.4,
       2.4,
       2.4
      ],
-     "color": "#38bdf8",
      "opacity": 0.65,
      "anchor": "target",
      "offset": [
@@ -294,17 +383,40 @@
        200,
        0
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "cylinder",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#38bdf8",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     },
     {
-     "type": "object",
-     "shape": "sphere",
      "size": [
       0.35,
       0.35,
       0.35
      ],
-     "color": "#bae6fd",
      "opacity": 0.9,
      "count": 10,
      "spread": 1.3,
@@ -326,6 +438,32 @@
        0.9,
        0
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "sphere",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#bae6fd",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     }
    ],
@@ -362,14 +500,11 @@
    },
    "effects": [
     {
-     "type": "decal",
-     "shape": "ring",
      "size": [
       5,
       5,
       1
      ],
-     "color": "#d1fae5",
      "opacity": 0.6,
      "anchor": "ground",
      "offset": [
@@ -394,17 +529,40 @@
        420
       ],
       "easing": "in"
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "ring",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#d1fae5",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     },
     {
-     "type": "object",
-     "shape": "cone",
      "size": [
       3.2,
       4,
       3.2
      ],
-     "color": "#a7f3d0",
      "opacity": 0.45,
      "anchor": "target",
      "offset": [
@@ -436,6 +594,32 @@
        0.6,
        0
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "cone",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#a7f3d0",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     }
    ],
@@ -472,14 +656,11 @@
    },
    "effects": [
     {
-     "type": "decal",
-     "shape": "plane",
      "size": [
       3,
       3,
       1
      ],
-     "color": "#78350f",
      "opacity": 0.7,
      "anchor": "ground",
      "offset": [
@@ -498,17 +679,40 @@
        0.5,
        1.0
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "disc",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#78350f",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     },
     {
-     "type": "object",
-     "shape": "cone",
      "size": [
       0.7,
       2.0,
       0.7
      ],
-     "color": "#a16207",
      "opacity": 1,
      "anchor": "under",
      "offset": [
@@ -535,6 +739,32 @@
        "#57534e"
       ],
       "easing": "out"
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "cone",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#a16207",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     }
    ],
@@ -571,14 +801,11 @@
    },
    "effects": [
     {
-     "type": "decal",
-     "shape": "ring",
      "size": [
       4.2,
       4.2,
       1
      ],
-     "color": "#60a5fa",
      "opacity": 0.6,
      "anchor": "ground",
      "offset": [
@@ -593,17 +820,40 @@
        0.7,
        0.0
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "ring",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#60a5fa",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     },
     {
-     "type": "object",
-     "shape": "box",
      "size": [
       0.06,
       0.6,
       0.06
      ],
-     "color": "#93c5fd",
      "opacity": 0.8,
      "count": 24,
      "spread": 1.9,
@@ -625,6 +875,32 @@
        0.9,
        0.2
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "box",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#93c5fd",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     }
    ],
@@ -661,14 +937,11 @@
    },
    "effects": [
     {
-     "type": "object",
-     "shape": "torus",
      "size": [
       2.4,
       2.4,
       2.4
      ],
-     "color": "#d1fae5",
      "opacity": 0.7,
      "anchor": "target",
      "offset": [
@@ -692,6 +965,32 @@
        0.8,
        0
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "torus",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#d1fae5",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     }
    ],
@@ -728,14 +1027,11 @@
    },
    "effects": [
     {
-     "type": "object",
-     "shape": "sphere",
      "size": [
       0.3,
       0.3,
       0.3
      ],
-     "color": "#fb923c",
      "opacity": 1,
      "count": 8,
      "spread": 0.8,
@@ -761,17 +1057,40 @@
        1,
        0.2
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "sphere",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#fb923c",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     },
     {
-     "type": "decal",
-     "shape": "ring",
      "size": [
       2.4,
       2.4,
       1
      ],
-     "color": "#f97316",
      "opacity": 0.8,
      "anchor": "ground",
      "offset": [
@@ -790,6 +1109,32 @@
        0.4,
        1
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "ring",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#f97316",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     }
    ],
@@ -826,14 +1171,11 @@
    },
    "effects": [
     {
-     "type": "decal",
-     "shape": "ring",
      "size": [
       2.6,
       2.6,
       1
      ],
-     "color": "#a16207",
      "opacity": 0.8,
      "anchor": "under",
      "offset": [
@@ -852,17 +1194,40 @@
        0.9,
        0
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "ring",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#a16207",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     },
     {
-     "type": "object",
-     "shape": "box",
      "size": [
       0.5,
       0.5,
       0.5
      ],
-     "color": "#78350f",
      "opacity": 1,
      "count": 6,
      "spread": 0.9,
@@ -889,6 +1254,32 @@
        1,
        0
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "box",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#78350f",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     }
    ],
@@ -925,14 +1316,11 @@
    },
    "effects": [
     {
-     "type": "decal",
-     "shape": "ring",
      "size": [
       2.2,
       2.2,
       1
      ],
-     "color": "#86efac",
      "opacity": 0.8,
      "anchor": "under",
      "offset": [
@@ -956,17 +1344,40 @@
        0,
        90
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "ring",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#86efac",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     },
     {
-     "type": "object",
-     "shape": "sphere",
      "size": [
       0.25,
       0.25,
       0.25
      ],
-     "color": "#bbf7d0",
      "opacity": 0.9,
      "count": 8,
      "spread": 0.6,
@@ -992,6 +1403,32 @@
        "#bbf7d0",
        "#fef08a"
       ]
+     },
+     "model": {
+      "prims": [
+       {
+        "id": "shape1",
+        "type": "sphere",
+        "pos": [
+         0,
+         0,
+         0
+        ],
+        "rot": [
+         0,
+         0,
+         0
+        ],
+        "size": [
+         1,
+         1,
+         1
+        ],
+        "color": "#bbf7d0",
+        "glow": true
+       }
+      ],
+      "motion": []
      }
     }
    ],

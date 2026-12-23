@@ -1,0 +1,24 @@
+{
+ "id": "particles",
+ "name": "Particle systems",
+ "description": "Every preset in particles.json emitting at once, repeatedly.",
+ "level": "arena",
+ "screen": "single",
+ "players": 1,
+ "camera": "third",
+ "seed": 99,
+ "ramp": {
+  "start": 5,
+  "step": 5,
+  "every": 3,
+  "settle": 1,
+  "max": 200,
+  "stopBelowFps": 20
+ },
+ "spawners": [
+  {
+   "kind": "particle",
+   "weight": 1
+  }
+ ]
+}

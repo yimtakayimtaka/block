@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "notes": "Your own keywords (macros) and saved query snippets. Edit them in the Talk & Query editor. $1 $2 ... are the arguments.",
+  "macros": {
+    "heal": { "params": ["n"], "code": "stat hp += $1", "description": "Heal the player by n." },
+    "hurt": { "params": ["n"], "code": "stat hp -= $1", "description": "Damage the player by n." },
+    "hasitem": { "params": ["item", "n"], "code": "inventory contains $1 $2", "description": "1 if the player carries at least n of the item." }
+  },
+  "snippets": {
+    "knock_door": { "name": "Knock on the mountain door", "description": "Put this on the mountain door: remembers that the door was knocked.", "code": "tval4 = 1" },
+    "has_materials": { "name": "Has the bridge materials", "description": "1 when the player has 5 wood and 3 stone.", "code": "IF inventory contains wood 5 and stone 3" }
+  }
+}

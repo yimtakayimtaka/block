@@ -1,0 +1,7 @@
+{
+  "id": "mountain_door",
+  "name": "Mountain door knocker (example)",
+  "description": "An NPC that branches on a variable a door sets: put  tval4 = 1  into the mountain door, then talk to this NPC. Also shows <q> code, text queries and variables.",
+  "speed": 45,
+  "script": "<talk n\\Hello <hro>! You look like you have <? stat hp> health.\\<t>\n<if\\tval4 = 1\n<if true\\<talk n\\Ah, you knocked the mountain door. Ok thanks!\\<t>\n<q inventory apple 1\\<talk n\\Have an apple for your trouble.\\<t>\n<q tval4 = 2\n<talk n\\Come and say hello any time.\\<S>\\<t>\n<E>\n<if false\\<talk n\\Please go and knock on the mountain door.\\<S>\\<t>\n"
+}

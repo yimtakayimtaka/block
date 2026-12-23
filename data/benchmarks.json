@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "scenes": [
+  "bench_everything.json",
+  "bench_everything_split4.json",
+  "bench_physics.json",
+  "bench_characters.json",
+  "bench_tiles.json",
+  "bench_particles.json"
+ ]
+}

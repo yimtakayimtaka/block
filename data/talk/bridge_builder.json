@@ -1,0 +1,7 @@
+{
+  "id": "bridge_builder",
+  "name": "Bridge builder (example)",
+  "description": "The spec example: the village bridge broke, bring 5 wood and 3 stone. Shows options, if / else, items, saved position and a one-off reward.",
+  "speed": 40,
+  "script": "<talk n\\Hi how are you today\\<t>\n<talk p\\I'm fine thankyou and you?\\<t>\n<talk n\\Not too good, there was a storm and it broke the bridge\\<t>\n<talk n\\Noone can go in or out the village now\\<t>\n<talk p\\Anything i can do to help\\<t>\n<talk n\\Sure, I need the following items to get the job done..\\<t>\n<talk n\\do you have?\\<ic\\<ig iWood 5 iStone 3\\<S>\n<option>\n<o 1\\Yes\n<o 2\\No\n<t>\n<talk o 2\\ok come back when you have them\\<t>\n<E>\\<t>\n<talk o 1\\ok let me check...\\<t>\n<if\\<i? iWood 5 && <i? iStone 3\n<if true\\<talk n\\Thanks alot!\\<t>\n<jump <endif\n<if false\\<talk n\\Seems you still dont have all of them, come back when you do.\\<t>\n<E>\\<t>\n<endif>\n<ir iWood 5\\<ir iStone 3\\<C>\n<if\\<R?>\\<S>\n<if true\\<talk n\\Thanks for all your help\\<t>\n<E>\\<t>\n<if false\\<talk n\\Here's your reward\\<t>\n<ic reward\\<ig iCoin 25 iApple 3\n<SR>\\<R>\\<t>\n<talk n\\Thanks for all your help\\<S>\\<t>\n"
+}

@@ -1,0 +1,28 @@
+{
+ "id": "physics",
+ "name": "Bouncing balls and racing cars",
+ "description": "Simple moving objects: bouncing balls and cars racing round the level. Good for measuring raw object throughput.",
+ "level": "arena",
+ "screen": "single",
+ "players": 1,
+ "camera": "third",
+ "seed": 7,
+ "ramp": {
+  "start": 20,
+  "step": 20,
+  "every": 3,
+  "settle": 1,
+  "max": 2000,
+  "stopBelowFps": 20
+ },
+ "spawners": [
+  {
+   "kind": "ball",
+   "weight": 6
+  },
+  {
+   "kind": "car",
+   "weight": 1
+  }
+ ]
+}

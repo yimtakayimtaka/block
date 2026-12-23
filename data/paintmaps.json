@@ -1,0 +1,43 @@
+{
+ "version": 1,
+ "palettes": [
+  {
+   "id": "terrain",
+   "name": "Terrain",
+   "entries": [
+    {
+     "color": "#4ade80",
+     "tile": "grass"
+    },
+    {
+     "color": "#8b5a2b",
+     "tile": "dirt"
+    },
+    {
+     "color": "#808890",
+     "tile": "stone"
+    },
+    {
+     "color": "#e8f4ff",
+     "tile": "ice"
+    },
+    {
+     "color": "#3b82f6",
+     "tile": "water"
+    },
+    {
+     "color": "#a16207",
+     "tile": "wood"
+    },
+    {
+     "color": "#166534",
+     "tile": "leaves"
+    },
+    {
+     "color": "#7c5a3a",
+     "tile": "mud"
+    }
+   ]
+  }
+ ]
+}

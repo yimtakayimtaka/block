@@ -1,85 +1,1292 @@
 {
- "version": 1,
- "foods": [
-  {
-   "id": "bread",
-   "name": "Bread",
-   "description": "A warm loaf. Restores 20 HP.",
-   "icon": "🍞",
-   "hp": 20,
-   "value": 8
-  },
-  {
-   "id": "cake",
-   "name": "Cake",
-   "description": "Fluffy and sweet. Restores 45 HP.",
-   "icon": "🍰",
-   "hp": 45,
-   "value": 25
-  },
-  {
-   "id": "burnt_cake",
-   "name": "Burnt Cake",
-   "description": "Oops. Restores 2 HP.",
-   "icon": "🟤",
-   "hp": 2,
-   "value": 1
-  },
-  {
-   "id": "apple_pie",
-   "name": "Apple Pie",
-   "description": "Restores 40 HP.",
-   "icon": "🥧",
-   "hp": 40,
-   "value": 22
-  },
-  {
-   "id": "roast_meat",
-   "name": "Roast Meat",
-   "description": "Restores 35 HP.",
-   "icon": "🍖",
-   "hp": 35,
-   "value": 16
-  },
-  {
-   "id": "steak",
-   "name": "Perfect Steak",
-   "description": "Cooked just right. Restores 60 HP.",
-   "icon": "🥩",
-   "hp": 60,
-   "value": 30
-  },
-  {
-   "id": "tough_steak",
-   "name": "Tough Steak",
-   "description": "Overdone. Restores 25 HP.",
-   "icon": "🍖",
-   "hp": 25,
-   "value": 10
-  },
-  {
-   "id": "smoothie",
-   "name": "Apple Smoothie",
-   "description": "Cold and sweet. Restores 30 HP.",
-   "icon": "🥤",
-   "hp": 30,
-   "value": 14
-  },
-  {
-   "id": "juice",
-   "name": "Apple Juice",
-   "description": "Restores 18 HP.",
-   "icon": "🧃",
-   "hp": 18,
-   "value": 7
-  },
-  {
-   "id": "stew",
-   "name": "Hearty Stew",
-   "description": "Restores 55 HP.",
-   "icon": "🍲",
-   "hp": 55,
-   "value": 28
-  }
- ]
+  "version": 1,
+  "foods": [
+    {
+      "id": "bread",
+      "name": "Bread",
+      "description": "A warm loaf. Restores 20 HP.",
+      "icon": "\ud83c\udf5e",
+      "hp": 20,
+      "value": 8
+    },
+    {
+      "id": "cake",
+      "name": "Cake",
+      "description": "Fluffy and sweet. Restores 45 HP.",
+      "icon": "\ud83c\udf70",
+      "hp": 45,
+      "value": 25
+    },
+    {
+      "id": "burnt_cake",
+      "name": "Burnt Cake",
+      "description": "Oops. Restores 2 HP.",
+      "icon": "\ud83d\udfe4",
+      "hp": 2,
+      "value": 1
+    },
+    {
+      "id": "apple_pie",
+      "name": "Apple Pie",
+      "description": "Restores 40 HP.",
+      "icon": "\ud83e\udd67",
+      "hp": 40,
+      "value": 22
+    },
+    {
+      "id": "roast_meat",
+      "name": "Roast Meat",
+      "description": "Restores 35 HP.",
+      "icon": "\ud83c\udf56",
+      "hp": 35,
+      "value": 16
+    },
+    {
+      "id": "steak",
+      "name": "Perfect Steak",
+      "description": "Cooked just right. Restores 60 HP.",
+      "icon": "\ud83e\udd69",
+      "hp": 60,
+      "value": 30
+    },
+    {
+      "id": "tough_steak",
+      "name": "Tough Steak",
+      "description": "Overdone. Restores 25 HP.",
+      "icon": "\ud83c\udf56",
+      "hp": 25,
+      "value": 10
+    },
+    {
+      "id": "smoothie",
+      "name": "Apple Smoothie",
+      "description": "Cold and sweet. Restores 30 HP.",
+      "icon": "\ud83e\udd64",
+      "hp": 30,
+      "value": 14
+    },
+    {
+      "id": "juice",
+      "name": "Apple Juice",
+      "description": "Restores 18 HP.",
+      "icon": "\ud83e\uddc3",
+      "hp": 18,
+      "value": 7
+    },
+    {
+      "id": "stew",
+      "name": "Hearty Stew",
+      "description": "Restores 55 HP.",
+      "icon": "\ud83c\udf72",
+      "hp": 55,
+      "value": 28
+    },
+    {
+      "id": "fish_minnow",
+      "name": "Minnow",
+      "description": "A freshly caught fish. Eat it raw, cook it, craft with it or sell it.",
+      "icon": "\ud83d\udc1f",
+      "hp": 5,
+      "value": 3,
+      "fish": true,
+      "prims": [
+        {
+          "id": "body",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.32,
+            0.09,
+            0.06
+          ],
+          "color": "#9fb6c9",
+          "seg": 12
+        },
+        {
+          "id": "belly",
+          "type": "sphere",
+          "pos": [
+            0.0,
+            -0.018,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.2752,
+            0.0495,
+            0.054
+          ],
+          "color": "#e8f1f7",
+          "seg": 10
+        },
+        {
+          "id": "tail",
+          "type": "cone",
+          "pos": [
+            -0.1856,
+            0,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            -90
+          ],
+          "size": [
+            0.08549999999999999,
+            0.10880000000000001,
+            0.03
+          ],
+          "color": "#7d93a6",
+          "seg": 6
+        },
+        {
+          "id": "dorsal",
+          "type": "cone",
+          "pos": [
+            -0.016,
+            0.0495,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.1024,
+            0.045,
+            0.03
+          ],
+          "color": "#7d93a6",
+          "seg": 6
+        },
+        {
+          "id": "fin_l",
+          "type": "cone",
+          "pos": [
+            0.0384,
+            -0.0225,
+            0.03
+          ],
+          "rot": [
+            0,
+            0,
+            -70
+          ],
+          "size": [
+            0.0576,
+            0.0315,
+            0.03
+          ],
+          "color": "#7d93a6",
+          "seg": 5
+        },
+        {
+          "id": "fin_r",
+          "type": "cone",
+          "pos": [
+            0.0384,
+            -0.0225,
+            -0.03
+          ],
+          "rot": [
+            0,
+            0,
+            -70
+          ],
+          "size": [
+            0.0576,
+            0.0315,
+            0.03
+          ],
+          "color": "#7d93a6",
+          "seg": 5
+        },
+        {
+          "id": "eye_l",
+          "type": "sphere",
+          "pos": [
+            0.10880000000000001,
+            0.010799999999999999,
+            0.025199999999999997
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.035,
+            0.035,
+            0.035
+          ],
+          "color": "#ffffff",
+          "seg": 8
+        },
+        {
+          "id": "eye_r",
+          "type": "sphere",
+          "pos": [
+            0.10880000000000001,
+            0.010799999999999999,
+            -0.025199999999999997
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.035,
+            0.035,
+            0.035
+          ],
+          "color": "#ffffff",
+          "seg": 8
+        },
+        {
+          "id": "pupil_l",
+          "type": "sphere",
+          "pos": [
+            0.11359999999999999,
+            0.010799999999999999,
+            0.028199999999999996
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.019250000000000003,
+            0.019250000000000003,
+            0.019250000000000003
+          ],
+          "color": "#111111",
+          "seg": 6
+        },
+        {
+          "id": "pupil_r",
+          "type": "sphere",
+          "pos": [
+            0.11359999999999999,
+            0.010799999999999999,
+            -0.028199999999999996
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.019250000000000003,
+            0.019250000000000003,
+            0.019250000000000003
+          ],
+          "color": "#111111",
+          "seg": 6
+        },
+        {
+          "id": "stripe",
+          "type": "box",
+          "pos": [
+            0,
+            0.0,
+            0.0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.26,
+            0.015,
+            0.062
+          ],
+          "color": "#334155"
+        }
+      ]
+    },
+    {
+      "id": "fish_carp",
+      "name": "Carp",
+      "description": "A freshly caught fish. Eat it raw, cook it, craft with it or sell it.",
+      "icon": "\ud83d\udc20",
+      "hp": 15,
+      "value": 12,
+      "fish": true,
+      "prims": [
+        {
+          "id": "body",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.62,
+            0.26,
+            0.18
+          ],
+          "color": "#b8892e",
+          "seg": 12
+        },
+        {
+          "id": "belly",
+          "type": "sphere",
+          "pos": [
+            0.0,
+            -0.052000000000000005,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.5332,
+            0.14300000000000002,
+            0.162
+          ],
+          "color": "#e8cf8a",
+          "seg": 10
+        },
+        {
+          "id": "tail",
+          "type": "cone",
+          "pos": [
+            -0.3596,
+            0,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            -90
+          ],
+          "size": [
+            0.247,
+            0.21080000000000002,
+            0.03
+          ],
+          "color": "#a56b1f",
+          "seg": 6
+        },
+        {
+          "id": "dorsal",
+          "type": "cone",
+          "pos": [
+            -0.031,
+            0.14300000000000002,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.1984,
+            0.13,
+            0.03
+          ],
+          "color": "#a56b1f",
+          "seg": 6
+        },
+        {
+          "id": "fin_l",
+          "type": "cone",
+          "pos": [
+            0.0744,
+            -0.065,
+            0.09
+          ],
+          "rot": [
+            0,
+            0,
+            -70
+          ],
+          "size": [
+            0.11159999999999999,
+            0.091,
+            0.03
+          ],
+          "color": "#a56b1f",
+          "seg": 5
+        },
+        {
+          "id": "fin_r",
+          "type": "cone",
+          "pos": [
+            0.0744,
+            -0.065,
+            -0.09
+          ],
+          "rot": [
+            0,
+            0,
+            -70
+          ],
+          "size": [
+            0.11159999999999999,
+            0.091,
+            0.03
+          ],
+          "color": "#a56b1f",
+          "seg": 5
+        },
+        {
+          "id": "eye_l",
+          "type": "sphere",
+          "pos": [
+            0.21080000000000002,
+            0.0312,
+            0.0756
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.055,
+            0.055,
+            0.055
+          ],
+          "color": "#ffffff",
+          "seg": 8
+        },
+        {
+          "id": "eye_r",
+          "type": "sphere",
+          "pos": [
+            0.21080000000000002,
+            0.0312,
+            -0.0756
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.055,
+            0.055,
+            0.055
+          ],
+          "color": "#ffffff",
+          "seg": 8
+        },
+        {
+          "id": "pupil_l",
+          "type": "sphere",
+          "pos": [
+            0.2201,
+            0.0312,
+            0.0846
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.030250000000000003,
+            0.030250000000000003,
+            0.030250000000000003
+          ],
+          "color": "#111111",
+          "seg": 6
+        },
+        {
+          "id": "pupil_r",
+          "type": "sphere",
+          "pos": [
+            0.2201,
+            0.0312,
+            -0.0846
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.030250000000000003,
+            0.030250000000000003,
+            0.030250000000000003
+          ],
+          "color": "#111111",
+          "seg": 6
+        },
+        {
+          "id": "barb_l",
+          "type": "cylinder",
+          "pos": [
+            0.3,
+            -0.06,
+            0.07
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ],
+          "size": [
+            0.012,
+            0.09,
+            0.012
+          ],
+          "color": "#8a5a16"
+        },
+        {
+          "id": "barb_r",
+          "type": "cylinder",
+          "pos": [
+            0.3,
+            -0.06,
+            -0.07
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ],
+          "size": [
+            0.012,
+            0.09,
+            0.012
+          ],
+          "color": "#8a5a16"
+        },
+        {
+          "id": "scale1",
+          "type": "sphere",
+          "pos": [
+            0.05,
+            0.1,
+            0.0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.12,
+            0.07,
+            0.17
+          ],
+          "color": "#d3a447"
+        },
+        {
+          "id": "scale2",
+          "type": "sphere",
+          "pos": [
+            -0.14,
+            0.08,
+            0.0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.12,
+            0.07,
+            0.15
+          ],
+          "color": "#d3a447"
+        }
+      ]
+    },
+    {
+      "id": "fish_trout",
+      "name": "Trout",
+      "description": "A freshly caught fish. Eat it raw, cook it, craft with it or sell it.",
+      "icon": "\ud83d\udc1f",
+      "hp": 25,
+      "value": 20,
+      "fish": true,
+      "prims": [
+        {
+          "id": "body",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.5,
+            0.16,
+            0.1
+          ],
+          "color": "#6b8f3a",
+          "seg": 12
+        },
+        {
+          "id": "belly",
+          "type": "sphere",
+          "pos": [
+            0.0,
+            -0.032,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.43,
+            0.08800000000000001,
+            0.09000000000000001
+          ],
+          "color": "#f3e3b8",
+          "seg": 10
+        },
+        {
+          "id": "tail",
+          "type": "cone",
+          "pos": [
+            -0.29,
+            0,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            -90
+          ],
+          "size": [
+            0.152,
+            0.17,
+            0.03
+          ],
+          "color": "#4d6b2a",
+          "seg": 6
+        },
+        {
+          "id": "dorsal",
+          "type": "cone",
+          "pos": [
+            -0.025,
+            0.08800000000000001,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.16,
+            0.08,
+            0.03
+          ],
+          "color": "#4d6b2a",
+          "seg": 6
+        },
+        {
+          "id": "fin_l",
+          "type": "cone",
+          "pos": [
+            0.06,
+            -0.04,
+            0.05
+          ],
+          "rot": [
+            0,
+            0,
+            -70
+          ],
+          "size": [
+            0.09,
+            0.055999999999999994,
+            0.03
+          ],
+          "color": "#4d6b2a",
+          "seg": 5
+        },
+        {
+          "id": "fin_r",
+          "type": "cone",
+          "pos": [
+            0.06,
+            -0.04,
+            -0.05
+          ],
+          "rot": [
+            0,
+            0,
+            -70
+          ],
+          "size": [
+            0.09,
+            0.055999999999999994,
+            0.03
+          ],
+          "color": "#4d6b2a",
+          "seg": 5
+        },
+        {
+          "id": "eye_l",
+          "type": "sphere",
+          "pos": [
+            0.17,
+            0.0192,
+            0.042
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.045,
+            0.045,
+            0.045
+          ],
+          "color": "#ffffff",
+          "seg": 8
+        },
+        {
+          "id": "eye_r",
+          "type": "sphere",
+          "pos": [
+            0.17,
+            0.0192,
+            -0.042
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.045,
+            0.045,
+            0.045
+          ],
+          "color": "#ffffff",
+          "seg": 8
+        },
+        {
+          "id": "pupil_l",
+          "type": "sphere",
+          "pos": [
+            0.1775,
+            0.0192,
+            0.047
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.02475,
+            0.02475,
+            0.02475
+          ],
+          "color": "#111111",
+          "seg": 6
+        },
+        {
+          "id": "pupil_r",
+          "type": "sphere",
+          "pos": [
+            0.1775,
+            0.0192,
+            -0.047
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.02475,
+            0.02475,
+            0.02475
+          ],
+          "color": "#111111",
+          "seg": 6
+        },
+        {
+          "id": "stripe",
+          "type": "box",
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.42,
+            0.025,
+            0.102
+          ],
+          "color": "#e879a0"
+        },
+        {
+          "id": "dot1",
+          "type": "sphere",
+          "pos": [
+            0.1,
+            0.07,
+            0.05
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.025,
+            0.025,
+            0.025
+          ],
+          "color": "#1f2a12"
+        },
+        {
+          "id": "dot2",
+          "type": "sphere",
+          "pos": [
+            -0.05,
+            0.08,
+            -0.04
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.025,
+            0.025,
+            0.025
+          ],
+          "color": "#1f2a12"
+        },
+        {
+          "id": "dot3",
+          "type": "sphere",
+          "pos": [
+            -0.15,
+            0.06,
+            0.04
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.025,
+            0.025,
+            0.025
+          ],
+          "color": "#1f2a12"
+        },
+        {
+          "id": "dot4",
+          "type": "sphere",
+          "pos": [
+            0.0,
+            0.085,
+            0.02
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.025,
+            0.025,
+            0.025
+          ],
+          "color": "#1f2a12"
+        }
+      ]
+    },
+    {
+      "id": "fish_koi",
+      "name": "Golden Koi",
+      "description": "A freshly caught fish. Eat it raw, cook it, craft with it or sell it.",
+      "icon": "\ud83c\udf8f",
+      "hp": 40,
+      "value": 60,
+      "fish": true,
+      "effects": {
+        "mp": 15
+      },
+      "prims": [
+        {
+          "id": "body",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.58,
+            0.22,
+            0.15
+          ],
+          "color": "#ffb000",
+          "seg": 12
+        },
+        {
+          "id": "belly",
+          "type": "sphere",
+          "pos": [
+            0.0,
+            -0.044000000000000004,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.49879999999999997,
+            0.12100000000000001,
+            0.135
+          ],
+          "color": "#fff1c2",
+          "seg": 10
+        },
+        {
+          "id": "tail",
+          "type": "cone",
+          "pos": [
+            -0.3364,
+            0,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            -90
+          ],
+          "size": [
+            0.209,
+            0.19720000000000001,
+            0.03
+          ],
+          "color": "#ff8a00",
+          "seg": 6
+        },
+        {
+          "id": "dorsal",
+          "type": "cone",
+          "pos": [
+            -0.028999999999999998,
+            0.12100000000000001,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.1856,
+            0.11,
+            0.03
+          ],
+          "color": "#ff8a00",
+          "seg": 6
+        },
+        {
+          "id": "fin_l",
+          "type": "cone",
+          "pos": [
+            0.0696,
+            -0.055,
+            0.075
+          ],
+          "rot": [
+            0,
+            0,
+            -70
+          ],
+          "size": [
+            0.10439999999999999,
+            0.077,
+            0.03
+          ],
+          "color": "#ff8a00",
+          "seg": 5
+        },
+        {
+          "id": "fin_r",
+          "type": "cone",
+          "pos": [
+            0.0696,
+            -0.055,
+            -0.075
+          ],
+          "rot": [
+            0,
+            0,
+            -70
+          ],
+          "size": [
+            0.10439999999999999,
+            0.077,
+            0.03
+          ],
+          "color": "#ff8a00",
+          "seg": 5
+        },
+        {
+          "id": "eye_l",
+          "type": "sphere",
+          "pos": [
+            0.19720000000000001,
+            0.0264,
+            0.063
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.05,
+            0.05,
+            0.05
+          ],
+          "color": "#ffffff",
+          "seg": 8
+        },
+        {
+          "id": "eye_r",
+          "type": "sphere",
+          "pos": [
+            0.19720000000000001,
+            0.0264,
+            -0.063
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.05,
+            0.05,
+            0.05
+          ],
+          "color": "#ffffff",
+          "seg": 8
+        },
+        {
+          "id": "pupil_l",
+          "type": "sphere",
+          "pos": [
+            0.20589999999999997,
+            0.0264,
+            0.0705
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.027500000000000004,
+            0.027500000000000004,
+            0.027500000000000004
+          ],
+          "color": "#111111",
+          "seg": 6
+        },
+        {
+          "id": "pupil_r",
+          "type": "sphere",
+          "pos": [
+            0.20589999999999997,
+            0.0264,
+            -0.0705
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.027500000000000004,
+            0.027500000000000004,
+            0.027500000000000004
+          ],
+          "color": "#111111",
+          "seg": 6
+        },
+        {
+          "id": "patch1",
+          "type": "sphere",
+          "pos": [
+            0.08,
+            0.11,
+            0.0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.16,
+            0.07,
+            0.12
+          ],
+          "color": "#fff7e0"
+        },
+        {
+          "id": "patch2",
+          "type": "sphere",
+          "pos": [
+            -0.16,
+            0.1,
+            0.0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.14,
+            0.06,
+            0.1
+          ],
+          "color": "#fff7e0"
+        },
+        {
+          "id": "spot",
+          "type": "sphere",
+          "pos": [
+            0.25,
+            0.1,
+            0.0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.08,
+            0.05,
+            0.08
+          ],
+          "color": "#e11d1d"
+        },
+        {
+          "id": "whisk_l",
+          "type": "cylinder",
+          "pos": [
+            0.3,
+            -0.05,
+            0.06
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ],
+          "size": [
+            0.01,
+            0.1,
+            0.01
+          ],
+          "color": "#ffd36b"
+        },
+        {
+          "id": "whisk_r",
+          "type": "cylinder",
+          "pos": [
+            0.3,
+            -0.05,
+            -0.06
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ],
+          "size": [
+            0.01,
+            0.1,
+            0.01
+          ],
+          "color": "#ffd36b"
+        },
+        {
+          "id": "sparkle",
+          "type": "sphere",
+          "pos": [
+            0.0,
+            0.14,
+            0.0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.06,
+            0.03,
+            0.06
+          ],
+          "color": "#fff3a0"
+        }
+      ]
+    }
+  ]
 }

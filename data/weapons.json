@@ -1,2180 +1,4095 @@
 {
- "version": 1,
- "energy": {
-  "max": 100,
-  "regenPerSec": 14,
-  "regenDelay": 1.2,
-  "resumeAt": 0.2
- },
- "slots": {
-  "special": 1
- },
- "weapons": [
-  {
-   "id": "punch",
-   "kind": "weapon",
-   "name": "Punch",
-   "description": "Bare knuckles.",
-   "icon": "👊",
-   "color": "#f43f5e",
-   "type": "melee",
-   "location": "hand",
-   "prims": [
+  "version": 1,
+  "energy": {
+    "max": 100,
+    "regenPerSec": 14,
+    "regenDelay": 1.2,
+    "resumeAt": 0.2
+  },
+  "slots": {
+    "special": 1
+  },
+  "weapons": [
     {
-     "id": "fist",
-     "type": "box",
-     "pos": [
-      0,
-      -0.02,
-      0.08
-     ],
-     "size": [
-      0.18,
-      0.16,
-      0.18
-     ],
-     "color": "#f43f5e"
+      "id": "punch",
+      "kind": "weapon",
+      "name": "Punch",
+      "description": "Bare knuckles.",
+      "icon": "👊",
+      "color": "#f43f5e",
+      "type": "melee",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "fist",
+          "type": "box",
+          "pos": [
+            0,
+            -0.02,
+            0.08
+          ],
+          "size": [
+            0.18,
+            0.16,
+            0.18
+          ],
+          "color": "#f43f5e"
+        }
+      ],
+      "damage": 12,
+      "range": 2.1,
+      "knockback": 7,
+      "animation": {
+        "type": "punch",
+        "time": 0.34
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "sword",
+      "kind": "weapon",
+      "name": "Sword",
+      "description": "Fast slash.",
+      "icon": "⚔️",
+      "color": "#e2e8f0",
+      "type": "sword",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "hilt",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.12
+          ],
+          "size": [
+            0.07,
+            0.07,
+            0.24
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "guard",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.24
+          ],
+          "size": [
+            0.28,
+            0.07,
+            0.07
+          ],
+          "color": "#facc15"
+        },
+        {
+          "id": "blade",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.64
+          ],
+          "size": [
+            0.05,
+            0.14,
+            0.76
+          ],
+          "color": "#e2e8f0"
+        },
+        {
+          "id": "tip",
+          "type": "cone",
+          "pos": [
+            0,
+            0,
+            1.08
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.14,
+            0.16,
+            0.14
+          ],
+          "color": "#e2e8f0",
+          "seg": 4
+        }
+      ],
+      "damage": 26,
+      "range": 2.45,
+      "knockback": 9,
+      "animation": {
+        "type": "swing",
+        "time": 0.34
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "stick",
+      "kind": "weapon",
+      "name": "Stick",
+      "description": "A stick.",
+      "icon": "🪵",
+      "color": "#92400e",
+      "type": "sword",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "stick",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.26
+          ],
+          "size": [
+            0.09,
+            0.09,
+            0.68
+          ],
+          "color": "#facc15"
+        }
+      ],
+      "damage": 15,
+      "range": 2.45,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.34
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "hammer",
+      "kind": "weapon",
+      "name": "Hammer",
+      "description": "Heavy hammer.",
+      "icon": "🔨",
+      "color": "#94a3b8",
+      "type": "sword",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "handle",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.26
+          ],
+          "size": [
+            0.09,
+            0.09,
+            0.72
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "head",
+          "type": "box",
+          "pos": [
+            0,
+            0.06,
+            0.56
+          ],
+          "size": [
+            0.24,
+            0.28,
+            0.22
+          ],
+          "color": "#e2e8f0"
+        }
+      ],
+      "damage": 28,
+      "range": 2.45,
+      "knockback": 12,
+      "animation": {
+        "type": "chop",
+        "time": 0.34
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "axe",
+      "kind": "weapon",
+      "name": "Wood Axe",
+      "description": "Gathering tool.",
+      "icon": "🪓",
+      "color": "#a8a29e",
+      "type": "tool",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "handle",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.28
+          ],
+          "size": [
+            0.08,
+            0.08,
+            0.75
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "blade",
+          "type": "box",
+          "pos": [
+            0,
+            0.1,
+            0.56
+          ],
+          "size": [
+            0.06,
+            0.28,
+            0.22
+          ],
+          "color": "#e2e8f0"
+        }
+      ],
+      "damage": 20,
+      "range": 2.45,
+      "gather": "axe",
+      "animation": {
+        "type": "chop",
+        "time": 0.34
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "pickaxe",
+      "kind": "weapon",
+      "name": "PickAxe",
+      "description": "Gathering tool.",
+      "icon": "⛏️",
+      "color": "#a8a29e",
+      "type": "tool",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "handle",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.28
+          ],
+          "size": [
+            0.08,
+            0.08,
+            0.76
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "head",
+          "type": "box",
+          "pos": [
+            0,
+            0.04,
+            0.58
+          ],
+          "size": [
+            0.08,
+            0.56,
+            0.12
+          ],
+          "color": "#e2e8f0"
+        }
+      ],
+      "damage": 20,
+      "range": 2.45,
+      "gather": "pickaxe",
+      "animation": {
+        "type": "chop",
+        "time": 0.34
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "scythe",
+      "kind": "weapon",
+      "name": "Scythe",
+      "description": "Gathering tool.",
+      "icon": "🌾",
+      "color": "#a8a29e",
+      "type": "tool",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "handle",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.32
+          ],
+          "size": [
+            0.07,
+            0.07,
+            0.85
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "curve",
+          "type": "box",
+          "pos": [
+            -0.14,
+            0.06,
+            0.68
+          ],
+          "size": [
+            0.36,
+            0.05,
+            0.14
+          ],
+          "color": "#e2e8f0"
+        }
+      ],
+      "damage": 18,
+      "range": 2.45,
+      "gather": "scythe",
+      "animation": {
+        "type": "swing",
+        "time": 0.34
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "gun",
+      "kind": "weapon",
+      "name": "Blaster Gun",
+      "description": "The standard blaster. Other guns can inherit from it.",
+      "icon": "⚡",
+      "color": "#38bdf8",
+      "type": "gun",
+      "location": "hand",
+      "customisable": [
+        "gun",
+        "bullet"
+      ],
+      "gun": "blaster",
+      "bullet": "plasma",
+      "damage": 34,
+      "range": 34,
+      "knockback": 0,
+      "speed": 36,
+      "life": 1.6,
+      "fireInterval": 0.18,
+      "maxLiveBullets": 20,
+      "animation": {
+        "type": "shoot",
+        "time": 0.28
+      },
+      "sound": {
+        "preset": "gun"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "simple_gun",
+      "kind": "weapon",
+      "name": "Simple Gun",
+      "description": "Standard pistol.",
+      "icon": "🔫",
+      "color": "#fb923c",
+      "type": "gun",
+      "base": "gun",
+      "gun": "pistol",
+      "bullet": "orange_bolt",
+      "damage": 22,
+      "range": 28,
+      "knockback": 5,
+      "speed": 30,
+      "life": 1.6,
+      "fireInterval": 0.25,
+      "maxLiveBullets": 12
+    },
+    {
+      "id": "sniper",
+      "kind": "weapon",
+      "name": "Sniper Rifle",
+      "description": "Scope zoom, heavy damage. Limited rounds, then a recovery time.",
+      "icon": "🎯",
+      "color": "#7dd3fc",
+      "type": "gun",
+      "base": "gun",
+      "gun": "sniper_rifle",
+      "bullet": "sniper_round",
+      "damage": 75,
+      "range": 65,
+      "knockback": 12,
+      "speed": 68,
+      "life": 2.2,
+      "fireInterval": 0.9,
+      "maxLiveBullets": 3,
+      "sound": {
+        "preset": "sniper"
+      },
+      "resourceModel": "charge",
+      "capacity": 5,
+      "reload": 3.0,
+      "rechargeDelay": 2.0,
+      "rechargeRate": 0.4,
+      "zoom": true
+    },
+    {
+      "id": "bazooka",
+      "kind": "weapon",
+      "name": "Bazooka",
+      "description": "Radius blast. One rocket at a time. Uses the shared energy pool.",
+      "icon": "🚀",
+      "color": "#84cc16",
+      "type": "gun",
+      "base": "gun",
+      "gun": "bazooka_tube",
+      "bullet": "rocket",
+      "damage": 55,
+      "range": 40,
+      "radius": 4.2,
+      "knockback": 16,
+      "speed": 28,
+      "life": 2.2,
+      "fireInterval": 0.6,
+      "maxLiveBullets": 1,
+      "sound": {
+        "preset": "boom"
+      },
+      "resourceModel": "sharedEnergy",
+      "cost": 40,
+      "projectile": {
+        "behaviour": "rocket",
+        "label": "Bazooka"
+      }
+    },
+    {
+      "id": "heavy_bazooka",
+      "kind": "weapon",
+      "name": "Heavy Bazooka",
+      "description": "A bigger bazooka found on the map. Pickup only, wears out after 20 shots.",
+      "icon": "🧨",
+      "color": "#f97316",
+      "type": "gun",
+      "base": "bazooka",
+      "damage": 80,
+      "radius": 5.5,
+      "ownership": "pickup",
+      "capacitySlot": "special",
+      "resourceModel": "sharedEnergy",
+      "cost": 40,
+      "lifetimeModel": "durability",
+      "durability": 20
+    },
+    {
+      "id": "slime_gun",
+      "kind": "weapon",
+      "name": "Slime Gun",
+      "description": "Example custom gun: inherits the generic gun, swaps the skin + bullet and changes the numbers.",
+      "icon": "🟢",
+      "color": "#22c55e",
+      "type": "gun",
+      "base": "gun",
+      "gun": "greengun",
+      "bullet": "slimeBall",
+      "damage": 30,
+      "reload": 10,
+      "capacity": 10,
+      "speed": 22,
+      "life": 1.6,
+      "fireInterval": 0.35,
+      "maxLiveBullets": 6,
+      "resourceModel": "charge",
+      "rechargeDelay": 1.5,
+      "rechargeRate": 0.5,
+      "ownership": "owned",
+      "sound": {
+        "preset": "zap"
+      }
+    },
+    {
+      "id": "bow",
+      "kind": "weapon",
+      "name": "Bow & Arrow",
+      "description": "Arrows arc and stick in what they hit. Collect arrows to refill.",
+      "icon": "🏹",
+      "color": "#fbbf24",
+      "type": "bow",
+      "location": "hand",
+      "customisable": [
+        "bullet"
+      ],
+      "prims": [
+        {
+          "id": "limb",
+          "type": "box",
+          "pos": [
+            0,
+            0.05,
+            0.36
+          ],
+          "size": [
+            0.07,
+            0.68,
+            0.08
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "string",
+          "type": "box",
+          "pos": [
+            0,
+            0.05,
+            0.24
+          ],
+          "size": [
+            0.02,
+            0.64,
+            0.02
+          ],
+          "color": "#facc15"
+        }
+      ],
+      "bullet": "arrow",
+      "damage": 24,
+      "range": 28,
+      "knockback": 0,
+      "speed": 24,
+      "life": 1.6,
+      "fireInterval": 0.5,
+      "maxLiveBullets": 8,
+      "animation": {
+        "type": "shoot",
+        "time": 0.28
+      },
+      "sound": {
+        "preset": "bow"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "ammoType": "arrow",
+      "projectile": {
+        "behaviour": "arrow",
+        "gravity": 6.5
+      }
+    },
+    {
+      "id": "boomerang",
+      "kind": "weapon",
+      "name": "Boomerang",
+      "description": "Charge throw, recall, collects items.",
+      "icon": "🪃",
+      "color": "#d97706",
+      "type": "boomerang",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "leg1",
+          "type": "box",
+          "pos": [
+            0.14,
+            0,
+            -0.06
+          ],
+          "size": [
+            0.42,
+            0.05,
+            0.1
+          ],
+          "color": "#d97706",
+          "rot": [
+            0,
+            26,
+            0
+          ]
+        },
+        {
+          "id": "leg2",
+          "type": "box",
+          "pos": [
+            0.14,
+            0,
+            0.12
+          ],
+          "size": [
+            0.42,
+            0.05,
+            0.1
+          ],
+          "color": "#fbbf24",
+          "rot": [
+            0,
+            -26,
+            0
+          ]
+        }
+      ],
+      "damage": 24,
+      "range": 22,
+      "knockback": 9,
+      "animation": {
+        "type": "swing",
+        "time": 0.34
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "maxLiveBullets": 1
+    },
+    {
+      "id": "fart_gun",
+      "kind": "weapon",
+      "name": "Fart Gun",
+      "description": "Lingering green gas.",
+      "icon": "💨",
+      "color": "#22c55e",
+      "type": "gun",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.14
+          ],
+          "size": [
+            0.18,
+            0.2,
+            0.52
+          ],
+          "color": "#22c55e"
+        },
+        {
+          "id": "canister",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.13,
+            0.1
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.18,
+            0.34,
+            0.18
+          ],
+          "color": "#86efac",
+          "seg": 10
+        }
+      ],
+      "damage": 12,
+      "range": 18,
+      "knockback": 4,
+      "animation": {
+        "type": "shoot",
+        "time": 0.28
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "special": "fart"
+    },
+    {
+      "id": "trip_wire",
+      "kind": "weapon",
+      "name": "Trip Wire",
+      "description": "Anchor to two surfaces, explodes on touch.",
+      "icon": "🧵",
+      "color": "#facc15",
+      "type": "bomb",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.12
+          ],
+          "size": [
+            0.14,
+            0.16,
+            0.42
+          ],
+          "color": "#334155"
+        },
+        {
+          "id": "spool",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.06,
+            0.22
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ],
+          "size": [
+            0.16,
+            0.18,
+            0.16
+          ],
+          "color": "#facc15",
+          "seg": 10
+        }
+      ],
+      "damage": 55,
+      "radius": 4.2,
+      "range": 5.0,
+      "knockback": 15,
+      "animation": {
+        "type": "shoot",
+        "time": 0.28
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "special": "trip_wire",
+      "maxLiveBullets": 4
+    },
+    {
+      "id": "remote_bomb",
+      "kind": "weapon",
+      "name": "Remote Bomb",
+      "description": "Sticky bomb, detonate with a second press.",
+      "icon": "📡",
+      "color": "#94a3b8",
+      "type": "bomb",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "core",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.04,
+            0.26
+          ],
+          "size": [
+            0.32,
+            0.32,
+            0.32
+          ],
+          "color": "#1e293b",
+          "seg": 8
+        },
+        {
+          "id": "led",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.18,
+            0.26
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.12
+          ],
+          "color": "#f43f5e",
+          "seg": 8,
+          "glow": true
+        }
+      ],
+      "damage": 50,
+      "radius": 4.2,
+      "knockback": 14,
+      "animation": {
+        "type": "swing",
+        "time": 0.28
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "special": "remote_bomb",
+      "maxLiveBullets": 3
+    },
+    {
+      "id": "mine",
+      "kind": "weapon",
+      "name": "Mine",
+      "description": "Proximity mine.",
+      "icon": "💣",
+      "color": "#64748b",
+      "type": "bomb",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "core",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.04,
+            0.26
+          ],
+          "size": [
+            0.32,
+            0.32,
+            0.32
+          ],
+          "color": "#1e293b",
+          "seg": 8
+        },
+        {
+          "id": "led",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.18,
+            0.26
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.12
+          ],
+          "color": "#f43f5e",
+          "seg": 8,
+          "glow": true
+        }
+      ],
+      "damage": 48,
+      "radius": 4.2,
+      "triggerRadius": 1.65,
+      "knockback": 15,
+      "animation": {
+        "type": "swing",
+        "time": 0.28
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "special": "mine",
+      "maxLiveBullets": 5
+    },
+    {
+      "id": "time_bomb",
+      "kind": "weapon",
+      "name": "Time Bomb 5s",
+      "description": "Explodes after the fuse.",
+      "icon": "⏱️",
+      "color": "#eab308",
+      "type": "bomb",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "core",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.04,
+            0.26
+          ],
+          "size": [
+            0.32,
+            0.32,
+            0.32
+          ],
+          "color": "#1e293b",
+          "seg": 8
+        },
+        {
+          "id": "led",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.18,
+            0.26
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.12
+          ],
+          "color": "#facc15",
+          "seg": 8,
+          "glow": true
+        }
+      ],
+      "damage": 52,
+      "radius": 4.2,
+      "fuse": 5.0,
+      "knockback": 15,
+      "animation": {
+        "type": "swing",
+        "time": 0.28
+      },
+      "sound": {
+        "preset": "swing"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "special": "time_bomb",
+      "maxLiveBullets": 3
+    },
+    {
+      "id": "ball_mode",
+      "kind": "weapon",
+      "name": "Ball Mode",
+      "description": "Fire to curl into a ball and aim. Hold Fire to charge (listen and feel the pitch rise), release to roll. Circle cancels.",
+      "icon": "⚽",
+      "color": "#38bdf8",
+      "type": "ball",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "orb",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.12
+          ],
+          "size": [
+            0.26,
+            0.26,
+            0.26
+          ],
+          "color": "#38bdf8"
+        },
+        {
+          "id": "band",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.12
+          ],
+          "size": [
+            0.28,
+            0.04,
+            0.28
+          ],
+          "color": "#f8fafc"
+        }
+      ],
+      "damage": 18,
+      "range": 24,
+      "knockback": 11,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "ball": {
+        "maxCharge": 100,
+        "chargeRate": 50,
+        "levels": 8,
+        "minCharge": 8,
+        "minDistance": 2.5,
+        "maxDistance": 24,
+        "speed": 22,
+        "radius": 0.55,
+        "holdInAir": true,
+        "audio": {
+          "freqMin": 220,
+          "freqMax": 1320,
+          "pulseMinHz": 3,
+          "pulseMaxHz": 14,
+          "wave": "square",
+          "gain": 0.07
+        },
+        "vibration": {
+          "minHz": 3,
+          "maxHz": 14,
+          "minStrength": 0.25,
+          "maxStrength": 1.0
+        }
+      },
+      "ballSkin": "ball_orb"
+    },
+    {
+      "id": "grapple_gun",
+      "kind": "weapon",
+      "name": "Grapple Gun",
+      "description": "Aim at a tile and Fire to hook it. Hold Fire to reel yourself in. Circle lets go.",
+      "icon": "🪝",
+      "color": "#f59e0b",
+      "type": "grapple",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.16
+          ],
+          "size": [
+            0.16,
+            0.18,
+            0.5
+          ],
+          "color": "#475569"
+        },
+        {
+          "id": "hook",
+          "type": "cone",
+          "pos": [
+            0,
+            0.02,
+            0.5
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.16,
+            0.2,
+            0.16
+          ],
+          "color": "#f59e0b",
+          "seg": 4
+        },
+        {
+          "id": "spool",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.14,
+            0.06
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ],
+          "size": [
+            0.2,
+            0.16,
+            0.2
+          ],
+          "color": "#cbd5e1",
+          "seg": 10
+        }
+      ],
+      "damage": 0,
+      "range": 18,
+      "knockback": 0,
+      "animation": {
+        "type": "shoot",
+        "time": 0.25
+      },
+      "sound": {
+        "preset": "zap"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "grapple": {
+        "maxDistance": 18,
+        "reelSpeed": 11,
+        "stopDistance": 1.6,
+        "hookSpeed": 60,
+        "swingSlack": 0.0
+      },
+      "hookSkin": "grapple_hook"
+    },
+    {
+      "id": "control_rocket",
+      "kind": "weapon",
+      "name": "Control Rocket",
+      "description": "Fire a rocket and steer it yourself. You stand still while it flies. Fuel, time or distance ends the control.",
+      "icon": "🛰️",
+      "color": "#a855f7",
+      "type": "controlrocket",
+      "location": "hand",
+      "gun": "bazooka_tube",
+      "bullet": "rocket",
+      "damage": 50,
+      "range": 60,
+      "radius": 3.6,
+      "knockback": 14,
+      "animation": {
+        "type": "shoot",
+        "time": 0.28
+      },
+      "sound": {
+        "preset": "boom"
+      },
+      "ownership": "owned",
+      "resourceModel": "sharedEnergy",
+      "cost": 35,
+      "fireInterval": 0.8,
+      "maxLiveBullets": 1,
+      "controlRocket": {
+        "fuel": 6,
+        "speed": 13,
+        "turnRate": 2.2,
+        "controlDistance": 45,
+        "controlTime": 8,
+        "minControlSpeedUp": 0,
+        "lifeAfterControl": 4
+      }
+    },
+    {
+      "id": "magic_wand",
+      "kind": "weapon",
+      "name": "Magic Wand",
+      "description": "Aim, hold Fire and draw a pattern with both sticks (WASD + arrows on keyboard). Release Fire to cast. Spells are listed in data/spells.json.",
+      "icon": "🪄",
+      "color": "#c084fc",
+      "type": "wand",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "shaft",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.22
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.06,
+            0.62,
+            0.06
+          ],
+          "color": "#78350f",
+          "seg": 8
+        },
+        {
+          "id": "star",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.55
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.13
+          ],
+          "color": "#fde047"
+        }
+      ],
+      "damage": 0,
+      "range": 22,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "caster": {
+        "weapon": "wand",
+        "maxRange": 22
+      }
+    },
+    {
+      "id": "flute",
+      "kind": "weapon",
+      "name": "Flute",
+      "description": "Aim, hold Fire and play notes with both sticks. Release Fire to cast the song you played.",
+      "icon": "🎶",
+      "color": "#22d3ee",
+      "type": "flute",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "pipe",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.2
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ],
+          "size": [
+            0.07,
+            0.6,
+            0.07
+          ],
+          "color": "#cbd5e1",
+          "seg": 10
+        },
+        {
+          "id": "hole1",
+          "type": "sphere",
+          "pos": [
+            -0.12,
+            0.04,
+            0.2
+          ],
+          "size": [
+            0.03,
+            0.03,
+            0.03
+          ],
+          "color": "#0f172a"
+        },
+        {
+          "id": "hole2",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.04,
+            0.2
+          ],
+          "size": [
+            0.03,
+            0.03,
+            0.03
+          ],
+          "color": "#0f172a"
+        },
+        {
+          "id": "hole3",
+          "type": "sphere",
+          "pos": [
+            0.12,
+            0.04,
+            0.2
+          ],
+          "size": [
+            0.03,
+            0.03,
+            0.03
+          ],
+          "color": "#0f172a"
+        }
+      ],
+      "damage": 0,
+      "range": 22,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "caster": {
+        "weapon": "flute",
+        "maxRange": 22,
+        "notes": {
+          "leftUp": "C",
+          "leftRight": "D",
+          "leftDown": "E",
+          "leftLeft": "F",
+          "rightUp": "G",
+          "rightRight": "A",
+          "rightDown": "B",
+          "rightLeft": "c"
+        },
+        "noteFreq": {
+          "C": 261.63,
+          "D": 293.66,
+          "E": 329.63,
+          "F": 349.23,
+          "G": 392.0,
+          "A": 440.0,
+          "B": 493.88,
+          "c": 523.25
+        },
+        "wave": "triangle",
+        "gain": 0.14,
+        "noteLen": 0.35
+      }
+    },
+    {
+      "id": "shield",
+      "kind": "weapon",
+      "name": "Shield",
+      "description": "Blocks and deflects bullets. Pick your design.",
+      "icon": "🛡️",
+      "color": "#2563eb",
+      "type": "shield",
+      "location": "hand",
+      "customisable": [
+        "shield"
+      ],
+      "shield": "round_blue",
+      "damage": 0,
+      "range": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.34
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "ghost_gun",
+      "name": "Ghost Gun",
+      "description": "Fire: you turn semi-transparent for 30s, then a 3 minute cooldown.",
+      "icon": "👻",
+      "color": "#a5b4fc",
+      "type": "ghost",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.15
+          ],
+          "size": [
+            0.12,
+            0.16,
+            0.4
+          ],
+          "color": "#c7d2fe"
+        },
+        {
+          "id": "eye",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.1,
+            0.3
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.12
+          ],
+          "color": "#f8fafc"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "ghost": {
+        "duration": 30,
+        "cooldown": 180
+      }
+    },
+    {
+      "id": "invis_gun",
+      "name": "InvisGun",
+      "description": "Fire: you turn invisible for 30s (only your weapon shows), then a 4 minute cooldown.",
+      "icon": "🫥",
+      "color": "#94a3b8",
+      "type": "invis",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.15
+          ],
+          "size": [
+            0.12,
+            0.16,
+            0.4
+          ],
+          "color": "#64748b"
+        },
+        {
+          "id": "lens",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.1,
+            0.3
+          ],
+          "size": [
+            0.1,
+            0.1,
+            0.1
+          ],
+          "color": "#1e293b"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "invis": {
+        "duration": 30,
+        "cooldown": 240
+      }
+    },
+    {
+      "id": "thermal_goggles",
+      "name": "Thermal Goggles",
+      "description": "Fire (Square) toggles thermal vision: players and animals within the radius show as heat shapes.",
+      "icon": "🌡️",
+      "color": "#fb923c",
+      "type": "thermal",
+      "prims": [
+        {
+          "id": "band",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.1
+          ],
+          "size": [
+            0.3,
+            0.1,
+            0.08
+          ],
+          "color": "#1f2937"
+        },
+        {
+          "id": "l",
+          "type": "cylinder",
+          "pos": [
+            -0.07,
+            0,
+            0.18
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.09,
+            0.08,
+            0.09
+          ],
+          "color": "#fb923c",
+          "seg": 10
+        },
+        {
+          "id": "r",
+          "type": "cylinder",
+          "pos": [
+            0.07,
+            0,
+            0.18
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.09,
+            0.08,
+            0.09
+          ],
+          "color": "#fb923c",
+          "seg": 10
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "thermal": {
+        "radius": 24
+      }
+    },
+    {
+      "id": "hands",
+      "name": "Hands",
+      "description": "Tap: scoop a tile (mud, grass, snow...), grab a player/animal (5s, 5s cooldown), or throw what you hold. Hold and release: fast push that damages whatever it hits.",
+      "icon": "✋",
+      "color": "#fcd34d",
+      "type": "hands",
+      "prims": [
+        {
+          "id": "palm",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.1
+          ],
+          "size": [
+            0.2,
+            0.08,
+            0.22
+          ],
+          "color": "#fcd34d"
+        },
+        {
+          "id": "fingers",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.26
+          ],
+          "size": [
+            0.2,
+            0.05,
+            0.1
+          ],
+          "color": "#fbbf24"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2.2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "hands": {
+        "reach": 2.2,
+        "carryTime": 5,
+        "carryCooldown": 5,
+        "chargeMin": 0.4,
+        "chargeMax": 1.2,
+        "pushSpeed": 16,
+        "pushDamage": 12,
+        "shoveSpeed": 6,
+        "throwSpeed": 15,
+        "throwLift": 5,
+        "scoopSpeed": 18
+      }
+    },
+    {
+      "id": "slap",
+      "name": "Slap",
+      "description": "Hold Fire to charge, release to slap sideways (alternates right-to-left / left-to-right). Victims fly in the slap direction and hurt what they hit.",
+      "icon": "🖐️",
+      "color": "#f472b6",
+      "type": "slap",
+      "prims": [
+        {
+          "id": "palm",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.1
+          ],
+          "size": [
+            0.22,
+            0.05,
+            0.24
+          ],
+          "color": "#f9a8d4"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2.4,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "slap": {
+        "damage": 14,
+        "reach": 2.4,
+        "launch": 15,
+        "hitDamage": 12,
+        "chargeMax": 1.2,
+        "cooldown": 0.6
+      }
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "description": "Hold Fire to charge, release to kick. Victims are launched in an arc and hurt what they hit.",
+      "icon": "🦵",
+      "color": "#fb7185",
+      "type": "kick",
+      "prims": [
+        {
+          "id": "shin",
+          "type": "box",
+          "pos": [
+            0,
+            -0.05,
+            0.1
+          ],
+          "size": [
+            0.14,
+            0.14,
+            0.34
+          ],
+          "color": "#e11d48"
+        },
+        {
+          "id": "boot",
+          "type": "box",
+          "pos": [
+            0,
+            -0.1,
+            0.3
+          ],
+          "size": [
+            0.16,
+            0.1,
+            0.18
+          ],
+          "color": "#7f1d1d"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2.6,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "kick": {
+        "damage": 16,
+        "reach": 2.6,
+        "launch": 11,
+        "lift": 8,
+        "hitDamage": 12,
+        "chargeMax": 1.2,
+        "cooldown": 0.8
+      }
+    },
+    {
+      "id": "map_tool",
+      "name": "Map",
+      "description": "Fire toggles a map of the current level. Also lets the Tracker show targets on the map.",
+      "icon": "🗺️",
+      "color": "#22c55e",
+      "type": "map",
+      "prims": [
+        {
+          "id": "sheet",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.12
+          ],
+          "size": [
+            0.26,
+            0.02,
+            0.3
+          ],
+          "color": "#fde68a"
+        },
+        {
+          "id": "x",
+          "type": "box",
+          "pos": [
+            0.03,
+            0.015,
+            0.14
+          ],
+          "size": [
+            0.05,
+            0.01,
+            0.05
+          ],
+          "color": "#dc2626"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "map": {}
+    },
+    {
+      "id": "tracker",
+      "name": "Tracker",
+      "description": "Shoot a player/animal to tag it. With a Map you see it on the map, otherwise an arrow points to it.",
+      "icon": "📡",
+      "color": "#facc15",
+      "type": "tracker",
+      "prims": [
+        {
+          "id": "rod",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.22
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.05,
+            0.45,
+            0.05
+          ],
+          "color": "#334155",
+          "seg": 10
+        },
+        {
+          "id": "dish",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.46
+          ],
+          "size": [
+            0.14,
+            0.14,
+            0.14
+          ],
+          "color": "#facc15"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "tracker": {
+        "range": 45,
+        "duration": 120,
+        "cone": 0.93
+      }
+    },
+    {
+      "id": "signal_jammer",
+      "name": "Signal Jammer",
+      "description": "Aim at a target: tap jams its inputs for 0.5s (5 signal); hold jams while held (10 signal/s). 10 signal, 5s recharge when empty, 3s cooldown.",
+      "icon": "📵",
+      "color": "#38bdf8",
+      "type": "signal",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.15
+          ],
+          "size": [
+            0.1,
+            0.14,
+            0.34
+          ],
+          "color": "#0ea5e9"
+        },
+        {
+          "id": "ant",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.12,
+            0.2
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.02,
+            0.2,
+            0.02
+          ],
+          "color": "#e2e8f0",
+          "seg": 10
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 30,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "signal": {
+        "mode": "jam",
+        "range": 30,
+        "cone": 0.93,
+        "max": 10,
+        "tapTime": 1.0,
+        "tapCost": 5,
+        "holdCostPerSec": 10,
+        "cooldown": 3,
+        "rechargeTime": 5,
+        "regen": 1
+      }
+    },
+    {
+      "id": "signal_mixer",
+      "name": "Signal Mixer",
+      "description": "Like the Signal Jammer, but the target's inputs are reversed.",
+      "icon": "🔀",
+      "color": "#a78bfa",
+      "type": "signal",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.15
+          ],
+          "size": [
+            0.1,
+            0.14,
+            0.34
+          ],
+          "color": "#7c3aed"
+        },
+        {
+          "id": "ant",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.12,
+            0.2
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.02,
+            0.2,
+            0.02
+          ],
+          "color": "#e2e8f0",
+          "seg": 10
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 30,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "signal": {
+        "mode": "mix",
+        "range": 30,
+        "cone": 0.93,
+        "max": 10,
+        "tapTime": 1.0,
+        "tapCost": 5,
+        "holdCostPerSec": 10,
+        "cooldown": 3,
+        "rechargeTime": 5,
+        "regen": 1
+      }
+    },
+    {
+      "id": "brain_jammer",
+      "name": "Brain Jammer",
+      "description": "Aim at a target: their screen goes black while you tap (0.5s) or hold fire. Uses the signal meter.",
+      "icon": "🧠",
+      "color": "#f87171",
+      "type": "signal",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.15
+          ],
+          "size": [
+            0.1,
+            0.14,
+            0.34
+          ],
+          "color": "#b91c1c"
+        },
+        {
+          "id": "brain",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.12,
+            0.2
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.13
+          ],
+          "color": "#fda4af"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 30,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "signal": {
+        "mode": "blind",
+        "range": 30,
+        "cone": 0.93,
+        "max": 10,
+        "tapTime": 1.0,
+        "tapCost": 5,
+        "holdCostPerSec": 10,
+        "cooldown": 3,
+        "rechargeTime": 5,
+        "regen": 1
+      }
+    },
+    {
+      "id": "brain_mixer",
+      "name": "Brain Mixer",
+      "description": "Aim at a target: their screen shakes and shows interference lines while you tap or hold fire.",
+      "icon": "📺",
+      "color": "#fb923c",
+      "type": "signal",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.15
+          ],
+          "size": [
+            0.1,
+            0.14,
+            0.34
+          ],
+          "color": "#c2410c"
+        },
+        {
+          "id": "brain",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.12,
+            0.2
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.13
+          ],
+          "color": "#fdba74"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 30,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "signal": {
+        "mode": "glitch",
+        "range": 30,
+        "cone": 0.93,
+        "max": 10,
+        "tapTime": 1.0,
+        "tapCost": 5,
+        "holdCostPerSec": 10,
+        "cooldown": 3,
+        "rechargeTime": 5,
+        "regen": 1
+      }
+    },
+    {
+      "id": "mug",
+      "name": "Mug",
+      "description": "From behind a player, Fire steals a random weapon from them. 5s cooldown.",
+      "icon": "🧤",
+      "color": "#78716c",
+      "type": "mug",
+      "prims": [
+        {
+          "id": "fist",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.12
+          ],
+          "size": [
+            0.2,
+            0.16,
+            0.22
+          ],
+          "color": "#44403c"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2.2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "mug": {
+        "reach": 2.2,
+        "cooldown": 5
+      }
+    },
+    {
+      "id": "handcuffs",
+      "name": "Handcuffs",
+      "description": "From behind a player, Fire cuffs them: no weapons. They break free by standing still and repeating button patterns (4 correct rounds); another player behind them can free them with Fire.",
+      "icon": "⛓️",
+      "color": "#cbd5e1",
+      "type": "cuffs",
+      "prims": [
+        {
+          "id": "ring1",
+          "type": "torus",
+          "pos": [
+            -0.06,
+            0,
+            0.15
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.04
+          ],
+          "color": "#e2e8f0"
+        },
+        {
+          "id": "ring2",
+          "type": "torus",
+          "pos": [
+            0.06,
+            0,
+            0.15
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.04
+          ],
+          "color": "#e2e8f0"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2.2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "cuffs": {
+        "reach": 2.2,
+        "cooldown": 5,
+        "rounds": 4
+      }
+    },
+    {
+      "id": "torch",
+      "name": "Torch",
+      "description": "Triangle toggles the light, which follows your aim and lights the area. Fire swings it as a melee weapon.",
+      "icon": "🔦",
+      "color": "#fde047",
+      "type": "torch",
+      "prims": [
+        {
+          "id": "handle",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.2
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.07,
+            0.4,
+            0.07
+          ],
+          "color": "#475569",
+          "seg": 10
+        },
+        {
+          "id": "head",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.44
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.12,
+            0.1,
+            0.12
+          ],
+          "color": "#fde047",
+          "seg": 10
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 14,
+      "range": 2.1,
+      "knockback": 7,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "torch": {
+        "damage": 14,
+        "reach": 2.1,
+        "knockback": 7,
+        "hitCooldown": 0.5,
+        "range": 16,
+        "intensity": 2.2,
+        "color": "#ffe9b0",
+        "angle": 0.5
+      }
+    },
+    {
+      "id": "blaster",
+      "kind": "gunSkin",
+      "name": "Blaster",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0.04,
+            0.24
+          ],
+          "size": [
+            0.12,
+            0.16,
+            0.52
+          ],
+          "color": "#1e293b"
+        },
+        {
+          "id": "barrel",
+          "type": "box",
+          "pos": [
+            0,
+            0.06,
+            0.52
+          ],
+          "size": [
+            0.08,
+            0.08,
+            0.28
+          ],
+          "color": "#38bdf8",
+          "glow": true
+        }
+      ],
+      "muzzle": [
+        0,
+        0.06,
+        0.72
+      ],
+      "flash": {
+        "color": "#fef08a",
+        "size": 0.14
+      }
+    },
+    {
+      "id": "pistol",
+      "kind": "gunSkin",
+      "name": "Pistol",
+      "prims": [
+        {
+          "id": "grip",
+          "type": "box",
+          "pos": [
+            0,
+            -0.04,
+            0.12
+          ],
+          "size": [
+            0.09,
+            0.18,
+            0.11
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "barrel",
+          "type": "box",
+          "pos": [
+            0,
+            0.05,
+            0.26
+          ],
+          "size": [
+            0.09,
+            0.1,
+            0.38
+          ],
+          "color": "#475569"
+        }
+      ],
+      "muzzle": [
+        0,
+        0.05,
+        0.48
+      ],
+      "flash": {
+        "color": "#fde047",
+        "size": 0.11
+      }
+    },
+    {
+      "id": "greengun",
+      "kind": "gunSkin",
+      "name": "Green blaster",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0.04,
+            0.24
+          ],
+          "size": [
+            0.13,
+            0.17,
+            0.5
+          ],
+          "color": "#166534"
+        },
+        {
+          "id": "barrel",
+          "type": "box",
+          "pos": [
+            0,
+            0.06,
+            0.5
+          ],
+          "size": [
+            0.1,
+            0.1,
+            0.26
+          ],
+          "color": "#4ade80",
+          "glow": true
+        },
+        {
+          "id": "tank",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.17,
+            0.2
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.16
+          ],
+          "color": "#86efac",
+          "seg": 8
+        }
+      ],
+      "muzzle": [
+        0,
+        0.06,
+        0.7
+      ],
+      "flash": {
+        "color": "#86efac",
+        "size": 0.16
+      }
+    },
+    {
+      "id": "sniper_rifle",
+      "kind": "gunSkin",
+      "name": "Sniper rifle",
+      "prims": [
+        {
+          "id": "stock",
+          "type": "box",
+          "pos": [
+            0,
+            -0.02,
+            0.14
+          ],
+          "size": [
+            0.09,
+            0.14,
+            0.34
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0.04,
+            0.42
+          ],
+          "size": [
+            0.09,
+            0.11,
+            0.42
+          ],
+          "color": "#1e293b"
+        },
+        {
+          "id": "barrel",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.05,
+            0.86
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.06,
+            0.56,
+            0.06
+          ],
+          "color": "#e2e8f0",
+          "seg": 10
+        },
+        {
+          "id": "scope",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.14,
+            0.44
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.09,
+            0.3,
+            0.09
+          ],
+          "color": "#1e293b",
+          "seg": 10
+        },
+        {
+          "id": "lens",
+          "type": "box",
+          "pos": [
+            0,
+            0.14,
+            0.6
+          ],
+          "size": [
+            0.07,
+            0.07,
+            0.01
+          ],
+          "color": "#38bdf8",
+          "glow": true
+        }
+      ],
+      "muzzle": [
+        0,
+        0.05,
+        1.16
+      ],
+      "flash": {
+        "color": "#38bdf8",
+        "size": 0.14
+      }
+    },
+    {
+      "id": "bazooka_tube",
+      "kind": "gunSkin",
+      "name": "Bazooka tube",
+      "prims": [
+        {
+          "id": "tube",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.06,
+            0.36
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.22,
+            0.92,
+            0.22
+          ],
+          "color": "#3f6212",
+          "seg": 10
+        },
+        {
+          "id": "warhead",
+          "type": "cone",
+          "pos": [
+            0,
+            0.06,
+            0.88
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.18,
+            0.22,
+            0.18
+          ],
+          "color": "#f43f5e",
+          "seg": 8,
+          "glow": true
+        }
+      ],
+      "muzzle": [
+        0,
+        0.06,
+        0.96
+      ],
+      "flash": {
+        "color": "#f97316",
+        "size": 0.22
+      }
+    },
+    {
+      "id": "plasma",
+      "kind": "bulletSkin",
+      "name": "Plasma bolt",
+      "prims": [
+        {
+          "id": "bolt",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.44
+          ],
+          "color": "#38bdf8",
+          "glow": true
+        }
+      ],
+      "impact": "#fef08a"
+    },
+    {
+      "id": "orange_bolt",
+      "kind": "bulletSkin",
+      "name": "Orange bolt",
+      "prims": [
+        {
+          "id": "bolt",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.44
+          ],
+          "color": "#fb923c",
+          "glow": true
+        }
+      ],
+      "impact": "#fde68a"
+    },
+    {
+      "id": "sniper_round",
+      "kind": "bulletSkin",
+      "name": "Sniper round",
+      "prims": [
+        {
+          "id": "bolt",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.11,
+            0.11,
+            0.95
+          ],
+          "color": "#7dd3fc",
+          "glow": true
+        }
+      ],
+      "impact": "#bae6fd"
+    },
+    {
+      "id": "slimeBall",
+      "kind": "bulletSkin",
+      "name": "Slime ball",
+      "prims": [
+        {
+          "id": "ball",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.3,
+            0.3,
+            0.3
+          ],
+          "color": "#22c55e",
+          "seg": 8,
+          "glow": true
+        },
+        {
+          "id": "core",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.16
+          ],
+          "color": "#bbf7d0",
+          "seg": 8,
+          "glow": true
+        }
+      ],
+      "impact": "#4ade80"
+    },
+    {
+      "id": "arrow",
+      "kind": "bulletSkin",
+      "name": "Arrow",
+      "prims": [
+        {
+          "id": "shaft",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.08,
+            0.08,
+            0.78
+          ],
+          "color": "#b45309"
+        },
+        {
+          "id": "tip",
+          "type": "cone",
+          "pos": [
+            0,
+            0,
+            0.44
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.18,
+            0.22,
+            0.18
+          ],
+          "color": "#f43f5e",
+          "seg": 8
+        }
+      ],
+      "impact": "#fde047"
+    },
+    {
+      "id": "rocket",
+      "kind": "bulletSkin",
+      "name": "Rocket",
+      "prims": [
+        {
+          "id": "casing",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.22,
+            0.54,
+            0.22
+          ],
+          "color": "#475569",
+          "seg": 10
+        },
+        {
+          "id": "tip",
+          "type": "cone",
+          "pos": [
+            0,
+            0,
+            0.36
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.24,
+            0.22,
+            0.24
+          ],
+          "color": "#f97316",
+          "seg": 8,
+          "glow": true
+        }
+      ],
+      "impact": "#f97316"
+    },
+    {
+      "id": "round_blue",
+      "kind": "shieldSkin",
+      "name": "Blue tower shield",
+      "prims": [
+        {
+          "id": "face",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1.24,
+            1.8,
+            0.12
+          ],
+          "color": "#2563eb"
+        },
+        {
+          "id": "toprim",
+          "type": "box",
+          "pos": [
+            0,
+            0.87,
+            0
+          ],
+          "size": [
+            1.3,
+            0.11,
+            0.15
+          ],
+          "color": "#f59e0b"
+        },
+        {
+          "id": "botrim",
+          "type": "box",
+          "pos": [
+            0,
+            -0.87,
+            0
+          ],
+          "size": [
+            1.3,
+            0.11,
+            0.15
+          ],
+          "color": "#f59e0b"
+        },
+        {
+          "id": "boss",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.1
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.4,
+            0.15,
+            0.4
+          ],
+          "color": "#e2e8f0",
+          "seg": 10
+        }
+      ]
+    },
+    {
+      "id": "red_wall",
+      "kind": "shieldSkin",
+      "name": "Red wall",
+      "prims": [
+        {
+          "id": "face",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1.3,
+            1.7,
+            0.12
+          ],
+          "color": "#dc2626"
+        },
+        {
+          "id": "stripe",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1.3,
+            0.18,
+            0.14
+          ],
+          "color": "#fde047"
+        },
+        {
+          "id": "boss",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.35,
+            0.1
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.3,
+            0.15,
+            0.3
+          ],
+          "color": "#e2e8f0",
+          "seg": 10
+        }
+      ]
+    },
+    {
+      "id": "wood_plank",
+      "kind": "shieldSkin",
+      "name": "Wooden plank",
+      "prims": [
+        {
+          "id": "face",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1.2,
+            1.7,
+            0.14
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "band",
+          "type": "box",
+          "pos": [
+            0,
+            0.5,
+            0
+          ],
+          "size": [
+            1.22,
+            0.12,
+            0.16
+          ],
+          "color": "#475569"
+        },
+        {
+          "id": "band2",
+          "type": "box",
+          "pos": [
+            0,
+            -0.5,
+            0
+          ],
+          "size": [
+            1.22,
+            0.12,
+            0.16
+          ],
+          "color": "#475569"
+        }
+      ]
+    },
+    {
+      "id": "ball_orb",
+      "kind": "ballSkin",
+      "name": "Ball form (orb)",
+      "prims": [
+        {
+          "id": "orb",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "color": "#38bdf8"
+        },
+        {
+          "id": "band",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1.02,
+            0.1,
+            1.02
+          ],
+          "color": "#f8fafc",
+          "seg": 20
+        }
+      ]
+    },
+    {
+      "id": "grapple_hook",
+      "kind": "hookSkin",
+      "name": "Grapple hook",
+      "prims": [
+        {
+          "id": "tip",
+          "type": "cone",
+          "pos": [
+            0,
+            0,
+            -0.12
+          ],
+          "rot": [
+            -90,
+            0,
+            0
+          ],
+          "size": [
+            0.32,
+            0.34,
+            0.32
+          ],
+          "color": "#f59e0b",
+          "seg": 6
+        },
+        {
+          "id": "ring",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.08
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.2,
+            0.06,
+            0.2
+          ],
+          "color": "#cbd5e1",
+          "seg": 10
+        }
+      ]
+    },
+    {
+      "id": "xray_goggles",
+      "name": "X-Ray Goggles",
+      "description": "Fire (Square) toggles X-ray vision: black and white, see through walls; players, enemies and animals glow bright white.",
+      "icon": "🩻",
+      "color": "#e5e7eb",
+      "type": "xray",
+      "prims": [
+        {
+          "id": "band",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.1
+          ],
+          "size": [
+            0.3,
+            0.1,
+            0.08
+          ],
+          "color": "#111827"
+        },
+        {
+          "id": "l",
+          "type": "cylinder",
+          "pos": [
+            -0.07,
+            0,
+            0.18
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.09,
+            0.08,
+            0.09
+          ],
+          "color": "#f8fafc",
+          "seg": 10
+        },
+        {
+          "id": "r",
+          "type": "cylinder",
+          "pos": [
+            0.07,
+            0,
+            0.18
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.09,
+            0.08,
+            0.09
+          ],
+          "color": "#f8fafc",
+          "seg": 10
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "xray": {
+        "radius": 40,
+        "wallOpacity": 0.22
+      }
+    },
+    {
+      "id": "turtle",
+      "name": "Turtle",
+      "description": "Square: start recording moves (you cannot move). Hold a direction to record it and how long you held it, press Jump to record a jump. Square again: run the moves. Circle cancels recording.",
+      "icon": "🐢",
+      "color": "#22c55e",
+      "type": "turtle",
+      "prims": [
+        {
+          "id": "shell",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.12
+          ],
+          "size": [
+            0.16,
+            0.1,
+            0.2
+          ],
+          "color": "#16a34a"
+        },
+        {
+          "id": "head",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.3
+          ],
+          "size": [
+            0.06,
+            0.06,
+            0.06
+          ],
+          "color": "#86efac"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "turtle": {
+        "maxSteps": 40,
+        "maxSeconds": 60
+      }
+    },
+    {
+      "id": "tennis_ball",
+      "name": "Tennis Ball",
+      "description": "Hold Square to charge, release to throw. It bounces off every surface by the angle it hits.",
+      "icon": "🎾",
+      "color": "#d9f99d",
+      "type": "tennis",
+      "prims": [
+        {
+          "id": "ball",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.15
+          ],
+          "size": [
+            0.09,
+            0.09,
+            0.09
+          ],
+          "color": "#d9f99d"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "tennis": {
+        "minSpeed": 8,
+        "maxSpeed": 30,
+        "chargeTime": 1.2,
+        "bounce": 0.85,
+        "damage": 4,
+        "life": 14,
+        "gravity": 16
+      }
+    },
+    {
+      "id": "mop",
+      "name": "Mop",
+      "description": "Square: mop the floor stain in front of you (the selected tile within the tool radius).",
+      "icon": "🧹",
+      "color": "#93c5fd",
+      "type": "mop",
+      "prims": [
+        {
+          "id": "stick",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.3
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.02,
+            0.7,
+            0.02
+          ],
+          "color": "#a16207",
+          "seg": 10
+        },
+        {
+          "id": "head",
+          "type": "box",
+          "pos": [
+            0,
+            -0.03,
+            0.66
+          ],
+          "size": [
+            0.14,
+            0.05,
+            0.12
+          ],
+          "color": "#e5e7eb"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "clean": {
+        "radius": 2.2,
+        "time": 0.7,
+        "surface": "floor"
+      }
+    },
+    {
+      "id": "towel",
+      "name": "Towel",
+      "description": "Square: wipe a wall stain near you (the selected tile within the tool radius).",
+      "icon": "🧻",
+      "color": "#fde68a",
+      "type": "towel",
+      "prims": [
+        {
+          "id": "cloth",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.2,
+            0.02,
+            0.26
+          ],
+          "color": "#fde68a"
+        },
+        {
+          "id": "stripe",
+          "type": "box",
+          "pos": [
+            0,
+            0.012,
+            0.2
+          ],
+          "size": [
+            0.2,
+            0.005,
+            0.05
+          ],
+          "color": "#f97316"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "clean": {
+        "radius": 2.2,
+        "time": 0.7,
+        "surface": "wall"
+      }
+    },
+    {
+      "id": "vacuum",
+      "name": "Vacuum Cleaner",
+      "description": "Hold Square: sucks in rubbish ahead of you (slow at first, faster when close). It has a capacity; Circle (or tap Square when full) empties it where you stand. In first person you aim it freely.",
+      "icon": "🧽",
+      "color": "#a78bfa",
+      "type": "vacuum",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            -0.02,
+            0.1
+          ],
+          "size": [
+            0.16,
+            0.14,
+            0.26
+          ],
+          "color": "#7c3aed"
+        },
+        {
+          "id": "pipe",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.36
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.04,
+            0.3,
+            0.04
+          ],
+          "color": "#cbd5e1",
+          "seg": 10
+        },
+        {
+          "id": "nozzle",
+          "type": "box",
+          "pos": [
+            0,
+            -0.02,
+            0.54
+          ],
+          "size": [
+            0.16,
+            0.04,
+            0.08
+          ],
+          "color": "#4c1d95"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "vacuum": {
+        "radius": 5,
+        "capacity": 12,
+        "pullSpeed": 9,
+        "cone": 0.5
+      }
+    },
+    {
+      "id": "beach_ball",
+      "name": "Beach Ball",
+      "description": "Square: throw it. It damages whoever it hits, then rolls to a stop. Anyone can kick it; each kick makes it hit harder.",
+      "icon": "🏐",
+      "color": "#f472b6",
+      "type": "beachball",
+      "prims": [
+        {
+          "id": "ball",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.2
+          ],
+          "color": "#f472b6"
+        },
+        {
+          "id": "band",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.205,
+            0.06,
+            0.205
+          ],
+          "color": "#fde047"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "beachball": {
+        "throwSpeed": 11,
+        "damage": 6,
+        "kickPower": 0.35,
+        "maxPower": 3,
+        "radius": 0.6,
+        "life": 60
+      }
+    },
+    {
+      "id": "fishing_rod",
+      "name": "Fishing Rod",
+      "description": "Aim at water. Hold Square to charge, release to cast. Square when the float dips for real to hook, then play the fish.",
+      "icon": "🎣",
+      "color": "#38bdf8",
+      "type": "fishing",
+      "prims": [
+        {
+          "id": "rod",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.05,
+            0.4
+          ],
+          "rot": [
+            75,
+            0,
+            0
+          ],
+          "size": [
+            0.015,
+            1.0,
+            0.015
+          ],
+          "color": "#a16207",
+          "seg": 10
+        },
+        {
+          "id": "reel",
+          "type": "cylinder",
+          "pos": [
+            0,
+            -0.02,
+            0.0
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ],
+          "size": [
+            0.04,
+            0.03,
+            0.04
+          ],
+          "color": "#475569",
+          "seg": 10
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "fishing": {
+        "castDistance": 14,
+        "maxWeight": 6,
+        "biteMin": 3,
+        "biteMax": 9,
+        "fakeDips": 2
+      }
+    },
+    {
+      "id": "blueprint_plan",
+      "name": "Blueprint",
+      "description": "Pick a saved object in its properties. Aim: green = it fits, red = blocked. Fire to place the shadow blocks, then fill them with the right tiles (easy mode: stand inside with the materials and press B / Triangle to Build).",
+      "icon": "📐",
+      "color": "#38bdf8",
+      "type": "blueprint",
+      "prims": [
+        {
+          "id": "roll",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.05,
+            0.3
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            0.07,
+            0.5,
+            0.07
+          ],
+          "color": "#e0f2fe"
+        },
+        {
+          "id": "band",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.05,
+            0.3
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            0.085,
+            0.1,
+            0.085
+          ],
+          "color": "#2563eb"
+        }
+      ],
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "blueprint": {
+        "object": "",
+        "mode": "",
+        "rewardItem": "",
+        "rewardAmount": 1,
+        "rewardXp": 50
+      }
+    },
+    {
+      "id": "camera_basic",
+      "name": "Camera",
+      "description": "Square: open the viewfinder, Square again: shutter. Pictures are saved as level data - browse them in the Pictures tab of the user menu.",
+      "icon": "📷",
+      "color": "#94a3b8",
+      "type": "camera",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.25
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.28,
+            0.18,
+            0.14
+          ],
+          "color": "#334155"
+        },
+        {
+          "id": "lens",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.35
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            0.1,
+            0.08
+          ],
+          "color": "#0f172a"
+        },
+        {
+          "id": "flash",
+          "type": "box",
+          "pos": [
+            0.08,
+            0.11,
+            0.25
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.06,
+            0.04,
+            0.04
+          ],
+          "color": "#fde047"
+        }
+      ],
+      "camera": {
+        "canzoom": true,
+        "zoomamount": 4,
+        "memory": 12,
+        "colordepth": "full",
+        "nightvision": "none",
+        "objectdetection": false,
+        "motiondetection": false,
+        "waterproof": false
+      },
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "camera_pro",
+      "name": "Pro Camera",
+      "description": "Zoom x8, 40 pictures, night vision, object and motion detection, waterproof.",
+      "icon": "📷",
+      "color": "#f59e0b",
+      "type": "camera",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.25
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.28,
+            0.18,
+            0.14
+          ],
+          "color": "#334155"
+        },
+        {
+          "id": "lens",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.35
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            0.1,
+            0.08
+          ],
+          "color": "#0f172a"
+        },
+        {
+          "id": "flash",
+          "type": "box",
+          "pos": [
+            0.08,
+            0.11,
+            0.25
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.06,
+            0.04,
+            0.04
+          ],
+          "color": "#fde047"
+        }
+      ],
+      "camera": {
+        "canzoom": true,
+        "zoomamount": 8,
+        "memory": 40,
+        "colordepth": "full",
+        "nightvision": "green",
+        "objectdetection": true,
+        "motiondetection": true,
+        "waterproof": true
+      },
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "camera_retro",
+      "name": "Retro Camera",
+      "description": "Black and white, 6 pictures, no zoom.",
+      "icon": "📷",
+      "color": "#78716c",
+      "type": "camera",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.25
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.28,
+            0.18,
+            0.14
+          ],
+          "color": "#334155"
+        },
+        {
+          "id": "lens",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.35
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            0.1,
+            0.08
+          ],
+          "color": "#0f172a"
+        },
+        {
+          "id": "flash",
+          "type": "box",
+          "pos": [
+            0.08,
+            0.11,
+            0.25
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.06,
+            0.04,
+            0.04
+          ],
+          "color": "#fde047"
+        }
+      ],
+      "camera": {
+        "canzoom": false,
+        "zoomamount": 1,
+        "memory": 6,
+        "colordepth": "bw",
+        "nightvision": "none",
+        "objectdetection": false,
+        "motiondetection": false,
+        "waterproof": false
+      },
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "bug_net",
+      "name": "Net",
+      "description": "Square: swipe right to left. Catches anything smaller than the net head, length away from you.",
+      "icon": "🥅",
+      "color": "#84cc16",
+      "type": "net",
+      "prims": [
+        {
+          "id": "pole",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.45
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            0.03,
+            0.9,
+            0.03
+          ],
+          "color": "#a16207"
+        },
+        {
+          "id": "ring",
+          "type": "torus",
+          "pos": [
+            0,
+            0,
+            0.95
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.4,
+            0.4,
+            0.4
+          ],
+          "color": "#e2e8f0"
+        }
+      ],
+      "net": {
+        "length": 1.6,
+        "netsize": 0.8
+      },
+      "kind": "weapon",
+      "location": "hand",
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.3
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
     }
-   ],
-   "damage": 12,
-   "range": 2.1,
-   "knockback": 7,
-   "animation": {
-    "type": "punch",
-    "time": 0.34
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited"
-  },
-  {
-   "id": "sword",
-   "kind": "weapon",
-   "name": "Sword",
-   "description": "Fast slash.",
-   "icon": "⚔️",
-   "color": "#e2e8f0",
-   "type": "sword",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "hilt",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.12
-     ],
-     "size": [
-      0.07,
-      0.07,
-      0.24
-     ],
-     "color": "#92400e"
-    },
-    {
-     "id": "guard",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.24
-     ],
-     "size": [
-      0.28,
-      0.07,
-      0.07
-     ],
-     "color": "#facc15"
-    },
-    {
-     "id": "blade",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.64
-     ],
-     "size": [
-      0.05,
-      0.14,
-      0.76
-     ],
-     "color": "#e2e8f0"
-    },
-    {
-     "id": "tip",
-     "type": "cone",
-     "pos": [
-      0,
-      0,
-      1.08
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.14,
-      0.16,
-      0.14
-     ],
-     "color": "#e2e8f0",
-     "seg": 4
-    }
-   ],
-   "damage": 26,
-   "range": 2.45,
-   "knockback": 9,
-   "animation": {
-    "type": "swing",
-    "time": 0.34
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited"
-  },
-  {
-   "id": "stick",
-   "kind": "weapon",
-   "name": "Stick",
-   "description": "A stick.",
-   "icon": "🪵",
-   "color": "#92400e",
-   "type": "sword",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "stick",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.26
-     ],
-     "size": [
-      0.09,
-      0.09,
-      0.68
-     ],
-     "color": "#facc15"
-    }
-   ],
-   "damage": 15,
-   "range": 2.45,
-   "knockback": 0,
-   "animation": {
-    "type": "swing",
-    "time": 0.34
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited"
-  },
-  {
-   "id": "hammer",
-   "kind": "weapon",
-   "name": "Hammer",
-   "description": "Heavy hammer.",
-   "icon": "🔨",
-   "color": "#94a3b8",
-   "type": "sword",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "handle",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.26
-     ],
-     "size": [
-      0.09,
-      0.09,
-      0.72
-     ],
-     "color": "#92400e"
-    },
-    {
-     "id": "head",
-     "type": "box",
-     "pos": [
-      0,
-      0.06,
-      0.56
-     ],
-     "size": [
-      0.24,
-      0.28,
-      0.22
-     ],
-     "color": "#e2e8f0"
-    }
-   ],
-   "damage": 28,
-   "range": 2.45,
-   "knockback": 12,
-   "animation": {
-    "type": "chop",
-    "time": 0.34
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited"
-  },
-  {
-   "id": "axe",
-   "kind": "weapon",
-   "name": "Wood Axe",
-   "description": "Gathering tool.",
-   "icon": "🪓",
-   "color": "#a8a29e",
-   "type": "tool",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "handle",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.28
-     ],
-     "size": [
-      0.08,
-      0.08,
-      0.75
-     ],
-     "color": "#92400e"
-    },
-    {
-     "id": "blade",
-     "type": "box",
-     "pos": [
-      0,
-      0.1,
-      0.56
-     ],
-     "size": [
-      0.06,
-      0.28,
-      0.22
-     ],
-     "color": "#e2e8f0"
-    }
-   ],
-   "damage": 20,
-   "range": 2.45,
-   "gather": "axe",
-   "animation": {
-    "type": "chop",
-    "time": 0.34
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited"
-  },
-  {
-   "id": "pickaxe",
-   "kind": "weapon",
-   "name": "PickAxe",
-   "description": "Gathering tool.",
-   "icon": "⛏️",
-   "color": "#a8a29e",
-   "type": "tool",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "handle",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.28
-     ],
-     "size": [
-      0.08,
-      0.08,
-      0.76
-     ],
-     "color": "#92400e"
-    },
-    {
-     "id": "head",
-     "type": "box",
-     "pos": [
-      0,
-      0.04,
-      0.58
-     ],
-     "size": [
-      0.08,
-      0.56,
-      0.12
-     ],
-     "color": "#e2e8f0"
-    }
-   ],
-   "damage": 20,
-   "range": 2.45,
-   "gather": "pickaxe",
-   "animation": {
-    "type": "chop",
-    "time": 0.34
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited"
-  },
-  {
-   "id": "scythe",
-   "kind": "weapon",
-   "name": "Scythe",
-   "description": "Gathering tool.",
-   "icon": "🌾",
-   "color": "#a8a29e",
-   "type": "tool",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "handle",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.32
-     ],
-     "size": [
-      0.07,
-      0.07,
-      0.85
-     ],
-     "color": "#92400e"
-    },
-    {
-     "id": "curve",
-     "type": "box",
-     "pos": [
-      -0.14,
-      0.06,
-      0.68
-     ],
-     "size": [
-      0.36,
-      0.05,
-      0.14
-     ],
-     "color": "#e2e8f0"
-    }
-   ],
-   "damage": 18,
-   "range": 2.45,
-   "gather": "scythe",
-   "animation": {
-    "type": "swing",
-    "time": 0.34
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited"
-  },
-  {
-   "id": "gun",
-   "kind": "weapon",
-   "name": "Blaster Gun",
-   "description": "The standard blaster. Other guns can inherit from it.",
-   "icon": "⚡",
-   "color": "#38bdf8",
-   "type": "gun",
-   "location": "hand",
-   "customisable": [
-    "gun",
-    "bullet"
-   ],
-   "gun": "blaster",
-   "bullet": "plasma",
-   "damage": 34,
-   "range": 34,
-   "knockback": 0,
-   "speed": 36,
-   "life": 1.6,
-   "fireInterval": 0.18,
-   "maxLiveBullets": 20,
-   "animation": {
-    "type": "shoot",
-    "time": 0.28
-   },
-   "sound": {
-    "preset": "gun"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited"
-  },
-  {
-   "id": "simple_gun",
-   "kind": "weapon",
-   "name": "Simple Gun",
-   "description": "Standard pistol.",
-   "icon": "🔫",
-   "color": "#fb923c",
-   "type": "gun",
-   "base": "gun",
-   "gun": "pistol",
-   "bullet": "orange_bolt",
-   "damage": 22,
-   "range": 28,
-   "knockback": 5,
-   "speed": 30,
-   "life": 1.6,
-   "fireInterval": 0.25,
-   "maxLiveBullets": 12
-  },
-  {
-   "id": "sniper",
-   "kind": "weapon",
-   "name": "Sniper Rifle",
-   "description": "Scope zoom, heavy damage. Limited rounds, then a recovery time.",
-   "icon": "🎯",
-   "color": "#7dd3fc",
-   "type": "gun",
-   "base": "gun",
-   "gun": "sniper_rifle",
-   "bullet": "sniper_round",
-   "damage": 75,
-   "range": 65,
-   "knockback": 12,
-   "speed": 68,
-   "life": 2.2,
-   "fireInterval": 0.9,
-   "maxLiveBullets": 3,
-   "sound": {
-    "preset": "sniper"
-   },
-   "resourceModel": "charge",
-   "capacity": 5,
-   "reload": 3.0,
-   "rechargeDelay": 2.0,
-   "rechargeRate": 0.4,
-   "zoom": true
-  },
-  {
-   "id": "bazooka",
-   "kind": "weapon",
-   "name": "Bazooka",
-   "description": "Radius blast. One rocket at a time. Uses the shared energy pool.",
-   "icon": "🚀",
-   "color": "#84cc16",
-   "type": "gun",
-   "base": "gun",
-   "gun": "bazooka_tube",
-   "bullet": "rocket",
-   "damage": 55,
-   "range": 40,
-   "radius": 4.2,
-   "knockback": 16,
-   "speed": 28,
-   "life": 2.2,
-   "fireInterval": 0.6,
-   "maxLiveBullets": 1,
-   "sound": {
-    "preset": "boom"
-   },
-   "resourceModel": "sharedEnergy",
-   "cost": 40,
-   "projectile": {
-    "behaviour": "rocket",
-    "label": "Bazooka"
-   }
-  },
-  {
-   "id": "heavy_bazooka",
-   "kind": "weapon",
-   "name": "Heavy Bazooka",
-   "description": "A bigger bazooka found on the map. Pickup only, wears out after 20 shots.",
-   "icon": "🧨",
-   "color": "#f97316",
-   "type": "gun",
-   "base": "bazooka",
-   "damage": 80,
-   "radius": 5.5,
-   "ownership": "pickup",
-   "capacitySlot": "special",
-   "resourceModel": "sharedEnergy",
-   "cost": 40,
-   "lifetimeModel": "durability",
-   "durability": 20
-  },
-  {
-   "id": "slime_gun",
-   "kind": "weapon",
-   "name": "Slime Gun",
-   "description": "Example custom gun: inherits the generic gun, swaps the skin + bullet and changes the numbers.",
-   "icon": "🟢",
-   "color": "#22c55e",
-   "type": "gun",
-   "base": "gun",
-   "gun": "greengun",
-   "bullet": "slimeBall",
-   "damage": 30,
-   "reload": 10,
-   "capacity": 10,
-   "speed": 22,
-   "life": 1.6,
-   "fireInterval": 0.35,
-   "maxLiveBullets": 6,
-   "resourceModel": "charge",
-   "rechargeDelay": 1.5,
-   "rechargeRate": 0.5,
-   "ownership": "owned",
-   "sound": {
-    "preset": "zap"
-   }
-  },
-  {
-   "id": "bow",
-   "kind": "weapon",
-   "name": "Bow & Arrow",
-   "description": "Arrows arc and stick in what they hit. Collect arrows to refill.",
-   "icon": "🏹",
-   "color": "#fbbf24",
-   "type": "bow",
-   "location": "hand",
-   "customisable": [
-    "bullet"
-   ],
-   "prims": [
-    {
-     "id": "limb",
-     "type": "box",
-     "pos": [
-      0,
-      0.05,
-      0.36
-     ],
-     "size": [
-      0.07,
-      0.68,
-      0.08
-     ],
-     "color": "#92400e"
-    },
-    {
-     "id": "string",
-     "type": "box",
-     "pos": [
-      0,
-      0.05,
-      0.24
-     ],
-     "size": [
-      0.02,
-      0.64,
-      0.02
-     ],
-     "color": "#facc15"
-    }
-   ],
-   "bullet": "arrow",
-   "damage": 24,
-   "range": 28,
-   "knockback": 0,
-   "speed": 24,
-   "life": 1.6,
-   "fireInterval": 0.5,
-   "maxLiveBullets": 8,
-   "animation": {
-    "type": "shoot",
-    "time": 0.28
-   },
-   "sound": {
-    "preset": "bow"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "ammoType": "arrow",
-   "projectile": {
-    "behaviour": "arrow",
-    "gravity": 6.5
-   }
-  },
-  {
-   "id": "boomerang",
-   "kind": "weapon",
-   "name": "Boomerang",
-   "description": "Charge throw, recall, collects items.",
-   "icon": "🪃",
-   "color": "#d97706",
-   "type": "boomerang",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "leg1",
-     "type": "box",
-     "pos": [
-      0.14,
-      0,
-      -0.06
-     ],
-     "size": [
-      0.42,
-      0.05,
-      0.1
-     ],
-     "color": "#d97706",
-     "rot": [
-      0,
-      26,
-      0
-     ]
-    },
-    {
-     "id": "leg2",
-     "type": "box",
-     "pos": [
-      0.14,
-      0,
-      0.12
-     ],
-     "size": [
-      0.42,
-      0.05,
-      0.1
-     ],
-     "color": "#fbbf24",
-     "rot": [
-      0,
-      -26,
-      0
-     ]
-    }
-   ],
-   "damage": 24,
-   "range": 22,
-   "knockback": 9,
-   "animation": {
-    "type": "swing",
-    "time": 0.34
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "maxLiveBullets": 1
-  },
-  {
-   "id": "fart_gun",
-   "kind": "weapon",
-   "name": "Fart Gun",
-   "description": "Lingering green gas.",
-   "icon": "💨",
-   "color": "#22c55e",
-   "type": "gun",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "body",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.14
-     ],
-     "size": [
-      0.18,
-      0.2,
-      0.52
-     ],
-     "color": "#22c55e"
-    },
-    {
-     "id": "canister",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0.13,
-      0.1
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.18,
-      0.34,
-      0.18
-     ],
-     "color": "#86efac",
-     "seg": 10
-    }
-   ],
-   "damage": 12,
-   "range": 18,
-   "knockback": 4,
-   "animation": {
-    "type": "shoot",
-    "time": 0.28
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "special": "fart"
-  },
-  {
-   "id": "trip_wire",
-   "kind": "weapon",
-   "name": "Trip Wire",
-   "description": "Anchor to two surfaces, explodes on touch.",
-   "icon": "🧵",
-   "color": "#facc15",
-   "type": "bomb",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "body",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.12
-     ],
-     "size": [
-      0.14,
-      0.16,
-      0.42
-     ],
-     "color": "#334155"
-    },
-    {
-     "id": "spool",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0.06,
-      0.22
-     ],
-     "rot": [
-      0,
-      0,
-      90
-     ],
-     "size": [
-      0.16,
-      0.18,
-      0.16
-     ],
-     "color": "#facc15",
-     "seg": 10
-    }
-   ],
-   "damage": 55,
-   "radius": 4.2,
-   "range": 5.0,
-   "knockback": 15,
-   "animation": {
-    "type": "shoot",
-    "time": 0.28
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "special": "trip_wire",
-   "maxLiveBullets": 4
-  },
-  {
-   "id": "remote_bomb",
-   "kind": "weapon",
-   "name": "Remote Bomb",
-   "description": "Sticky bomb, detonate with a second press.",
-   "icon": "📡",
-   "color": "#94a3b8",
-   "type": "bomb",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "core",
-     "type": "sphere",
-     "pos": [
-      0,
-      0.04,
-      0.26
-     ],
-     "size": [
-      0.32,
-      0.32,
-      0.32
-     ],
-     "color": "#1e293b",
-     "seg": 8
-    },
-    {
-     "id": "led",
-     "type": "sphere",
-     "pos": [
-      0,
-      0.18,
-      0.26
-     ],
-     "size": [
-      0.12,
-      0.12,
-      0.12
-     ],
-     "color": "#f43f5e",
-     "seg": 8,
-     "glow": true
-    }
-   ],
-   "damage": 50,
-   "radius": 4.2,
-   "knockback": 14,
-   "animation": {
-    "type": "swing",
-    "time": 0.28
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "special": "remote_bomb",
-   "maxLiveBullets": 3
-  },
-  {
-   "id": "mine",
-   "kind": "weapon",
-   "name": "Mine",
-   "description": "Proximity mine.",
-   "icon": "💣",
-   "color": "#64748b",
-   "type": "bomb",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "core",
-     "type": "sphere",
-     "pos": [
-      0,
-      0.04,
-      0.26
-     ],
-     "size": [
-      0.32,
-      0.32,
-      0.32
-     ],
-     "color": "#1e293b",
-     "seg": 8
-    },
-    {
-     "id": "led",
-     "type": "sphere",
-     "pos": [
-      0,
-      0.18,
-      0.26
-     ],
-     "size": [
-      0.12,
-      0.12,
-      0.12
-     ],
-     "color": "#f43f5e",
-     "seg": 8,
-     "glow": true
-    }
-   ],
-   "damage": 48,
-   "radius": 4.2,
-   "triggerRadius": 1.65,
-   "knockback": 15,
-   "animation": {
-    "type": "swing",
-    "time": 0.28
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "special": "mine",
-   "maxLiveBullets": 5
-  },
-  {
-   "id": "time_bomb",
-   "kind": "weapon",
-   "name": "Time Bomb 5s",
-   "description": "Explodes after the fuse.",
-   "icon": "⏱️",
-   "color": "#eab308",
-   "type": "bomb",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "core",
-     "type": "sphere",
-     "pos": [
-      0,
-      0.04,
-      0.26
-     ],
-     "size": [
-      0.32,
-      0.32,
-      0.32
-     ],
-     "color": "#1e293b",
-     "seg": 8
-    },
-    {
-     "id": "led",
-     "type": "sphere",
-     "pos": [
-      0,
-      0.18,
-      0.26
-     ],
-     "size": [
-      0.12,
-      0.12,
-      0.12
-     ],
-     "color": "#facc15",
-     "seg": 8,
-     "glow": true
-    }
-   ],
-   "damage": 52,
-   "radius": 4.2,
-   "fuse": 5.0,
-   "knockback": 15,
-   "animation": {
-    "type": "swing",
-    "time": 0.28
-   },
-   "sound": {
-    "preset": "swing"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "special": "time_bomb",
-   "maxLiveBullets": 3
-  },
-  {
-   "id": "ball_mode",
-   "kind": "weapon",
-   "name": "Ball Mode",
-   "description": "Fire to curl into a ball and aim. Hold Fire to charge (listen and feel the pitch rise), release to roll. Circle cancels.",
-   "icon": "⚽",
-   "color": "#38bdf8",
-   "type": "ball",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "orb",
-     "type": "sphere",
-     "pos": [
-      0,
-      0,
-      0.12
-     ],
-     "size": [
-      0.26,
-      0.26,
-      0.26
-     ],
-     "color": "#38bdf8"
-    },
-    {
-     "id": "band",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.12
-     ],
-     "size": [
-      0.28,
-      0.04,
-      0.28
-     ],
-     "color": "#f8fafc"
-    }
-   ],
-   "damage": 18,
-   "range": 24,
-   "knockback": 11,
-   "animation": {
-    "type": "swing",
-    "time": 0.3
-   },
-   "sound": {
-    "preset": "none"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "ball": {
-    "maxCharge": 100,
-    "chargeRate": 50,
-    "levels": 8,
-    "minCharge": 8,
-    "minDistance": 2.5,
-    "maxDistance": 24,
-    "speed": 22,
-    "radius": 0.55,
-    "holdInAir": true,
-    "audio": {
-     "freqMin": 220,
-     "freqMax": 1320,
-     "pulseMinHz": 3,
-     "pulseMaxHz": 14,
-     "wave": "square",
-     "gain": 0.07
-    },
-    "vibration": {
-     "minHz": 3,
-     "maxHz": 14,
-     "minStrength": 0.25,
-     "maxStrength": 1.0
-    }
-   },
-   "ballPrims": [
-    {
-     "id": "orb",
-     "type": "sphere",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      1,
-      1,
-      1
-     ],
-     "color": "#38bdf8"
-    },
-    {
-     "id": "band",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      1.02,
-      0.1,
-      1.02
-     ],
-     "color": "#f8fafc",
-     "seg": 20
-    }
-   ]
-  },
-  {
-   "id": "grapple_gun",
-   "kind": "weapon",
-   "name": "Grapple Gun",
-   "description": "Aim at a tile and Fire to hook it. Hold Fire to reel yourself in. Circle lets go.",
-   "icon": "🪝",
-   "color": "#f59e0b",
-   "type": "grapple",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "body",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0.16
-     ],
-     "size": [
-      0.16,
-      0.18,
-      0.5
-     ],
-     "color": "#475569"
-    },
-    {
-     "id": "hook",
-     "type": "cone",
-     "pos": [
-      0,
-      0.02,
-      0.5
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.16,
-      0.2,
-      0.16
-     ],
-     "color": "#f59e0b",
-     "seg": 4
-    },
-    {
-     "id": "spool",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0.14,
-      0.06
-     ],
-     "rot": [
-      0,
-      0,
-      90
-     ],
-     "size": [
-      0.2,
-      0.16,
-      0.2
-     ],
-     "color": "#cbd5e1",
-     "seg": 10
-    }
-   ],
-   "damage": 0,
-   "range": 18,
-   "knockback": 0,
-   "animation": {
-    "type": "shoot",
-    "time": 0.25
-   },
-   "sound": {
-    "preset": "zap"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "grapple": {
-    "maxDistance": 18,
-    "reelSpeed": 11,
-    "stopDistance": 1.6,
-    "hookSpeed": 60,
-    "swingSlack": 0.0
-   },
-   "hookPrims": [
-    {
-     "id": "tip",
-     "type": "cone",
-     "pos": [
-      0,
-      0,
-      -0.12
-     ],
-     "rot": [
-      -90,
-      0,
-      0
-     ],
-     "size": [
-      0.32,
-      0.34,
-      0.32
-     ],
-     "color": "#f59e0b",
-     "seg": 6
-    },
-    {
-     "id": "ring",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0,
-      0.08
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.2,
-      0.06,
-      0.2
-     ],
-     "color": "#cbd5e1",
-     "seg": 10
-    }
-   ]
-  },
-  {
-   "id": "control_rocket",
-   "kind": "weapon",
-   "name": "Control Rocket",
-   "description": "Fire a rocket and steer it yourself. You stand still while it flies. Fuel, time or distance ends the control.",
-   "icon": "🛰️",
-   "color": "#a855f7",
-   "type": "controlrocket",
-   "location": "hand",
-   "gun": "bazooka_tube",
-   "bullet": "rocket",
-   "damage": 50,
-   "range": 60,
-   "radius": 3.6,
-   "knockback": 14,
-   "animation": {
-    "type": "shoot",
-    "time": 0.28
-   },
-   "sound": {
-    "preset": "boom"
-   },
-   "ownership": "owned",
-   "resourceModel": "sharedEnergy",
-   "cost": 35,
-   "fireInterval": 0.8,
-   "maxLiveBullets": 1,
-   "controlRocket": {
-    "fuel": 6,
-    "speed": 13,
-    "turnRate": 2.2,
-    "controlDistance": 45,
-    "controlTime": 8,
-    "minControlSpeedUp": 0,
-    "lifeAfterControl": 4
-   }
-  },
-  {
-   "id": "magic_wand",
-   "kind": "weapon",
-   "name": "Magic Wand",
-   "description": "Aim, hold Fire and draw a pattern with both sticks (WASD + arrows on keyboard). Release Fire to cast. Spells are listed in data/spells.json.",
-   "icon": "🪄",
-   "color": "#c084fc",
-   "type": "wand",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "shaft",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0,
-      0.22
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.06,
-      0.62,
-      0.06
-     ],
-     "color": "#78350f",
-     "seg": 8
-    },
-    {
-     "id": "star",
-     "type": "sphere",
-     "pos": [
-      0,
-      0,
-      0.55
-     ],
-     "size": [
-      0.13,
-      0.13,
-      0.13
-     ],
-     "color": "#fde047"
-    }
-   ],
-   "damage": 0,
-   "range": 22,
-   "knockback": 0,
-   "animation": {
-    "type": "swing",
-    "time": 0.3
-   },
-   "sound": {
-    "preset": "none"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "caster": {
-    "weapon": "wand",
-    "maxRange": 22
-   }
-  },
-  {
-   "id": "flute",
-   "kind": "weapon",
-   "name": "Flute",
-   "description": "Aim, hold Fire and play notes with both sticks. Release Fire to cast the song you played.",
-   "icon": "🎶",
-   "color": "#22d3ee",
-   "type": "flute",
-   "location": "hand",
-   "prims": [
-    {
-     "id": "pipe",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0,
-      0.2
-     ],
-     "rot": [
-      0,
-      0,
-      90
-     ],
-     "size": [
-      0.07,
-      0.6,
-      0.07
-     ],
-     "color": "#cbd5e1",
-     "seg": 10
-    },
-    {
-     "id": "hole1",
-     "type": "sphere",
-     "pos": [
-      -0.12,
-      0.04,
-      0.2
-     ],
-     "size": [
-      0.03,
-      0.03,
-      0.03
-     ],
-     "color": "#0f172a"
-    },
-    {
-     "id": "hole2",
-     "type": "sphere",
-     "pos": [
-      0,
-      0.04,
-      0.2
-     ],
-     "size": [
-      0.03,
-      0.03,
-      0.03
-     ],
-     "color": "#0f172a"
-    },
-    {
-     "id": "hole3",
-     "type": "sphere",
-     "pos": [
-      0.12,
-      0.04,
-      0.2
-     ],
-     "size": [
-      0.03,
-      0.03,
-      0.03
-     ],
-     "color": "#0f172a"
-    }
-   ],
-   "damage": 0,
-   "range": 22,
-   "knockback": 0,
-   "animation": {
-    "type": "swing",
-    "time": 0.3
-   },
-   "sound": {
-    "preset": "none"
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited",
-   "caster": {
-    "weapon": "flute",
-    "maxRange": 22,
-    "notes": {
-     "leftUp": "C",
-     "leftRight": "D",
-     "leftDown": "E",
-     "leftLeft": "F",
-     "rightUp": "G",
-     "rightRight": "A",
-     "rightDown": "B",
-     "rightLeft": "c"
-    },
-    "noteFreq": {
-     "C": 261.63,
-     "D": 293.66,
-     "E": 329.63,
-     "F": 349.23,
-     "G": 392.0,
-     "A": 440.0,
-     "B": 493.88,
-     "c": 523.25
-    },
-    "wave": "triangle",
-    "gain": 0.14,
-    "noteLen": 0.35
-   }
-  },
-  {
-   "id": "shield",
-   "kind": "weapon",
-   "name": "Shield",
-   "description": "Blocks and deflects bullets. Pick your design.",
-   "icon": "🛡️",
-   "color": "#2563eb",
-   "type": "shield",
-   "location": "hand",
-   "customisable": [
-    "shield"
-   ],
-   "shield": "round_blue",
-   "damage": 0,
-   "range": 0,
-   "animation": {
-    "type": "swing",
-    "time": 0.34
-   },
-   "ownership": "owned",
-   "resourceModel": "unlimited"
-  },
-  {
-   "id": "blaster",
-   "kind": "gunSkin",
-   "name": "Blaster",
-   "prims": [
-    {
-     "id": "body",
-     "type": "box",
-     "pos": [
-      0,
-      0.04,
-      0.24
-     ],
-     "size": [
-      0.12,
-      0.16,
-      0.52
-     ],
-     "color": "#1e293b"
-    },
-    {
-     "id": "barrel",
-     "type": "box",
-     "pos": [
-      0,
-      0.06,
-      0.52
-     ],
-     "size": [
-      0.08,
-      0.08,
-      0.28
-     ],
-     "color": "#38bdf8",
-     "glow": true
-    }
-   ],
-   "muzzle": [
-    0,
-    0.06,
-    0.72
-   ],
-   "flash": {
-    "color": "#fef08a",
-    "size": 0.14
-   }
-  },
-  {
-   "id": "pistol",
-   "kind": "gunSkin",
-   "name": "Pistol",
-   "prims": [
-    {
-     "id": "grip",
-     "type": "box",
-     "pos": [
-      0,
-      -0.04,
-      0.12
-     ],
-     "size": [
-      0.09,
-      0.18,
-      0.11
-     ],
-     "color": "#92400e"
-    },
-    {
-     "id": "barrel",
-     "type": "box",
-     "pos": [
-      0,
-      0.05,
-      0.26
-     ],
-     "size": [
-      0.09,
-      0.1,
-      0.38
-     ],
-     "color": "#475569"
-    }
-   ],
-   "muzzle": [
-    0,
-    0.05,
-    0.48
-   ],
-   "flash": {
-    "color": "#fde047",
-    "size": 0.11
-   }
-  },
-  {
-   "id": "greengun",
-   "kind": "gunSkin",
-   "name": "Green blaster",
-   "prims": [
-    {
-     "id": "body",
-     "type": "box",
-     "pos": [
-      0,
-      0.04,
-      0.24
-     ],
-     "size": [
-      0.13,
-      0.17,
-      0.5
-     ],
-     "color": "#166534"
-    },
-    {
-     "id": "barrel",
-     "type": "box",
-     "pos": [
-      0,
-      0.06,
-      0.5
-     ],
-     "size": [
-      0.1,
-      0.1,
-      0.26
-     ],
-     "color": "#4ade80",
-     "glow": true
-    },
-    {
-     "id": "tank",
-     "type": "sphere",
-     "pos": [
-      0,
-      0.17,
-      0.2
-     ],
-     "size": [
-      0.16,
-      0.16,
-      0.16
-     ],
-     "color": "#86efac",
-     "seg": 8
-    }
-   ],
-   "muzzle": [
-    0,
-    0.06,
-    0.7
-   ],
-   "flash": {
-    "color": "#86efac",
-    "size": 0.16
-   }
-  },
-  {
-   "id": "sniper_rifle",
-   "kind": "gunSkin",
-   "name": "Sniper rifle",
-   "prims": [
-    {
-     "id": "stock",
-     "type": "box",
-     "pos": [
-      0,
-      -0.02,
-      0.14
-     ],
-     "size": [
-      0.09,
-      0.14,
-      0.34
-     ],
-     "color": "#92400e"
-    },
-    {
-     "id": "body",
-     "type": "box",
-     "pos": [
-      0,
-      0.04,
-      0.42
-     ],
-     "size": [
-      0.09,
-      0.11,
-      0.42
-     ],
-     "color": "#1e293b"
-    },
-    {
-     "id": "barrel",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0.05,
-      0.86
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.06,
-      0.56,
-      0.06
-     ],
-     "color": "#e2e8f0",
-     "seg": 10
-    },
-    {
-     "id": "scope",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0.14,
-      0.44
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.09,
-      0.3,
-      0.09
-     ],
-     "color": "#1e293b",
-     "seg": 10
-    },
-    {
-     "id": "lens",
-     "type": "box",
-     "pos": [
-      0,
-      0.14,
-      0.6
-     ],
-     "size": [
-      0.07,
-      0.07,
-      0.01
-     ],
-     "color": "#38bdf8",
-     "glow": true
-    }
-   ],
-   "muzzle": [
-    0,
-    0.05,
-    1.16
-   ],
-   "flash": {
-    "color": "#38bdf8",
-    "size": 0.14
-   }
-  },
-  {
-   "id": "bazooka_tube",
-   "kind": "gunSkin",
-   "name": "Bazooka tube",
-   "prims": [
-    {
-     "id": "tube",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0.06,
-      0.36
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.22,
-      0.92,
-      0.22
-     ],
-     "color": "#3f6212",
-     "seg": 10
-    },
-    {
-     "id": "warhead",
-     "type": "cone",
-     "pos": [
-      0,
-      0.06,
-      0.88
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.18,
-      0.22,
-      0.18
-     ],
-     "color": "#f43f5e",
-     "seg": 8,
-     "glow": true
-    }
-   ],
-   "muzzle": [
-    0,
-    0.06,
-    0.96
-   ],
-   "flash": {
-    "color": "#f97316",
-    "size": 0.22
-   }
-  },
-  {
-   "id": "plasma",
-   "kind": "bulletSkin",
-   "name": "Plasma bolt",
-   "prims": [
-    {
-     "id": "bolt",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      0.16,
-      0.16,
-      0.44
-     ],
-     "color": "#38bdf8",
-     "glow": true
-    }
-   ],
-   "impact": "#fef08a"
-  },
-  {
-   "id": "orange_bolt",
-   "kind": "bulletSkin",
-   "name": "Orange bolt",
-   "prims": [
-    {
-     "id": "bolt",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      0.16,
-      0.16,
-      0.44
-     ],
-     "color": "#fb923c",
-     "glow": true
-    }
-   ],
-   "impact": "#fde68a"
-  },
-  {
-   "id": "sniper_round",
-   "kind": "bulletSkin",
-   "name": "Sniper round",
-   "prims": [
-    {
-     "id": "bolt",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      0.11,
-      0.11,
-      0.95
-     ],
-     "color": "#7dd3fc",
-     "glow": true
-    }
-   ],
-   "impact": "#bae6fd"
-  },
-  {
-   "id": "slimeBall",
-   "kind": "bulletSkin",
-   "name": "Slime ball",
-   "prims": [
-    {
-     "id": "ball",
-     "type": "sphere",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      0.3,
-      0.3,
-      0.3
-     ],
-     "color": "#22c55e",
-     "seg": 8,
-     "glow": true
-    },
-    {
-     "id": "core",
-     "type": "sphere",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      0.16,
-      0.16,
-      0.16
-     ],
-     "color": "#bbf7d0",
-     "seg": 8,
-     "glow": true
-    }
-   ],
-   "impact": "#4ade80"
-  },
-  {
-   "id": "arrow",
-   "kind": "bulletSkin",
-   "name": "Arrow",
-   "prims": [
-    {
-     "id": "shaft",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      0.08,
-      0.08,
-      0.78
-     ],
-     "color": "#b45309"
-    },
-    {
-     "id": "tip",
-     "type": "cone",
-     "pos": [
-      0,
-      0,
-      0.44
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.18,
-      0.22,
-      0.18
-     ],
-     "color": "#f43f5e",
-     "seg": 8
-    }
-   ],
-   "impact": "#fde047"
-  },
-  {
-   "id": "rocket",
-   "kind": "bulletSkin",
-   "name": "Rocket",
-   "prims": [
-    {
-     "id": "casing",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.22,
-      0.54,
-      0.22
-     ],
-     "color": "#475569",
-     "seg": 10
-    },
-    {
-     "id": "tip",
-     "type": "cone",
-     "pos": [
-      0,
-      0,
-      0.36
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.24,
-      0.22,
-      0.24
-     ],
-     "color": "#f97316",
-     "seg": 8,
-     "glow": true
-    }
-   ],
-   "impact": "#f97316"
-  },
-  {
-   "id": "round_blue",
-   "kind": "shieldSkin",
-   "name": "Blue tower shield",
-   "prims": [
-    {
-     "id": "face",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      1.24,
-      1.8,
-      0.12
-     ],
-     "color": "#2563eb"
-    },
-    {
-     "id": "toprim",
-     "type": "box",
-     "pos": [
-      0,
-      0.87,
-      0
-     ],
-     "size": [
-      1.3,
-      0.11,
-      0.15
-     ],
-     "color": "#f59e0b"
-    },
-    {
-     "id": "botrim",
-     "type": "box",
-     "pos": [
-      0,
-      -0.87,
-      0
-     ],
-     "size": [
-      1.3,
-      0.11,
-      0.15
-     ],
-     "color": "#f59e0b"
-    },
-    {
-     "id": "boss",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0,
-      0.1
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.4,
-      0.15,
-      0.4
-     ],
-     "color": "#e2e8f0",
-     "seg": 10
-    }
-   ]
-  },
-  {
-   "id": "red_wall",
-   "kind": "shieldSkin",
-   "name": "Red wall",
-   "prims": [
-    {
-     "id": "face",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      1.3,
-      1.7,
-      0.12
-     ],
-     "color": "#dc2626"
-    },
-    {
-     "id": "stripe",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      1.3,
-      0.18,
-      0.14
-     ],
-     "color": "#fde047"
-    },
-    {
-     "id": "boss",
-     "type": "cylinder",
-     "pos": [
-      0,
-      0.35,
-      0.1
-     ],
-     "rot": [
-      90,
-      0,
-      0
-     ],
-     "size": [
-      0.3,
-      0.15,
-      0.3
-     ],
-     "color": "#e2e8f0",
-     "seg": 10
-    }
-   ]
-  },
-  {
-   "id": "wood_plank",
-   "kind": "shieldSkin",
-   "name": "Wooden plank",
-   "prims": [
-    {
-     "id": "face",
-     "type": "box",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "size": [
-      1.2,
-      1.7,
-      0.14
-     ],
-     "color": "#92400e"
-    },
-    {
-     "id": "band",
-     "type": "box",
-     "pos": [
-      0,
-      0.5,
-      0
-     ],
-     "size": [
-      1.22,
-      0.12,
-      0.16
-     ],
-     "color": "#475569"
-    },
-    {
-     "id": "band2",
-     "type": "box",
-     "pos": [
-      0,
-      -0.5,
-      0
-     ],
-     "size": [
-      1.22,
-      0.12,
-      0.16
-     ],
-     "color": "#475569"
-    }
-   ]
-  }
- ]
+  ]
 }

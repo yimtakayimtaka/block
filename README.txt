@@ -260,3 +260,11 @@ STUDIO: ITEMS, FOODS, SHOPS, QUEST GIVERS, CRAFTS, SPELLS  (js/charstudio_world.
 - Path gun menu (Triangle on a path point): L1/R1 change the animal's model (any animal / creature / character), R2 adds a stacked node action (wait, sleep, hop, spin, nod, speed, model), L2 removes the last, D-Pad Up tweaks the last action's time. Saved with the level.
 - Studio: Parts and Animations tabs now start with a Skeleton card (press X) to switch to the quadruped etc; create / edit / copy / delete work for any skeleton. Tab bar wraps and scrolls so Weapons is visible.
 - Extended pole: swing axis follows the rotation set with the block gun.
+
+==== Update 10 ====
+- Spells are models: every spell effect now has a model (same shapes/parts/motion as tiles, weapons, animals). Studio > Spells > Edit model opens the normal part editor; "Play the cast" previews the animation; the Spells tab previews the models. Old effects were converted (new shapes: torus, ring, disc).
+- New "part" shape in the part editor (Add > part): loads a whole model from map tiles, character/animal parts, weapons, skins, items or spells. Tiles can contain parts too. Parts can have Motion (swing/spin/bob) in the editor.
+- Ball form and grapple hook are now skins (Skins tab: Ball form, Grapple hook), picked in the weapon editor. The Weapons tab preview shows held model + ball + hook + bullet side by side; weapons with no model are badged NO MODEL.
+- Option pickers: pressing X on any choice with 3+ options opens a picker (arrows/D-pad in 2D). Models with a 3D look (skins, weapons, items, animals) show preview tiles; text options show a list. Left/Right still cycles.
+- Quest giver: your inventory only opens after you click an empty box; it closes again after placing an item (Circle also closes it).
+- Tests: tools/test-charrig.js covers part shapes and motion.

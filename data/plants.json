@@ -1,0 +1,348 @@
+{
+ "version": 1,
+ "notes": "Plant pruner game. Plants: growthRate (1 = ideal), maxHeight (m), *Bio = plant age in growth days, *Days = days. models.leaf/flower/fruit and pots[].model are voxel model ids from the studio (empty = built in shape). gadgets: temp/light/evap add to the area, autoWater tops the pot up.",
+ "settings": {
+  "dayLength": 6
+ },
+ "plants": [
+  {
+   "splitBio": 3,
+   "leafBio": 4.5,
+   "budBio": 14,
+   "budDays": 3,
+   "flowerDays": 4,
+   "fruitDays": 9,
+   "harvestDays": 6,
+   "germDays": 2,
+   "idealDepth": 0.4,
+   "depthTol": 0.35,
+   "leafLife": 30,
+   "maxStems": 34,
+   "maxOrder": 3,
+   "branchEvery": 1.6,
+   "sitesPerStem": 2,
+   "maxSites": 14,
+   "bugRate": 0.35,
+   "regrowDays": 3,
+   "leafDensity": 2.2,
+   "id": "tomato",
+   "name": "Tomato",
+   "fruitItem": "tomato",
+   "fruitName": "tomato",
+   "growthRate": 1.0,
+   "maxHeight": 1.1,
+   "tempMin": 18,
+   "tempMax": 29,
+   "light": 0.8,
+   "thirst": 0.5,
+   "leafSize": 0.13,
+   "flowerShape": "star",
+   "flowerColor": "#facc15",
+   "fruitColor": "#dc2626",
+   "fruitShape": "round",
+   "leafColor": "#22c55e",
+   "fruitSize": 0.05,
+   "models": {
+    "leaf": "",
+    "flower": "",
+    "fruit": ""
+   }
+  },
+  {
+   "splitBio": 3,
+   "leafBio": 4.5,
+   "budBio": 14,
+   "budDays": 3,
+   "flowerDays": 4,
+   "fruitDays": 9,
+   "harvestDays": 8,
+   "germDays": 2,
+   "idealDepth": 0.4,
+   "depthTol": 0.35,
+   "leafLife": 30,
+   "maxStems": 34,
+   "maxOrder": 3,
+   "branchEvery": 1.6,
+   "sitesPerStem": 2,
+   "maxSites": 14,
+   "bugRate": 0.35,
+   "regrowDays": 3,
+   "leafDensity": 2.2,
+   "id": "chilli",
+   "name": "Chilli pepper",
+   "fruitItem": "chilli",
+   "fruitName": "chilli",
+   "growthRate": 0.9,
+   "maxHeight": 0.8,
+   "tempMin": 20,
+   "tempMax": 32,
+   "light": 0.9,
+   "thirst": 0.35,
+   "leafSize": 0.09,
+   "flowerShape": "cup",
+   "flowerColor": "#f8fafc",
+   "fruitColor": "#b91c1c",
+   "fruitShape": "long",
+   "leafColor": "#16a34a",
+   "fruitSize": 0.05,
+   "models": {
+    "leaf": "",
+    "flower": "",
+    "fruit": ""
+   }
+  },
+  {
+   "splitBio": 3,
+   "leafBio": 4.5,
+   "budBio": 14,
+   "budDays": 3,
+   "flowerDays": 4,
+   "fruitDays": 9,
+   "harvestDays": 6,
+   "germDays": 2,
+   "idealDepth": 0.4,
+   "depthTol": 0.35,
+   "leafLife": 30,
+   "maxStems": 34,
+   "maxOrder": 3,
+   "branchEvery": 1.6,
+   "sitesPerStem": 3,
+   "maxSites": 20,
+   "bugRate": 0.35,
+   "regrowDays": 3,
+   "leafDensity": 2.2,
+   "id": "blueberry",
+   "name": "Blueberry bush",
+   "fruitItem": "blueberry",
+   "fruitName": "blueberry",
+   "growthRate": 0.8,
+   "maxHeight": 0.9,
+   "tempMin": 12,
+   "tempMax": 24,
+   "light": 0.6,
+   "thirst": 0.6,
+   "leafSize": 0.08,
+   "flowerShape": "bell",
+   "flowerColor": "#fbcfe8",
+   "fruitColor": "#3730a3",
+   "fruitShape": "round",
+   "leafColor": "#15803d",
+   "fruitSize": 0.03,
+   "models": {
+    "leaf": "",
+    "flower": "",
+    "fruit": ""
+   }
+  }
+ ],
+ "pots": [
+  {
+   "id": "clay_small",
+   "name": "Small clay pot",
+   "size": "small",
+   "material": "clay",
+   "volume": 300,
+   "rootSpace": 0.55,
+   "evap": 1.35,
+   "insulation": 0.3,
+   "color": "#b45309",
+   "model": ""
+  },
+  {
+   "id": "plastic_small",
+   "name": "Small plastic pot",
+   "size": "small",
+   "material": "plastic",
+   "volume": 300,
+   "rootSpace": 0.55,
+   "evap": 0.73,
+   "insulation": 0.1,
+   "color": "#475569",
+   "model": ""
+  },
+  {
+   "id": "ceramic_small",
+   "name": "Small ceramic pot",
+   "size": "small",
+   "material": "ceramic",
+   "volume": 300,
+   "rootSpace": 0.55,
+   "evap": 0.94,
+   "insulation": 0.5,
+   "color": "#2563eb",
+   "model": ""
+  },
+  {
+   "id": "clay_medium",
+   "name": "Medium clay pot",
+   "size": "medium",
+   "material": "clay",
+   "volume": 800,
+   "rootSpace": 0.8,
+   "evap": 1.04,
+   "insulation": 0.3,
+   "color": "#b45309",
+   "model": ""
+  },
+  {
+   "id": "plastic_medium",
+   "name": "Medium plastic pot",
+   "size": "medium",
+   "material": "plastic",
+   "volume": 800,
+   "rootSpace": 0.8,
+   "evap": 0.56,
+   "insulation": 0.1,
+   "color": "#475569",
+   "model": ""
+  },
+  {
+   "id": "ceramic_medium",
+   "name": "Medium ceramic pot",
+   "size": "medium",
+   "material": "ceramic",
+   "volume": 800,
+   "rootSpace": 0.8,
+   "evap": 0.72,
+   "insulation": 0.5,
+   "color": "#2563eb",
+   "model": ""
+  },
+  {
+   "id": "clay_large",
+   "name": "Large clay pot",
+   "size": "large",
+   "material": "clay",
+   "volume": 2000,
+   "rootSpace": 1.0,
+   "evap": 0.83,
+   "insulation": 0.3,
+   "color": "#b45309",
+   "model": ""
+  },
+  {
+   "id": "plastic_large",
+   "name": "Large plastic pot",
+   "size": "large",
+   "material": "plastic",
+   "volume": 2000,
+   "rootSpace": 1.0,
+   "evap": 0.45,
+   "insulation": 0.1,
+   "color": "#475569",
+   "model": ""
+  },
+  {
+   "id": "ceramic_large",
+   "name": "Large ceramic pot",
+   "size": "large",
+   "material": "ceramic",
+   "volume": 2000,
+   "rootSpace": 1.0,
+   "evap": 0.58,
+   "insulation": 0.5,
+   "color": "#2563eb",
+   "model": ""
+  }
+ ],
+ "soils": [
+  {
+   "id": "loam",
+   "name": "Loam",
+   "retention": 0.6,
+   "drain": 0.5,
+   "fertility": 0.6,
+   "color": "#5b3a1e"
+  },
+  {
+   "id": "sandy",
+   "name": "Sandy soil",
+   "retention": 0.25,
+   "drain": 1.0,
+   "fertility": 0.3,
+   "color": "#a8814f"
+  },
+  {
+   "id": "compost",
+   "name": "Peat compost",
+   "retention": 0.85,
+   "drain": 0.25,
+   "fertility": 0.9,
+   "color": "#2b1d12"
+  },
+  {
+   "id": "clay",
+   "name": "Heavy clay",
+   "retention": 0.9,
+   "drain": 0.1,
+   "fertility": 0.5,
+   "color": "#7c4a2d"
+  }
+ ],
+ "areas": [
+  {
+   "id": "sun",
+   "name": "Sunny spot",
+   "light": 1.0,
+   "temp": 24,
+   "swing": 8
+  },
+  {
+   "id": "shade",
+   "name": "Shade",
+   "light": 0.45,
+   "temp": 19,
+   "swing": 4
+  },
+  {
+   "id": "dark",
+   "name": "Dark cupboard",
+   "light": 0.04,
+   "temp": 14,
+   "swing": 2
+  }
+ ],
+ "gadgets": [
+  {
+   "id": "thermometer",
+   "name": "Thermometer",
+   "icon": "🌡️",
+   "reads": true
+  },
+  {
+   "id": "fan",
+   "name": "Fan",
+   "icon": "🌀",
+   "temp": -3,
+   "evap": 0.5
+  },
+  {
+   "id": "heater",
+   "name": "Heater",
+   "icon": "🔥",
+   "temp": 6
+  },
+  {
+   "id": "heat_lamp",
+   "name": "Heat lamp",
+   "icon": "💡",
+   "temp": 4,
+   "light": 0.25
+  },
+  {
+   "id": "led_light",
+   "name": "LED grow light",
+   "icon": "🔆",
+   "temp": 0.5,
+   "light": 0.6
+  },
+  {
+   "id": "auto_water",
+   "name": "Automatic watering",
+   "icon": "🚿",
+   "autoWater": true,
+   "below": 0.3,
+   "to": 0.6
+  }
+ ]
+}

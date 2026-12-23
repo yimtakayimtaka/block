@@ -1,0 +1,44 @@
+{
+ "id": "everything",
+ "name": "Everything - single screen",
+ "description": "Balls, cars, characters playing every animation, creatures, every tile type and every particle system, ramped up in a single full-screen view.",
+ "level": "arena",
+ "screen": "single",
+ "players": 1,
+ "camera": "third",
+ "seed": 1234,
+ "ramp": {
+  "start": 12,
+  "step": 12,
+  "every": 3,
+  "settle": 1,
+  "max": 720,
+  "stopBelowFps": 20
+ },
+ "spawners": [
+  {
+   "kind": "ball",
+   "weight": 4
+  },
+  {
+   "kind": "car",
+   "weight": 1
+  },
+  {
+   "kind": "character",
+   "weight": 2
+  },
+  {
+   "kind": "animal",
+   "weight": 1
+  },
+  {
+   "kind": "tile",
+   "weight": 3
+  },
+  {
+   "kind": "particle",
+   "weight": 1
+  }
+ ]
+}

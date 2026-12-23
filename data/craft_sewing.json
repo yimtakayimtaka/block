@@ -1,31 +1,55 @@
 {
- "craft": "sewing",
- "recipes": [
-  {
-   "id": "scarf",
-   "name": "Warm Scarf",
-   "description": "Fabric and thread.",
-   "ingredients": {
-    "fabric": 1,
-    "thread": 1
-   },
-   "output": {
-    "id": "scarf",
-    "count": 1
-   }
-  },
-  {
-   "id": "cloth_bag",
-   "name": "Cloth Bag",
-   "description": "More fabric, more thread.",
-   "ingredients": {
-    "fabric": 2,
-    "thread": 2
-   },
-   "output": {
-    "id": "cloth_bag",
-    "count": 1
-   }
-  }
- ]
+  "craft": "sewing",
+  "recipes": [
+    {
+      "id": "scarf",
+      "name": "Warm Scarf",
+      "description": "Fabric and thread.",
+      "ingredients": {
+        "fabric": 1,
+        "thread": 1
+      },
+      "output": {
+        "id": "scarf",
+        "count": 1
+      }
+    },
+    {
+      "id": "cloth_bag",
+      "name": "Cloth Bag",
+      "description": "More fabric, more thread.",
+      "ingredients": {
+        "fabric": 2,
+        "thread": 2
+      },
+      "output": {
+        "id": "cloth_bag",
+        "count": 1
+      }
+    },
+    {
+      "id": "spin_thread",
+      "name": "Spin Thread",
+      "description": "Spin wool into thread.",
+      "ingredients": {
+        "wool": 1
+      },
+      "output": {
+        "id": "thread",
+        "count": 2
+      }
+    },
+    {
+      "id": "weave_fabric",
+      "name": "Weave Fabric",
+      "description": "Weave thread into cloth.",
+      "ingredients": {
+        "thread": 3
+      },
+      "output": {
+        "id": "fabric",
+        "count": 1
+      }
+    }
+  ]
 }

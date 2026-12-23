@@ -1,159 +1,526 @@
 {
- "version": 1,
- "notes": "shared:true items live in the shared material pool (state.materials); every other item is carried per player. value = base price used for selling.",
- "items": [
-  {
-   "id": "coin",
-   "name": "Gold Coin",
-   "description": "The common currency.",
-   "icon": "🪙",
-   "value": 1,
-   "kind": "material",
-   "shared": true
-  },
-  {
-   "id": "wood",
-   "name": "Wood",
-   "description": "Chopped logs. Used for tools and building.",
-   "icon": "🪵",
-   "value": 2,
-   "kind": "material",
-   "shared": true
-  },
-  {
-   "id": "stone",
-   "name": "Stone",
-   "description": "Rough stone from rocks.",
-   "icon": "🪨",
-   "value": 3,
-   "kind": "material",
-   "shared": true
-  },
-  {
-   "id": "scrap",
-   "name": "Scrap Metal",
-   "description": "Bits of salvaged metal.",
-   "icon": "🔩",
-   "value": 4,
-   "kind": "material",
-   "shared": true
-  },
-  {
-   "id": "fiber",
-   "name": "Plant Fiber",
-   "description": "Tough fibres from grass.",
-   "icon": "🌿",
-   "value": 2,
-   "kind": "material",
-   "shared": true
-  },
-  {
-   "id": "leather",
-   "name": "Leather",
-   "description": "Cured animal hide.",
-   "icon": "🟫",
-   "value": 5,
-   "kind": "material",
-   "shared": true
-  },
-  {
-   "id": "meat",
-   "name": "Raw Meat",
-   "description": "Needs cooking.",
-   "icon": "🥩",
-   "value": 6,
-   "kind": "material",
-   "shared": true
-  },
-  {
-   "id": "egg",
-   "name": "Egg",
-   "description": "A fresh egg.",
-   "icon": "🥚",
-   "value": 3,
-   "kind": "material",
-   "shared": true
-  },
-  {
-   "id": "apple",
-   "name": "Crisp Apple",
-   "description": "Restores a little health when eaten.",
-   "icon": "🍎",
-   "value": 3,
-   "kind": "material",
-   "shared": true
-  },
-  {
-   "id": "flour",
-   "name": "Flour",
-   "description": "Ground grain. A baker's staple.",
-   "icon": "🌾",
-   "value": 3,
-   "kind": "item",
-   "shared": false
-  },
-  {
-   "id": "sugar",
-   "name": "Sugar",
-   "description": "Sweet crystals.",
-   "icon": "🧂",
-   "value": 4,
-   "kind": "item",
-   "shared": false
-  },
-  {
-   "id": "water",
-   "name": "Water Flask",
-   "description": "Fresh water.",
-   "icon": "💧",
-   "value": 1,
-   "kind": "item",
-   "shared": false
-  },
-  {
-   "id": "fabric",
-   "name": "Fabric",
-   "description": "A roll of woven cloth.",
-   "icon": "🧵",
-   "value": 6,
-   "kind": "item",
-   "shared": false
-  },
-  {
-   "id": "thread",
-   "name": "Thread",
-   "description": "Strong sewing thread.",
-   "icon": "🪡",
-   "value": 2,
-   "kind": "item",
-   "shared": false
-  },
-  {
-   "id": "scarf",
-   "name": "Warm Scarf",
-   "description": "A cosy scarf. Pure style.",
-   "icon": "🧣",
-   "value": 18,
-   "kind": "item",
-   "shared": false
-  },
-  {
-   "id": "cloth_bag",
-   "name": "Cloth Bag",
-   "description": "A sturdy bag.",
-   "icon": "👜",
-   "value": 22,
-   "kind": "item",
-   "shared": false
-  },
-  {
-   "id": "gem",
-   "name": "Red Gem",
-   "description": "A sparkling gem, worth a fortune to the right buyer.",
-   "icon": "💎",
-   "value": 40,
-   "kind": "item",
-   "shared": false
-  }
- ]
+  "version": 1,
+  "notes": "shared:true items live in the shared material pool (state.materials); every other item is carried per player. value = base price used for selling.",
+  "items": [
+    {
+      "id": "coin",
+      "name": "Gold Coin",
+      "description": "The common currency.",
+      "icon": "🪙",
+      "value": 1,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "wood",
+      "name": "Wood",
+      "description": "Chopped logs. Used for tools and building.",
+      "icon": "🪵",
+      "value": 2,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "stone",
+      "name": "Stone",
+      "description": "Rough stone from rocks.",
+      "icon": "🪨",
+      "value": 3,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "scrap",
+      "name": "Scrap Metal",
+      "description": "Bits of salvaged metal.",
+      "icon": "🔩",
+      "value": 4,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "fiber",
+      "name": "Plant Fiber",
+      "description": "Tough fibres from grass.",
+      "icon": "🌿",
+      "value": 2,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "leather",
+      "name": "Leather",
+      "description": "Cured animal hide.",
+      "icon": "🟫",
+      "value": 5,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "meat",
+      "name": "Raw Meat",
+      "description": "Needs cooking.",
+      "icon": "🥩",
+      "value": 6,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "egg",
+      "name": "Egg",
+      "description": "A fresh egg.",
+      "icon": "🥚",
+      "value": 3,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "milk",
+      "name": "Milk",
+      "description": "Fresh cow's milk.",
+      "icon": "🥛",
+      "value": 4,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "apple",
+      "name": "Crisp Apple",
+      "description": "Restores a little health when eaten.",
+      "icon": "🍎",
+      "value": 3,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "flour",
+      "name": "Flour",
+      "description": "Ground grain. A baker's staple.",
+      "icon": "🌾",
+      "value": 3,
+      "kind": "item",
+      "shared": false
+    },
+    {
+      "id": "sugar",
+      "name": "Sugar",
+      "description": "Sweet crystals.",
+      "icon": "🧂",
+      "value": 4,
+      "kind": "item",
+      "shared": false
+    },
+    {
+      "id": "water",
+      "name": "Water Flask",
+      "description": "Fresh water.",
+      "icon": "💧",
+      "value": 1,
+      "kind": "item",
+      "shared": false
+    },
+    {
+      "id": "fabric",
+      "name": "Fabric",
+      "description": "A roll of woven cloth.",
+      "icon": "🧵",
+      "value": 6,
+      "kind": "item",
+      "shared": false
+    },
+    {
+      "id": "thread",
+      "name": "Thread",
+      "description": "Strong sewing thread.",
+      "icon": "🪡",
+      "value": 2,
+      "kind": "item",
+      "shared": false
+    },
+    {
+      "id": "scarf",
+      "name": "Warm Scarf",
+      "description": "A cosy scarf. Pure style.",
+      "icon": "🧣",
+      "value": 18,
+      "kind": "item",
+      "shared": false
+    },
+    {
+      "id": "cloth_bag",
+      "name": "Cloth Bag",
+      "description": "A sturdy bag.",
+      "icon": "👜",
+      "value": 22,
+      "kind": "item",
+      "shared": false
+    },
+    {
+      "id": "gem",
+      "name": "Red Gem",
+      "description": "A sparkling gem, worth a fortune to the right buyer.",
+      "icon": "💎",
+      "value": 40,
+      "kind": "item",
+      "shared": false
+    },
+    {
+      "id": "bottle",
+      "name": "Empty Bottle",
+      "description": "Rubbish. Recycle it or sell it.",
+      "icon": "🍾",
+      "value": 1,
+      "kind": "item",
+      "rubbish": true,
+      "prims": [
+        {
+          "id": "b",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.1,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.08,
+            0.2,
+            0.08
+          ],
+          "color": "#38bdf8",
+          "seg": 10
+        },
+        {
+          "id": "n",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.26,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.035,
+            0.1,
+            0.035
+          ],
+          "color": "#38bdf8",
+          "seg": 10
+        }
+      ]
+    },
+    {
+      "id": "can",
+      "name": "Empty Can",
+      "description": "Rubbish.",
+      "icon": "🥫",
+      "value": 1,
+      "kind": "item",
+      "rubbish": true,
+      "prims": [
+        {
+          "id": "c",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.1,
+            0
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.09,
+            0.2,
+            0.09
+          ],
+          "color": "#9ca3af",
+          "seg": 10
+        }
+      ]
+    },
+    {
+      "id": "empty_box",
+      "name": "Empty Box",
+      "description": "Rubbish.",
+      "icon": "📦",
+      "value": 1,
+      "kind": "item",
+      "rubbish": true,
+      "prims": [
+        {
+          "id": "x",
+          "type": "box",
+          "pos": [
+            0,
+            0.1,
+            0
+          ],
+          "size": [
+            0.25,
+            0.2,
+            0.25
+          ],
+          "color": "#b08968"
+        }
+      ]
+    },
+    {
+      "id": "magic_key",
+      "name": "Magic Key",
+      "description": "Opens locked doors that need a magic key.",
+      "icon": "🗝️",
+      "value": 40,
+      "kind": "item",
+      "key": true,
+      "prims": [
+        {
+          "id": "r",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0.2,
+            0
+          ],
+          "rot": [
+            90,
+            0,
+            0
+          ],
+          "size": [
+            0.07,
+            0.02,
+            0.07
+          ],
+          "color": "#facc15",
+          "seg": 10
+        },
+        {
+          "id": "s",
+          "type": "box",
+          "pos": [
+            0,
+            0.08,
+            0
+          ],
+          "size": [
+            0.025,
+            0.2,
+            0.025
+          ],
+          "color": "#facc15"
+        },
+        {
+          "id": "t",
+          "type": "box",
+          "pos": [
+            0.04,
+            0.0,
+            0
+          ],
+          "size": [
+            0.07,
+            0.03,
+            0.025
+          ],
+          "color": "#facc15"
+        }
+      ]
+    },
+    {
+      "id": "worm",
+      "name": "Worm (bait)",
+      "description": "Bait that attracts small fish within 6 tiles.",
+      "icon": "🪱",
+      "value": 2,
+      "kind": "item",
+      "bait": true
+    },
+    {
+      "id": "dough_ball",
+      "name": "Dough Ball (bait)",
+      "description": "Bait that attracts carp and koi within 9 tiles.",
+      "icon": "🍞",
+      "value": 3,
+      "kind": "item",
+      "bait": true
+    },
+    {
+      "id": "shiny_lure",
+      "name": "Shiny Lure (bait)",
+      "description": "Bait for big fish within 12 tiles.",
+      "icon": "✨",
+      "value": 12,
+      "kind": "item",
+      "bait": true
+    },
+    {
+      "id": "climb_gloves",
+      "name": "Climbing Gloves",
+      "description": "Accessory: lets you climb walls.",
+      "icon": "🧤",
+      "value": 60,
+      "kind": "accessory",
+      "abilities": {
+        "climb": true
+      }
+    },
+    {
+      "id": "swim_fins",
+      "name": "Swim Fins",
+      "description": "Accessory: lets you swim.",
+      "icon": "🩴",
+      "value": 60,
+      "kind": "accessory",
+      "abilities": {
+        "swim": true
+      }
+    },
+    {
+      "id": "running_shoes",
+      "name": "Running Shoes",
+      "description": "Accessory: run 30% faster.",
+      "icon": "👟",
+      "value": 80,
+      "kind": "accessory",
+      "abilities": {
+        "runSpeed": 1.3
+      }
+    },
+    {
+      "id": "spring_boots",
+      "name": "Spring Boots",
+      "description": "Accessory: jump 40% higher.",
+      "icon": "🥾",
+      "value": 90,
+      "kind": "accessory",
+      "abilities": {
+        "jumpHeight": 1.4
+      }
+    },
+    {
+      "id": "lucky_charm",
+      "name": "Lucky Charm",
+      "description": "Accessory: +5 luck.",
+      "icon": "🍀",
+      "value": 50,
+      "kind": "accessory",
+      "abilities": {
+        "luck": 5
+      }
+    },
+    {
+      "id": "iron_ring",
+      "name": "Iron Ring",
+      "description": "Accessory: +20 max health.",
+      "icon": "💍",
+      "value": 70,
+      "kind": "accessory",
+      "abilities": {
+        "maxHp": 20
+      }
+    },
+    {
+      "id": "tomato",
+      "name": "Tomato",
+      "description": "Home grown.",
+      "icon": "🍅",
+      "value": 5,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "chilli",
+      "name": "Chilli",
+      "description": "Home grown.",
+      "icon": "🌶️",
+      "value": 5,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "blueberry",
+      "name": "Blueberry",
+      "description": "Home grown.",
+      "icon": "🫐",
+      "value": 6,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "wool",
+      "name": "Wool",
+      "description": "Soft wool from a sheep. Used for thread and cloth.",
+      "icon": "🧶",
+      "value": 4,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "caught_chicken",
+      "name": "Caught Chicken",
+      "description": "Caught with the net.",
+      "icon": "🐔",
+      "value": 5,
+      "kind": "item"
+    },
+    {
+      "id": "caught_blue_butterfly",
+      "name": "Blue Butterfly",
+      "description": "Caught with the net.",
+      "icon": "🦋",
+      "value": 5,
+      "kind": "item"
+    },
+    {
+      "id": "caught_red_butterfly",
+      "name": "Red Butterfly",
+      "description": "Caught with the net.",
+      "icon": "🦋",
+      "value": 5,
+      "kind": "item"
+    },
+    {
+      "id": "caught_yellow_butterfly",
+      "name": "Yellow Butterfly",
+      "description": "Caught with the net.",
+      "icon": "🦋",
+      "value": 5,
+      "kind": "item"
+    },
+    {
+      "id": "caught_ladybird",
+      "name": "Ladybird",
+      "description": "Caught with the net.",
+      "icon": "🐞",
+      "value": 5,
+      "kind": "item"
+    },
+    {
+      "id": "caught_rabbit",
+      "name": "Caught Rabbit",
+      "description": "Caught with the net.",
+      "icon": "🐇",
+      "value": 5,
+      "kind": "item"
+    },
+    {
+      "id": "caught_critter",
+      "name": "Caught Critter",
+      "description": "Caught with the net.",
+      "icon": "🐛",
+      "value": 5,
+      "kind": "item"
+    }
+  ]
 }
