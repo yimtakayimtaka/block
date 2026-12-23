@@ -114,7 +114,7 @@
   const WIPES = [['plants', '🌱 Plants'], ['npcs', '💬 NPC talks & quests'], ['all', '🗑 Both']];
   function wipe(what) {
     if (what === 'plants' || what === 'all') window.Plants?.forgetAll?.();
-    if (what === 'npcs' || what === 'all') { window.Talk?.close?.(); window.QLang?.resetStore?.(); window.QGame?.save?.(); }
+    if (what === 'npcs' || what === 'all') { window.Talk?.close?.(); window.QLang?.resetStore?.(); window.QGame?.save?.(); window.GlobalQuests?.reset?.(); }
   }
 
   // ---- panel (settings window) + the on-screen clock
@@ -126,6 +126,7 @@
     host.innerHTML = '<div class="font-bold text-emerald-300 uppercase font-mono-code text-[11px]">💾 Profiles &amp; game clock</div>' +
       '<div class="text-slate-300">Profile: <b id="pf-cur">' + data.name.replace(/</g, '&lt;') + '</b> <span class="text-slate-400">(saved in this browser; export to keep a copy)</span></div>' +
       '<div class="flex items-center gap-2"><span class="text-slate-300">Your name (used in talk): <b id="pf-user">' + String(data.user.name).replace(/</g, '&lt;') + '</b></span><button data-pf="uname" class="' + btn + '">✎ Change</button></div>' +
+      '<div class="flex flex-wrap items-center gap-2"><button data-pf="ach" class="' + btn + '">' + (data.user.showAchievements !== false ? '☑' : '☐') + ' Show achievements</button>' + (window.QuestUI ? '<button data-pf="qedit" class="' + btn + '">📜 Quest editor</button>' : '') + '</div>' +
       '<div class="space-y-1">' + profs.map(p => '<div class="flex items-center gap-1 ' + (p.current ? 'text-emerald-200' : 'text-slate-200') + '"><span class="flex-1 truncate">' + (p.current ? '▶ ' : '') + p.name.replace(/</g, '&lt;') + ' <span class="text-slate-500">' + p.when + '</span></span>' +
         '<button data-pf="load" data-id="' + p.id + '" class="' + btn + '">Load</button><button data-pf="name" data-id="' + p.id + '" class="' + btn + '">Rename</button><button data-pf="exp" data-id="' + p.id + '" class="' + btn + '">Export</button><button data-pf="del" data-id="' + p.id + '" class="' + btn + '">✕</button></div>').join('') + '</div>' +
       '<div class="flex flex-wrap gap-1"><button data-pf="new" class="' + btn + '">＋ New profile</button><button data-pf="save" class="' + btn + '">💾 Save now</button><button data-pf="imp" class="' + btn + '">⬆ Import .json</button><input data-pf="file" type="file" accept=".json,application/json" class="hidden"></div>' +
@@ -147,6 +148,8 @@
           else { b.dataset.armed = '1'; b.textContent = 'Press again to delete'; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = name; } }, 4000); }
           return;
         }
+        if (k === 'ach') { window.QuestUI?.setShowing(data.user.showAchievements === false); buildPanel(host); return; }
+        if (k === 'qedit') { window.QuestUI?.openEditor(); return; }
         if (k === 'uname') { window.NameEntry?.open({ title: 'Your name', value: data.user.name, onDone: (n) => { setUserName(n); buildPanel(host); } }); return; }
         if (k === 'load') { load(id); } else if (k === 'new') { const n = prompt('Name for the new profile', 'Player ' + (Object.keys(store.profiles).length + 1)); if (n) create(n); }
         else if (k === 'save') { save(); }

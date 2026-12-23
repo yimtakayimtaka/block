@@ -448,7 +448,7 @@ window.InventoryEngine = (() => {
       }
       case 'shop': return open(p, { kind: 'shop', shopId: spec.shop, b: spec.b || null });
       case 'craft': return open(p, { kind: 'craft', craftId: spec.craft, b: spec.b || null, mem: spec.b ? null : {} });
-      case 'quest': return open(p, { kind: 'quest', giverId: spec.giver, b: spec.b || null });
+      case 'quest': window.GlobalQuests?.visit(p, [spec.giver, D.quests[spec.giver]?.name]); return open(p, { kind: 'quest', giverId: spec.giver, b: spec.b || null });
       case 'talk': return !!(window.Talk && Talk.open && (Talk.open(p, { id: spec.talk, b: spec.b }), true));
       case 'plantgame': return !!(window.Plants && (Plants.open(p, spec.b ? { pot: { b: spec.b } } : null), true));
       case 'switch': return !!(window.GameplayEngine?.flipSwitchBlock && spec.b && window.GameplayEngine.flipSwitchBlock(p, spec.b));

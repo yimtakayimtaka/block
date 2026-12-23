@@ -411,7 +411,7 @@ window.GameplayEngine = (() => {
         a.hp -= damage;
         a.hitFlash = 0.25;
         if (a.hp <= 0) {
-          if (ownerId >= 0) awardPlayerPoints(ownerId, 25, a.kind);
+          if (ownerId >= 0) { awardPlayerPoints(ownerId, 25, a.kind); window.GlobalQuests?.event(getPlayerById(ownerId), 'defeat', a.kind); }
           dropAnimalLoot(a);
           scene.remove(a.mesh);
           animals.splice(i, 1);
@@ -2339,7 +2339,7 @@ window.GameplayEngine = (() => {
               window.UIEngine?.showPlayerToast?.(driverPlayer.id, `Hit ${a.kind} for ${hitDmg} DMG!`);
             }
             if (a.hp <= 0) {
-              if (driverPlayer) awardPlayerPoints(driverPlayer.id, 25, a.kind);
+              if (driverPlayer) { awardPlayerPoints(driverPlayer.id, 25, a.kind); window.GlobalQuests?.event(driverPlayer, 'defeat', a.kind); }
               dropAnimalLoot(a);
               if (a.mesh) scene.remove(a.mesh);
               animals.splice(i, 1);
@@ -4574,7 +4574,7 @@ window.GameplayEngine = (() => {
     a.hitFlash = 0.25;
     if (a.hp > 0) return;
     const i = animals.indexOf(a);
-    if (owner) awardPlayerPoints(owner.id, 25, a.kind);
+    if (owner) { awardPlayerPoints(owner.id, 25, a.kind); window.GlobalQuests?.event(owner, 'defeat', a.kind); }
     dropAnimalLoot(a);
     if (a.mesh) scene.remove(a.mesh);
     if (a.group) scene.remove(a.group);
@@ -5818,7 +5818,7 @@ window.GameplayEngine = (() => {
               if (a.hp <= 0) {
                 if (a.mesh) scene.remove(a.mesh);
                 animals.splice(aIdx, 1);
-                if (owner) awardPlayerPoints(owner.id, 25);
+                if (owner) { awardPlayerPoints(owner.id, 25); window.GlobalQuests?.event(owner, 'defeat', a.kind); }
               }
               triggeredAutoReturn = true;
             }
@@ -6362,6 +6362,7 @@ window.GameplayEngine = (() => {
       const attacker = getPlayerById(aid) || allPlayers[aid];
       if (attacker) {
         attacker.kills = (attacker.kills || 0) + 1;
+        window.GlobalQuests?.event(attacker, 'defeat', 'player');
         attacker.killsByTarget = attacker.killsByTarget || {};
         const victimKey = `P${targetPlayer.id + 1}`;
         attacker.killsByTarget[victimKey] = (attacker.killsByTarget[victimKey] || 0) + 1;
@@ -11046,7 +11047,7 @@ window.GameplayEngine = (() => {
         a.hp -= item.damage || 15;
         a.hitFlash = 0.2;
         if (a.hp <= 0) {
-          awardPlayerPoints(player.id, 25, a.kind);
+          awardPlayerPoints(player.id, 25, a.kind); window.GlobalQuests?.event(player, 'defeat', a.kind);
           dropAnimalLoot(a);
           scene.remove(a.mesh);
           animals.splice(i, 1);
@@ -12725,12 +12726,14 @@ window.GameplayEngine = (() => {
             player.vel.y = onJumpTile ? window.TileEffects.jumpVelocity('jump_tile', 11.9) : 8.4 * Math.sqrt(window.Extras15 && Extras15.ready() ? Extras15.mult(player, 'jumpHeight') : 1);
             player.grounded = false;
             player.jumpCount = 1;
+            window.GlobalQuests?.event(player, 'jump');
             player.peakAirY = player.pos.y;
             window.SoundEngine?.playJump?.(onJumpTile);
             if (onJumpTile) window.UIEngine?.showPlayerToast?.(player?.id ?? 0, '2x Jump Tile Boost!');
           } else if (player.jumpCount < player.maxJumps) {
             player.vel.y = 7.8 * Math.sqrt(window.Extras15 && Extras15.ready() ? Extras15.mult(player, 'jumpHeight') : 1);
             player.jumpCount++;
+            window.GlobalQuests?.event(player, 'jump');
             player.peakAirY = player.pos.y;
             window.SoundEngine?.playJump?.(true);
             window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Double Jump!');
@@ -13899,6 +13902,7 @@ window.GameplayEngine = (() => {
     if (typeof updateActiveObjBuilders === 'function') updateActiveObjBuilders(players);
     if (typeof updatePathGizmos === 'function') updatePathGizmos(players);
     try { window.FishRegions?.update(dt); window.SaveGame?.frame(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('fish regions / clock', e); }
+    try { window.GlobalQuests?.frame(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('quests', e); }
     const nowSec = performance.now() * 0.001;
     for (const p of players) {
       if (window.WeaponEngine) WeaponEngine.tickPlayer(p, dt); // ammo / charge / energy recharge, timed weapons
@@ -14145,7 +14149,7 @@ window.GameplayEngine = (() => {
                 spawnBulletImpactEffect(pos.clone(), 'animal');
               }
               if (a.hp <= 0) {
-                awardPlayerPoints(proj.ownerId, 25, a.kind);
+                awardPlayerPoints(proj.ownerId, 25, a.kind); window.GlobalQuests?.event(getPlayerById(proj.ownerId), 'defeat', a.kind);
                 dropAnimalLoot(a, 1);
                 if (isArrow) {
                   lodgeArrowProjectile(proj, pos.clone(), null, 'ground');

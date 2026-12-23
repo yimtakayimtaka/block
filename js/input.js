@@ -102,7 +102,7 @@ window.InputEngine = (() => {
 
   function isAnyModalOpen() {
     if (isObjMenuBlockingWorld()) return true;
-    return ['modal-character', 'modal-craft', 'modal-controls', 'modal-world', 'modal-modes', 'modal-bench', 'modal-surgery', 'modal-surgery-ward', 'modal-sewing', 'modal-milking', 'modal-plants', 'modal-talk', 'modal-talkedit', 'modal-nameentry', 'modal-surgery-ward'].some(id => {
+    return ['modal-character', 'modal-craft', 'modal-controls', 'modal-world', 'modal-modes', 'modal-bench', 'modal-surgery', 'modal-surgery-ward', 'modal-sewing', 'modal-milking', 'modal-plants', 'modal-talk', 'modal-talkedit', 'modal-nameentry', 'modal-quests', 'modal-surgery-ward'].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });

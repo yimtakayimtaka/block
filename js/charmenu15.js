@@ -137,7 +137,7 @@ window.CharMenu15 = (() => {
   }
 
   // ------------------------------------------------------------------ menu UI
-  const TABS = ['Stats', 'Inventory', 'Bag & Hold', 'Accessories', 'Graphics', 'Pictures'];
+  const TABS = ['Stats', 'Inventory', 'Bag & Hold', 'Accessories', 'Graphics', 'Pictures', 'Quests'];
   let M = null;   // { p, root, tab, sel, pick }
   function css() {
     if (document.getElementById('cm15-css')) return;
@@ -161,12 +161,12 @@ window.CharMenu15 = (() => {
 #cm15 .bar{height:7px;background:#1e293b;border-radius:4px;overflow:hidden}#cm15 .bar b{display:block;height:100%}`;
     document.head.appendChild(s);
   }
-  function open(p) {
+  function open(p, tab) {
     if (M) return close();
     if (!p || p.hp <= 0 || p.uiOpen) return;
     css();
     const root = document.createElement('div'); root.id = 'cm15'; document.body.appendChild(root);
-    M = { p, root, tab: 0, sel: 0, pick: null, msg: '', items: [], prev: {} };
+    M = { p, root, tab: tab || 0, sel: 0, pick: null, msg: '', items: [], prev: {} };
     p.uiOpen = true;
     root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
     window.addEventListener('keydown', onKey, true);
@@ -231,11 +231,15 @@ window.CharMenu15 = (() => {
       h += '<div style="margin-top:8px"><button class="b" data-req="1">' + (req ? '☑' : '☐') + ' Climbing and swimming need accessories (game rule)</button></div>';
     } else if (M.tab === 5) {
       h += window.Camera15 ? Camera15.menuHtml(p, M) : 'Camera module not loaded';
+    } else if (M.tab === 6) {
+      h += window.QuestUI ? QuestUI.tabHtml(p, M) : 'Quest module not loaded';
     } else {
       h += window.GfxMenu15 ? GfxMenu15.html() : 'Graphics menu not loaded';
     }
     h += '</div><div class="foot"><span class="msg">' + esc(M.msg || '') + '</span> • ↑↓←→ move • Cross / Enter: select • L1/R1 or Q/E: tab • Circle / Esc / I: close</div></div>';
+    const scroll = M.tab === 6 && M.root.querySelector('.body') ? M.root.querySelector('.body').scrollTop : 0;
     M.root.innerHTML = h;
+    if (M.tab === 6) { M.root.querySelector('.body').scrollTop = scroll; if (M.follow) { M.follow = false; M.root.querySelector('.it.sel')?.scrollIntoView({ block: 'nearest' }); } }
     M.render = render; if (M.tab === 5 && window.Camera15) Camera15.afterRender(M.root, p, M);
     M.root.onclick = (e) => {
       const t = e.target.closest('[data-t]'), it = e.target.closest('[data-i]'), x = e.target.closest('[data-x]'), up = e.target.closest('[data-up]'), rq = e.target.closest('[data-req]'), g = e.target.closest('[data-g]');
@@ -263,6 +267,7 @@ window.CharMenu15 = (() => {
     if (M.tab === 5 && window.Camera15) { if (square) Camera15.del(M, M.p); else Camera15.enter(M); return render(); }
     const it = M.items[M.sel]; if (!it) return;
     const p = M.p;
+    if (M.tab === 6) { if (!square) { QuestUI.tabAction(p, it, M); if (M) render(); } return; }
     let err = null;
     if (square) {
       if (isConsumable(it.id)) { consume(p, it.id); M.msg = 'Consumed ' + infoOf(it.id).name + ': ' + effectText(it.id); return render(); }
@@ -281,7 +286,7 @@ window.CharMenu15 = (() => {
     if (M.tab === 5 && window.Camera15) { Camera15.nav(dx, dy, M, M.p); return render(); }
     if (M.tab === 4 && window.GfxMenu15) { GfxMenu15.nav(dx, dy); return render(); }
     const n = M.items.length; if (!n) return;
-    M.sel = clamp(M.sel + dx + dy * 3, 0, n - 1); render();
+    M.sel = clamp(M.sel + dx + dy * (M.tab === 6 ? 1 : 3), 0, n - 1); M.follow = true; render();
   }
   function onKey(e) {
     if (!M) return;

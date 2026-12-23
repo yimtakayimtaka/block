@@ -262,3 +262,36 @@ Tests: `node tools/test-qlang.js`, `node tools/test-talk.js`, `node tools/test-q
 
 ## Update 36
 - Talk: items on a line (`<ic\<ig ...`) show with that line, stay while choosing Yes / No, and while the answer is checked.
+
+## Update 37 - Global Quests
+Per player quests that follow you across levels (saved in the profile).
+
+**In game**
+- Active and finished quests show top right, with progress and time left. Click it for the quest log.
+- Quest log: character menu (Select, or I) > **Quests** tab. Start a waiting quest or collect a reward there.
+- Notices on the right (items, XP, levels, quest events). Turn off with "Show achievements" (Quests tab or Settings / Profiles).
+- Statuses: waiting > active > completed (reward not collected) > closed. A timed quest that runs out is closed as failed, for good.
+
+**Editor** (Quests tab or Settings / Profiles > Quest editor): add, edit, delete, export one / ticked / all, import as new or overwrite by name.
+Saves to `data/quests.json` ("quests" and "questSettings"; quest givers are untouched) with `tools/devserver.py`, otherwise in the browser. Typing needs a keyboard.
+If you edit the file by hand, run `node tools/sync-invdata-fallback.js`.
+
+**Requirements** are script lines (the talk language); all must be true.
+
+| Line | Meaning |
+|---|---|
+| `hasinventory apple 5` | at least 5 in your inventory now |
+| `collected apple 5` | 5 gained since the quest started |
+| `defeated cow 3` / `defeated 10` | defeats since the quest started (other players are `player`) |
+| `jumped 6`, `walked 1000` | since the quest started |
+| `haslevel 5`, `hasxp 200`, `hascoins 50` | current values |
+| `questdone apples_5` | another quest finished |
+
+Any other expression works too, e.g. `stat hp >= 50`. Add ` :: friendly text` to change what the player sees.
+New words go in `js/quests.js` (`word(...)`).
+
+**Giving quests**: "Add when" script (`1` = straight away, `hasinventory apple 1` = on first apple), "Given by talking to the giver"
+(match the character's name or talk id), or in a talk file `<q quest add apples_5`. Also `quest collect|done|fail|reset <id>`.
+
+**Limits**: inventory, level and XP still reset when the page is reloaded (as before). Quest status and the jump / walk / defeat counts are saved.
+Tests: `node tools/test-quests.js`.

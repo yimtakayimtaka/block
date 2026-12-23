@@ -28,6 +28,7 @@
       resolveRole(t, role) { const m = /(\d+)$/.exec(String(t)); const q = m ? players[+m[1] - 1] : null; return { name: q ? pname(q) : String(t), p: q || null }; },
       toast: (m) => window.UIEngine?.showPlayerToast?.(p ? p.id : 0, m, 2400)
     };
+    window.GlobalQuests?.visit(p, [file.id, o.id, ctx.roles.nme.name]);   // hand in finished quests / pick up this character's quests
     const run = new T.Run(file.script || '', ctx), box = {};
     const root = document.createElement('div'); root.id = 'modal-talk'; root.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99996;display:flex;justify-content:center;padding:12px;font-family:system-ui,sans-serif;user-select:none';
     root.innerHTML = '<div style="width:min(860px,96vw);background:rgba(15,23,42,.94);border:2px solid #64748b;border-radius:14px;padding:12px 16px;color:#f1f5f9"><div id="tk-name" style="font-weight:800;margin-bottom:4px"></div><div id="tk-text" style="font-size:18px;min-height:56px;white-space:pre-wrap"></div><div id="tk-items"></div><div id="tk-opts"></div><div id="tk-hint" style="text-align:right;font-size:11px;opacity:.6;margin-top:4px"></div></div>';
