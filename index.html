@@ -64,6 +64,11 @@
     }
     .crosshair::before { top: 11px; left: 2px; width: 20px; height: 2px; }
     .crosshair::after { left: 11px; top: 2px; height: 20px; width: 2px; }
+    .crosshair.ring-ok, .crosshair.ring-bad { width: 38px; height: 38px; border-radius: 9999px; box-sizing: border-box; border: 3px solid; }
+    .crosshair.ring-ok { border-color: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,.8); }
+    .crosshair.ring-bad { border-color: #ef4444; box-shadow: 0 0 8px rgba(239,68,68,.8); }
+    .crosshair.ring-ok::before, .crosshair.ring-bad::before { top: 15px; left: 6px; }
+    .crosshair.ring-ok::after, .crosshair.ring-bad::after { left: 15px; top: 6px; }
     .sniper-scope-ring {
       position: fixed;
       border-radius: 9999px;
@@ -157,10 +162,14 @@
     </div>
     <div class="flex justify-between"><span>FPS:</span><strong id="perf-fps" class="text-emerald-300">60</strong></div>
     <div class="flex justify-between"><span>Frame Time:</span><span id="perf-ms">16.6 ms</span></div>
+    <div class="flex justify-between"><span title="update + render of one frame (incl. GPU sync)">Render 1 frame:</span><strong id="perf-work" class="text-fuchsia-300">0 ms</strong></div>
+    <div class="flex justify-between"><span title="1000 / render time: frames that would fit in one second">Potential FPS:</span><strong id="perf-potential" class="text-lime-300">0</strong></div>
+    <div class="flex justify-between"><span>Render min / p95 / max:</span><span id="perf-range">0 / 0 / 0</span></div>
     <div class="flex justify-between"><span>Draw Calls:</span><strong id="perf-calls" class="text-amber-300">0</strong></div>
     <div class="flex justify-between"><span>Faces (Tris):</span><strong id="perf-tris" class="text-sky-300">0</strong></div>
     <div class="flex justify-between"><span>World Blocks:</span><span id="perf-blocks">0</span></div>
     <div class="flex justify-between"><span>Scene Objects:</span><span id="perf-objects">0</span></div>
+    <div class="flex justify-between"><span title="every object in the whole scene; the second number is the change over the last minute - it should stay near 0 while nothing is happening">All objects (change/min):</span><span id="perf-allobjs">0</span></div>
     <div class="flex justify-between"><span>Instanced Batches:</span><span id="perf-batches">0</span></div>
     <div class="flex justify-between"><span>Geometries / Tex:</span><span id="perf-mem">0 / 0</span></div>
   </div>
@@ -265,11 +274,26 @@
         </button>
       </span>
       <span id="hud-right-f3-group" class="hidden flex-wrap items-center gap-1.5">
+        <button id="btn-open-levelpaint" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-lime-200 hover:bg-slate-800" title="Level Painter: top view, colour to tile, image import, terrain tools, scatter">
+          &#128506; Level Painter
+        </button>
         <button id="btn-open-craft" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800">
           &#128296; Craft (C)
         </button>
         <button id="btn-open-level-io" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-200 hover:bg-slate-800">
-          &#128190; World / Group
+          &#128101; Settings / Profiles
+        </button>
+        <button id="btn-open-surgery" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-200 hover:bg-slate-800" title="Animal ward: operate on injured animals" onclick="window.Surgery && Surgery.open()">
+          &#129658; Surgery
+        </button>
+        <button id="btn-open-plants" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-lime-200 hover:bg-slate-800" title="Plant pruner: grow, prune and harvest a potted plant" onclick="window.Plants && Plants.open()">
+          &#127793; Plants
+        </button>
+        <button id="btn-open-talkedit" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-200 hover:bg-slate-800" title="Talk &amp; Query editor: write, test and save talk files and query code" onclick="window.TalkEditor &amp;&amp; TalkEditor.open()">
+          &#128172; Talk &amp; Query
+        </button>
+        <button id="btn-open-charmenu" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-200 hover:bg-slate-800" title="Character menu: bag, stats, food">
+          &#129489; Character
         </button>
         <button id="btn-open-controls-hud" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:bg-slate-800">
           &#127918; Controls
@@ -378,10 +402,14 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-4">
-        <button id="menu-btn-play" class="voxel-btn text-left p-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-950/60">
+        <div class="flex flex-col gap-1.5">
+                <button id="menu-btn-play" class="voxel-btn text-left p-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-950/60">
           <div class="text-lg font-black">&#9654; PLAY</div>
           <div class="text-xs font-semibold opacity-90 mt-0.5">Load selected/typed level &amp; wield Punch, Sword, Simple Gun, Sniper Rifle, Bazooka, Sticky Bombs &amp; Target-Arc Explosives</div>
         </button>
+        <label for="menu-mode-select" class="text-[10px] font-mono-code uppercase text-slate-400">Play mode</label>
+        <select id="menu-mode-select" class="w-full px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-white font-mono-code text-xs"><option value="">Free play (current level &amp; settings)</option></select>
+        </div>
 
         <button id="menu-btn-edit" class="voxel-btn text-left p-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-950/60">
           <div class="text-lg font-black">&#9998; EDIT LEVEL</div>
@@ -396,6 +424,21 @@
         <button id="menu-btn-controls" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
           <div class="text-base font-extrabold text-amber-300">&#127918; CONTROLS (KEY / PAD)</div>
           <div class="text-xs text-slate-300 mt-0.5">Customise &amp; save keyboard keys (Weapon Switch, Crawl, Climb) &amp; joypad buttons</div>
+        </button>
+
+        <button id="menu-btn-modes" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
+          <div class="text-base font-extrabold text-emerald-300">&#127942; MODES</div>
+          <div class="text-xs text-slate-300 mt-0.5">Pick a play mode (level, camera, rules, bots, teams, weapons) or open the mode editor</div>
+        </button>
+
+        <button id="menu-btn-bench" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
+          <div class="text-base font-extrabold text-fuchsia-300">&#9201; BENCHMARK</div>
+          <div class="text-xs text-slate-300 mt-0.5">Ramp up a fixed scene until it stops holding 30 / 60 fps &amp; save the results</div>
+        </button>
+
+        <button id="menu-btn-gfx" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
+          <div class="text-base font-extrabold text-sky-300">&#127912; GRAPHICS</div>
+          <div class="text-xs text-slate-300 mt-0.5">Shadows, draw distance, resolution, particles, textures &amp; fog on/off for speed</div>
         </button>
 
         <button id="menu-btn-multiplayer" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white sm:col-span-2 lg:col-span-2">
@@ -651,15 +694,104 @@
     </div>
   </div>
 
+
+  <!-- MODAL: PLAY MODES (modes.json) -->
+  <div id="modal-modes" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl p-5">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+        <h2 class="text-xl font-black text-emerald-300">&#127942; Play Modes</h2>
+        <div class="flex gap-2">
+          <button id="modes-btn-editor" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">&#9998; Mode editor</button>
+          <button data-close="modal-modes" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">&#10005; Close</button>
+        </div>
+      </div>
+      <div id="modes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 py-3 overflow-y-auto flex-1"></div>
+      <div id="modes-desc" class="mt-1 pt-3 border-t border-slate-700 text-sm text-slate-200 min-h-[3.5rem]"></div>
+      <div class="pt-2 flex justify-end"><button id="modes-btn-play" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black">&#9654; Play this mode</button></div>
+    </div>
+  </div>
+
+  <!-- MODAL: BENCHMARK -->
+  <div id="modal-bench" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-2xl p-5">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+        <h2 class="text-xl font-black text-fuchsia-300">&#9201; Benchmark</h2>
+        <button data-close="modal-bench" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">&#10005; Close</button>
+      </div>
+      <div id="bench-body" class="py-3 text-xs text-slate-200 space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- LEVEL OPTIONS (save / load / create / resize / properties): they live in the Level Painter; this hidden holder keeps them in the page between uses -->
+  <div id="lp-level-holder" class="hidden">
+        <div id="lp-level-block" class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-4 space-y-3">
+          <div class="font-bold text-indigo-300 uppercase font-mono-code text-[11px]">Save / Load / Group Level Files</div>
+
+          <div class="flex gap-2">
+            <input id="level-slot-name" type="text" value="My Custom World" placeholder="Level name..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-white" />
+            <button id="btn-save-level-slot" class="voxel-btn px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">Save</button>
+          </div>
+
+          <div id="saved-levels-list" class="max-h-32 overflow-y-auto space-y-1.5 bg-slate-950/70 p-2 rounded-lg border border-slate-800"></div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="btn-export-level-json" class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-semibold">Export JSON</button>
+            <label class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-semibold cursor-pointer">
+              Import JSON
+              <input id="input-import-level" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <div class="w-full mt-2 pt-2 border-t border-slate-800 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-emerald-300">Create Map of Specific Size</span>
+                <span class="text-[11px] text-slate-400">Columns (X) &times; Rows (Z)</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <label class="flex items-center gap-1 text-slate-200">
+                  <span>Width (Cols):</span>
+                  <input id="create-map-cols" type="number" value="24" min="4" max="87" step="1" class="w-16 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white font-mono-code text-center" />
+                </label>
+                <label class="flex items-center gap-1 text-slate-200">
+                  <span>Depth (Rows):</span>
+                  <input id="create-map-rows" type="number" value="24" min="4" max="87" step="1" class="w-16 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white font-mono-code text-center" />
+                </label>
+                <button id="btn-create-sized-map" type="button" class="voxel-btn px-3 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600/45 border border-emerald-400/60 text-emerald-200 font-semibold">Create Map</button>
+              </div>
+            </div>
+            <div class="w-full mt-2 pt-2 border-t border-slate-800 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-sky-300">Resize Map Rows / Columns</span>
+                <span id="world-modal-bounds-readout" class="font-mono-code text-cyan-200">Bounds: X[-43..43] Z[-43..43]</span>
+              </div>
+              <div class="flex flex-col items-center gap-1.5 py-1 text-xs">
+                <button type="button" data-world-resize="top" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Top</button>
+                <div class="flex items-center justify-center gap-2">
+                  <button type="button" data-world-resize="left" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Left</button>
+                  <label class="flex items-center gap-1 text-slate-200">
+                    <span>Delta:</span>
+                    <input id="world-resize-delta" type="number" value="4" min="-40" max="40" step="1" class="w-16 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white font-mono-code text-center" />
+                  </label>
+                  <button type="button" data-world-resize="right" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Right</button>
+                </div>
+                <button type="button" data-world-resize="bottom" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Bottom</button>
+              </div>
+            </div>
+            <div id="level-props-panel" class="w-full mt-2 pt-2 border-t border-slate-800"></div>
+            <div id="cgi-panel" class="w-full mt-2 pt-2 border-t border-slate-800"></div>
+            <button id="btn-clear-level" class="voxel-btn px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-semibold">Clear Flat</button>
+          </div>
+        </div>
+  </div>
+
   <!-- MODAL 4: WORLD SAVE / LOAD / TEMPLATES & MULTIPLAYER / SPLIT-SCREEN -->
   <div id="modal-world" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
     <div class="glass-panel w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl p-5 sm:p-6">
       <div class="flex items-center justify-between pb-3 border-b border-slate-700">
-        <h2 class="text-xl font-black text-purple-300">&#128101; World Storage, Same-Screen / Up to 8P Split-Screen &amp; Group Sync</h2>
+        <h2 class="text-xl font-black text-purple-300">&#128101; Settings, Profiles, Multiplayer &amp; Group Sync <span class="text-[11px] font-normal text-slate-400">(level files, size and properties are in the Level Painter)</span></h2>
         <button data-close="modal-world" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">✕ Close</button>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-4 text-xs">
+      <div class="grid grid-cols-1 gap-5 mt-4 text-xs">
+        <div id="profile-panel" class="bg-slate-900/90 border border-emerald-700/50 rounded-xl p-4 space-y-2 text-slate-200"></div>
         <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-4 space-y-3">
           <div class="font-bold text-purple-300 uppercase font-mono-code text-[11px]">Local Multi-Player &amp; Viewport Layout (1–8P)</div>
 
@@ -711,60 +843,7 @@
           </div>
         </div>
 
-        <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-4 space-y-3">
-          <div class="font-bold text-indigo-300 uppercase font-mono-code text-[11px]">Save / Load / Group Level Files</div>
 
-          <div class="flex gap-2">
-            <input id="level-slot-name" type="text" value="My Custom World" placeholder="Level name..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-white" />
-            <button id="btn-save-level-slot" class="voxel-btn px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">Save</button>
-          </div>
-
-          <div id="saved-levels-list" class="max-h-32 overflow-y-auto space-y-1.5 bg-slate-950/70 p-2 rounded-lg border border-slate-800"></div>
-
-          <div class="flex flex-wrap gap-2 pt-1">
-            <button id="btn-export-level-json" class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-semibold">Export JSON</button>
-            <label class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-semibold cursor-pointer">
-              Import JSON
-              <input id="input-import-level" type="file" accept=".json,application/json" class="hidden" />
-            </label>
-            <div class="w-full mt-2 pt-2 border-t border-slate-800 space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="font-bold text-emerald-300">Create Map of Specific Size</span>
-                <span class="text-[11px] text-slate-400">Columns (X) &times; Rows (Z)</span>
-              </div>
-              <div class="flex flex-wrap items-center gap-2 text-xs">
-                <label class="flex items-center gap-1 text-slate-200">
-                  <span>Width (Cols):</span>
-                  <input id="create-map-cols" type="number" value="24" min="4" max="87" step="1" class="w-16 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white font-mono-code text-center" />
-                </label>
-                <label class="flex items-center gap-1 text-slate-200">
-                  <span>Depth (Rows):</span>
-                  <input id="create-map-rows" type="number" value="24" min="4" max="87" step="1" class="w-16 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white font-mono-code text-center" />
-                </label>
-                <button id="btn-create-sized-map" type="button" class="voxel-btn px-3 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600/45 border border-emerald-400/60 text-emerald-200 font-semibold">Create Map</button>
-              </div>
-            </div>
-            <div class="w-full mt-2 pt-2 border-t border-slate-800 space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="font-bold text-sky-300">Resize Map Rows / Columns</span>
-                <span id="world-modal-bounds-readout" class="font-mono-code text-cyan-200">Bounds: X[-43..43] Z[-43..43]</span>
-              </div>
-              <div class="flex flex-col items-center gap-1.5 py-1 text-xs">
-                <button type="button" data-world-resize="top" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Top</button>
-                <div class="flex items-center justify-center gap-2">
-                  <button type="button" data-world-resize="left" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Left</button>
-                  <label class="flex items-center gap-1 text-slate-200">
-                    <span>Delta:</span>
-                    <input id="world-resize-delta" type="number" value="4" min="-40" max="40" step="1" class="w-16 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white font-mono-code text-center" />
-                  </label>
-                  <button type="button" data-world-resize="right" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Right</button>
-                </div>
-                <button type="button" data-world-resize="bottom" class="world-resize-btn voxel-btn px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">+/- Bottom</button>
-              </div>
-            </div>
-            <button id="btn-clear-level" class="voxel-btn px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-semibold">Clear Flat</button>
-          </div>
-        </div>
       </div>
     </div>
   </div>
@@ -848,19 +927,72 @@
   <script src="js/tileset.js"></script>
   <script src="js/tileeffects.js"></script>
   <script src="js/viewmodes.js"></script>
+  <script src="js/cgimode.js"></script>
+  <script src="js/fightmode.js"></script>
   <script src="js/state.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/levelprops.js"></script>
   <script src="js/chardata_fallback.js"></script>
   <script src="js/charrig.js"></script>
   <script src="js/weapons.js"></script>
   <script src="js/spells_fallback.js"></script>
   <script src="js/animals.js"></script>
+  <script src="js/particles_fallback.js"></script>
+  <script src="js/perfstats.js"></script>
+  <script src="js/chunkmesh.js"></script>
+  <script src="js/budget.js"></script>
+  <script src="js/bench_fallback.js"></script>
+  <script src="js/bench.js"></script>
+  <script src="js/bench_ui.js"></script>
+  <script src="js/views_fallback.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/paintmaps_fallback.js"></script>
+  <script src="js/levelpaint.js"></script>
+  <script src="js/modes_fallback.js"></script>
+  <script src="js/modes.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/voxels_fallback.js"></script>
+  <script src="js/voxel.js"></script>
   <script src="js/spells.js"></script>
   <script src="js/invdata_fallback.js"></script>
   <script src="js/inventory.js"></script>
   <script src="js/tilestore.js"></script>
   <script src="js/character.js"></script>
+  <script src="js/fishing_fallback.js"></script>
+  <script src="js/extras15.js"></script>
+  <script src="js/ringgame.js"></script>
+  <script src="js/fishrig_fallback.js"></script>
+  <script src="js/fishrig.js"></script>
+  <script src="js/fishing15.js"></script>
+  <script src="js/blueprint15.js"></script>
+  <script src="js/camera15.js"></script>
+  <script src="js/net15.js"></script>
+  <script src="js/savegame.js"></script>
+  <script src="js/surgery_fallback.js"></script>
+  <script src="js/surgery.js"></script>
+  <script src="js/surgery_ui.js"></script>
+  <script src="js/sewing_fallback.js"></script>
+  <script src="js/sewing.js"></script>
+  <script src="js/milking_fallback.js"></script>
+  <script src="js/milking.js"></script>
+  <script src="js/plants_fallback.js"></script>
+  <script src="js/plantsim.js"></script>
+  <script src="js/plantgame.js"></script>
+  <script src="js/padnav.js"></script>
+  <script src="js/nameentry.js"></script>
+  <script src="js/qlang/core.js"></script>
+  <script src="js/qlang/builtins.js"></script>
+  <script src="js/qlang/game.js"></script>
+  <script src="js/talk_fallback.js"></script>
+  <script src="js/talk/engine.js"></script>
+  <script src="js/talk/store.js"></script>
+  <script src="js/talk/ui.js"></script>
+  <script src="js/talk/editor.js"></script>
+  <script src="js/fishregion.js"></script>
+  <script src="js/charmenu15.js"></script>
+  <script src="js/bodyparts_fallback.js"></script>
+  <script src="js/bodyparts.js"></script>
   <script src="js/gameplay.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/input.js"></script>
@@ -870,7 +1002,13 @@
   <script src="js/charstudio_quick.js"></script>
   <script src="js/charstudio_paint.js"></script>
   <script src="js/charstudio_weapons.js"></script>
+  <script src="js/partsources.js"></script>
   <script src="js/charstudio_world.js"></script>
+  <script src="js/charstudio_particles.js"></script>
+  <script src="js/charstudio_voxel.js"></script>
+  <script src="js/charstudio_views.js"></script>
+  <script src="js/charstudio_modes.js"></script>
+  <script src="js/charstudio_fishing.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
 </body>

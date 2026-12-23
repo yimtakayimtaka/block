@@ -28,7 +28,7 @@
 window.WeaponEngine = (() => {
   const FILE = 'weapons.json';
   const KINDS = ['weapon', 'gunSkin', 'bulletSkin', 'shieldSkin'];
-  const TYPES = ['gun', 'bow', 'sword', 'melee', 'bomb', 'tool', 'boomerang', 'shield', 'ball', 'grapple', 'controlrocket', 'wand', 'flute'];
+  const TYPES = ['gun', 'bow', 'sword', 'melee', 'bomb', 'tool', 'boomerang', 'shield', 'ball', 'grapple', 'controlrocket', 'wand', 'flute', 'ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net'];
   const DEFAULT_ENERGY = { max: 100, regenPerSec: 14, regenDelay: 1.2, resumeAt: 0.2 };
   const hooks = { liveCount: null }; // gameplay sets liveCount(player, weaponId) -> number of that player's live projectiles / bombs
   const clone = (o) => (window.CharRig ? CharRig.clone(o) : JSON.parse(JSON.stringify(o)));
@@ -41,7 +41,7 @@ window.WeaponEngine = (() => {
   const meta = () => (store() && store().meta) || {};
   const energyCfg = () => Object.assign({}, DEFAULT_ENERGY, meta().energy || {});
   const slotLimits = () => Object.assign({}, meta().slots || {});
-  const raw = (id) => items().find(x => x.id === id) || null;
+  const raw = (id) => { const l = items(); return l.find(x => x.id === id && (x.kind || 'weapon') === 'weapon') || l.find(x => x.id === id) || null; };
   const skinList = (kind) => items().filter(x => x.kind === kind);
   const weaponList = () => items().filter(x => (x.kind || 'weapon') === 'weapon');
   const skin = (kind, id) => (id ? items().find(x => x.kind === kind && x.id === id) || null : null);
@@ -85,7 +85,8 @@ window.WeaponEngine = (() => {
   function get(id) {
     if (resolved.has(id)) return resolved.get(id);
     const f = flatten(id); const w = f ? normalise(f) : null;
-    resolved.set(id, w); return w;
+    if (w) resolved.set(id, w);   // never remember a miss: data may still be loading, or a base may be added later
+    return w;
   }
   // the weapon as THIS player sees it: skin choices of customisable weapons applied
   function skinChoice(player, key) { const c = player && player.rig && player.rig.cfg; return (c && c.weaponSkins && c.weaponSkins[key]) || null; }
@@ -317,6 +318,45 @@ window.WeaponEngine = (() => {
     num('controlRocket.lifeAfterControl', 'Flight time after control (s)', { min: 0.5, max: 20, step: 0.5, only: ['controlrocket'] }),
     { header: 'Casting (wand / flute)' },
     num('caster.maxRange', 'Max target range', { min: 2, max: 80, only: ['wand', 'flute'] }),
+    { header: 'Gadgets' },
+    num('ghost.duration', 'Ghost: seconds active', { min: 1, max: 300, only: ['ghost'] }), num('ghost.cooldown', 'Ghost: cooldown (s)', { min: 0, max: 900, only: ['ghost'] }),
+    num('invis.duration', 'Invisible: seconds active', { min: 1, max: 300, only: ['invis'] }), num('invis.cooldown', 'Invisible: cooldown (s)', { min: 0, max: 900, only: ['invis'] }),
+    num('thermal.radius', 'Thermal radius (tiles)', { min: 2, max: 60, only: ['thermal'] }),
+    num('xray.radius', 'X-ray radius (tiles)', { min: 2, max: 100, only: ['xray'] }), num('xray.wallOpacity', 'X-ray: wall opacity', { min: 0.05, max: 1, step: 0.05, only: ['xray'] }),
+    num('turtle.maxSteps', 'Turtle: max recorded moves', { min: 2, max: 200, only: ['turtle'] }), num('turtle.maxSeconds', 'Turtle: max programme length (s)', { min: 5, max: 600, only: ['turtle'] }),
+    num('tennis.minSpeed', 'Tennis ball: min throw speed', { min: 1, max: 60, only: ['tennis'] }), num('tennis.maxSpeed', 'Tennis ball: max throw speed', { min: 2, max: 80, only: ['tennis'] }),
+    num('tennis.chargeTime', 'Tennis ball: seconds to full charge', { min: 0.2, max: 5, step: 0.1, only: ['tennis'] }), num('tennis.bounce', 'Tennis ball: bounciness', { min: 0.1, max: 1, step: 0.05, only: ['tennis'] }),
+    num('tennis.damage', 'Tennis ball: hit damage', { min: 0, max: 100, only: ['tennis'] }), num('tennis.life', 'Tennis ball: lifetime (s)', { min: 2, max: 120, only: ['tennis'] }),
+    num('clean.radius', 'Cleaning radius (tiles)', { min: 0.5, max: 8, step: 0.1, only: ['mop', 'towel'] }), num('clean.time', 'Cleaning motion time (s)', { min: 0.1, max: 5, step: 0.1, only: ['mop', 'towel'] }),
+    num('vacuum.radius', 'Vacuum: suction radius (tiles)', { min: 1, max: 20, step: 0.5, only: ['vacuum'] }), num('vacuum.capacity', 'Vacuum: capacity (items)', { min: 1, max: 200, only: ['vacuum'] }),
+    num('vacuum.pullSpeed', 'Vacuum: top suction speed', { min: 1, max: 40, only: ['vacuum'] }), num('vacuum.cone', 'Vacuum: how wide the nozzle is (0.1 narrow .. 1 wide)', { min: 0.1, max: 1, step: 0.05, only: ['vacuum'] }),
+    num('beachball.throwSpeed', 'Beach ball: throw speed', { min: 2, max: 40, only: ['beachball'] }), num('beachball.damage', 'Beach ball: base damage', { min: 0, max: 100, only: ['beachball'] }),
+    num('beachball.kickPower', 'Beach ball: power gained per kick', { min: 0, max: 2, step: 0.05, only: ['beachball'] }), num('beachball.maxPower', 'Beach ball: max power multiplier', { min: 1, max: 10, step: 0.5, only: ['beachball'] }),
+    num('fishing.castDistance', 'Rod: max cast distance (tiles)', { min: 2, max: 60, only: ['fishing'] }), num('fishing.maxWeight', 'Rod: heaviest fish it can land (kg)', { min: 0.5, max: 200, step: 0.5, only: ['fishing'] }),
+    num('fishing.biteMin', 'Rod: earliest bite (s)', { min: 1, max: 60, only: ['fishing'] }), num('fishing.biteMax', 'Rod: latest bite (s)', { min: 2, max: 120, only: ['fishing'] }), num('fishing.fakeDips', 'Rod: fake dips before the bite', { min: 0, max: 8, only: ['fishing'] }),
+    { key: 'blueprint.object', label: 'Blueprint: saved object it builds', type: 'choice', options: () => ((window.StateStore && StateStore.state.savedObjects) || []).map(o => o.name), only: ['blueprint'] },
+    { key: 'blueprint.mode', label: 'Blueprint: build mode (blank = the game setting, easy by default)', type: 'choice', options: ['', 'easy', 'hard'], only: ['blueprint'] },
+    { key: 'blueprint.rewardItem', label: 'Blueprint: reward item id', type: 'text', only: ['blueprint'] },
+    num('camera.zoomamount', 'Camera: max zoom (x)', { min: 1, max: 20, step: 0.5, only: ['camera'] }), num('camera.memory', 'Camera: memory (pictures it can hold)', { min: 1, max: 200, only: ['camera'] }),
+    { key: 'camera.canzoom', label: 'Camera: can zoom', type: 'bool', only: ['camera'] }, { key: 'camera.colordepth', label: 'Camera: colour depth', type: 'choice', options: ['full', '16', 'bw'], only: ['camera'] },
+    { key: 'camera.nightvision', label: 'Camera: night vision', type: 'choice', options: ['none', 'bw', 'green'], only: ['camera'] }, { key: 'camera.objectdetection', label: 'Camera: object detection (pictures list what is in them)', type: 'bool', only: ['camera'] },
+    { key: 'camera.motiondetection', label: 'Camera: motion detection (auto-shoots moving animals)', type: 'bool', only: ['camera'] }, { key: 'camera.waterproof', label: 'Camera: waterproof (works under water)', type: 'bool', only: ['camera'] },
+    num('net.length', 'Net: length (distance of the net head from you)', { min: 0.5, max: 6, step: 0.1, only: ['net'] }), num('net.netsize', 'Net: size (diameter; catches things smaller than this)', { min: 0.1, max: 4, step: 0.1, only: ['net'] }),
+    num('blueprint.rewardAmount', 'Blueprint: reward amount', { min: 1, max: 999, only: ['blueprint'] }), num('blueprint.rewardXp', 'Blueprint: reward experience', { min: 0, max: 99999, only: ['blueprint'] }),
+    num('hands.reach', 'Hands: reach', { min: 1, max: 6, step: 0.1, only: ['hands'] }), num('hands.carryTime', 'Hands: carry time (s)', { min: 1, max: 30, only: ['hands'] }), num('hands.carryCooldown', 'Hands: pick-up cooldown (s)', { min: 0, max: 60, only: ['hands'] }),
+    num('hands.pushSpeed', 'Hands: charged push speed', { min: 2, max: 60, only: ['hands'] }), num('hands.pushDamage', 'Hands: damage when a pushed thing hits', { min: 0, max: 200, only: ['hands'] }), num('hands.throwSpeed', 'Hands: throw speed', { min: 2, max: 60, only: ['hands'] }),
+    num('slap.damage', 'Slap: damage', { min: 0, max: 200, only: ['slap'] }), num('slap.reach', 'Slap: reach', { min: 1, max: 6, step: 0.1, only: ['slap'] }), num('slap.launch', 'Slap: launch speed', { min: 2, max: 60, only: ['slap'] }), num('slap.hitDamage', 'Slap: damage on later collisions', { min: 0, max: 200, only: ['slap'] }), num('slap.cooldown', 'Slap: cooldown (s)', { min: 0, max: 30, step: 0.1, only: ['slap'] }),
+    num('kick.damage', 'Kick: damage', { min: 0, max: 200, only: ['kick'] }), num('kick.reach', 'Kick: reach', { min: 1, max: 6, step: 0.1, only: ['kick'] }), num('kick.launch', 'Kick: forward speed', { min: 2, max: 60, only: ['kick'] }), num('kick.lift', 'Kick: lift speed', { min: 0, max: 40, only: ['kick'] }), num('kick.hitDamage', 'Kick: damage on later collisions', { min: 0, max: 200, only: ['kick'] }), num('kick.cooldown', 'Kick: cooldown (s)', { min: 0, max: 30, step: 0.1, only: ['kick'] }),
+    num('tracker.range', 'Tracker: range', { min: 5, max: 200, only: ['tracker'] }), num('tracker.duration', 'Tracker: tag lasts (s, 0 = forever)', { min: 0, max: 900, only: ['tracker'] }),
+    { key: 'signal.mode', label: 'Signal effect', type: 'choice', options: ['jam', 'mix', 'blind', 'glitch'], when: (w) => w.type === 'signal' },
+    num('signal.range', 'Signal: range', { min: 5, max: 100, only: ['signal'] }), num('signal.max', 'Signal: meter size', { min: 1, max: 100, only: ['signal'] }), num('signal.tapTime', 'Signal: tap effect (s)', { min: 0.1, max: 10, step: 0.1, only: ['signal'] }), num('signal.tapCost', 'Signal: tap cost', { min: 0, max: 100, step: 0.5, only: ['signal'] }),
+    num('signal.holdCostPerSec', 'Signal: hold cost per second', { min: 0, max: 100, step: 0.5, only: ['signal'] }), num('signal.cooldown', 'Signal: cooldown (s)', { min: 0, max: 60, step: 0.5, only: ['signal'] }), num('signal.rechargeTime', 'Signal: recharge when empty (s)', { min: 0, max: 60, step: 0.5, only: ['signal'] }), num('signal.regen', 'Signal: passive regen per second', { min: 0, max: 20, step: 0.1, only: ['signal'] }),
+    num('mug.reach', 'Mug: reach', { min: 1, max: 6, step: 0.1, only: ['mug'] }), num('mug.cooldown', 'Mug: cooldown (s)', { min: 0, max: 60, only: ['mug'] }),
+    num('cuffs.reach', 'Handcuffs: reach', { min: 1, max: 6, step: 0.1, only: ['cuffs'] }), num('cuffs.cooldown', 'Handcuffs: cooldown (s)', { min: 0, max: 60, only: ['cuffs'] }), num('cuffs.rounds', 'Handcuffs: correct rounds to break free', { min: 1, max: 12, only: ['cuffs'] }),
+    num('torch.damage', 'Torch: melee damage', { min: 0, max: 200, only: ['torch'] }), num('torch.range', 'Torch: light range', { min: 3, max: 60, only: ['torch'] }), num('torch.intensity', 'Torch: brightness', { min: 0.2, max: 8, step: 0.1, only: ['torch'] }),
+    { header: 'Particles' },
+    { key: 'muzzleParticle', label: 'Muzzle particles', type: 'choice', options: () => ['default', 'none'].concat(window.ParticleEngine ? ParticleEngine.list().map(p => p.id) : []), only: ['gun', 'bow', 'controlrocket'] },
+    { key: 'trailParticle', label: 'Projectile trail particles', type: 'choice', options: () => ['default', 'none'].concat(window.ParticleEngine ? ParticleEngine.list().map(p => p.id) : []), only: ['gun', 'bow'] },
     { header: 'Getting it' },
     { key: 'ownership', label: 'Ownership', type: 'choice', options: ['owned', 'pickup'] }, { key: 'capacitySlot', label: 'Carry slot class (e.g. special)', type: 'text', when: (w) => w.ownership === 'pickup' },
     { key: 'lifetimeModel', label: 'Lifetime', type: 'choice', options: ['permanent', 'durability', 'timed'] },

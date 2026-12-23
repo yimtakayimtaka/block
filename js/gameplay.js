@@ -116,21 +116,56 @@ window.GameplayEngine = (() => {
   function pickupTileInfo(name) {
     const m = window.TilesetEngine?.lookup?.(name)?.data?.metadata;
     if (m && m.collectType === 'weapon' && m.weaponId) return { type: 'weapon', weaponId: m.weaponId };
+    if (m && m.collectType === 'item' && m.itemId) return { type: 'item', itemId: m.itemId, amount: Math.max(1, Number(m.amount) || 1) };
     if (m && m.collectType === 'ammo' && m.ammoType) return { type: 'ammo', ammoType: m.ammoType, amount: Number(m.amount) || 5 };
     return null;
   }
   function collectKindOf(tileName) { // 'coin' | 'apple' | the tile name for weapon / ammo pickups | null
     if (tileName === 'collect_coin') return 'coin';
     if (tileName === 'collect_apple') return 'apple';
-    return pickupTileInfo(tileName) ? tileName : null;
+    return pickupTileInfo(tileName) ? tileName : null;   // (also: collectType 'item' tiles)
   }
+  // The saved model of an item / food / material (its `prims` in items.json / foods.json), scaled to roughly `size` units - null when it has none.
+  // Always read live from InventoryEngine, so editing + saving a model changes what is placed on the map the next time it is spawned (and see refreshItemModels).
+  function itemModelMesh(id, size) {
+    try {
+      const IE = window.InventoryEngine; if (!IE || !IE.info || !window.CharRig) return null;
+      const r = IE.info(id); const own = IE.primsOf ? IE.primsOf(id, r && r.prims) : (r && r.prims); if (!r || !Array.isArray(own) || !own.length) return null;   // a voxel model saved under the item's id wins
+      const g = CharRig.buildPrimsGroup(own, {}); if (!g) return null;
+      const box = new THREE.Box3().setFromObject(g); const sz = new THREE.Vector3(); box.getSize(sz);
+      if (box.isEmpty()) return null;   // e.g. a part that points at a model that is not loaded: use the plain fallback shape instead of an invisible pickup
+      const m = Math.max(sz.x, sz.y, sz.z);
+      if (isFinite(m) && m > 1e-4) { g.scale.multiplyScalar((size || 0.5) / m); const c = new THREE.Vector3(); box.getCenter(c); g.position.sub(c.multiplyScalar((size || 0.5) / m)); }
+      const w = new THREE.Group(); w.add(g); w.userData.itemModel = id; return w;
+    } catch (e) { console.warn('itemModelMesh', e); return null; }
+  }
+  // swap the meshes of already-placed pickups / drops when item models are re-saved
+  function refreshItemModels() {
+    try {
+      for (const c of (collectibles || [])) {
+        if (c.type !== 'item' || !c.itemId || !c.mesh) continue;
+        const nm = itemModelMesh(c.itemId, 0.5); if (!nm) continue;
+        const old = c.mesh.children.find(o => o.userData && o.userData.itemModel) || c.mesh.children[0];
+        if (old) c.mesh.remove(old); c.mesh.add(nm);
+      }
+      for (const d of (droppedItems || [])) {
+        if (!d.mesh || !d.mesh.parent) continue;
+        const nm = itemModelMesh(d.matType, 0.45); if (!nm) continue;
+        const pos = d.mesh.position, ry = d.mesh.rotation.y; d.mesh.parent.remove(d.mesh); nm.position.copy(pos); nm.rotation.y = ry; scene.add(nm); d.mesh = nm; d.pos = nm.position;
+      }
+    } catch (e) { console.warn(e); }
+  }
+  if (window.InventoryEngine && InventoryEngine.onChange) InventoryEngine.onChange(refreshItemModels);
+  if (window.VoxelEngine && VoxelEngine.onChange) VoxelEngine.onChange(() => { try { window.InventoryEngine && InventoryEngine.info && InventoryEngine.onChange && refreshItemModels(); } catch (e) { /* ignore */ } });
+
   function spawnCollectible(type, x, y, z) {
     const group = new THREE.Group();
     const pickup = pickupTileInfo(type);
     if (pickup) {
       let m = pickup.type === 'weapon' && window.WeaponEngine ? WeaponEngine.buildHeld(pickup.weaponId, null) : null;
-      if (m) { m.scale.setScalar(1.4); m.rotation.x = -0.4; } // weapons lie along +Z; tip them so they read well while spinning
-      else m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), new THREE.MeshLambertMaterial({ color: pickup.type === 'ammo' ? 0xfacc15 : 0x38bdf8 }));
+      if (!m && pickup.type === 'item') m = itemModelMesh(pickup.itemId, 0.5);   // the item's own saved model
+      if (m && pickup.type === 'weapon') { m.scale.setScalar(1.4); m.rotation.x = -0.4; } // weapons lie along +Z; tip them so they read well while spinning
+      if (!m) m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), new THREE.MeshLambertMaterial({ color: pickup.type === 'ammo' ? 0xfacc15 : 0x38bdf8 }));
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 20), new THREE.MeshBasicMaterial({ color: pickup.type === 'ammo' ? 0xfacc15 : 0x22d3ee }));
       ring.rotation.x = Math.PI / 2; group.add(m, ring);
       const by = y + 0.55; group.position.set(x, by, z); scene.add(group);
@@ -185,10 +220,38 @@ window.GameplayEngine = (() => {
   let bulletImpactEffects = WorldEngine.getActiveContext().bulletImpactEffects;
   let stuckArrows = WorldEngine.getActiveContext().stuckArrows;
 
+  // floating "HEAD 25" text where a projectile hit a body part (rises and fades)
+  const hitTexts = [];
+  function spawnHitText(pt, text, color) {
+    try {
+      if (!scene || typeof THREE === 'undefined' || !pt) return;
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const g = cv.getContext('2d');
+      g.font = 'bold 34px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(text, 128, 34); g.fillStyle = color || '#fff'; g.fillText(text, 128, 34);
+      const tex = new THREE.CanvasTexture(cv), spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      spr.scale.set(1.5, 0.375, 1); spr.position.set(pt.x, pt.y + 0.25, pt.z); spr.renderOrder = 1000; scene.add(spr);
+      hitTexts.push({ spr, t: 0 });
+    } catch (e) { /* no text */ }
+  }
+  function updateHitTexts(dt) {
+    for (let i = hitTexts.length - 1; i >= 0; i--) {
+      const h = hitTexts[i]; h.t += dt; h.spr.position.y += dt * 0.9; h.spr.material.opacity = Math.max(0, 1 - Math.max(0, h.t - 0.5) / 0.6);
+      if (h.t > 1.1) { scene.remove(h.spr); h.spr.material.map && h.spr.material.map.dispose(); h.spr.material.dispose(); hitTexts.splice(i, 1); }
+    }
+  }
+  const HIT_COLORS = { head: '#fde047', body: '#fb923c', limb: '#e2e8f0' };
+  // damage after the body-part multiplier, plus the floating text (called with the part a projectile hit, or null for "no skeleton")
+  function partDamage(base, part, pt) {
+    if (!part || !window.BodyParts) return { amount: base, label: '' };
+    const d = BodyParts.damage(base, part.tag);
+    if (BodyParts.config().hitText !== false) spawnHitText(pt || { x: part.point[0], y: part.point[1], z: part.point[2] }, d.label.toUpperCase() + ' ' + d.amount, HIT_COLORS[d.group] || '#fff');
+    return d;
+  }
+
   function spawnBulletImpactEffect(hitPos, hitType = 'surface') {
     if (!scene || typeof THREE === 'undefined' || !hitPos) return;
     const isEntity = hitType === 'player' || hitType === 'animal';
     const color = isEntity ? 0xef4444 : 0xfef08a;
+    window.ParticleEngine?.burst?.('hit_spark', hitPos, { scene, color: isEntity ? ['#fecaca', '#ef4444'] : undefined });
     const group = new THREE.Group();
     group.position.copy(hitPos);
 
@@ -225,8 +288,20 @@ window.GameplayEngine = (() => {
     bulletImpactEffects.push({ group, ring, sparks, age: 0, maxAge: 0.3 });
   }
 
+  // free GPU memory of a mesh tree that is removed for good
+  function disposeTree(obj) {
+    if (!obj) return;
+    obj.traverse && obj.traverse(o => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.(); if (o.material && !o.material.userData?.shared) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose?.()); });
+  }
+  const MAX_STUCK_ARROWS = 24;
   function lodgeArrowProjectile(proj, hitPos, attachedEntity = null, entityType = null) {
     if (!proj || !proj.mesh) return;
+    if (proj.kind === 'trap_arrow') {   // trap arrows break on impact: they must not pile up in the level
+      spawnBulletImpactEffect(hitPos.clone(), attachedEntity ? 'player' : 'surface');
+      scene.remove(proj.mesh); disposeTree(proj.mesh);
+      return;
+    }
+    while (stuckArrows.length >= MAX_STUCK_ARROWS) { const old = stuckArrows.shift(); if (old && old.mesh) { scene.remove(old.mesh); disposeTree(old.mesh); } }   // oldest lodged arrow goes first
     proj.mesh.position.copy(hitPos);
     const arrowEntry = {
       mesh: proj.mesh,
@@ -280,6 +355,7 @@ window.GameplayEngine = (() => {
   }
 
   function spawnExplosionEffect(center, radius) {
+    window.ParticleEngine?.burst?.('explosion_burst', center, { scene, scale: Math.max(0.5, (radius || 3) / 3) });
     const mat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 });
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 14), mat);
     sphere.position.copy(center);
@@ -295,6 +371,8 @@ window.GameplayEngine = (() => {
   }
 
   function detonateAt(center, radius, damage, ownerId = -1, knockbackForce = 14, sourceLabel = 'Explosion') {
+    if (window.Extras15) Extras15.hitRadius(center, Math.min(radius, 6), getPlayerById(ownerId));
+    if (window.Extras15 && Extras15.explodeAt) Extras15.explodeAt(center, radius * 1.4, 12);   // loose rubbish / balls get blown about
     spawnExplosionEffect(center, radius);
     window.SoundEngine?.playExplosion?.();
 
@@ -1492,6 +1570,11 @@ window.GameplayEngine = (() => {
     promptSprite.visible = false;
     carGroup.add(promptSprite);
 
+    // tagged mount points for the seated driver (js/bodyparts.js): pelvis = seat, foot = pedals, hand = steering wheel.
+    // A car built from tile parts carries the same tags on its parts instead (part editor -> Tag).
+    for (const [tag, x, y, z] of [['pelvis', 0, 0.72, -0.2], ['foot', -0.14, 0.5, 0.12], ['foot', 0.14, 0.5, 0.12], ['hand', -0.22, 1.02, 0.28], ['hand', 0.22, 1.02, 0.28]]) {
+      const m = new THREE.Object3D(); m.position.set(x, y, z); m.userData.tag = tag; m.name = 'mount:' + tag; carGroup.add(m);
+    }
     return { group: carGroup, wheels, promptSprite, lamps };
   }
 
@@ -1614,6 +1697,7 @@ window.GameplayEngine = (() => {
     if (car.vehicle && car.vehicleTile === tileId) return;
     const first = !car.vehicle;
     const spec = getVehicleSpecForTile(tileId);
+    { const ov = car.meta && car.meta.vehicleOv; if (ov) for (const k of Object.keys(ov)) { const parts = k.split('.'); let o = spec; for (let i = 0; i < parts.length - 1; i++) { if (!o[parts[i]] || typeof o[parts[i]] !== 'object') o[parts[i]] = {}; o = o[parts[i]]; } o[parts[parts.length - 1]] = ov[k]; } }   // per-car values set in the L3 menu
     car.vehicleTile = tileId;
     car.vehicle = spec;
     // keep the legacy fields other code reads in step with the spec
@@ -3073,7 +3157,7 @@ window.GameplayEngine = (() => {
           p.vel.set(0, 0, 0);
           ss.phase = 'at_top';
           if (p.id < 2 || state.playerCount <= 2) {
-            window.UIEngine?.showPlayerToast?.(p.id, 'At Top of Slide — Press Fire (X) to slide down!');
+            window.UIEngine?.showPlayerToast?.(p.id, 'At Top of Slide — Press Square to slide down!');
           }
         } else {
           const step = Math.min(dist, 6.8 * dt);
@@ -3146,6 +3230,9 @@ window.GameplayEngine = (() => {
     return k;
   }
 
+  // per-block overrides set in the edit-mode properties menu live in block.meta.props (length, delay ...)
+  const mechEff = (b, md) => ((b && b.meta && b.meta.props) ? Object.assign({}, md, b.meta.props) : md);
+
   function getMech() {
     let M = mechByMap.get(blocksMap);
     if (!M) {
@@ -3163,25 +3250,28 @@ window.GameplayEngine = (() => {
       if (!md) continue;
       if (md.kind === 'rope') {
         seenRopes.add(k);
+        const emd = mechEff(b, md);
+        if (M.ropes.has(k)) { const rr = M.ropes.get(k); rr.md = emd; rr.L = Math.max(1, Number(emd.length) || 6); }
         if (!M.ropes.has(k)) {
-          const L = Math.max(1, Number(md.length) || 6);
-          M.ropes.set(k, { key: k, b, md, L, d: new THREE.Vector3(0, -1, 0), v: new THREE.Vector3(), rider: null,
+          const L = Math.max(1, Number(emd.length) || 6);
+          M.ropes.set(k, { key: k, b, md: emd, L, d: new THREE.Vector3(0, -1, 0), v: new THREE.Vector3(), rider: null,
             A: new THREE.Vector3(b.x, b.y + 0.55, b.z) });
         } else {
           M.ropes.get(k).b = b;
         }
       } else if (md.kind === 'pole') {
         seenPoles.add(k);
+        const emd = mechEff(b, md);
         if (!M.poles.has(k)) {
-          const L = Math.max(0.8, Number(md.length) || 3);
+          const L = Math.max(0.8, Number(emd.length) || 3);
           const yaw = ((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) * Math.PI) / 180;
           const a = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
           const w = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-          M.poles.set(k, { key: k, b, md, L, a, w, C: new THREE.Vector3(b.x, b.y + 0.15, b.z), rider: null });
+          M.poles.set(k, { key: k, b, md: emd, L, a, w, C: new THREE.Vector3(b.x, b.y + 0.15, b.z), rider: null });
         } else {
           // keep the swing axis in step with the block's rotation (the block gun can rotate it after it was placed)
           const r = M.poles.get(k);
-          r.b = b;
+          r.b = b; r.md = emd; if (!r.rider) r.L = Math.max(0.8, Number(emd.length) || 3);
           const yaw = ((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) * Math.PI) / 180;
           r.a.set(Math.sin(yaw), 0, Math.cos(yaw));
           r.w.set(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -3577,7 +3667,7 @@ window.GameplayEngine = (() => {
         if (!b) continue;
         const md = mechKindOf(b.type);
         if (!md || md.kind !== 'collapsing') continue;
-        M.collapse.set(k, { b, md, t: 0, base: b.mesh ? b.mesh.position.clone() : null });
+        M.collapse.set(k, { b, md: mechEff(b, md), t: 0, base: b.mesh ? b.mesh.position.clone() : null });
       }
     }
     for (const [k, c] of M.collapse) {
@@ -3703,7 +3793,7 @@ window.GameplayEngine = (() => {
   // All numbers come from data/weapons.json (ball / grapple / controlRocket / caster blocks);
   // spells come from data/spells.json through SpellEngine (js/spells.js).
   // =====================================================================================
-  const SPECIAL_TYPES = new Set(['ball', 'grapple', 'controlrocket', 'wand', 'flute']);
+  const SPECIAL_TYPES = new Set(['ball', 'grapple', 'controlrocket', 'wand', 'flute', 'ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net']);
   const swRockets = [];
   const swFx = { marker: null, markerScene: null };
   const SW_STICK_DIRS = { left: ['1', '2', '3', '4'], right: ['7', '8', '9', 'A'] };   // up, right, down, left
@@ -3921,9 +4011,10 @@ window.GameplayEngine = (() => {
     if (s.ball) return;
     const r = Number(cfg.radius) || 0.55;
     let mesh = new THREE.Group();
-    if (Array.isArray(wd.ballPrims) && wd.ballPrims.length && window.CharRig?.buildPrimsGroup) {
+    const ballPrims = swExtraPrims(wd, 'ballSkin', 'ballPrims');
+    if (ballPrims.length && window.CharRig?.buildPrimsGroup) {
       // the ball's own model (edited in the Character Studio): modelled with a ball of diameter 1, scaled to the configured radius
-      mesh.add(CharRig.buildPrimsGroup(wd.ballPrims, {}));
+      mesh.add(CharRig.buildPrimsGroup(ballPrims, {}));
       mesh.scale.setScalar(r * 2);
     } else {
       const orb = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), new THREE.MeshLambertMaterial({ color: new THREE.Color(wd.color || '#38bdf8') }));
@@ -4068,13 +4159,36 @@ window.GameplayEngine = (() => {
   }
 
   // ================================================================ GRAPPLE GUN
+  // extra models of a special weapon (ball form, grapple hook): a skin picked in the studio, or the older inline prims
+  function swExtraPrims(wd, skinKey, legacyKey) {
+    const sk = wd && wd[skinKey] && window.WeaponEngine?.skin?.(skinKey, wd[skinKey]);
+    if (sk && Array.isArray(sk.prims) && sk.prims.length) return sk.prims;
+    return Array.isArray(wd?.[legacyKey]) ? wd[legacyKey] : [];
+  }
+
   function swGrappleTarget(p, maxDist) {
     // the hook lands exactly where the cursor is (the point on the tile surface), not on the tile's centre
     const sel = getSelectedTileBlock(p, maxDist + 2);
     if (sel && getBlock(sel.x, sel.y, sel.z)) {
       const pt = window.InputEngine?.getAimedPointForPlayer?.(p.id);
-      if (pt && Math.abs(pt.x - sel.x) <= 0.6 && Math.abs(pt.y - sel.y) <= 0.6 && Math.abs(pt.z - sel.z) <= 0.6) return Object.assign({}, sel, { point: pt });
-      return sel;
+      const want = (pt && Math.abs(pt.x - sel.x) <= 0.6 && Math.abs(pt.y - sel.y) <= 0.6 && Math.abs(pt.z - sel.z) <= 0.6) ? Object.assign({}, sel, { point: pt }) : sel;
+      // the hook flies from the character, not from the camera: if another tile is in the way it lands THERE - so show / use that one
+      const from = swEyePos(p), to = want.point ? new THREE.Vector3(want.point.x, want.point.y, want.point.z) : new THREE.Vector3(sel.x, sel.y, sel.z);
+      const len = from.distanceTo(to);
+      if (len > 0.6) {
+        const dir = to.clone().sub(from).normalize();
+        for (let d = 0.4; d < len - 0.15; d += 0.2) {
+          const q = from.clone().addScaledVector(dir, d), gx = Math.round(q.x), gy = Math.round(q.y), gz = Math.round(q.z);
+          if (gx === sel.x && gy === sel.y && gz === sel.z) break;
+          if (isSolidAt(gx, gy, gz)) {
+            let lo = Math.max(0, d - 0.2), hi = d;
+            for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2, m = from.clone().addScaledVector(dir, mid); if (isSolidAt(Math.round(m.x), Math.round(m.y), Math.round(m.z))) hi = mid; else lo = mid; }
+            const hp = from.clone().addScaledVector(dir, hi);
+            return { x: gx, y: gy, z: gz, point: { x: hp.x, y: hp.y, z: hp.z }, blocked: true };
+          }
+        }
+      }
+      return want;
     }
     const eye = swEyePos(p);
     const dir = swLookDir(p);
@@ -4093,6 +4207,49 @@ window.GameplayEngine = (() => {
     return null;
   }
 
+  // grapple gun cursor: a green ring round the crosshair when the hook can attach, red when the target is too far or there is none
+  function swGrappleCursor(p, editing) {
+    let ring = null;
+    if (!editing && p.hp > 0 && !p.drivingCarId && !p.uiOpen) {
+      const eq = getEquippedItemForPlayer(p), wd = eq && window.WeaponEngine && WeaponEngine.get(eq.id);
+      if (wd && wd.type === 'grapple') {
+        p._ringT = (p._ringT || 0) - 1;
+        if (p._ringT <= 0 || p._ringState === undefined) {   // the ray march is not needed every frame
+          p._ringT = 3;
+          const maxD = Number((wd.grapple || {}).maxDistance) || 18, t = swGrappleTarget(p, maxD);
+          let ok = false;
+          if (t) { const a = t.point ? new THREE.Vector3(t.point.x, t.point.y, t.point.z) : new THREE.Vector3(t.x, t.y, t.z); ok = swEyePos(p).distanceTo(a) <= maxD; }
+          p._ringState = ok ? 'ok' : 'bad';
+          p._ringPt = t ? (t.point ? new THREE.Vector3(t.point.x, t.point.y, t.point.z) : new THREE.Vector3(t.x, t.y, t.z)) : null;
+        }
+        ring = p._ringState;
+        swGrappleDots(p, !!(p._ringPt && !swOf(p).grapple));
+      }
+    }
+    if (ring === null) { p._ringState = undefined; swGrappleDots(p, false); }
+    const el = document.querySelector(`#split-crosshairs-container .crosshair[data-p="${p.id}"]`);
+    if (el) { const want = ring ? 'ring-' + ring : ''; if (el.dataset.ring !== want) { el.classList.remove('ring-ok', 'ring-bad'); if (want) el.classList.add(want); el.dataset.ring = want; } }
+  }
+
+  // dotted aim line from the gun to the point the hook will really land on
+  function swGrappleDots(p, show) {
+    let l = p._gDot;
+    if (!show) { if (l) l.visible = false; return; }
+    if (!l) {
+      l = p._gDot = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]), new THREE.LineDashedMaterial({ color: 0x22c55e, dashSize: 0.25, gapSize: 0.2, depthTest: false, transparent: true, opacity: 0.9 }));
+      l.frustumCulled = false; l.renderOrder = 999;
+    }
+    if (l.parent !== scene) scene.add(l);
+    const a = new THREE.Vector3();
+    if (p.rig && p.rig.rightArmPivot && p.rig.rightArmPivot.getWorldPosition) { p.rig.rightArmPivot.getWorldPosition(a); a.y -= 0.2; } else a.copy(swEyePos(p));
+    const b = p._ringPt;
+    const pos = l.geometry.attributes.position;
+    pos.setXYZ(0, a.x, a.y, a.z); pos.setXYZ(1, b.x, b.y, b.z); pos.needsUpdate = true;
+    l.computeLineDistances();
+    l.material.color.setHex(p._ringState === 'ok' ? 0x22c55e : 0xef4444);
+    l.visible = true;
+  }
+
   function swGrapplePress(p, wd) {
     const s = swOf(p);
     if (s.grapple) return;
@@ -4107,7 +4264,8 @@ window.GameplayEngine = (() => {
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([eye, anchor]), new THREE.LineBasicMaterial({ color: 0xfbbf24 }));
     line.frustumCulled = false;
     let hook;
-    if (Array.isArray(wd.hookPrims) && wd.hookPrims.length && window.CharRig?.buildPrimsGroup) hook = CharRig.buildPrimsGroup(wd.hookPrims, {});   // +Z of the model faces the player
+    const hookPrims = swExtraPrims(wd, 'hookSkin', 'hookPrims');
+    if (hookPrims.length && window.CharRig?.buildPrimsGroup) hook = CharRig.buildPrimsGroup(hookPrims, {});   // +Z of the model faces the player
     else hook = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 6), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
     hook.position.copy(anchor);
     scene.add(line, hook);
@@ -4434,7 +4592,7 @@ window.GameplayEngine = (() => {
       const md = window.TilesetEngine?.lookup?.(b.type)?.data?.metadata || {};
       if (md.switch) { swFlipSwitch(p, b); continue; }
       const burns = md.burnable && elem === 'fire';
-      if ((md.breakable && base > 0) || burns) {
+      if (((md.breakable || (window.InventoryEngine && InventoryEngine.chestBreakable(b))) && base > 0) || burns) {
         if (!spendBreakPoint(p, true)) continue;
         const def = GameConfig.BLOCK_DEFS[b.type];
         if (def?.drop) spawnDroppedMaterial(def.drop, t.x, t.y, t.z);
@@ -4447,22 +4605,54 @@ window.GameplayEngine = (() => {
   }
 
   // a switch toggles on / off and opens or closes doors / gates with the same channel (or all within 8 tiles when it has none)
+  // Switches (tile metadata.switch / interact 'switch'). Properties (edit-mode L3 menu) live in meta.props:
+  //   states  how many positions it cycles through (default 2) - the targets are ACTIVE only in the last position
+  //   invert  reverse that logic (targets active in every position except the last)
+  //   targets [{x,y,z}] blocks it controls; with none it falls back to the doors / gates on its channel (or within 8 tiles)
+  function swSwitchActive(sw) {
+    const pr = (sw.meta && sw.meta.props) || {};
+    const n = Math.max(2, Math.floor(Number(pr.states) || 2));
+    return ((Number(sw.meta && sw.meta.state) || 0) === n - 1) !== !!pr.invert;
+  }
+  function swApplySwitchTarget(d, active) {
+    if (!d) return;
+    d.meta = d.meta || {}; d.meta.switchActive = !!active;   // the 'required value' every connected tile can read (emitters can wait for it)
+    if (d.type === 'door' || d.type === 'locked_door' || d.type === 'simple_door' || d.type === 'gate') {
+      d.meta = Object.assign({ isOpen: false }, d.meta || {});
+      const dp = d.meta.props || {};
+      if (dp.switchOpen === false) return;                                   // this door ignores switches
+      if (window.Extras15 && Extras15.switchedLockedDoor(d, active)) return;  // lock mode 'connected switch': the switch locks / unlocks it
+      d.meta.isOpen = !!active;                                              // otherwise the switch opens it, even if it is locked
+      WorldEngine.setDoorOpenVisual?.(d, d.meta.isOpen);
+    } else if (active && mechKindOf(d.type)?.kind === 'collapsing') {
+      const M = getMech();
+      M.collapse.set(`${d.x},${d.y},${d.z}`, { b: d, md: mechEff(d, mechKindOf(d.type)), t: 9999, base: d.mesh ? d.mesh.position.clone() : null });
+    }
+  }
   function swFlipSwitch(p, sw) {
     sw.meta = sw.meta || {};
-    sw.meta.on = !sw.meta.on;
-    const ch = sw.meta.channel || '';
-    window.SoundEngine?.playTone?.({ freq: sw.meta.on ? 780 : 420, duration: 0.12, type: 'square', gain: 0.08 });
-    if (sw.mesh) sw.mesh.traverse(o => { if (o.isMesh && o.material && o.material.emissive) { o.material.emissive.setHex(sw.meta.on ? 0x22c55e : 0x000000); } });
-    for (const d of blocksMap.values()) {
-      if (!d || !(d.type === 'door' || d.type === 'simple_door' || d.type === 'gate')) continue;
-      const same = ch ? (d.meta && d.meta.channel === ch) : (Math.hypot(d.x - sw.x, d.y - sw.y, d.z - sw.z) <= 8);
-      if (!same) continue;
-      d.meta = Object.assign({ isOpen: false }, d.meta || {});
-      d.meta.isOpen = !!sw.meta.on;
-      WorldEngine.setDoorOpenVisual?.(d, d.meta.isOpen);
+    const pr = sw.meta.props || {};
+    const n = Math.max(2, Math.floor(Number(pr.states) || 2));
+    sw.meta.state = ((Number(sw.meta.state) || 0) + 1) % n;
+    const active = swSwitchActive(sw);
+    sw.meta.on = active;
+    window.SoundEngine?.playTone?.({ freq: active ? 780 : 420 + sw.meta.state * 40, duration: 0.12, type: 'square', gain: 0.08 });
+    if (sw.mesh) sw.mesh.traverse(o => { if (o.isMesh && o.material && o.material.emissive) { o.material.emissive.setHex(active ? 0x22c55e : (sw.meta.state > 0 ? 0xf59e0b : 0x000000)); } });
+    const targets = Array.isArray(pr.targets) ? pr.targets : [];
+    if (targets.length) {
+      for (const t of targets) swApplySwitchTarget(getBlock(t.x, t.y, t.z), active);
+    } else {
+      const ch = sw.meta.channel || '';
+      for (const d of blocksMap.values()) {
+        if (!d || !(d.type === 'door' || d.type === 'locked_door' || d.type === 'simple_door' || d.type === 'gate')) continue;
+        const same = ch ? (d.meta && d.meta.channel === ch) : (Math.hypot(d.x - sw.x, d.y - sw.y, d.z - sw.z) <= 8);
+        if (same) swApplySwitchTarget(d, active);
+      }
     }
-    swToast(p, sw.meta.on ? 'Switch ON' : 'Switch OFF');
+    swToast(p, n > 2 ? `Switch ${sw.meta.state + 1}/${n}${active ? ' - ACTIVE' : ''}` : (active ? 'Switch ON' : 'Switch OFF'));
+    return true;
   }
+  function flipSwitchBlock(p, b) { return swFlipSwitch(p, b); }
 
   function swCastSpell(p, spell, centre, countHelp, rating) {
     const dmgCfg = SpellEngine.cfg().difficulty;
@@ -4514,12 +4704,14 @@ window.GameplayEngine = (() => {
       case 'flute':   // started by holding R2 (see updateSpecialWeaponsSystem); the Fire key only when there is no pad
         if (!swPad(p) && (!p.sw || !p.sw.cast)) swCastBegin(p, wd);
         break;
-      default: break;
+      default: if (GX_TYPES.has(wd.type)) gxPress(p, wd); break;
     }
   }
 
   function updateSpecialWeaponsSystem(dt, playersList) {
     SpellEngine?.update?.(dt);
+    if (window.ParticleEngine) { ParticleEngine.setScene(scene); ParticleEngine.update(dt); }
+    gxUpdate(dt, playersList);
     const editing = isInActiveEditMode();
     for (const p of playersList) {
       if (!p || !p.pos) continue;
@@ -4528,6 +4720,7 @@ window.GameplayEngine = (() => {
       if (p.mp === undefined) p.mp = mpc.max;
       p.mpIdle = (p.mpIdle || 0) + dt;
       if (p.mp < mpc.max && p.mpIdle > mpc.regenDelay) p.mp = Math.min(mpc.max, p.mp + mpc.regen * dt);
+      swGrappleCursor(p, editing);
       {   // flute: hold R2 to play, release to cast
         const pd0 = swPad(p), r2 = !!(pd0 && swR2Held(p, pd0));
         if (r2 && !p.fluteR2Prev && !editing && p.hp > 0 && !p.drivingCarId && !p.uiOpen && !(p.sw && p.sw.cast)) {
@@ -4602,6 +4795,841 @@ window.GameplayEngine = (() => {
     swSetSpellHelp(swSpellHelpOn());
   })();
 
+  // =====================================================================================
+  // GADGET WEAPONS (update 12): ghost gun, invis gun, thermal goggles, hands, slap, kick, map, tracker,
+  // signal jammer / mixer, brain jammer / mixer, mug, handcuffs, torch.
+  // Weapon numbers live in data/weapons.json (one config block per type, edited in the studio Weapons tab).
+  //   p.gx     = state of the player USING gadgets (cooldowns, charge, carry, tracker ...)
+  //   e.gxFx   = effects RECEIVED by a player or animal (jam, mix, blind, glitch, held, cuffs, decals)
+  // Screen effects (decals, blindness, glitch, thermal tint, map, tracker arrow, cuff prompt) are DOM layers laid over the
+  // player's own viewport cell (UIEngine.playerViewPct).
+  // =====================================================================================
+  const GX_TYPES = new Set(['ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net']);
+  const GX_DEFAULT_SCOOPS = {
+    grass: { kind: 'stick', color: '#4ade80', count: 7, dur: 30, shape: 'leaf', label: 'Grass' },
+    short_grass: { kind: 'stick', color: '#22c55e', count: 6, dur: 30, shape: 'leaf', label: 'Grass' },
+    tall_grass: { kind: 'stick', color: '#4ade80', count: 8, dur: 30, shape: 'leaf', label: 'Grass' },
+    mud: { kind: 'slide', color: '#6b3f1d', count: 6, dur: 30, shape: 'blob', label: 'Mud' },
+    dirt: { kind: 'expand', color: '#92400e', count: 4, dur: 30, shape: 'blob', label: 'Dirt' },
+    snow: { kind: 'fade', color: '#e0f2fe', count: 1, dur: 30, shape: 'frost', label: 'Snow' },
+    ice: { kind: 'fade', color: '#bae6fd', count: 1, dur: 30, shape: 'frost', label: 'Ice' },
+    water: { kind: 'slide', color: 'rgba(56,189,248,0.55)', count: 6, dur: 12, shape: 'blob', label: 'Water' },
+    lava: { kind: 'expand', color: '#f97316', count: 4, dur: 10, shape: 'blob', label: 'Lava' },
+  };
+  const gxShots = [];
+  const gxFlung = [];
+  const gxHeat = { pool: [], used: 0, group: null };
+  const gxTorch = new Map();
+  const gxMap = { canvases: new Map() };
+  let gxOverlays = new Map();
+  let gxCssDone = false;
+
+  const gxOf = (p) => p.gx || (p.gx = { cd: {}, timers: {}, signal: null, sigLock: 0, tracked: null, carry: null, ch: null, scoop: null, slapSide: 1, torch: false, thermal: false, mapOpen: false, alphaApplied: 1 });
+  const gxFxOf = (e) => e.gxFx || (e.gxFx = { jam: 0, mix: 0, blind: 0, glitch: 0, held: null, cuffs: null, decals: [], fling: null });
+  const gxCfg = (wd, key, def) => Object.assign({}, def, (wd && wd[key]) || {});
+  const gxFwd = (p) => new THREE.Vector3(Math.sin(p.yaw || 0), 0, Math.cos(p.yaw || 0));
+  const gxRight = (f) => new THREE.Vector3(-f.z, 0, f.x);
+  const gxAlive = (kind, r) => kind === 'player' ? r.hp > 0 : kind === 'animal' ? (animals.indexOf(r) >= 0 && r.hp > 0) : !!(r && r.pos);
+  const gxCenter = (t) => new THREE.Vector3(t.ref.pos.x, t.ref.pos.y + (t.kind === 'animal' ? 0.5 : 0.9), t.ref.pos.z);
+  function gxAll(p) {
+    const out = [];
+    for (const q of players) if (q && q !== p && q.pos && q.hp > 0 && !q.drivingCarId && !q.teleportState) out.push({ kind: 'player', ref: q });
+    for (const a of animals) if (a && a.pos && a.hp > 0) out.push({ kind: 'animal', ref: a });
+    return out;
+  }
+  function gxCars() { return (driveableCars || []).filter(c => c && c.pos && (c.driverId === null || c.driverId === undefined)).map(c => ({ kind: 'car', ref: c })); }
+  // everything within horizontal `reach` of the player, in front of them (cone = min dot of facing)
+  function gxNear(p, reach, cone, withCars) {
+    const f = gxFwd(p), res = [];
+    for (const t of gxAll(p).concat(withCars ? gxCars() : [])) {
+      const dx = t.ref.pos.x - p.pos.x, dz = t.ref.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d > reach || Math.abs(t.ref.pos.y - p.pos.y) > 2.2) continue;
+      const dot = d > 0.05 ? (dx * f.x + dz * f.z) / d : 1;
+      if (dot >= cone) { t.dist = d; t.dir = new THREE.Vector3(dx, 0, dz).normalize(); res.push(t); }
+    }
+    return res.sort((a, b) => a.dist - b.dist);
+  }
+  // what the player is aiming at (cone along the aim ray), nearest first
+  function gxAim(p, range, cosCone) {
+    const E = swEyePos(p), D = computeProjectileAimDirection(p, false).clone().normalize(), res = [];
+    for (const t of gxAll(p)) {
+      const v = gxCenter(t).sub(E), d = v.length();
+      if (d > range || d < 0.2) continue;
+      const vn = v.clone().normalize(), along = v.dot(D);
+      // hit when inside the cone OR the aim ray passes within ~1.3 tiles of the target's centre (cone alone missed close/low targets)
+      const perp = Math.sqrt(Math.max(0, d * d - along * along));
+      if (vn.dot(D) >= cosCone || (along > 0 && perp < 1.3)) { t.dist = d; res.push(t); }
+    }
+    return res.sort((a, b) => a.dist - b.dist);
+  }
+  function gxBehind(att, tgt) {   // attacker is standing behind the target and facing it
+    const dx = att.pos.x - tgt.pos.x, dz = att.pos.z - tgt.pos.z, d = Math.hypot(dx, dz) || 1;
+    const tf = gxFwd(tgt), af = gxFwd(att);
+    return (tf.x * dx + tf.z * dz) / d < -0.3 && (af.x * -dx + af.z * -dz) / d > 0.5;
+  }
+  function gxCdLeft(p, id) { return Math.max(0, (gxOf(p).cd[id] || 0)); }
+  function gxCdText(s) { s = Math.ceil(s); return s >= 60 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : s + 's'; }
+  function gxHit(p, t, dmg, dir, label) {
+    if (!(dmg > 0)) return;
+    if (t.kind === 'player') damagePlayer(t.ref, Math.round(dmg), dir || null, 0, label, p ? p.id : -1);
+    else if (t.kind === 'animal') swHurtAnimal(t.ref, Math.round(dmg), p, dir);
+    else if (t.kind === 'car') damageCar(t.ref, Math.round(dmg), p ? p.id : -1, label);
+  }
+
+  // ------------------------------------------------------------------ opacity (ghost / invis)
+  function gxApplyAlpha(p, a, keepHeld) {
+    const root = p.rig && p.rig.root; if (!root) return;
+    const held = p.rig.heldToolHolder;
+    root.traverse((o) => {
+      if (!o.material || (!o.isMesh && !o.isSprite && !o.isLine && !o.isPoints)) return;
+      if (o.name === 'playerShield' || o.name === 'playerBubble') return;
+      if (keepHeld && held) { let q = o; while (q) { if (q === held) return; q = q.parent; } }
+      if (a <= 0.001) {   // fully invisible: hide the meshes outright (transparency alone can leave a ghost of the body)
+        if (!o.userData.gxHidden) { o.userData.gxHidden = true; o.userData.gxWasVisible = o.visible; }
+        o.visible = false; return;
+      }
+      if (o.userData.gxHidden) { o.visible = o.userData.gxWasVisible !== false; o.userData.gxHidden = false; }
+      if (!o.userData.gxOwn) {
+        o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+        o.userData.gxOwn = true;
+        const m0 = Array.isArray(o.material) ? o.material[0] : o.material;
+        o.userData.gxBase = { transparent: m0.transparent, opacity: m0.opacity, depthWrite: m0.depthWrite };
+      }
+      const b = o.userData.gxBase;
+      for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+        m.transparent = a < 0.999 ? true : b.transparent;
+        m.opacity = a < 0.999 ? (b.opacity * a) : b.opacity;
+        m.depthWrite = a < 0.5 ? false : b.depthWrite;
+        m.needsUpdate = true;
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------ pressing (from performPrimaryAction -> swPress)
+  function gxToast(p, msg) { swToast(p, msg); }
+  function gxPress(p, wd) {
+    const g = gxOf(p);
+    const cdId = wd.id;
+    switch (wd.type) {
+      case 'ghost': case 'invis': {
+        const c = gxCfg(wd, wd.type, { duration: 30, cooldown: wd.type === 'ghost' ? 180 : 240, opacity: 0.35 });
+        if (g.timers[wd.type] > 0) { gxToast(p, wd.name + ' active: ' + gxCdText(g.timers[wd.type])); return; }
+        if (gxCdLeft(p, cdId) > 0) { gxToast(p, wd.name + ' recharging: ' + gxCdText(gxCdLeft(p, cdId))); return; }
+        g.timers[wd.type] = Number(c.duration) || 30;
+        g.after = g.after || {};
+        g.after[wd.type] = { id: cdId, cooldown: Number(c.cooldown) || 0 };
+        gxToast(p, (wd.type === 'ghost' ? '👻 Ghost' : '🫥 Invisible') + ' for ' + Math.round(g.timers[wd.type]) + 's');
+        triggerWeaponAnimation(p, 'swing', 0.25);
+        break;
+      }
+      case 'thermal': g.thermal = !g.thermal; gxToast(p, g.thermal ? '🌡️ Thermal vision ON' : 'Thermal vision OFF'); break;
+      case 'map': g.mapOpen = !g.mapOpen; break;
+      case 'tracker': gxTrackerFire(p, wd); break;
+      case 'mug': gxMug(p, wd); break;
+      case 'cuffs': gxCuff(p, wd); break;
+      case 'torch': gxTorchHit(p, wd); break;
+      case 'signal': gxSignalBegin(p, wd); break;
+      case 'xray': case 'turtle': case 'tennis': case 'mop': case 'towel': case 'vacuum': case 'beachball': case 'fishing': case 'blueprint': case 'camera': case 'net': window.Extras15?.press(p, wd); break;
+      case 'hands': case 'slap': case 'kick':
+        if (wd.type === 'hands' && window.Extras15?.handsPickup(p, wd)) break;   // rubbish within reach is picked up first
+        if (!g.ch) g.ch = { wd, t: 0, type: wd.type };
+        break;
+      default: break;
+    }
+  }
+  function gxPlace(p) {   // Triangle / G: torch on-off
+    if (!p || isInActiveEditMode()) return false;
+    const eq = getEquippedItemForPlayer(p), wd = eq && window.WeaponEngine && WeaponEngine.get(eq.id);
+    if (wd && wd.type === 'torch') {
+      const g = gxOf(p); g.torch = !g.torch;
+      gxToast(p, g.torch ? '🔦 Torch ON' : 'Torch OFF');
+      return true;
+    }
+    return false;
+  }
+  function gxBlocked(p) {   // jammed / handcuffed players cannot use anything
+    const f = p && p.gxFx;
+    if (!f) return false;
+    if (f.held) return true;
+    if (f.jam > 0) return true;
+    if (f.cuffs) { if (!f.cuffs.toasted || f.cuffs.toasted < performance.now() - 1500) { f.cuffs.toasted = performance.now(); gxToast(p, '⛓️ Handcuffed - hold still to break free'); } return true; }
+    return false;
+  }
+
+  // ------------------------------------------------------------------ launching things (slap / kick / hands)
+  function gxLaunch(owner, t, vx, vy, vz, dmg, label) {
+    const e = t.ref;
+    if (t.kind === 'player') { e.vel.set(vx, vy, vz); e.grounded = false; e.isClimbing = false; }
+    else { gxFxOf(e).fling = true; }
+    for (let i = gxFlung.length - 1; i >= 0; i--) if (gxFlung[i].t.ref === e) gxFlung.splice(i, 1);
+    gxFlung.push({ t, owner, v: new THREE.Vector3(vx, vy, vz), age: 0, dmg: Number(dmg) || 0, label: label || 'Impact', hit: new Set([e]) });
+  }
+  function gxEndFling(fl) {
+    if (fl.t.kind !== 'player' && fl.t.ref.gxFx) fl.t.ref.gxFx.fling = false;
+    const i = gxFlung.indexOf(fl); if (i >= 0) gxFlung.splice(i, 1);
+  }
+  function gxUpdateFlung(dt) {
+    for (let i = gxFlung.length - 1; i >= 0; i--) {
+      const fl = gxFlung[i], e = fl.t.ref;
+      fl.age += dt;
+      if (!gxAlive(fl.t.kind, e) || fl.age > 3) { gxEndFling(fl); continue; }
+      if (fl.t.kind !== 'player') {
+        const nx = e.pos.x + fl.v.x * dt, nz = e.pos.z + fl.v.z * dt;
+        if (isSolidAt(Math.round(nx), Math.round(e.pos.y + 0.5), Math.round(nz))) { fl.v.x = 0; fl.v.z = 0; } else { e.pos.x = nx; e.pos.z = nz; }
+        const floor = findSurfaceY(e.pos.x, e.pos.z);
+        if (fl.v.y !== 0 || e.pos.y > floor + 0.05) {
+          fl.v.y -= 20 * dt; e.pos.y += fl.v.y * dt;
+          if (e.pos.y <= floor && fl.v.y <= 0) { e.pos.y = floor; fl.v.y = 0; fl.landed = true; }
+        } else e.pos.y = floor;
+        const k = Math.max(0, 1 - (fl.landed || fl.v.y === 0 ? 2.2 : 0.2) * dt);
+        fl.v.x *= k; fl.v.z *= k;
+        const mesh = e.mesh || e.group; if (mesh) mesh.position.copy(e.pos);
+        if (fl.landed && Math.hypot(fl.v.x, fl.v.z) < 1.2) { gxEndFling(fl); continue; }
+      } else if (fl.age > 0.3 && (e.grounded || Math.hypot(e.vel.x, e.vel.z) < 2)) { gxEndFling(fl); continue; }
+      const sp = fl.t.kind === 'player' ? Math.hypot(e.vel.x, e.vel.z) : Math.hypot(fl.v.x, fl.v.z);
+      if (sp < 2.5 && fl.age > 0.25 && fl.t.kind !== 'player') continue;
+      const others = gxAll(e).concat(gxCars());
+      const seen = new Set();
+      for (const o of others) {
+        const r = o.ref; if (!r || seen.has(r) || fl.hit.has(r) || (r === fl.owner && fl.age < 0.35)) continue;
+        seen.add(r);
+        if (Math.hypot(r.pos.x - e.pos.x, r.pos.z - e.pos.z) < 1.1 && Math.abs(r.pos.y - e.pos.y) < 1.8) {
+          fl.hit.add(r);
+          const dir = new THREE.Vector3(fl.v.x || (e.vel && e.vel.x) || 0, 0, fl.v.z || (e.vel && e.vel.z) || 0).normalize();
+          gxHit(fl.owner, o, fl.dmg, dir, fl.label);
+          if (fl.t.kind === 'player') { e.vel.x *= 0.35; e.vel.z *= 0.35; } else { fl.v.x *= 0.35; fl.v.z *= 0.35; }
+          if (o.kind === 'player') { r.vel.x += dir.x * 4; r.vel.z += dir.z * 4; }
+        }
+      }
+    }
+  }
+  // pushable tile in front (stone / crate / bin ...) gets shoved; anything in the lane takes damage
+  function gxPushBlock(p, dir, speed, dmg, reach) {
+    const bx = Math.round(p.pos.x + dir.x * 1.1), bz = Math.round(p.pos.z + dir.z * 1.1), by = Math.round(p.pos.y + 0.2);
+    const b = getBlock(bx, by, bz) || getBlock(bx, by - 1, bz);
+    if (!b || !(GameConfig.BLOCK_DEFS[b.type]?.pushable || b.type === 'stone' || b.type === 'crate' || b.type === 'bin')) return false;
+    const sx = Math.abs(dir.x) >= Math.abs(dir.z) ? Math.sign(dir.x) : 0, sz = sx === 0 ? Math.sign(dir.z) : 0;
+    if (!pushBlockInDirection(b, sx, sz, speed)) return false;
+    for (let s = 1; s <= (reach || 4); s++) {
+      const cx = b.x + sx * s, cz = b.z + sz * s;
+      for (const t of gxAll(p).concat(gxCars())) if (Math.hypot(t.ref.pos.x - cx, t.ref.pos.z - cz) < 1.0 && Math.abs(t.ref.pos.y - b.y) < 2) gxHit(p, t, dmg, new THREE.Vector3(sx, 0, sz), 'Flying ' + (GameConfig.BLOCK_DEFS[b.type]?.label || 'block'));
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------------ HANDS / SLAP / KICK (hold to charge, release to act)
+  function gxChargeRelease(p, ch) {
+    const wd = ch.wd, g = gxOf(p);
+    if (ch.type === 'hands') return gxHandsRelease(p, wd, ch.t);
+    const c = gxCfg(wd, ch.type, ch.type === 'slap' ? { damage: 14, reach: 2.4, launch: 15, hitDamage: 12, chargeMax: 1.2, cooldown: 0.6 } : { damage: 16, reach: 2.6, launch: 11, lift: 8, hitDamage: 12, chargeMax: 1.2, cooldown: 0.8 });
+    if (gxCdLeft(p, wd.id) > 0) return;
+    const k = 0.55 + 0.9 * Math.min(1, ch.t / (c.chargeMax || 1.2));
+    const f = gxFwd(p), r = gxRight(f);
+    let dir = f;
+    if (ch.type === 'slap') { g.slapSide = -g.slapSide; dir = r.clone().multiplyScalar(g.slapSide); }   // alternates right->left / left->right
+    triggerWeaponAnimation(p, 'swing', 0.25);
+    window.SoundEngine?.playHit?.();
+    g.cd[wd.id] = Number(c.cooldown) || 0.6;
+    let any = false;
+    for (const t of gxNear(p, c.reach, 0.2, true)) {
+      any = true;
+      gxHit(p, t, c.damage * k, dir, wd.name);
+      gxLaunch(p, t, dir.x * c.launch * k, ch.type === 'kick' ? c.lift * k : (t.kind === 'player' ? 1.5 : 0), dir.z * c.launch * k, c.hitDamage * k, wd.name + ' impact');
+    }
+    if (gxPushBlock(p, dir, c.launch * k, c.hitDamage * k, 4)) any = true;
+    if (!any) gxToast(p, wd.icon + ' ' + wd.name + ': nothing in reach');
+  }
+
+  // scoopable tile in reach (selected tile in 3rd person / edit, facing tile otherwise)
+  function gxScoopTarget(p, wd, c) {
+    const sel = getSelectedTileBlock(p, 3.2);
+    const cands = [];
+    if (sel) cands.push(getBlock(sel.x, sel.y, sel.z));
+    const f = gxFwd(p);
+    for (const d of [1.0, 1.6]) for (const dy of [0, -1]) cands.push(getBlock(Math.round(p.pos.x + f.x * d), Math.round(p.pos.y + dy), Math.round(p.pos.z + f.z * d)));
+    cands.push(getBlock(Math.round(p.pos.x), Math.round(p.pos.y - 1), Math.round(p.pos.z)));
+    const scoops = Object.assign({}, GX_DEFAULT_SCOOPS, c.scoops || {});
+    for (const b of cands) if (b && scoops[b.type]) return { type: b.type, def: scoops[b.type] };
+    return null;
+  }
+  function gxHandsRelease(p, wd, chargeT) {
+    const g = gxOf(p);
+    const c = gxCfg(wd, 'hands', { reach: 2.2, carryTime: 5, carryCooldown: 5, chargeMin: 0.4, chargeMax: 1.2, pushSpeed: 16, pushDamage: 12, shoveSpeed: 6, throwSpeed: 15, throwLift: 5, scoopSpeed: 18 });
+    const charged = chargeT >= c.chargeMin, k = 0.7 + 0.6 * Math.min(1, chargeT / (c.chargeMax || 1.2));
+    const f = gxFwd(p);
+    triggerWeaponAnimation(p, 'swing', 0.25);
+    if (g.carry) {   // throw the carried entity
+      const t = g.carry.t; gxDrop(p, true);
+      gxLaunch(p, t, f.x * c.throwSpeed * k, c.throwLift, f.z * c.throwSpeed * k, c.pushDamage * k, 'Thrown body');
+      gxToast(p, 'Thrown!'); return;
+    }
+    if (g.scoop) {   // throw the scoop
+      const E = swEyePos(p), D = computeProjectileAimDirection(p, false).clone().normalize();
+      const col = (GX_DEFAULT_SCOOPS[g.scoop.type] || g.scoop.def || {}).color || '#888';
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(col) }));
+      m.position.copy(E).addScaledVector(D, 0.8); scene.add(m);
+      gxShots.push({ mesh: m, vel: D.multiplyScalar(c.scoopSpeed * k), owner: p, scoop: g.scoop, life: 3 });
+      g.scoop = null; return;
+    }
+    if (charged) {   // fast push
+      const near = gxNear(p, c.reach * 1.3, 0.3, true);
+      let any = false;
+      for (const t of near) { any = true; gxLaunch(p, t, f.x * c.pushSpeed * k, t.kind === 'player' ? 1 : 0, f.z * c.pushSpeed * k, c.pushDamage * k, 'Shoved ' + (t.kind === 'car' ? 'car' : 'body')); }
+      if (gxPushBlock(p, f, c.pushSpeed * k, c.pushDamage * k, 5)) any = true;
+      if (!any) gxToast(p, '✋ Nothing to push');
+      return;
+    }
+    // quick tap: scoop a tile / grab / gentle shove
+    const sc = gxScoopTarget(p, wd, c);
+    const near = gxNear(p, c.reach, 0.35, false);
+    if (!near.length && sc) { g.scoop = { type: sc.type, def: sc.def }; gxToast(p, '✋ Scooped ' + (sc.def.label || sc.type) + ' - tap to throw'); return; }
+    if (near.length) {
+      const t = near[0];
+      if (gxCdLeft(p, wd.id + '_carry') <= 0 && !(t.ref.gxFx && t.ref.gxFx.held)) {
+        g.carry = { t, time: 0, wd, cfg: c };
+        gxFxOf(t.ref).held = { by: p.id };
+        gxToast(p, '✋ Carrying - tap to throw (' + c.carryTime + 's)');
+      } else {
+        gxLaunch(p, t, f.x * c.shoveSpeed, 0, f.z * c.shoveSpeed, 0, 'Shove');
+      }
+      return;
+    }
+    if (gxPushBlock(p, f, c.shoveSpeed, 0, 2)) return;
+    if (sc) { g.scoop = { type: sc.type, def: sc.def }; gxToast(p, '✋ Scooped ' + (sc.def.label || sc.type)); }
+  }
+  function gxDrop(p, silent) {
+    const g = gxOf(p); if (!g.carry) return;
+    const t = g.carry.t;
+    if (t.ref.gxFx) t.ref.gxFx.held = null;
+    g.cd[g.carry.wd.id + '_carry'] = Number(g.carry.cfg.carryCooldown) || 5;
+    g.carry = null;
+    if (!silent && t.kind === 'player' && t.ref.rig) t.ref.rig.root.rotation.z = 0;
+  }
+  function gxHeldStep(player) {   // a player being carried: follows the carrier (called from updatePlayerPhysics)
+    const f = player.gxFx; if (!f || !f.held) return false;
+    const by = players.find(q => q && q.id === f.held.by);
+    if (!by || !(by.hp > 0) || !by.gx || !by.gx.carry || by.gx.carry.t.ref !== player) { f.held = null; return false; }
+    const fw = gxFwd(by);
+    player.pos.set(by.pos.x + fw.x * 0.35, by.pos.y + 1.85, by.pos.z + fw.z * 0.35);
+    player.vel.set(0, 0, 0);
+    if (player.rig && player.rig.root) { player.rig.root.position.copy(player.pos); player.rig.root.rotation.y = player.yaw; }
+    return true;
+  }
+
+  // ------------------------------------------------------------------ TRACKER
+  function gxTrackerFire(p, wd) {
+    const c = gxCfg(wd, 'tracker', { range: 45, duration: 120, cone: 0.93 });
+    const hits = gxAim(p, c.range, c.cone);
+    if (!hits.length) { gxToast(p, '📡 Tracker: nothing in the sights'); return; }
+    gxOf(p).tracked = { t: hits[0], until: c.duration > 0 ? performance.now() + c.duration * 1000 : 0 };
+    gxToast(p, '📡 Tracking ' + (hits[0].kind === 'player' ? 'P' + (hits[0].ref.id + 1) : hits[0].ref.kind || 'target'));
+  }
+  const gxHasMap = (p) => (p.inventory || []).some(id => { const w = window.WeaponEngine && WeaponEngine.get(id); return w && w.type === 'map'; });
+
+  // ------------------------------------------------------------------ SIGNAL / BRAIN jammers & mixers
+  const GX_SIGNAL_MODES = { jam: 'jam', mix: 'mix', blind: 'blind', glitch: 'glitch' };
+  function gxSignalCfg(wd) { return gxCfg(wd, 'signal', { mode: 'jam', range: 30, cone: 0.93, max: 10, tapTime: 0.5, tapCost: 5, holdCostPerSec: 10, cooldown: 3, rechargeTime: 5, regen: 1 }); }
+  function gxSignalBegin(p, wd) {
+    const g = gxOf(p), c = gxSignalCfg(wd);
+    if (g.signal == null) g.signal = Number(c.max) || 10;
+    if (g.sigLock > 0) { gxToast(p, 'Signal recharging: ' + Math.ceil(g.sigLock) + 's'); return; }
+    if (gxCdLeft(p, wd.id) > 0) { gxToast(p, wd.name + ' cooling down: ' + Math.ceil(gxCdLeft(p, wd.id)) + 's'); return; }
+    if (g.signal < c.tapCost) { gxToast(p, 'Not enough signal'); return; }
+    const hits = gxAim(p, c.range, c.cone);
+    if (!hits.length) { gxToast(p, wd.icon + ' no target in the sights'); return; }
+    g.signal -= c.tapCost;
+    g.sig = { wd, t: hits[0], held: 0, mode: GX_SIGNAL_MODES[c.mode] || 'jam' };
+    gxApplySignal(g.sig, c.tapTime);
+    gxToast(p, wd.icon + ' ' + ((g.sig.mode === 'mix') ? 'inputs mixed' : g.sig.mode === 'jam' ? 'inputs jammed' : g.sig.mode) + (hits[0].kind === 'player' ? ': P' + (hits[0].ref.id + 1) : ''));
+    triggerWeaponAnimation(p, 'shoot', 0.2);
+  }
+  function gxApplySignal(sig, secs) {
+    const e = sig.t.ref;
+    if (sig.t.kind === 'car') return;
+    const f = gxFxOf(e);
+    if (!(f[sig.mode] > 0) && sig.t.kind === 'player') gxToast(e, sig.mode === 'mix' ? '🔀 Your controls are reversed!' : sig.mode === 'jam' ? '📵 Your controls are jammed!' : '📡 Signal interference!');
+    f[sig.mode] = Math.max(f[sig.mode] || 0, secs);
+    if (sig.mode === 'jam' && sig.t.kind === 'player') { e.vel.x = 0; e.vel.z = 0; }   // jammed: stops dead
+  }
+
+  // ------------------------------------------------------------------ MUG / HANDCUFFS
+  function gxBackTarget(p, reach) {
+    for (const t of gxNear(p, reach, 0.4, false)) if (t.kind === 'player' && gxBehind(p, t.ref)) return t;
+    return null;
+  }
+  function gxMug(p, wd) {
+    const g = gxOf(p), c = gxCfg(wd, 'mug', { reach: 2.2, cooldown: 5 });
+    if (gxCdLeft(p, wd.id) > 0) { gxToast(p, 'Mug ready in ' + Math.ceil(gxCdLeft(p, wd.id)) + 's'); return; }
+    const t = gxBackTarget(p, c.reach);
+    if (!t) { gxToast(p, '🧤 Get behind a player to mug them'); return; }
+    const loot = (t.ref.inventory || []).filter(id => id !== 'punch' && id !== 'shield' && id !== wd.id && (window.WeaponEngine && WeaponEngine.get(id)) && !(p.inventory || []).includes(id));
+    g.cd[wd.id] = Number(c.cooldown) || 5;
+    triggerWeaponAnimation(p, 'swing', 0.25);
+    if (!loot.length) { gxToast(p, '🧤 Nothing to steal'); return; }
+    const id = loot[Math.floor(Math.random() * loot.length)];
+    WeaponEngine.drop(t.ref, id, 'stolen');
+    const msg = WeaponEngine.pickupWeapon(p, id);
+    gxToast(p, '🧤 ' + (msg || 'Stole ' + id)); gxToast(t.ref, '🧤 P' + (p.id + 1) + ' stole your ' + id);
+  }
+  function gxCuff(p, wd) {
+    const g = gxOf(p), c = gxCfg(wd, 'cuffs', { reach: 2.2, cooldown: 5, rounds: 4 });
+    if (gxCdLeft(p, wd.id) > 0) { gxToast(p, 'Cuffs ready in ' + Math.ceil(gxCdLeft(p, wd.id)) + 's'); return; }
+    const t = gxBackTarget(p, c.reach);
+    if (!t) { gxToast(p, '⛓️ Get behind a player to cuff them'); return; }
+    if (t.ref.gxFx && t.ref.gxFx.cuffs) { gxToast(p, 'Already handcuffed'); return; }
+    g.cd[wd.id] = Number(c.cooldown) || 5;
+    gxFxOf(t.ref).cuffs = { L: 1, valid: 0, need: Number(c.rounds) || 4, seq: [], idx: 0, still: 0, shown: false, last: t.ref.pos.clone(), prev: {}, flash: 0 };
+    triggerWeaponAnimation(p, 'swing', 0.25);
+    gxToast(t.ref, '⛓️ Handcuffed by P' + (p.id + 1) + '! Stand still to break free');
+    gxToast(p, '⛓️ Handcuffed P' + (t.ref.id + 1));
+  }
+  function gxTryUncuff(p) {   // another player frees a cuffed one: behind them, facing them, fire while the prompt is shown
+    if (!p || isInActiveEditMode()) return false;
+    for (const q of players) {
+      if (!q || q === p || !q.gxFx || !q.gxFx.cuffs || !q.gxFx.cuffs.shown) continue;
+      if (Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < 2.4 && gxBehind(p, q)) {
+        q.gxFx.cuffs = null; gxToast(q, '🔓 P' + (p.id + 1) + ' freed you'); gxToast(p, '🔓 Freed P' + (q.id + 1)); return true;
+      }
+    }
+    return false;
+  }
+  const GX_CUFF_BTNS = [{ glyph: '✕', color: '#60a5fa', pad: 0, keys: ['Digit1', 'Numpad7'] }, { glyph: '○', color: '#f87171', pad: 1, keys: ['Digit2', 'Numpad8'] }, { glyph: '□', color: '#f472b6', pad: 2, keys: ['Digit3', 'Numpad9'] }, { glyph: '△', color: '#4ade80', pad: 3, keys: ['Digit4', 'Numpad4'] }];
+  function gxCuffUpdate(p, dt) {
+    const c = p.gxFx && p.gxFx.cuffs; if (!c) return;
+    const moved = Math.hypot(p.pos.x - c.last.x, p.pos.z - c.last.z);
+    c.last.copy(p.pos);
+    if (moved > 0.02 || (Math.hypot(p.vel.x, p.vel.z) > 0.6)) { c.still = 0; c.shown = false; } else c.still += dt;
+    c.flash = Math.max(0, c.flash - dt);
+    if (c.still > 1 && !c.shown) { c.shown = true; if (!c.seq.length) gxCuffSeq(c); }
+    if (!c.shown) return;
+    const pad = swPad(p), keys = swKeys(), pressed = [];
+    GX_CUFF_BTNS.forEach((b, i) => {
+      const down = !!((pad && pad.buttons && pad.buttons[b.pad] && pad.buttons[b.pad].pressed) || (p.id === 0 && keys.has(b.keys[0])) || (p.id === 1 && keys.has(b.keys[1])));
+      if (down && !c.prev[i]) pressed.push(i);
+      c.prev[i] = down;
+    });
+    for (const i of pressed) {
+      if (i === c.seq[c.idx]) {
+        c.idx++;
+        if (c.idx >= c.seq.length) {
+          c.valid++;
+          if (c.valid >= c.need) { p.gxFx.cuffs = null; gxToast(p, '🔓 Handcuffs off!'); return; }
+          c.L++; gxCuffSeq(c);
+        }
+      } else { c.valid = 0; c.L = 1; c.flash = 0.6; gxCuffSeq(c); }
+    }
+  }
+  function gxCuffSeq(c) { c.seq = []; for (let i = 0; i < c.L; i++) c.seq.push(Math.floor(Math.random() * 4)); c.idx = 0; }
+
+  // ------------------------------------------------------------------ TORCH
+  function gxTorchHit(p, wd) {   // fire = swing the torch like a melee weapon
+    const c = gxCfg(wd, 'torch', { damage: 14, reach: 2.1, knockback: 7, hitCooldown: 0.5 });
+    const g = gxOf(p);
+    if (gxCdLeft(p, wd.id) > 0) return;
+    g.cd[wd.id] = Number(c.hitCooldown) || 0.5;
+    triggerWeaponAnimation(p, 'swing', 0.3);
+    const f = gxFwd(p);
+    const t = gxNear(p, c.reach, 0.35, true)[0];
+    if (t) { gxHit(p, t, c.damage, f, wd.name); if (t.kind === 'player') { t.ref.vel.x += f.x * c.knockback; t.ref.vel.z += f.z * c.knockback; } }
+  }
+  function gxTorchUpdate(p, on, wd) {
+    let tl = gxTorch.get(p.id);
+    if (!on) { if (tl) tl.group.visible = false; return; }
+    const c = gxCfg(wd, 'torch', { range: 16, intensity: 2.2, color: '#ffe9b0', angle: 0.5 });
+    if (!tl) {
+      const group = new THREE.Group();
+      const spot = new THREE.SpotLight(new THREE.Color(c.color), c.intensity, c.range * 1.6, c.angle, 0.45, 1.2);
+      const target = new THREE.Object3D();
+      spot.target = target;
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(c.color), transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.rotation.x = -Math.PI / 2;
+      const point = new THREE.PointLight(new THREE.Color(c.color), 1.1, 9);
+      group.add(spot, target, glow, point);
+      scene.add(group);
+      tl = { group, spot, target, glow, point };
+      gxTorch.set(p.id, tl);
+    }
+    tl.group.visible = true;
+    const E = swEyePos(p), D = computeProjectileAimDirection(p, false).clone().normalize();
+    let hit = E.clone().addScaledVector(D, c.range);
+    for (let s = 0.6; s <= c.range; s += 0.4) {
+      const q = E.clone().addScaledVector(D, s);
+      if (isSolidAt(Math.round(q.x), Math.round(q.y), Math.round(q.z))) { hit = q.addScaledVector(D, -0.35); break; }
+    }
+    tl.spot.position.copy(E).addScaledVector(D, 0.4);
+    tl.target.position.copy(hit);
+    tl.glow.position.set(hit.x, hit.y + 0.05, hit.z);
+    tl.glow.scale.setScalar(0.6 + E.distanceTo(hit) * 0.12);
+    tl.point.position.copy(hit).y += 0.5;
+  }
+
+  // ------------------------------------------------------------------ DOM overlays (one per player viewport cell)
+  function gxCss() {
+    if (gxCssDone) return; gxCssDone = true;
+    const s = document.createElement('style');
+    s.textContent = `
+.gx-ov{position:fixed;z-index:26;pointer-events:none;overflow:hidden;font-family:ui-monospace,monospace}
+.gx-ov>*{position:absolute}
+.gx-th{inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(40,8,0,.55));display:none}
+.gx-xr{inset:0;display:none;backdrop-filter:grayscale(1) contrast(1.3) brightness(1.1);-webkit-backdrop-filter:grayscale(1) contrast(1.3) brightness(1.1)}
+.gx-th2{inset:0;background:repeating-linear-gradient(0deg,rgba(255,200,0,.10) 0 2px,transparent 2px 4px),rgba(255,140,0,.16);display:none}
+.gx-blind{inset:0;background:#000;display:none}
+.gx-glitch{inset:0;display:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.10) 0 2px,rgba(0,0,0,.18) 2px 5px);mix-blend-mode:difference;animation:gxg .12s steps(2) infinite}
+.gx-glitch i{position:absolute;left:0;right:0;height:9%;background:rgba(255,0,80,.25);animation:gxb .35s linear infinite}
+.gx-glitch i:nth-child(2){background:rgba(0,255,255,.22);animation-duration:.5s;animation-delay:-.2s}
+@keyframes gxg{0%{transform:translate(0,0)}50%{transform:translate(-6px,3px)}100%{transform:translate(5px,-4px)}}
+@keyframes gxb{0%{top:-10%}100%{top:105%}}
+.gx-decals{inset:0}
+.gx-decals div{position:absolute;will-change:transform,opacity}
+.gx-hud{left:50%;bottom:7%;transform:translateX(-50%);display:none;color:#e2e8f0;font-size:12px;text-align:center;text-shadow:0 1px 2px #000}
+.gx-bar{width:150px;height:9px;background:rgba(15,23,42,.8);border:1px solid #475569;border-radius:5px;margin:3px auto;overflow:hidden}
+.gx-bar b{display:block;height:100%;background:#22d3ee}
+.gx-map{right:10px;top:10px;border:2px solid #0f172a;border-radius:6px;background:#0b1220;display:none;image-rendering:pixelated;box-shadow:0 2px 10px rgba(0,0,0,.6)}
+.gx-arrow{left:50%;top:14%;width:60px;margin-left:-30px;text-align:center;display:none;color:#facc15;font-size:11px;text-shadow:0 1px 2px #000}
+.gx-arrow s{display:block;font-size:34px;text-decoration:none;line-height:34px;transform-origin:50% 55%}
+.gx-cuff{left:50%;top:38%;transform:translate(-50%,-50%);background:rgba(2,6,23,.82);border:2px solid #94a3b8;border-radius:10px;padding:10px 14px;text-align:center;color:#e2e8f0;display:none}
+.gx-cuff .seq span{display:inline-block;margin:0 4px;font-size:30px;font-weight:900;opacity:.9}
+.gx-cuff .seq span.done{opacity:.25}
+.gx-badge{left:8px;top:8px;display:none;color:#e2e8f0;font-size:11px;background:rgba(15,23,42,.7);padding:3px 7px;border-radius:6px;white-space:pre}`;
+    document.head.appendChild(s);
+  }
+  function gxOverlayFor(p) {
+    gxCss();
+    let o = gxOverlays.get(p.id);
+    if (o && o.root.isConnected) return o;
+    const root = document.createElement('div'); root.className = 'gx-ov';
+    root.innerHTML = '<div class="gx-th"></div><div class="gx-th2"></div><div class="gx-decals"></div><div class="gx-glitch"><i></i><i></i></div><div class="gx-blind"></div>' +
+      '<canvas class="gx-map"></canvas><div class="gx-arrow"><s>➤</s><span></span></div><div class="gx-hud"></div><div class="gx-cuff"></div><div class="gx-badge"></div><div class="gx-xr"></div>';
+    document.body.appendChild(root);
+    o = { root, th: root.children[0], th2: root.children[1], dec: root.children[2], glitch: root.children[3], blind: root.children[4], map: root.children[5], arrow: root.children[6], hud: root.children[7], cuff: root.children[8], badge: root.children[9], xr: root.children[10], sig: '', decEls: new Map(), mapT: 0, cuffKey: '' };
+    gxOverlays.set(p.id, o);
+    return o;
+  }
+  function gxPlaceOverlay(o, p) {
+    const r = window.UIEngine && UIEngine.playerViewPct ? UIEngine.playerViewPct(p.id) : { left: 0, top: 0, w: 100, h: 100 };
+    const sig = [r.left, r.top, r.w, r.h].join(',');
+    if (sig === o.sig) return;
+    o.sig = sig;
+    Object.assign(o.root.style, { left: r.left + '%', top: r.top + '%', width: r.w + '%', height: r.h + '%' });
+  }
+  function gxAddDecals(victim, scoopType, def) {
+    const f = gxFxOf(victim), now = performance.now(), n = Math.max(1, def.count || 4);
+    const dur = (def.dur || 30) * 1000;
+    for (let i = 0; i < n; i++) {
+      f.decals.push({ id: Math.random().toString(36).slice(2), kind: def.kind, color: def.color, shape: def.shape, x: def.shape === 'frost' ? 50 : 15 + Math.random() * 70, y: def.shape === 'frost' ? 50 : 10 + Math.random() * 55, size: def.shape === 'frost' ? 100 : 7 + Math.random() * 9, rot: Math.random() * 360, born: now, dur });
+    }
+    if (def.shape === 'frost') f.decals.length = Math.min(f.decals.length, 4);
+  }
+  function gxDecalStyle(d, age) {
+    const k = Math.min(1, age / d.dur), s = d.size;
+    let op = 1, tx = 0, ty = 0, sc = 1;
+    if (d.kind === 'slide') ty = k * 55;
+    else if (d.kind === 'expand') sc = 1 + k * 1.8;
+    else if (d.kind === 'fade') op = 0.9 * (1 - k);
+    if (d.kind !== 'fade') op = k > 0.9 ? (1 - k) * 10 : 0.92;
+    const base = d.shape === 'frost'
+      ? `inset:0;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 15%,${d.color} 70%,rgba(255,255,255,.95) 100%);backdrop-filter:blur(${(3 * (1 - k)).toFixed(1)}px)`
+      : d.shape === 'leaf'
+        ? `left:${d.x}%;top:${d.y}%;width:${s * 1.6}%;height:${s * 0.7}%;background:${d.color};border-radius:0 100% 0 100%;border:1px solid rgba(0,60,0,.6)`
+        : `left:${d.x}%;top:${d.y}%;width:${s}%;height:${s * 1.2}%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.18),${d.color} 55%);border-radius:48% 52% 55% 45%`;
+    return `${base};opacity:${Math.max(0, op).toFixed(3)};transform:translateY(${ty}%) rotate(${d.shape === 'frost' ? 0 : d.rot}deg) scale(${sc.toFixed(3)})`;
+  }
+  function gxMapCanvas(p, o, big) {
+    const b = state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 };
+    const W = b.maxX - b.minX + 1, H = b.maxZ - b.minZ + 1;
+    const cv = o.map, px = big ? 340 : 170;
+    cv.style.width = px + 'px'; cv.style.height = Math.round(px * H / W) + 'px';
+    const now = performance.now();
+    if (!o.mapImg || now - o.mapT > 1500 || o.mapW !== W || o.mapH !== H) {
+      o.mapT = now; o.mapW = W; o.mapH = H;
+      const img = document.createElement('canvas'); img.width = W; img.height = H;
+      const ictx = img.getContext('2d'), data = ictx.createImageData(W, H);
+      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+        let col = [11, 18, 32];
+        for (let y = 24; y >= 0; y--) {
+          const bl = getBlock(b.minX + x, y, b.minZ + z);
+          if (bl && bl.type) { const def = GameConfig.BLOCK_DEFS[bl.type]; const c = def && typeof def.color === 'number' ? def.color : 0x64748b; const sh = 0.55 + Math.min(1, y / 10) * 0.45; col = [((c >> 16) & 255) * sh, ((c >> 8) & 255) * sh, (c & 255) * sh]; break; }
+        }
+        const i = (z * W + x) * 4; data.data[i] = col[0]; data.data[i + 1] = col[1]; data.data[i + 2] = col[2]; data.data[i + 3] = 255;
+      }
+      ictx.putImageData(data, 0, 0); o.mapImg = img;
+    }
+    cv.width = Math.round(px); cv.height = Math.round(px * H / W);
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(o.mapImg, 0, 0, cv.width, cv.height);
+    const sx = cv.width / W, sz = cv.height / H;
+    const dot = (pos, color, r, ring) => { const x = (pos.x - b.minX + 0.5) * sx, y = (pos.z - b.minZ + 0.5) * sz; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); if (ring) { ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke(); } else { ctx.fillStyle = color; ctx.fill(); } };
+    const cols = ['#38bdf8', '#f87171', '#4ade80', '#facc15', '#c084fc', '#fb923c', '#f472b6', '#e2e8f0'];
+    // direction arrow: a triangle pointing the way the character faces (forward = +sin(yaw), +cos(yaw) on the x/z plane)
+    const arrow = (ref, color, size) => {
+      const yaw = ref.yaw != null ? ref.yaw : (ref.mesh && ref.mesh.rotation ? ref.mesh.rotation.y : 0) || 0;
+      const x = (ref.pos.x - b.minX + 0.5) * sx, y = (ref.pos.z - b.minZ + 0.5) * sz, fx = Math.sin(yaw), fz = Math.cos(yaw);
+      ctx.beginPath();
+      ctx.moveTo(x + fx * size * 1.6, y + fz * size * 1.6);
+      ctx.lineTo(x - fx * size * 0.8 - fz * size, y - fz * size * 0.8 + fx * size);
+      ctx.lineTo(x - fx * size * 0.8 + fz * size, y - fz * size * 0.8 - fx * size);
+      ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#0b1220'; ctx.stroke();
+    };
+    const tr = gxOf(p).tracked;
+    if (tr && gxAlive(tr.t.kind, tr.t.ref)) { dot(tr.t.ref.pos, '#facc15', 7 + 2 * Math.sin(now * 0.008), true); arrow(tr.t.ref, '#facc15', 4); }
+    arrow(p, cols[p.id % 8], 5);
+  }
+  function gxViewYaw(p) {   // direction the player's camera looks along (x,z)
+    if (state.cameraMode === 'fps' || p.sniperZoomActive) return new THREE.Vector3(Math.sin(p.yaw || 0), 0, Math.cos(p.yaw || 0));
+    return new THREE.Vector3(-Math.sin(p.orbitYaw || 0), 0, -Math.cos(p.orbitYaw || 0));
+  }
+  function gxUpdateOverlay(p, eq, wd) {
+    const g = gxOf(p), f = p.gxFx;
+    const x15 = window.Extras15 && Extras15.ready() ? Extras15 : null, prompt15 = window.CharMenu15 ? CharMenu15.equippedPrompt(p) : '';
+    const any = (x15 && x15.wantsOverlay(p)) || prompt15 || g.thermal || g.mapOpen || g.tracked || g.signal != null || (f && (f.blind > 0 || f.glitch > 0 || f.cuffs || f.decals.length)) || g.scoop || g.carry || Object.keys(g.timers).some(k => g.timers[k] > 0) || (g.cd && wd && g.cd[wd.id] > 0);
+    let o = gxOverlays.get(p.id);
+    if (!any && !o) return;
+    o = gxOverlayFor(p); gxPlaceOverlay(o, p);
+    const thermalOn = g.thermal && wd && wd.type === 'thermal';
+    o.th.style.display = o.th2.style.display = thermalOn ? 'block' : 'none';
+    o.xr.style.display = x15 && x15.xrayOn(p) && wd && wd.type === 'xray' ? 'block' : 'none';
+    o.blind.style.display = f && f.blind > 0 ? 'block' : 'none';
+    o.glitch.style.display = f && f.glitch > 0 ? 'block' : 'none';
+    // decals
+    const now = performance.now();
+    if (f) {
+      f.decals = f.decals.filter(d => now - d.born < d.dur);
+      const live = new Set();
+      for (const d of f.decals) {
+        live.add(d.id);
+        let el = o.decEls.get(d.id);
+        if (!el) { el = document.createElement('div'); o.dec.appendChild(el); o.decEls.set(d.id, el); }
+        el.style.cssText = gxDecalStyle(d, now - d.born);
+      }
+      for (const [id, el] of o.decEls) if (!live.has(id)) { el.remove(); o.decEls.delete(id); }
+    }
+    // map + tracker
+    const hasMap = gxHasMap(p), tr = g.tracked && gxAlive(g.tracked.t.kind, g.tracked.t.ref) ? g.tracked : null;
+    const showBig = g.mapOpen && gxHasMap(p), showSmall = !showBig && tr && hasMap;
+    o.map.style.display = (showBig || showSmall) ? 'block' : 'none';
+    if (showBig || showSmall) gxMapCanvas(p, o, showBig);
+    if (tr && !hasMap) {
+      const v = gxViewYaw(p), d = new THREE.Vector3(tr.t.ref.pos.x - p.pos.x, 0, tr.t.ref.pos.z - p.pos.z), dist = d.length();
+      const right = new THREE.Vector3(-v.z, 0, v.x);
+      const ang = Math.atan2(d.dot(right), d.dot(v));
+      o.arrow.style.display = 'block';
+      o.arrow.children[0].style.transform = 'rotate(' + (ang * 180 / Math.PI - 90).toFixed(1) + 'deg)';
+      o.arrow.children[1].textContent = Math.round(dist) + ' tiles';
+    } else o.arrow.style.display = 'none';
+    // hud text: signal bar, cooldowns, effects
+    let html = '';
+    if (wd && wd.type === 'signal') {
+      const c = gxSignalCfg(wd), sg = g.signal == null ? c.max : g.signal;
+      html += '<div>' + wd.icon + ' signal ' + sg.toFixed(1) + '/' + c.max + (g.sigLock > 0 ? ' - recharging ' + Math.ceil(g.sigLock) + 's' : '') + '</div><div class="gx-bar"><b style="width:' + Math.max(0, sg / c.max * 100) + '%;background:' + (g.sigLock > 0 ? '#f87171' : '#22d3ee') + '"></b></div>';
+    }
+    if (g.ch) {
+      const c = wd && wd[g.ch.type] || {}, mx = Number(c.chargeMax) || 1.2;
+      html += '<div>charge</div><div class="gx-bar"><b style="width:' + Math.min(100, g.ch.t / mx * 100) + '%;background:#facc15"></b></div>';
+    }
+    if (x15) html += x15.hud(p, wd);
+    html += prompt15;
+    o.hud.style.display = html ? 'block' : 'none'; if (o.hudHtml !== html) { o.hudHtml = html; o.hud.innerHTML = html; }
+    let badge = [];
+    for (const k of Object.keys(g.timers)) if (g.timers[k] > 0) badge.push((k === 'ghost' ? '👻 ghost ' : '🫥 invisible ') + Math.ceil(g.timers[k]) + 's');
+    if (wd && g.cd && g.cd[wd.id] > 0.05 && wd.type !== 'signal') badge.push('⏳ ' + gxCdText(g.cd[wd.id]));
+    if (g.scoop) badge.push('✋ holding ' + ((g.scoop.def && g.scoop.def.label) || g.scoop.type));
+    if (g.carry) badge.push('✋ carrying ' + Math.ceil(Math.max(0, g.carry.cfg.carryTime - g.carry.time)) + 's');
+    if (f && f.jam > 0) badge.push('📵 jammed'); if (f && f.mix > 0) badge.push('🔀 inputs reversed');
+    const bt = badge.join('\n'); o.badge.style.display = bt ? 'block' : 'none'; if (o.badgeT !== bt) { o.badgeT = bt; o.badge.textContent = bt; }
+    // handcuff prompt
+    const cc = f && f.cuffs;
+    if (cc && cc.shown) {
+      const key = cc.seq.join('') + cc.idx + cc.valid + (cc.flash > 0 ? 'x' : '');
+      if (key !== o.cuffKey) {
+        o.cuffKey = key;
+        o.cuff.innerHTML = '<div style="font-size:11px;letter-spacing:.1em">⛓️ HANDCUFFED ' + cc.valid + '/' + cc.need + '</div><div class="seq">' +
+          cc.seq.map((b, i) => '<span class="' + (i < cc.idx ? 'done' : '') + '" style="color:' + GX_CUFF_BTNS[b].color + '">' + GX_CUFF_BTNS[b].glyph + '</span>').join('') + '</div>' +
+          '<div style="font-size:10px;opacity:.7">' + (cc.flash > 0 ? '<span style="color:#f87171">wrong - start again</span>' : 'press the buttons in order') + '</div>';
+      }
+      o.cuff.style.display = 'block';
+    } else o.cuff.style.display = 'none';
+  }
+
+  // ------------------------------------------------------------------ heat shapes (thermal goggles) - drawn only in the owner's viewport
+  function gxHeatShape() {
+    if (!gxHeat.group) gxHeat.group = new THREE.Group();
+    if (gxHeat.group.parent !== scene) scene.add(gxHeat.group);   // the level scene changes between levels: follow it
+    let h = gxHeat.pool[gxHeat.used];
+    if (!h) {
+      // a body in flat (unlit) orange drawn over everything, plus a bigger additive glow shell around it
+      const mat = new THREE.MeshBasicMaterial({ color: 0xff7a00, transparent: true, opacity: 1, depthTest: false, depthWrite: false, fog: false });
+      const glow = new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.3, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+      h = new THREE.Group();
+      const parts = (m, k) => {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.62 * k, 0.95 * k, 0.38 * k), m); body.position.y = 0.62;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.26 * k, 10, 8), m); head.position.y = 1.3;
+        const legs = new THREE.Mesh(new THREE.BoxGeometry(0.5 * k, 0.35 * k, 0.3 * k), m); legs.position.y = 0.1;
+        return [body, head, legs];
+      };
+      h.add(...parts(mat, 1), ...parts(glow, 1.45));
+      h.userData.mat = mat; h.userData.glow = glow;
+      h.traverse(o => { o.renderOrder = 999; o.frustumCulled = false; });
+      gxHeat.group.add(h); gxHeat.pool.push(h);
+    }
+    gxHeat.used++; h.visible = true; return h;
+  }
+  // everything that is not hot goes dark: a dark shell round the camera, drawn after the world and before the heat shapes
+  function gxDimmer(cam) {
+    if (!gxHeat.group) gxHeat.group = new THREE.Group();
+    if (gxHeat.group.parent !== scene) scene.add(gxHeat.group);
+    if (!gxHeat.dim) {
+      gxHeat.dim = new THREE.Mesh(new THREE.SphereGeometry(1.5, 12, 8), new THREE.MeshBasicMaterial({ color: 0x1c0700, transparent: true, opacity: 0.9, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false }));
+      gxHeat.dim.renderOrder = 998; gxHeat.dim.frustumCulled = false; gxHeat.group.add(gxHeat.dim);
+    }
+    gxHeat.dim.visible = true;
+    if (cam) gxHeat.dim.position.copy(cam.position);
+  }
+  function gxBeforeRender(viewer, cam) {
+    if (window.Extras15 && Extras15.ready()) Extras15.beforeRender(viewer);
+    // InvisiGun: other code (animation, head hiding, accessories) can switch body parts back on between the 0.25s re-applies, which showed as flashes - hide them again right before every draw
+    for (const q of players) if (q && q.gx && q.gx.timers && q.gx.timers.invis > 0) gxApplyAlpha(q, 0, true);
+    if (!viewer || !viewer.gx) return;
+    const g = viewer.gx;
+    const eq = getEquippedItemForPlayer(viewer), wd = eq && window.WeaponEngine && WeaponEngine.get(eq.id);
+    if (g.thermal && !(wd && wd.type === 'thermal')) g.thermal = false;   // switched to another weapon: the goggles come off at once
+    if (g.thermal && wd && wd.type === 'thermal') {
+      const c = gxCfg(wd, 'thermal', { radius: 24 });
+      gxHeat.used = 0;
+      gxDimmer(cam || (window.WorldEngine && WorldEngine.camera));
+      for (const t of gxAll(viewer)) {
+        const d = Math.hypot(t.ref.pos.x - viewer.pos.x, t.ref.pos.z - viewer.pos.z);
+        if (d > c.radius) continue;
+        const h = gxHeatShape();
+        const near = Math.max(0, Math.min(1, 1 - d / c.radius));
+        h.position.set(t.ref.pos.x, t.ref.pos.y, t.ref.pos.z);
+        h.rotation.y = t.ref.yaw || (t.ref.mesh && t.ref.mesh.rotation.y) || 0;
+        h.scale.setScalar(t.kind === 'animal' ? 0.6 : 1);
+        // far = deep red-orange, close = glaring yellow-orange with a strong glow
+        h.userData.mat.color.setRGB(0.75 + 0.25 * near, 0.18 + 0.62 * near, 0.02 + 0.2 * near);
+        h.userData.glow.opacity = 0.12 + 0.5 * near;
+      }
+    }
+  }
+  function gxAfterRender(viewer) {
+    if (window.Extras15 && Extras15.ready()) Extras15.afterRender(viewer);
+    for (let i = 0; i < gxHeat.pool.length; i++) gxHeat.pool[i].visible = false;
+    if (gxHeat.dim) gxHeat.dim.visible = false;
+    gxHeat.used = 0;
+    if (viewer && viewer.gx && viewer.gx.invisPeek) { viewer.gx.invisPeek = false; gxApplyAlpha(viewer, 0, true); }
+  }
+
+  // ------------------------------------------------------------------ per frame
+  function gxUpdateShots(dt) {
+    for (let i = gxShots.length - 1; i >= 0; i--) {
+      const s = gxShots[i];
+      s.life -= dt; s.vel.y -= 14 * dt;
+      s.mesh.position.addScaledVector(s.vel, dt);
+      const pos = s.mesh.position;
+      let done = s.life <= 0 || isSolidAt(Math.round(pos.x), Math.round(pos.y), Math.round(pos.z));
+      if (!done) {
+        for (const t of gxAll(s.owner)) {
+          if (gxCenter(t).distanceTo(pos) < 0.95) {
+            done = true;
+            const def = s.scoop.def || GX_DEFAULT_SCOOPS[s.scoop.type];
+            if (t.kind === 'player') { gxAddDecals(t.ref, s.scoop.type, def); gxToast(t.ref, '💥 P' + (s.owner.id + 1) + ' hit you with ' + (def.label || s.scoop.type)); }
+            else swHurtAnimal(t.ref, 1, s.owner);
+            break;
+          }
+        }
+      }
+      if (done) { scene.remove(s.mesh); gxShots.splice(i, 1); }
+    }
+  }
+  function gxClearAll() {
+    for (const p of players) {
+      if (!p) continue;
+      if (p.gx) { if (p.gx.alphaApplied !== 1) gxApplyAlpha(p, 1, false); p.gx = null; }
+      p.gxFx = null;
+    }
+    gxFlung.length = 0;
+    for (const s of gxShots) scene.remove(s.mesh); gxShots.length = 0;
+    for (const tl of gxTorch.values()) tl.group.visible = false;
+    for (const o of gxOverlays.values()) o.root.style.display = 'none';
+  }
+  let gxWasEditing = false;
+  function gxUpdate(dt, playersList) {
+    const editing = isInActiveEditMode();
+    if (editing) { if (!gxWasEditing) { gxClearAll(); gxWasEditing = true; } return; }
+    gxWasEditing = false;
+    for (const o of gxOverlays.values()) if (o.root.style.display === 'none') o.root.style.display = '';
+    gxUpdateFlung(dt); gxUpdateShots(dt);
+    if (window.Extras15 && Extras15.ready()) { Extras15.tick(dt); window.CharMenu15?.tick(dt, playersList); }
+    for (const a of animals) {   // received effects on animals
+      const f = a.gxFx; if (!f) continue;
+      f.jam = Math.max(0, f.jam - dt); f.mix = Math.max(0, f.mix - dt); f.blind = Math.max(0, f.blind - dt); f.glitch = Math.max(0, f.glitch - dt);
+    }
+    for (const p of playersList) {
+      if (!p || !p.pos) continue;
+      if (window.Extras15 && Extras15.ready()) { const e0 = getEquippedItemForPlayer(p); Extras15.update(p, dt, e0 && window.WeaponEngine ? WeaponEngine.get(e0.id) : null, swPad(p)); }
+      const f = p.gxFx;
+      if (f) { f.jam = Math.max(0, f.jam - dt); f.mix = Math.max(0, f.mix - dt); f.blind = Math.max(0, f.blind - dt); f.glitch = Math.max(0, f.glitch - dt); if (f.cuffs) gxCuffUpdate(p, dt); }
+      if (!p.gx && !f) continue;
+      const g = gxOf(p);
+      for (const k of Object.keys(g.cd)) if (g.cd[k] > 0) g.cd[k] = Math.max(0, g.cd[k] - dt);
+      for (const k of Object.keys(g.timers)) if (g.timers[k] > 0) {
+        g.timers[k] -= dt;
+        if (g.timers[k] <= 0) { g.timers[k] = 0; const a = g.after && g.after[k]; if (a) { g.cd[a.id] = a.cooldown; gxToast(p, 'Visible again'); } }
+      }
+      if (!(p.hp > 0)) { if (g.carry) gxDrop(p, true); g.ch = null; g.sig = null; g.torch = false; if (f) { f.cuffs = null; f.held = null; } }
+      const wantA = g.timers.invis > 0 ? 0 : g.timers.ghost > 0 ? 0.35 : 1;
+      g.alphaT = (g.alphaT || 0) - dt;
+      if (wantA !== g.alphaApplied || (wantA < 1 && g.alphaT <= 0)) { gxApplyAlpha(p, wantA, true); g.alphaApplied = wantA; g.alphaT = 0.25; }   // re-applied while hidden so parts added later (accessories, new rigs) are caught too
+      const eq = getEquippedItemForPlayer(p), wd = eq && window.WeaponEngine && WeaponEngine.get(eq.id);
+      const mine = wd && GX_TYPES.has(wd.type) ? wd : null;
+      const pad = swPad(p);
+      // charge (hands / slap / kick)
+      if (g.ch) {
+        if (!mine || mine.id !== g.ch.wd.id || (p.gxFx && (p.gxFx.jam > 0 || p.gxFx.cuffs || p.gxFx.held))) g.ch = null;
+        else {
+          g.ch.t += dt;
+          if (!swFireHeld(p, pad) && g.ch.t > 0.05) { const ch = g.ch; g.ch = null; gxChargeRelease(p, ch); }
+        }
+      }
+      // carrying
+      if (g.carry) {
+        g.carry.time += dt;
+        const t = g.carry.t;
+        if (!gxAlive(t.kind, t.ref) || g.carry.time > g.carry.cfg.carryTime || !mine || mine.type !== 'hands') gxDrop(p, false);
+        else if (t.kind !== 'player') { const fw = gxFwd(p); t.ref.pos.set(p.pos.x + fw.x * 0.35, p.pos.y + 1.7, p.pos.z + fw.z * 0.35); const m = t.ref.mesh || t.ref.group; if (m) m.position.copy(t.ref.pos); }
+      }
+      // signal weapons: hold fire to keep jamming
+      const sc = mine && mine.type === 'signal' ? gxSignalCfg(mine) : null;
+      if (g.signal == null && sc) g.signal = Number(sc.max) || 10;
+      if (g.sig) {
+        const held = swFireHeld(p, pad);
+        if (!mine || mine.id !== g.sig.wd.id || !gxAlive(g.sig.t.kind, g.sig.t.ref)) { g.sig = null; }
+        else if (held && g.sigLock <= 0) {
+          g.sig.held += dt;
+          if (g.sig.held > 0.25) {
+            const c = gxSignalCfg(g.sig.wd);
+            g.signal = Math.max(0, g.signal - c.holdCostPerSec * dt);
+            gxApplySignal(g.sig, 0.2);
+            if (g.signal <= 0) { g.sigLock = Number(c.rechargeTime) || 5; g.cd[g.sig.wd.id] = Number(c.cooldown) || 3; g.sig = null; gxToast(p, 'Signal depleted - recharging'); }
+          }
+        } else { g.cd[g.sig.wd.id] = Number(gxSignalCfg(g.sig.wd).cooldown) || 3; g.sig = null; }
+      }
+      if (g.sigLock > 0) { g.sigLock -= dt; if (g.sigLock <= 0) { g.sigLock = 0; const mx = sc ? sc.max : 10; g.signal = mx; } }
+      else if (g.signal != null && !g.sig) {
+        // slow passive regeneration (config signal.regen per second), never above max
+        const rg = sc ? Number(sc.regen) || 0 : 1, mx = sc ? sc.max : 10;
+        if (g.signal < mx) g.signal = Math.min(mx, g.signal + rg * dt);
+      }
+      if (g.thermal && !(mine && mine.type === 'thermal')) g.thermal = false;
+      gxTorchUpdate(p, g.torch && !!(mine && mine.type === 'torch'), mine);
+      if (g.torch && !(mine && mine.type === 'torch')) g.torch = false;
+      if (g.tracked) {
+        if (!gxAlive(g.tracked.t.kind, g.tracked.t.ref) || (g.tracked.until && performance.now() > g.tracked.until)) g.tracked = null;
+      }
+      if (g.mapOpen && !gxHasMap(p)) g.mapOpen = false;
+      if (!p.isBot) gxUpdateOverlay(p, eq, mine);
+    }
+  }
+
   function updateBoomerangs(dt) {
     updateFartGasSystem(dt);
     updateTripWires(dt);
@@ -4609,6 +5637,7 @@ window.GameplayEngine = (() => {
     updateMechanicsSystem(dt, players);
     updateSpecialWeaponsSystem(dt, players);
     window.InventoryEngine?.update?.(dt, players);
+    editPropsPoll(dt, players);
     updateDriveableCarsSystem(dt, players);
     updateSwingAndSlideSystem(dt, players);
 
@@ -4897,7 +5926,7 @@ window.GameplayEngine = (() => {
       }
 
       if (!b.attached) {
-        b.vel.y -= 17.5 * dt;
+        b.vel.y -= 17.5 * (window.LevelProps ? LevelProps.get().gravity : 1) * dt;
 
         const nextX = b.pos.x + b.vel.x * dt;
         const hitBlockX = Math.round(nextX + Math.sign(b.vel.x) * 0.18);
@@ -5184,7 +6213,7 @@ window.GameplayEngine = (() => {
 
   // node actions stack on top of the plain "walk to the point" behaviour and run in order when the animal arrives:
   //   wait {time} • sleep {time} • animate {anim:'hop'|'spin'|'nod', time} • speed {value} • model {ref}
-  const ANIMAL_ACTION_TYPES = ['wait', 'sleep', 'hop', 'spin', 'nod', 'speed', 'model'];
+  const ANIMAL_ACTION_TYPES = ['wait', 'sleep', 'hop', 'spin', 'nod', 'speed', 'model'];   // plus 'anim' {anim, time}
   function animalRunAction(a, dt) {
     const act = a.act;
     act.t = (act.t || 0) + dt;
@@ -5200,7 +6229,11 @@ window.GameplayEngine = (() => {
         else if (act.type === 'nod') m.rotation.x = Math.sin(act.t * 6) * 0.25;
       } else m.rotation.x = 0;
     }
-    if (a.actor) a.actor.update(dt, 0);
+    if (act.type === 'anim' && a.actor && window.CharRig && !done) {
+      const an = CharRig.getAnimation(act.anim);
+      if (an) { CharRig.resetBones(a.actor.rig); CharRig.applyPose(a.actor.rig, CharRig.sampleAnim(an, act.t * (an.fps || 24))); }
+      else a.actor.update(dt, 0);
+    } else if (a.actor) a.actor.update(dt, 0);
     if (done) { a.act = a.actQueue.shift() || null; if (a.act) { a.act.t = 0; animalEnterAction(a, a.act); } }
   }
   function animalEnterAction(a, act) {
@@ -5222,11 +6255,13 @@ window.GameplayEngine = (() => {
     const animal = {
       kind,
       hp: def && Number(def.hp) > 0 ? Number(def.hp) : stats[0],
+      maxHp: def && Number(def.hp) > 0 ? Number(def.hp) : stats[0],
       speed: def && Number(def.speed) > 0 ? Number(def.speed) : stats[1],
       speedMul: 1,
       waypoints: waypoints.map(w => JSON.parse(JSON.stringify(w))), // own copy (incl. node actions) so path edits never touch the source level data
       wpIndex: 1 % waypoints.length,
-      pos: new THREE.Vector3(startWp.x, sy, startWp.z),
+      pos: new THREE.Vector3(startWp.x, sy + (def && Number(def.hover) > 0 ? Number(def.hover) : 0), startWp.z),
+      hover: def && Number(def.hover) > 0 ? Number(def.hover) : 0, size: def && Number(def.size) > 0 ? Number(def.size) : 0, bob: Math.random() * 6.28,
       vel: new THREE.Vector3(),
       mesh: null, actor: null, model: null,
       act: null, actQueue: [],
@@ -5238,20 +6273,20 @@ window.GameplayEngine = (() => {
     return animal;
   }
 
-  function spawnDroppedMaterial(matType, x, y, z) {
+  function spawnDroppedMaterial(matType, x, y, z, qty) {
     const colorMap = {
       wood: 0xb45309, stone: 0x94a3b8, fiber: 0x84cc16,
       egg: 0xfef9c3, leather: 0x9a3412, meat: 0xf43f5e, scrap: 0x38bdf8,
       coin: 0xfacc15, apple: 0xef4444
     };
-    const mesh = new THREE.Mesh(
+    const mesh = itemModelMesh(matType, 0.45) || new THREE.Mesh(
       new THREE.BoxGeometry(0.34, 0.34, 0.34),
       new THREE.MeshLambertMaterial({ color: colorMap[matType] || 0xfacc15, roughness: 0.45 })
     );
     mesh.position.set(x, y + 0.35, z);
     scene.add(mesh);
 
-    droppedItems.push({ matType, pos: mesh.position, velY: 3.5, age: 0, mesh });
+    droppedItems.push({ matType, qty: Math.max(1, Math.floor(qty || 1)), pos: mesh.position, velY: 3.5, age: 0, mesh });
   }
 
   function placeTrapInWorld(trapType, x, y, z, ownerId = -1) {
@@ -5266,27 +6301,40 @@ window.GameplayEngine = (() => {
     traps.push({ type: trapType, ownerId, pos: mesh.position.clone(), cooldown: 0, mesh });
   }
 
+  // yaw the emitter tile points along: the visible mesh when it has one (so R-rotating the tile turns the shots too), else rotationDeg / facingDir
+  function trapYaw(tb) {
+    if (tb.mesh && tb.mesh.rotation) return tb.mesh.rotation.y;
+    if (typeof tb.rotationDeg === 'number' && tb.rotationDeg) return tb.rotationDeg * Math.PI / 180;
+    const f = tb.facingDir; return f ? Math.atan2(f.x || 0, f.z || 1) : 0;
+  }
+  function trapCfg(tb) { return window.TileEffects?.projectile(tb.type || 'arrow_trap', tileOv(tb)) || { speed: 19, damage: 0, life: 1.8, interval: 2.6, maxProjectilesAllowed: 1 }; }
   function fireTrapArrow(trapBlock) {
-    const dir = new THREE.Vector3(trapBlock.facingDir.x, 0, trapBlock.facingDir.z).normalize();
+    const P = (trapBlock.meta && trapBlock.meta.props) || {};
+    const side = P.emitSide || 'front';
+    let yaw = trapYaw(trapBlock) + (side === 'back' ? Math.PI : side === 'left' ? Math.PI / 2 : side === 'right' ? -Math.PI / 2 : 0);
+    const dir = side === 'up' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     const arrowGroup = new THREE.Group();
-    const shaft = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.08, 0.78),
-      new THREE.MeshLambertMaterial({ color: 0xb45309, roughness: 0.6 })
-    );
-    const tip = new THREE.Mesh(
-      new THREE.ConeGeometry(0.09, 0.22, 4),
-      new THREE.MeshLambertMaterial({ color: 0xf43f5e, metalness: 0.7, roughness: 0.2 })
-    );
-    tip.rotation.x = Math.PI / 2;
-    tip.position.z = 0.44;
-    arrowGroup.add(shaft, tip);
-
-    arrowGroup.position.set(trapBlock.x + dir.x * 0.7, trapBlock.y + 0.05, trapBlock.z + dir.z * 0.7);
-    arrowGroup.lookAt(arrowGroup.position.clone().add(dir));
+    const sc = Number(P.projScale) > 0 ? Number(P.projScale) : 1;
+    let custom = null;
+    if (P.projSrc && P.projId && window.CharRig) {
+      try { const pr = CharRig.resolvePartPrims({ src: P.projSrc, id: P.projId }); if (pr && pr.length) custom = CharRig.buildPrimsGroup(pr, {}); } catch (e) { custom = null; }
+    }
+    if (custom) { custom.scale.setScalar(sc); custom.rotation.y = (Number(P.projRot) || 0) * Math.PI / 180; arrowGroup.add(custom); }
+    else {
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.78), new THREE.MeshLambertMaterial({ color: 0xb45309 }));
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 4), new THREE.MeshLambertMaterial({ color: 0xf43f5e }));
+      tip.rotation.x = Math.PI / 2; tip.position.z = 0.44;
+      const inner = new THREE.Group(); inner.add(shaft, tip); inner.scale.setScalar(sc); inner.rotation.y = (Number(P.projRot) || 0) * Math.PI / 180;
+      arrowGroup.add(inner);
+    }
+    arrowGroup.position.set(trapBlock.x + dir.x * 0.7, trapBlock.y + 0.05 + dir.y * 0.7, trapBlock.z + dir.z * 0.7);
+    const orient = P.projOrient || 'forward';
+    if (orient === 'forward') arrowGroup.lookAt(arrowGroup.position.clone().add(dir));
+    else arrowGroup.rotation.y = yaw;   // upright / spin: keep the model standing, spin is animated by the projectile update
     scene.add(arrowGroup);
 
-    const arrowFx = window.TileEffects?.projectile(trapBlock.type || 'arrow_trap') || { speed: 19, damage: 0, life: 1.8 };
-    projectiles.push({ kind: 'trap_arrow', trapRef: trapBlock, ownerId: -99, vel: dir.multiplyScalar(arrowFx.speed), damage: arrowFx.damage, life: arrowFx.life, mesh: arrowGroup });
+    const arrowFx = trapCfg(trapBlock);
+    projectiles.push({ kind: 'trap_arrow', trapRef: trapBlock, ownerId: -99, vel: dir.multiplyScalar(arrowFx.speed), damage: arrowFx.damage, life: arrowFx.life, mesh: arrowGroup, spin: orient === 'spin', upright: orient === 'upright' });
   }
 
   function initPlayerMatchStats(p) {
@@ -5327,6 +6375,7 @@ window.GameplayEngine = (() => {
     clearHangStates(targetPlayer);
     swReset(targetPlayer);
     targetPlayer.keepMomentum = false;
+    if (targetPlayer.dying) { targetPlayer.dying = null; if (targetPlayer.rig?.pivot) targetPlayer.rig.pivot.rotation.x = 0; window.CharRig?.stopEmote?.(targetPlayer); }
     targetPlayer.hp = 100;
     targetPlayer.isClimbing = false;
     targetPlayer.crouching = false;
@@ -5345,9 +6394,25 @@ window.GameplayEngine = (() => {
     window.UIEngine?.updateHudStats();
   }
 
+  // death: the player stays where they fell and plays the death animation before respawning
+  function beginDeath(p, reason) {
+    if (p.dying) return;
+    if (p.drivingCarId !== null && p.drivingCarId !== undefined) exitCarForPlayer(p, 'death');
+    clearHangStates(p); swReset(p);
+    p.dying = { t: 0, dur: 1.6, reason };
+    p.hp = 0; p.crouching = false; p.isClimbing = false;
+    if (p.gx) { gxDrop(p, true); p.gx.ch = null; }
+    if (p.gxFx) { p.gxFx.cuffs = null; p.gxFx.held = null; }
+  }
+
   function damagePlayer(targetPlayer, amount, knockbackDir = null, knockbackForce = 8, sourceLabel = 'Attack', attackerId = -1) {
-    if (!targetPlayer) return;
+    if (!targetPlayer || targetPlayer.dying) return;
+    if (window.FightMode && FightMode.on()) { amount = FightMode.filterDamage(targetPlayer, amount, attackerId); if (amount < (arguments[1] || 0)) knockbackForce *= 0.3; }   // blocking
     if (isInActiveEditMode()) return;
+    if (attackerId >= 0 && attackerId !== targetPlayer.id && StateStore.state.modeTeams > 0) {   // teams: no friendly fire
+      const att = players.find(q => q && q.id === attackerId);
+      if (att && att.team !== undefined && att.team === targetPlayer.team) return;
+    }
     if (targetPlayer.drivingCarId !== null && targetPlayer.drivingCarId !== undefined) {
       // the car takes the hit while the driver is inside it
       const hitCar = driveableCars.find(c => c && c.id === targetPlayer.drivingCarId);
@@ -5380,7 +6445,7 @@ window.GameplayEngine = (() => {
       if (attackerId >= 0 && attackerId !== targetPlayer.id) {
         awardPlayerPoints(attackerId, 100, `KO P${targetPlayer.id + 1}`);
       }
-      respawnPlayerAtSpawn(targetPlayer, sourceLabel);
+      if (targetPlayer.rig) beginDeath(targetPlayer, sourceLabel); else respawnPlayerAtSpawn(targetPlayer, sourceLabel);
     } else if (targetPlayer.id < 2 || state.playerCount <= 2) {
       window.UIEngine?.showToast(`P${targetPlayer.id + 1} took ${amount} dmg from ${sourceLabel} (${Math.round(targetPlayer.hp)} HP left)`);
     }
@@ -5549,6 +6614,7 @@ window.GameplayEngine = (() => {
 
   function toggleClimbMode(player) {
     if (!player) return;
+    if (window.FightMode && FightMode.on()) return;   // Fighter mode: Circle = block, no climbing
 
     if (player.isClimbing) {
       player.isClimbing = false;
@@ -5561,7 +6627,7 @@ window.GameplayEngine = (() => {
       return;
     }
 
-    const adj = findAdjacentClimbSurface(player);
+    const adj = (window.Extras15 && Extras15.ready() && !Extras15.can(player, 'climb')) ? null : findAdjacentClimbSurface(player);
     if (adj) {
       player.isClimbing = true;
       player._climbTrans = null;
@@ -5585,7 +6651,20 @@ window.GameplayEngine = (() => {
     }
   }
 
+  // the hotbar as the player sees it in play mode: the items, empty slots up to the hold size (default 8), then the shield
+  function slotLayout(player) {
+    const inv = (player && player.inventory) || [], defs = GameConfig.ITEM_DEFS, out = [];
+    if (isInActiveEditMode()) { inv.forEach((id, i) => { if (defs[id] && defs[id].editOnly) out.push({ idx: i, id }); }); return out; }
+    const ids = Object.keys(defs), si = ids.indexOf('shield'), special = []; let normal = 0;
+    let punch = null;
+    inv.forEach((id, i) => { const d = defs[id]; if (!d || d.editOnly) return; if (id === 'punch') { punch = { idx: i, id }; return; } if (id === 'shield') { special.push({ idx: i, id }); return; } if (si >= 0 && ids.indexOf(id) > si) return; out.push({ idx: i, id }); normal++; });
+    const cap = window.CharMenu15 ? CharMenu15.caps(player).hold : 9;
+    for (let k = normal; k < cap; k++) out.push({ empty: true, id: 'empty_hand' });
+    return (punch ? [punch] : []).concat(out, special);   // the order L1 / R1 and the hotbar use: punch, weapons, empty slots, shield
+  }
+  const emptyNo = (lay, pos) => lay.slice(0, pos + 1).filter(e => e.empty).length;   // 1-based
   function getEquippedItemForPlayer(player) {
+    if (player && player.selectedEmpty && !isInActiveEditMode()) return GameConfig.ITEM_DEFS.empty_hand || GameConfig.ITEM_DEFS.punch;
     if (!player || !Array.isArray(player.inventory) || player.inventory.length === 0) {
       return GameConfig.ITEM_DEFS.punch;
     }
@@ -5625,7 +6704,8 @@ window.GameplayEngine = (() => {
       window.UIEngine?.updateSplitScreenOverlays?.(true);
     }
     const len = player.inventory.length;
-    player.selectedSlotIndex = ((slotIdx % len) + len) % len;
+    if (slotIdx >= 1000) { player.selectedEmpty = slotIdx - 1000; }   // an empty slot: Square does no weapon action but still interacts with the map
+    else { player.selectedEmpty = 0; player.selectedSlotIndex = ((slotIdx % len) + len) % len; }
     const item = getEquippedItemForPlayer(player);
     if (item.id !== 'jetpack' && (player.jetpackActive || player.jetpackOpen)) {
       player.jetpackActive = false;
@@ -5647,7 +6727,12 @@ window.GameplayEngine = (() => {
 
   function cycleEquippedItem(player, delta) {
     if (!player || player.uiOpen) return;
-    selectPlayerWeaponSlot(player, (player.selectedSlotIndex || 0) + delta);
+    const lay = slotLayout(player), n = lay.length; if (!n) return;
+    const step = delta < 0 ? -1 : 1;
+    let pos = lay.findIndex((e, i) => e.empty ? player.selectedEmpty === emptyNo(lay, i) : (!player.selectedEmpty && e.idx === (player.selectedSlotIndex || 0)));
+    if (pos < 0) pos = step > 0 ? n - 1 : 0;
+    // empty slots are skipped, so every press lands on the next item
+    for (let k = 0; k < n; k++) { pos = (pos + step + n) % n; if (!lay[pos].empty) { selectPlayerWeaponSlot(player, lay[pos].idx); return; } }
   }
 
   function pushBlockInDirection(blockObj, dx, dz, speed = 0) {
@@ -6240,7 +7325,8 @@ window.GameplayEngine = (() => {
     'edit_obj_break',
     'edit_obj_copy',
     'edit_obj_paste',
-    'edit_path_gun'
+    'edit_path_gun',
+    'edit_fish_gun'
   ];
 
   function isInActiveEditMode() {
@@ -6256,22 +7342,40 @@ window.GameplayEngine = (() => {
     if (isInActiveEditMode()) {
       return EDIT_MODE_WEAPON_IDS.filter(id => !!GameConfig.ITEM_DEFS[id]);
     }
+    const modeW = StateStore.state.modeWeapons;   // a play mode can fix the weapons available (modes.json)
+    if (Array.isArray(modeW) && modeW.length) return allIds.filter(id => modeW.includes(id) && GameConfig.ITEM_DEFS[id] && !GameConfig.ITEM_DEFS[id].editOnly);
     const shieldIdx = allIds.indexOf('shield');
     return allIds.filter((id, idx) => {
       const def = GameConfig.ITEM_DEFS[id];
       if (!def || def.editOnly) return false;
-      if (PLAY_EXCLUDED_AFTER_SHIELD.has(id)) return false;
+      if (PLAY_EXCLUDED_AFTER_SHIELD.has(id) || def.pickupOnly) return false;   // foods are found as collectables, not handed out
       if (shieldIdx >= 0 && idx > shieldIdx) return false;
       return true;
     });
   }
 
+  const START_WEAPONS = ['sword', 'simple_gun', 'stick'];   // the 3 weapons every player starts with
   function syncPlayerWeaponsForCurrentMode(player) {
     if (!player) return;
     const allowed = getModeAllowedWeaponIds();
     if (allowed.length === 0) return;
     const prevItemId = Array.isArray(player.inventory) ? player.inventory[player.selectedSlotIndex || 0] : null;
+    // Play mode with no fixed weapon list: you start with 3 weapons and an empty bag - everything else is found (the supply chests on the level).
+    // Leaving for edit mode keeps this loadout aside and brings it back unchanged.
+    if (!(Array.isArray(StateStore.state.modeWeapons) && StateStore.state.modeWeapons.length)) {
+      if (isInActiveEditMode()) { if (!player.savedPlay && player.ownedInit) player.savedPlay = { inv: (player.inventory || []).slice(), stash: new Set(player.stash || []) }; }
+      else {
+        const ok = (id) => allowed.includes(id) || id === 'punch' || id === 'shield';
+        if (player.savedPlay) { player.inventory = player.savedPlay.inv.filter(ok); player.stash = new Set([...player.savedPlay.stash].filter(ok)); player.savedPlay = null; }
+        else if (!player.ownedInit) { player.inventory = ['punch'].concat(START_WEAPONS.filter(id => allowed.includes(id)), allowed.includes('shield') ? ['shield'] : []); player.stash = new Set(); player.ownedInit = true; }
+        else { player.inventory = (player.inventory || []).filter(ok); player.stash = new Set([...(player.stash || [])].filter(ok)); }
+        player.selectedSlotIndex = Math.max(0, Math.min(player.inventory.length - 1, player.selectedSlotIndex || 0)); player.selectedEmpty = false;
+        return;
+      }
+    }
+    const keptFoods = (Array.isArray(player.inventory) ? player.inventory : []).filter(id => GameConfig.ITEM_DEFS[id] && GameConfig.ITEM_DEFS[id].pickupOnly);   // picked-up foods stay
     player.inventory = window.WeaponEngine ? WeaponEngine.filterForPlayer(player, allowed) : [...allowed];
+    if (keptFoods.length) { const si = player.inventory.indexOf('shield'); player.inventory.splice(si >= 0 ? si : player.inventory.length, 0, ...keptFoods.filter(id => !player.inventory.includes(id))); }
     if (player.stash && player.stash.size) player.inventory = player.inventory.filter(id => !player.stash.has(id));   // weapons put into a chest / sold
     const nextIdx = prevItemId ? player.inventory.indexOf(prevItemId) : -1;
     player.selectedSlotIndex = nextIdx >= 0 ? nextIdx : 0;
@@ -7131,6 +8235,10 @@ window.GameplayEngine = (() => {
 
     if (itemId === 'edit_path_gun') {
       return togglePathDragForPlayer(player);
+    }
+
+    if (itemId === 'edit_fish_gun') {
+      return !!window.FishRegions?.press(player);
     }
 
     if (itemId === 'edit_delete_gun') {
@@ -8876,6 +9984,328 @@ window.GameplayEngine = (() => {
     return true;
   }
 
+  // ===================== EDIT-MODE PROPERTIES MENU (L3 / V) =====================
+  // Aim at a tile (or an animal path point) and press L3 (keyboard V): the properties of that object open. They are saved
+  // with the level in block.meta.props (blocks) or on the animal / its path point (waypoint.actions, animal.model).
+  const propsPoll = new Map();
+  function editPropsPoll(dt, playersList) {
+    if (!isInActiveEditMode() || !window.InventoryEngine || InventoryEngine.isOpen()) { propsPoll.clear(); return; }
+    for (const p of playersList) {
+      if (p && p.propsPick && swCircleHeld(p, swPad(p))) { if (!p._pickCirc) { const sw = p.propsPick.b; p.propsPick = null; p._pickCirc = true; window.UIEngine?.showPlayerToast?.(p.id, 'Left connect mode'); openEditPropsForPlayer(p, sw); } } else if (p) p._pickCirc = false;
+      if (!p || p.uiOpen) continue;
+      const pad = swPad(p);
+      const now = !!(pad && pad.buttons && pad.buttons[10] && pad.buttons[10].pressed) || (p.id === 0 && swKeys().has('KeyV'));
+      const was = propsPoll.get(p.id) || false;
+      propsPoll.set(p.id, now);
+      if (now && !was) openEditPropsForPlayer(p);
+    }
+  }
+  const propsOf = (b) => { b.meta = b.meta || {}; return (b.meta.props = b.meta.props || {}); };
+  const itemName = (id) => (window.InventoryEngine?.info?.(id)?.name) || id;
+  const itemOpts = () => (InventoryEngine.allIds() || []).map(id => ({ v: id, l: itemName(id) }));
+
+  // ---- L3 menus for moving platforms, teleports and cars
+  function movingPropRows(b) {
+    const m = b.motion; if (!m) return [];
+    const set = (k) => (v) => {
+      m[k] = v; b.meta = b.meta || {}; b.meta[k] = v;
+      if (/^size[XYZ]$/.test(k)) {   // size changes must rebuild the visible bar / platform too (same as the drag handles)
+        if (b.type === 'moving_rot') { b.meta.barLength = m.sizeX; b.meta.barHeight = m.sizeY; b.meta.barThickness = m.sizeZ; }
+        window.WorldEngine?.refreshMovingBlockMesh?.(b);
+      }
+    };
+    const rows = [{ t: 'header', label: b.type === 'moving_rot' ? 'Spinner' : 'Moving platform' },
+      { t: 'num', label: b.type === 'moving_rot' ? 'Spin speed' : 'Travel speed', get: () => m.speed, set: set('speed'), step: 0.1, min: 0.1, max: 10, dec: 2 }];
+    if (b.type === 'moving_lr') rows.push({ t: 'num', label: 'Travel distance each side', get: () => m.ampX, set: set('ampX'), step: 0.25, min: 0.25, max: 30, dec: 2 });
+    if (b.type === 'moving_ud') rows.push({ t: 'num', label: 'Travel distance each side', get: () => m.ampY, set: set('ampY'), step: 0.25, min: 0.25, max: 30, dec: 2 });
+    rows.push({ t: 'num', label: 'Start offset (phase)', get: () => m.phase || 0, set: set('phase'), step: 0.25, min: 0, max: 6.28, dec: 2 });
+    rows.push({ t: 'num', label: b.type === 'moving_rot' ? 'Length' : 'Width', get: () => m.sizeX, set: set('sizeX'), step: 0.2, min: 0.4, max: 24, dec: 1 });
+    rows.push({ t: 'num', label: 'Thickness', get: () => m.sizeY, set: set('sizeY'), step: 0.1, min: 0.2, max: 6, dec: 1 });
+    rows.push({ t: 'num', label: 'Depth', get: () => m.sizeZ, set: set('sizeZ'), step: 0.2, min: 0.2, max: 24, dec: 1 });
+    return rows;
+  }
+  function teleportPropRows(b) {
+    const all = Array.from((window.WorldEngine && WorldEngine.blocksMap ? WorldEngine.blocksMap.values() : [])).filter(o => o && o !== b && (o.type === 'teleport_tile' || /^teleport[A-E]$/.test(o.type)));
+    const P = propsOf(b), key = (o) => `${Math.round(o.x)},${Math.round(o.y)},${Math.round(o.z)}`;
+    const rows = [{ t: 'header', label: 'Teleport' }];
+    if (b.type === 'teleport_tile') {
+      rows.push({ t: 'num', label: 'Portal number (same number = linked)', get: () => Number(b.portalNumber) || 1, set: (v) => { b.portalNumber = Math.round(v); b.meta = b.meta || {}; b.meta.portalNumber = b.portalNumber; }, step: 1, min: 1, max: 99, dec: 0 });
+      rows.push({ t: 'choice', label: 'Role', options: [{ v: 'start', l: 'Start (entrance)' }, { v: 'end', l: 'End (exit)' }], get: () => b.portalRole || 'start', set: (v) => { b.portalRole = v; b.meta = b.meta || {}; b.meta.portalRole = v; } });
+    }
+    rows.push({ t: 'choice', label: 'Send the player to', options: () => [{ v: '', l: 'Automatic (partner / nearest of this kind)' }].concat(all.map(o => ({ v: key(o), l: `${o.type === 'teleport_tile' ? 'Portal #' + (o.portalNumber ?? 1) : o.type}  at (${key(o)})` }))), get: () => P.target ? `${P.target.x},${P.target.y},${P.target.z}` : '', set: (v) => { if (!v) delete P.target; else { const [x, y, z] = v.split(',').map(Number); P.target = { x, y, z }; } } });
+    return rows;
+  }
+  const CAR_FIELDS = [['maxSpeed', 'Top speed', 1, 60, 1], ['maxReverseSpeed', 'Reverse speed', 1, 40, 1], ['acceleration', 'Acceleration', 1, 60, 1], ['brakeForce', 'Brake force', 5, 100, 1], ['handbrakeForce', 'Handbrake', 1, 60, 1], ['engineBraking', 'Engine braking', 0, 20, 0.5], ['mass', 'Mass', 300, 4000, 50], ['handling.maxSteerAngle', 'Steering angle', 0.2, 1.2, 0.02], ['handling.steerResponse', 'Steering response', 1, 20, 0.5]];
+  function carPropRows(car) {
+    initCarVehicle(car);
+    const get = (k) => k.split('.').reduce((o, p) => (o ? o[p] : undefined), car.vehicle);
+    const set = (k, v) => { car.meta = car.meta || {}; (car.meta.vehicleOv = car.meta.vehicleOv || {})[k] = v; const parts = k.split('.'); let o = car.vehicle; for (let i = 0; i < parts.length - 1; i++) o = o[parts[i]] = o[parts[i]] || {}; o[parts[parts.length - 1]] = v; car.maxSpeed = car.vehicle.maxSpeed; car.accel = car.vehicle.acceleration; car.brakeDecel = car.vehicle.brakeForce; car.coastDecel = car.vehicle.engineBraking; car.mass = car.vehicle.mass; };
+    const rows = [{ t: 'header', label: 'Car' }];
+    for (const [k, label, mn, mx, st] of CAR_FIELDS) if (get(k) !== undefined) rows.push({ t: 'num', label, get: () => Number(get(k)), set: (v) => set(k, v), step: st, min: mn, max: mx, dec: st < 1 ? 2 : 1 });
+    rows.push({ t: 'action', label: '↺ Back to the standard car', run: () => { if (car.meta) delete car.meta.vehicleOv; car.vehicle = null; initCarVehicle(car); } });
+    return rows;
+  }
+  function nearestCar(player, maxD) {
+    let best = null, bd = maxD;
+    for (const c of (driveableCars || [])) { const p = c && (c.pos || (c.group && c.group.position)); if (!p) continue; const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d < bd) { bd = d; best = c; } }
+    return best;
+  }
+
+  function openEditPropsForPlayer(player, forceBlock) {
+    if (!player || !isInActiveEditMode() || player.uiOpen || !window.InventoryEngine) return false;
+    if (player.propsPick) { const sw = player.propsPick.b; player.propsPick = null; return openEditPropsForPlayer(player, sw); }
+    if (!forceBlock) {
+      const pp = pickPathPointForPlayer(player, collectPathPoints());
+      if (pp && pp.kind === 'animal') return openAnimalProps(player, pp);
+    }
+    if (!forceBlock) { const car = nearestCar(player, 3.4); if (car) { InventoryEngine.openProps(player, { title: 'Car', rows: () => carPropRows(car) }); return true; } }
+    const t = forceBlock ? { x: forceBlock.x, y: forceBlock.y, z: forceBlock.z } : (strictAimedTile(player) || resolveEditTargetBlock(player));
+    const b = t && getBlock(t.x, t.y, t.z);
+    if (!b) { window.UIEngine?.showPlayerToast?.(player.id, 'Aim at a tile or an animal path point, then press L3 / V'); return true; }
+    let md = window.TilesetEngine?.lookup?.(b.type)?.data?.metadata || {};
+    if (md.trapId && md.trapId !== b.type) { const base = window.TilesetEngine?.lookup?.(md.trapId)?.data?.metadata; if (base) md = Object.assign({}, base, md); }   // palette entries ('Arrow Trap Blk') point at the real tile
+    const label = window.TilesetEngine?.lookup?.(b.type)?.data?.label || b.type;
+    const rows = [];
+    const pr = () => propsOf(b);
+    const num = (label2, key, def, o) => rows.push(Object.assign({ t: 'num', label: label2, get: () => (pr()[key] !== undefined ? pr()[key] : def), set: (v) => { pr()[key] = v; } }, o || {}));
+    const tog = (label2, key, def) => rows.push({ t: 'toggle', label: label2, get: () => (pr()[key] !== undefined ? !!pr()[key] : !!def), set: (v) => { pr()[key] = v; } });
+    const kind = md.kind;
+    let build = null;
+    if (kind === 'rope') build = () => [{ t: 'header', label: 'Rope' }, { t: 'num', label: 'Length (tiles)', get: () => Number(pr().length ?? md.length ?? 6), set: (v) => { pr().length = v; }, step: 0.5, min: 1, max: 24, dec: 1 }];
+    else if (kind === 'pole') build = () => [{ t: 'header', label: 'Extended pole' }, { t: 'num', label: 'Length (tiles)', get: () => Number(pr().length ?? md.length ?? 3), set: (v) => { pr().length = v; }, step: 0.25, min: 0.8, max: 12, dec: 2 }];
+    else if (kind === 'collapsing') build = () => [{ t: 'header', label: 'Collapsing tile' },
+      { t: 'num', label: 'Falls after standing on it (s)', get: () => Number(pr().delay ?? md.delay ?? 1), set: (v) => { pr().delay = v; }, step: 0.1, min: 0, max: 20, dec: 1 },
+      { t: 'num', label: 'Debris falls for (s)', get: () => Number(pr().fallTime ?? md.fallTime ?? 1.4), set: (v) => { pr().fallTime = v; }, step: 0.1, min: 0.2, max: 10, dec: 1 },
+      { t: 'toggle', label: 'Grows back', get: () => !!(pr().regenerate ?? md.regenerate), set: (v) => { pr().regenerate = v; } },
+      { t: 'num', label: 'Grows back after (s)', get: () => Number(pr().regenDelay ?? md.regenDelay ?? 5), set: (v) => { pr().regenDelay = v; }, step: 0.5, min: 0.5, max: 120, dec: 1 }];
+    else if (md.interact === 'chest') build = () => InventoryEngine.chestRows(player, b);
+    else if (md.interact === 'plantgame') build = () => (window.Plants && Plants.potRowsL3 ? Plants.potRowsL3(b) : []);
+    else if (md.interact === 'talk') build = () => [{ t: 'header', label: 'Talk' },
+      { t: 'info', label: 'Character name: ' + (pr().label || md.label || 'Villager') },
+      { t: 'action', label: '✎ Change the character name…', run: () => { InventoryEngine.close(); window.NameEntry?.open({ title: 'Character name', value: pr().label || '', player, onDone: (name) => { pr().label = name; }, onClose: () => openEditPropsForPlayer(player, b) }); } },
+      { t: 'choice', label: 'Talk file', options: () => [{ v: '', l: '(none)' }].concat((window.TalkStore ? TalkStore.list() : []).map(id => ({ v: id, l: (TalkStore.get(id) || {}).name || id }))), get: () => pr().talk || md.talk || '', set: (v) => { pr().talk = v; } },
+      { t: 'info', label: 'Write talk files in the Talk & Query editor (💬 button).' }];
+    else if (kind === 'moving') build = () => movingPropRows(b);
+    else if (kind === 'teleport') build = () => teleportPropRows(b);
+    else if (md.interact === 'shop') build = () => shopPropRows(b, md);
+    else if (md.interact === 'quest') build = () => questPropRows(b, md);
+    else if (md.switch || md.interact === 'switch') build = () => switchPropRows(player, b);
+    // every other changeable property of the tile (doors, emitters, base-tile numbers ...) is appended / offered too
+    const specific = build;
+    const more = () => tilePropRows(player, b, md, label);
+    build = () => { const a = specific ? specific() : []; const m = more(); return m.length ? (a.length ? a.concat(m) : m) : a; };
+    if (!build().length) { window.UIEngine?.showPlayerToast?.(player.id, `${label}: nothing to edit on this tile`); return true; }
+    InventoryEngine.openProps(player, { title: label + `  (${b.x}, ${b.y}, ${b.z})`, rows: build });
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Tile property overrides. Base values come from the tile (data/tiles.json -> metadata); anything changed in the L3 menu is
+  // stored per placed tile in meta.props.ov (dotted path -> value) and saved / loaded with the level. tileOv(b) feeds
+  // TileEffects so damage, emitters, jump pads etc. all read the overridden numbers.
+  const TILE_PROP_SKIP = new Set(['kind', 'interact', 'shop', 'giver', 'switch', 'collectType', 'dropType', 'label', 'icon', 'group', 'name', 'id', 'channel']);
+  function tileOv(b) { return (b && b.meta && b.meta.props && b.meta.props.ov) || null; }
+  function tileFlatten(o, prefix, out, depth) {
+    if (!o || typeof o !== 'object' || Array.isArray(o) || depth > 4) return;
+    for (const k of Object.keys(o)) {
+      if (!prefix && TILE_PROP_SKIP.has(k)) continue;
+      const v = o[k], path = prefix ? prefix + '.' + k : k;
+      if (typeof v === 'number' || typeof v === 'boolean') out.push({ path, base: v, k });
+      else if (v && typeof v === 'object' && (prefix || k === 'effects')) tileFlatten(v, path, out, depth + 1);
+    }
+  }
+  const PROP_LABELS = { 'effects.projectile.damage': 'Projectile damage', 'effects.projectile.emitRate': 'Emit rate (s between shots)', 'effects.projectile.interval': 'Emit rate (s between shots)',
+    'effects.projectile.speed': 'Projectile speed', 'effects.projectile.lifeOfProjectile': 'Projectile life (s)', 'effects.projectile.life': 'Projectile life (s)',
+    'effects.projectile.maxProjectilesAllowed': 'Max projectiles alive', 'effects.damage.amount': 'Contact damage', 'effects.damage.interval': 'Damage interval (s)', 'effects.damage.knockback': 'Knockback',
+    burnable: 'Burnable', breakable: 'Breakable', 'effects.jump.velocity': 'Jump strength', 'effects.sticky.duration': 'Stuck for (s)', 'effects.sticky.cooldown': 'Sticky cooldown (s)' };
+  const propLabel = (path) => PROP_LABELS[path] || path.replace(/^effects\./, '').replace(/\./g, ' › ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
+  function levelChoices() {
+    const names = new Set(['bar']);
+    for (const n of (window.LevelEngine?.INTERNAL_LEVEL_NAMES || [])) names.add(n);
+    for (const l of (state.savedLevels || [])) if (l && l.name) names.add(l.name);
+    return [...names].map(n => ({ v: n, l: n }));
+  }
+  function tilePropRows(player, b, md, label) {
+    const P = propsOf(b), rows = [];
+    // ---- doors: which level they load and where the character appears there
+    if ((b.type === 'door' || b.type === 'locked_door' || md.interact === 'door') && b.type !== 'simple_door') {
+      b.meta = Object.assign({ isOpen: false, targetLevel: '', targetX: 0, targetY: 1, targetZ: 6.2 }, b.meta || {});
+      rows.push({ t: 'header', label: 'Door: where it leads' });
+      rows.push({ t: 'choice', label: 'Level it loads', options: [{ v: '', l: '— none: a plain door on this level —' }].concat(levelChoices()), get: () => b.meta.targetLevel || '', set: (v) => { b.meta.targetLevel = v; } });
+      rows.push({ t: 'num', label: 'Arrive at X', get: () => Number(b.meta.targetX) || 0, set: (v) => { b.meta.targetX = v; }, step: 0.5, min: -200, max: 200, dec: 1 });
+      rows.push({ t: 'num', label: 'Arrive at Y (height)', get: () => Number(b.meta.targetY) || 0, set: (v) => { b.meta.targetY = v; }, step: 0.5, min: -20, max: 200, dec: 1 });
+      rows.push({ t: 'num', label: 'Arrive at Z', get: () => Number(b.meta.targetZ) || 0, set: (v) => { b.meta.targetZ = v; }, step: 0.5, min: -200, max: 200, dec: 1 });
+      rows.push({ t: 'action', label: '📍 Use my current position as the arrival point', run: () => { b.meta.targetX = Math.round(player.pos.x * 2) / 2; b.meta.targetY = Math.round(player.pos.y * 2) / 2; b.meta.targetZ = Math.round(player.pos.z * 2) / 2; } });
+    }
+    // ---- locked door: how it is unlocked
+    if (TOGGLEABLE_OPEN_TYPES.has(b.type)) {
+      const P2 = propsOf(b); if (b.meta.locked === undefined) b.meta.locked = b.type === 'locked_door';
+      rows.push({ t: 'header', label: b.type === 'locked_door' ? 'Locked door' : 'Door lock and switch' });
+      rows.push({ t: 'toggle', label: 'A connected switch can open / close it', get: () => P2.switchOpen !== false, set: (v) => { P2.switchOpen = v; } });
+      rows.push({ t: 'toggle', label: 'Locked right now', get: () => b.meta.locked !== false, set: (v) => { b.meta.locked = v; if (v) { b.meta.isOpen = false; WorldEngine.setDoorOpenVisual?.(b, false); } } });
+      rows.push({ t: 'choice', label: 'Unlocked by', options: [{ v: 'keyitem', l: 'Key item (hold it and press Fire)' }, { v: 'password', l: 'Password' }, { v: 'toggle', l: 'Connected switch' }], get: () => P2.lockMode || 'keyitem', set: (v) => { P2.lockMode = v; } });
+      if ((P2.lockMode || 'keyitem') === 'keyitem') rows.push({ t: 'choice', label: 'Key item needed (shown to the player)', options: itemOpts, get: () => P2.keyItem || 'magic_key', set: (v) => { P2.keyItem = v; } });
+      if (P2.lockMode === 'password') {
+        rows.push({ t: 'info', label: 'Password: ' + (P2.password ? '•'.repeat(P2.password.length) + ' (' + P2.password.length + ' characters)' : 'none yet') });
+        rows.push({ t: 'action', label: '🔑 Set the password…', run: () => { InventoryEngine.close(); window.Extras15?.codeDial(player, 4, 'Choose a 4 character password', (code) => { P2.password = code; window.UIEngine?.showPlayerToast?.(player.id, 'Password set'); }, P2.password); } });
+      }
+      if (P2.lockMode === 'toggle') rows.push({ t: 'info', label: 'Connect a switch to this door (switch menu > Connect). ON = unlocked.' });
+    }
+    // ---- emitters (arrow trap ...): what they shoot, from which side, how it is oriented
+    const eff = md.effects || {};
+    if (eff.projectile) {
+      rows.push({ t: 'header', label: 'Projectile emitter' });
+      rows.push({ t: 'choice', label: 'Emit from side', options: [{ v: 'front', l: 'Front (the way the tile faces)' }, { v: 'back', l: 'Back' }, { v: 'left', l: 'Left' }, { v: 'right', l: 'Right' }, { v: 'up', l: 'Top' }], get: () => P.emitSide || 'front', set: (v) => { P.emitSide = v; } });
+      rows.push({ t: 'choice', label: 'Projectile model', options: () => [{ v: '', l: 'Arrow (default)' }].concat(CharRig.listPartSources().map(x => ({ v: x.src, l: 'Part: ' + x.label }))), get: () => P.projSrc || '', set: (v) => { P.projSrc = v; delete P.projId; } });
+      if (P.projSrc) rows.push({ t: 'choice', label: '   Which one', options: () => CharRig.listPartChoices(P.projSrc).map(o => ({ v: o.v, l: o.l })), get: () => P.projId || '', set: (v) => { P.projId = v; } });
+      rows.push({ t: 'num', label: 'Projectile size ×', get: () => Number(P.projScale) || 1, set: (v) => { P.projScale = v; }, step: 0.1, min: 0.1, max: 6, dec: 1 });
+      rows.push({ t: 'choice', label: 'Projectile orientation', options: [{ v: 'forward', l: 'Point along its flight' }, { v: 'upright', l: 'Stay upright' }, { v: 'spin', l: 'Tumble / spin' }], get: () => P.projOrient || 'forward', set: (v) => { P.projOrient = v; } });
+      rows.push({ t: 'toggle', label: 'Only fires while a connected switch is ON', get: () => !!P.needSwitch, set: (v) => { P.needSwitch = v; } });
+      rows.push({ t: 'num', label: 'Rotate model by (°)', get: () => Number(P.projRot) || 0, set: (v) => { P.projRot = v; }, step: 15, min: -180, max: 180, dec: 0 });
+    }
+    // ---- every numeric / on-off property of the base tile; changed values override it for this tile only
+    const leaves = []; tileFlatten(md, '', leaves, 0);
+    if (leaves.length) {
+      rows.push({ t: 'header', label: 'Tile properties (override the base tile)' });
+      for (const lf of leaves) {
+        const cur = () => { const ov = tileOv(b); return ov && lf.path in ov ? ov[lf.path] : lf.base; };
+        const set = (v) => { P.ov = P.ov || {}; if (v === lf.base) { delete P.ov[lf.path]; if (!Object.keys(P.ov).length) delete P.ov; } else P.ov[lf.path] = v; };
+        if (typeof lf.base === 'boolean') rows.push({ t: 'toggle', label: propLabel(lf.path), get: () => !!cur(), set });
+        else {
+          const mag = Math.max(Math.abs(lf.base), 1), step = mag >= 50 ? 5 : mag >= 10 ? 1 : mag >= 3 ? 0.5 : 0.1;
+          rows.push({ t: 'num', label: propLabel(lf.path), get: () => Number(cur()), set, step, min: 0, max: Math.max(100, mag * 10), dec: step < 1 ? (step < 0.5 ? 2 : 1) : 0 });
+        }
+      }
+      rows.push({ t: 'action', label: '↺ Reset this tile to the base values', run: () => { delete P.ov; delete P.emitSide; delete P.projSrc; delete P.projId; delete P.projScale; delete P.projOrient; delete P.projRot; } });
+    }
+    return rows;
+  }
+
+  function shopPropRows(b, md) {
+    const IE = window.InventoryEngine, P = propsOf(b);
+    const def = IE.data.shops[md.shop] || { items: [] };
+    const rows = [{ t: 'header', label: 'Shop: ' + (def.name || md.shop) }];
+    if (!Array.isArray(P.shopItems)) {
+      rows.push({ t: 'info', label: `Sells the shop's standard list (${(def.items || []).length} items).` });
+      rows.push({ t: 'action', label: '✎ Give this shopkeeper their own list', run: () => { P.shopItems = JSON.parse(JSON.stringify(def.items || [])); } });
+      return rows;
+    }
+    P.shopItems.forEach((it, i) => {
+      rows.push({ t: 'header', label: `${i + 1}. ${itemName(it.id)}` });
+      rows.push({ t: 'choice', label: '   Item', options: itemOpts, get: () => it.id, set: (v) => { it.id = v; } });
+      rows.push({ t: 'num', label: '   Price', get: () => Number(it.price) || IE.info(it.id).value, set: (v) => { it.price = Math.round(v); }, step: 1, min: 1, max: 9999, dec: 0, unit: '🪙' });
+      rows.push({ t: 'toggle', label: '   Unlimited stock', get: () => it.stock === undefined || it.stock === null, set: (v) => { if (v) delete it.stock; else it.stock = 10; } });
+      if (it.stock !== undefined && it.stock !== null) rows.push({ t: 'num', label: '   In stock', get: () => Number(it.stock) || 0, set: (v) => { it.stock = Math.round(v); }, step: 1, min: 0, max: 999, dec: 0 });
+      rows.push({ t: 'action', label: '   ✖ Remove', run: () => { P.shopItems.splice(i, 1); } });
+    });
+    rows.push({ t: 'action', label: '➕ Add an item', run: () => { const used = new Set(P.shopItems.map(x => x.id)); const f = itemOpts().find(o => !used.has(o.v)) || itemOpts()[0]; if (f) P.shopItems.push({ id: f.v, price: IE.info(f.v).value }); } });
+    rows.push({ t: 'action', label: '↺ Back to the standard list', run: () => { delete P.shopItems; } });
+    return rows;
+  }
+
+  function questPropRows(b, md) {
+    const IE = window.InventoryEngine, P = propsOf(b);
+    const giver = IE.data.quests[md.giver] || { recipes: [] };
+    const rows = [{ t: 'header', label: 'Quest giver: ' + (giver.name || md.giver) }];
+    if (!Array.isArray(P.quests)) {
+      rows.push({ t: 'info', label: `Asks for the standard quests (${(giver.recipes || []).length}).` });
+      rows.push({ t: 'action', label: '✎ Give this person their own quests', run: () => { P.quests = JSON.parse(JSON.stringify(giver.recipes || [])); } });
+      return rows;
+    }
+    const retitle = (r) => { r.name = 'Bring ' + Object.entries(r.ingredients || {}).map(([k, n]) => n + ' ' + itemName(k)).join(', '); r.description = r.name + '.'; };
+    P.quests.forEach((r, i) => {
+      r.ingredients = r.ingredients || {}; r.output = r.output || { id: 'coin', count: 10 };
+      rows.push({ t: 'header', label: `Quest ${i + 1}: ${r.name || '(new)'}` });
+      Object.keys(r.ingredients).forEach((k) => {
+        rows.push({ t: 'choice', label: '   Needs', options: itemOpts, get: () => k, set: (v) => { if (v === k) return; const n = r.ingredients[k]; delete r.ingredients[k]; r.ingredients[v] = (r.ingredients[v] || 0) + n; retitle(r); } });
+        rows.push({ t: 'num', label: '      how many', get: () => r.ingredients[k] || 1, set: (v) => { if (r.ingredients[k] !== undefined) { r.ingredients[k] = Math.max(1, Math.round(v)); retitle(r); } }, step: 1, min: 1, max: 99, dec: 0 });
+        rows.push({ t: 'action', label: '      ✖ remove this requirement', run: () => { if (Object.keys(r.ingredients).length > 1) { delete r.ingredients[k]; retitle(r); } } });
+      });
+      rows.push({ t: 'action', label: '   ➕ Another requirement', run: () => { const f = itemOpts().find(o => !(o.v in r.ingredients)); if (f) { r.ingredients[f.v] = 1; retitle(r); } } });
+      rows.push({ t: 'choice', label: '   Reward', options: itemOpts, get: () => r.output.id, set: (v) => { r.output.id = v; } });
+      rows.push({ t: 'num', label: '      reward amount', get: () => r.output.count || 1, set: (v) => { r.output.count = Math.max(1, Math.round(v)); }, step: 1, min: 1, max: 999, dec: 0 });
+      rows.push({ t: 'action', label: '   ✖ Remove this quest', run: () => { if (P.quests.length > 1) P.quests.splice(i, 1); } });
+    });
+    rows.push({ t: 'action', label: '➕ New quest', run: () => { const r = { id: 'q' + Date.now().toString(36), ingredients: { apple: 3 }, output: { id: 'coin', count: 20 } }; retitle(r); P.quests.push(r); } });
+    rows.push({ t: 'action', label: '↺ Back to the standard quests', run: () => { delete P.quests; } });
+    return rows;
+  }
+
+  function switchPropRows(player, b) {
+    const P = propsOf(b);
+    const rows = [{ t: 'header', label: 'Switch' },
+      { t: 'num', label: 'Number of states', get: () => Number(P.states) || 2, set: (v) => { P.states = Math.max(2, Math.min(8, Math.round(v))); b.meta.state = 0; }, step: 1, min: 2, max: 8, dec: 0 },
+      { t: 'info', label: 'It cycles through its states each time it is flipped; the targets are active in the LAST state.' },
+      { t: 'toggle', label: 'Reverse the logic (active in every state except the last)', get: () => !!P.invert, set: (v) => { P.invert = v; } },
+      { t: 'header', label: 'Targets (doors and gates open, collapsing tiles fall)' }];
+    const tg = Array.isArray(P.targets) ? P.targets : [];
+    if (!tg.length) rows.push({ t: 'info', label: 'None chosen: it controls the doors / gates on its channel or within 8 tiles.' });
+    tg.forEach((t, i) => {
+      const tb = getBlock(t.x, t.y, t.z);
+      rows.push({ t: 'action', label: `✖ ${tb ? (window.TilesetEngine?.lookup?.(tb.type)?.data?.label || tb.type) : 'missing block'} at (${t.x}, ${t.y}, ${t.z})`, run: () => { P.targets.splice(i, 1); } });
+    });
+    rows.push({ t: 'action', label: '🔗 Connect… (aim at a tile and press Fire; Circle = done)', run: () => {
+      player.propsPick = { b };
+      InventoryEngine.close();
+      window.UIEngine?.showPlayerToast?.(player.id, 'CONNECT MODE: aim at a tile and press Fire (again to disconnect it). Circle = leave connect mode', 6000);
+    } });
+    if (tg.length) rows.push({ t: 'action', label: '🗑 Clear all targets', run: () => { delete P.targets; } });
+    return rows;
+  }
+
+  // Fire while a switch target is being picked (called from performPlaceAction)
+  // the tile the player is really pointing at (no 'nearest tile in front' guessing)
+  function strictAimedTile(player) {
+    const pid = (player && typeof player.id === 'number') ? player.id : 0;
+    const a = window.InputEngine?.getAimedBlockForPlayer?.(pid) || (pid === 0 ? window.InputEngine?.getAimedBlock?.() : null);
+    return a && getBlock(a.x, a.y, a.z) ? a : null;
+  }
+  function handlePropsPick(player) {
+    const pick = player.propsPick; if (!pick) return false;
+    const t = strictAimedTile(player);
+    const tb = t && getBlock(t.x, t.y, t.z);
+    if (!tb) { window.UIEngine?.showPlayerToast?.(player.id, 'Aim at a block'); return true; }
+    if (tb === pick.b) { window.UIEngine?.showPlayerToast?.(player.id, 'A switch cannot control itself'); return true; }
+    const P = propsOf(pick.b); P.targets = Array.isArray(P.targets) ? P.targets : [];
+    const i = P.targets.findIndex(x => x.x === tb.x && x.y === tb.y && x.z === tb.z);
+    if (i >= 0) { P.targets.splice(i, 1); window.UIEngine?.showPlayerToast?.(player.id, `Target removed (${P.targets.length} left)`); }
+    else { P.targets.push({ x: tb.x, y: tb.y, z: tb.z }); window.UIEngine?.showPlayerToast?.(player.id, `Target added: ${window.TilesetEngine?.lookup?.(tb.type)?.data?.label || tb.type} (${P.targets.length} total) - L3 / V to finish`); }
+    window.SoundEngine?.playUseWeapon?.();
+    return true;
+  }
+
+  const ANIMAL_ACT_LABELS = { wait: 'Wait', sleep: 'Sleep', hop: 'Hop', spin: 'Spin', nod: 'Nod', speed: 'Change speed', model: 'Change model', anim: 'Play animation', none: 'None' };
+  function openAnimalProps(player, pp) {
+    const a = pp.ref, w = a.waypoints[pp.idx];
+    if (!w) return false;
+    const animIds = () => { const sk = a.actor?.rig?.skeleton?.id; return (window.CharRig && sk ? CharRig.listAnimations(sk) : []).map(x => ({ v: x.id, l: x.name || x.id })); };
+    const rows = () => {
+      const r = [{ t: 'header', label: `Animal: ${a.kind}` },
+        { t: 'choice', label: 'Model following the path', options: () => (window.AnimalEngine?.modelChoices?.() || []).map(c => ({ v: c.ref, l: c.label })), get: () => a.model || a.kind, set: (v) => { animalApplyModel(a, v); } },
+        { t: 'num', label: 'Walk speed', get: () => a.speed, set: (v) => { a.speed = v; }, step: 0.2, min: 0.2, max: 12, dec: 1 },
+        { t: 'header', label: `Path point ${pp.idx + 1} of ${a.waypoints.length}: actions (run in order when it arrives)` }];
+      const acts = w.actions = Array.isArray(w.actions) ? w.actions : [];
+      if (!acts.length) r.push({ t: 'info', label: 'None - it just walks on to the next point.' });
+      acts.forEach((x, i) => {
+        r.push({ t: 'choice', label: `${i + 1}. Action`, options: () => ANIMAL_ACTION_TYPES.concat(['anim']).map(v => ({ v, l: ANIMAL_ACT_LABELS[v] || v })), get: () => x.type, set: (v) => {
+          x.type = v; delete x.value; delete x.ref; delete x.anim;
+          if (v === 'speed') x.value = 2; else if (v === 'model') x.ref = a.model || a.kind; else if (v === 'anim') { x.anim = (animIds()[0] || {}).v; x.time = 2; } else x.time = x.time || 2;
+        } });
+        if (x.type === 'speed') r.push({ t: 'num', label: '      speed ×', get: () => x.value || 1, set: (v) => { x.value = v; }, step: 0.25, min: 0.1, max: 6, dec: 2 });
+        else if (x.type === 'model') r.push({ t: 'choice', label: '      switch to', options: () => (window.AnimalEngine?.modelChoices?.() || []).map(c => ({ v: c.ref, l: c.label })), get: () => x.ref, set: (v) => { x.ref = v; } });
+        else {
+          if (x.type === 'anim') r.push({ t: 'choice', label: '      animation', options: animIds, get: () => x.anim, set: (v) => { x.anim = v; } });
+          r.push({ t: 'num', label: '      for (s)', get: () => Number(x.time) || 2, set: (v) => { x.time = v; }, step: 0.5, min: 0.5, max: 60, dec: 1 });
+        }
+        r.push({ t: 'action', label: '      ✖ remove', run: () => { acts.splice(i, 1); if (!acts.length) delete w.actions; } });
+      });
+      r.push({ t: 'action', label: '➕ Add an action to this point', run: () => { acts.push({ type: 'wait', time: 2 }); } });
+      return r;
+    };
+    InventoryEngine.openProps(player, { title: `Animal path point ${pp.idx + 1}`, rows });
+    return true;
+  }
+
   const pathLabelMats = new Map();
   function getPathLabelMaterial(text) {
     let m = pathLabelMats.get(text);
@@ -9219,9 +10649,14 @@ window.GameplayEngine = (() => {
     mesh.position.set(player.pos.x + dir.x * 0.95, player.pos.y + eyeH + dir.y * 0.4, player.pos.z + dir.z * 0.95);
     mesh.lookAt(mesh.position.clone().add(dir));
     scene.add(mesh);
+    {
+      const mp = (wd.muzzleParticle === undefined || wd.muzzleParticle === 'default') ? 'muzzle_flash' : wd.muzzleParticle;
+      if (mp && mp !== 'none' && window.ParticleEngine) ParticleEngine.burst(mp, mesh.position, { scene, dir });
+    }
     const speed = Number(wd.speed) || 30;
     projectiles.push({
       kind: isArrow ? 'bow' : (isRocket ? 'rocket' : 'gun'),
+      trailFx: (wd.trailParticle === undefined || wd.trailParticle === 'default') ? (isRocket ? 'rocket_trail' : '') : (wd.trailParticle === 'none' ? '' : wd.trailParticle),
       weaponId: wd.id,
       ownerId: player.id,
       vel: dir.multiplyScalar(speed),
@@ -9234,13 +10669,58 @@ window.GameplayEngine = (() => {
     });
   }
 
+  // ---------------------------------------------------------------------------------------------------------------
+  // Square next to an animal / another player: 1st curing, surgery, helping   2nd caring (milking, shearing)   3rd the tool in your hand.
+  // contextTarget() says what Square would do right now; performPrimaryAction runs it before anything else.
+  const nearestAnimal = (player, pred, maxD) => { let best = null, bd = maxD || 2.4; for (const a of animals) { if (!a || !(a.hp > 0) || !a.pos || (pred && !pred(a))) continue; const d = Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z); if (d < bd) { bd = d; best = a; } } return best; };
+  function healingFoodFor(player) {
+    if (!window.InventoryEngine || !window.CharMenu15) return null;
+    for (const it of InventoryEngine.list(player)) if (CharMenu15.isConsumable(it.id) && !it.id.startsWith('edit_') && (InventoryEngine.info(it.id).kind === 'food')) return it.id;
+    return null;
+  }
+  function contextTarget(player) {
+    if (!player || !player.pos || player.uiOpen || player.dying || player.drivingCarId || isInActiveEditMode() || state.screen === 'menu') return null;
+    // 1st: cure / operate / help
+    const hurt = nearestAnimal(player, (a) => a.maxHp && a.hp < a.maxHp * 0.5 && window.Surgery && Surgery.play);
+    if (hurt) return { tier: 1, key: 'op' + hurt.kind, label: '🩺 Square: operate on the ' + hurt.kind, run: () => {
+      const data = Surgery.data ? Surgery.data() : null, diff = (data && data.difficulties && data.difficulties[0]) || undefined, pat = { id: 'wild_' + hurt.kind, name: 'The ' + hurt.kind, icon: '🐾', animal: ({ cow: 'bear', sheep: 'bear', chicken: 'bear', pig: 'bear' })[hurt.kind] || 'bear', color: '#8b5a2b', story: 'Hurt in the field.', hair: { enabled: true, density: 1, color: '#6b3f1d' } };
+      player.uiOpen = true; Surgery.play(pat, diff, (res) => { player.uiOpen = false; player.uiSuppressUntil = performance.now() + 350; if (res && res.status === 'done') { hurt.hp = hurt.maxHp; window.UIEngine?.showPlayerToast?.(player.id, '🩺 The ' + hurt.kind + ' is going to be fine!'); } }); } };
+    const other = players.find(q => q && q !== player && q.pos && q.hp > 0 && q.hp < 50 && Math.hypot(q.pos.x - player.pos.x, q.pos.z - player.pos.z) < 2.2);
+    const food = other && healingFoodFor(player);
+    if (other && food) return { tier: 1, key: 'help' + other.id, label: '💊 Square: help P' + (other.id + 1) + ' (give ' + InventoryEngine.info(food).name + ')', run: () => { InventoryEngine.remove(player, food, 1); const e = CharMenu15.effectsOf ? CharMenu15.effectsOf(food) : { hp: 20 }; other.hp = Math.min(100, other.hp + ((e && e.hp) || 20)); if (other.poisoned) other.poisoned = 0; window.UIEngine?.showPlayerToast?.(player.id, 'You helped P' + (other.id + 1)); window.UIEngine?.showPlayerToast?.(other.id, 'P' + (player.id + 1) + ' gave you ' + InventoryEngine.info(food).name); window.UIEngine?.updateHudStats?.(); } };
+    // 2nd: care
+    if (window.Milking && !Milking.active()) { const cow = Milking.findCow(player, animals); if (cow) return Milking.ready(cow) ? { tier: 2, key: 'milk', label: '🥛 Square: milk the cow', run: () => Milking.interact(player, animals) } : { tier: 2, key: 'milkwait', label: 'The cow needs a rest', run: () => window.UIEngine?.showPlayerToast?.(player.id, 'The cow needs a rest') }; }
+    const sheep = nearestAnimal(player, (a) => a.kind === 'sheep');
+    if (sheep) { const ready = !sheep._shearedAt || (performance.now() - sheep._shearedAt) / 1000 > 120; return ready ? { tier: 2, key: 'shear', label: '✂️ Square: shear the sheep', run: () => { sheep._shearedAt = performance.now(); const n = 1 + Math.floor(Math.random() * 3); if (window.InventoryEngine) InventoryEngine.add(player, 'wool', n); window.UIEngine?.showPlayerToast?.(player.id, '🐑 Sheared ' + n + ' wool'); } } : { tier: 2, key: 'shearwait', label: 'Already sheared', run: () => window.UIEngine?.showPlayerToast?.(player.id, 'This sheep was sheared recently') }; }
+    return null;
+  }
+  function updateContextPrompt(player) {
+    const c = contextTarget(player), key = c ? c.key : '';
+    if (key === player._ctxKey) return; player._ctxKey = key;
+    if (c && (player.id < 2 || state.playerCount <= 2)) window.UIEngine?.showPlayerToast?.(player.id, c.label);
+  }
+
   function performPrimaryAction(player) {
     if (!player) return;
     if (player.uiOpen) return;
-    if (window.InventoryEngine && (state.screen !== 'edit' || state.isPreviewingEdit) && InventoryEngine.tryInteract(player)) return;
+    if (player.uiSuppressUntil && performance.now() < player.uiSuppressUntil) return;   // the press that closed a menu
+    if (player.propsPick && isInActiveEditMode()) { handlePropsPick(player); return; }       // connect mode: Fire picks the tile, no weapon fires
+    if (player.dying || (player.gxFx && (player.gxFx.jam > 0 || player.gxFx.held))) return;   // dying / jammed / being carried: inputs ignored
+    if (window.FightMode && FightMode.on()) { FightMode.press(player, 'punch'); return; }   // Fighter mode: Square = punch
+    if (gxTryUncuff(player)) return;
+    { const cx = contextTarget(player); if (cx) { cx.run(); return; } }   // curing / operating / helping first, then caring, then the tool
+    if (window.InventoryEngine && (state.screen !== 'edit' || state.isPreviewingEdit || player.activeInteract?.kind === 'plantgame') && InventoryEngine.tryInteract(player)) return;
     // While driving, Square is the accelerator (handled in updateDriveableCarsSystem), not an attack/interact button.
     if (player.drivingCarId && (state.screen !== 'edit' || state.isPreviewingEdit)) return;
+    if (player.selectedEmpty && !isInActiveEditMode()) {   // empty slot: no weapon action, but the map can still be used (doors, seats, arrows)
+      const nd = findNearbyDoorBlock(player, 2.1); if (nd) { toggleDoorBlock(player, nd); return; }
+      const na = findNearbyStuckArrow(player, 1.85); if (na) { collectStuckArrowForPlayer(player, na); return; }
+      if (player.sittingChair) { exitSeatBlock(player); return; }
+      const ns = findNearbySittableBlock(player, 2.2); if (ns) { enterSeatBlock(player, ns); return; }
+      return;
+    }
     const eqItem = getEquippedItemForPlayer(player);
+    if (window.Extras15 && !isInActiveEditMode() && eqItem) { const w0 = window.WeaponEngine && WeaponEngine.get(eqItem.id); if (!w0 || ['sword', 'melee', 'tool', 'torch', 'slap', 'kick', 'hands'].includes(w0.type)) Extras15.meleeSwing(player); }
     if (eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') {
       if (activeEditDrags.has(player.id)) {
         endEditDragForPlayer(player);
@@ -9252,6 +10732,7 @@ window.GameplayEngine = (() => {
     if (eqItem?.editOnly && handleEditGunPrimaryAction(player, eqItem.id)) {
       return;
     }
+    if (window.CharMenu15 && !isInActiveEditMode() && CharMenu15.useEquipped(player)) return;
     if (eqItem?.id === 'shield' && !isInActiveEditMode()) {
       player.shieldActive = true;
       syncShieldVisual(player);
@@ -9337,7 +10818,7 @@ window.GameplayEngine = (() => {
       const hit = getSelectedTileBlock(player)
         || ((player.id === 0 && state.cameraMode === 'fps')
           ? (window.InputEngine?.getAimedBlock() || getFacingBlockPos(player, 1.25))
-          : getFacingBlockPos(player, 1.25));
+          : (window.InputEngine?.frontTile?.(player)?.cell || getFacingBlockPos(player, 1.25)));
       if (hit && removeBlock(hit.x, hit.y, hit.z, true)) {
         triggerWeaponAnimation(player, 'chop', 0.28);
       }
@@ -9345,6 +10826,7 @@ window.GameplayEngine = (() => {
     }
 
     const item = getEquippedItemForPlayer(player);
+    if (player.gxFx && player.gxFx.cuffs && item && (item.fromWeaponData || item.damage) && gxBlocked(player)) return;   // handcuffed: no weapons
 
     // data/weapons.json: the weapon's rule decides whether it may fire (ammo / charge / shared energy / live bullet limit)
     const wd = (window.WeaponEngine && item && item.fromWeaponData) ? WeaponEngine.get(item.id) : null;
@@ -9671,6 +11153,11 @@ window.GameplayEngine = (() => {
 
   function performPlaceAction(player) {
     if (!player || player.drivingCarId || player.uiOpen) return;
+    if (player.uiSuppressUntil && performance.now() < player.uiSuppressUntil) return;
+    if (player.dying || (player.gxFx && (player.gxFx.jam > 0 || player.gxFx.held))) return;
+    if (window.FightMode && FightMode.on()) { FightMode.press(player, 'kick'); return; }   // Fighter mode: Triangle = kick
+    if (gxPlace(player)) return;
+    if (player.propsPick && handlePropsPick(player)) return;
     if (window.InventoryEngine && (state.screen !== 'edit' || state.isPreviewingEdit) && InventoryEngine.tryEdit(player)) return;
     if (isInActiveEditMode()) {
       const eq = getEquippedItemForPlayer(player);
@@ -9776,7 +11263,7 @@ window.GameplayEngine = (() => {
     }
 
     if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget(null);
-    const pos = getSelectedTilePlacePos(player, 40) || (player.id === 0 ? window.InputEngine?.getAimedPlacePosition() : null) || getForwardGridCell(player, 1.5);
+    const pos = getSelectedTilePlacePos(player, 40) || (player.id === 0 && state.cameraMode === 'fps' ? window.InputEngine?.getAimedPlacePosition() : null) || getForwardGridCell(player, 1.5);
 
     if (item.category === 'trap' && item.trapType) {
       placeTrapInWorld(item.trapType, pos.x, Math.max(0, pos.y - 1), pos.z, player.id);
@@ -9853,6 +11340,8 @@ window.GameplayEngine = (() => {
   }
 
   function getPlayerCharacterConfig(index) {
+    const mc = state.modeChars && state.modeChars[index];   // a play mode can pick the character of a bot
+    if (mc) { const found = (state.savedCharacters || []).find(c => c && c.name === mc); if (found) return structuredClone(found); }
     if (index === 0) return structuredClone(state.character);
     const pal = GameConfig.PLAYER_PALETTES[index] || GameConfig.PLAYER_PALETTES[index % GameConfig.PLAYER_PALETTES.length];
     return {
@@ -10106,7 +11595,8 @@ window.GameplayEngine = (() => {
     const gx = Math.round(tx);
     const gz = Math.round(tz);
     if (cellBlocksPlayer(gx, Math.round(py + 0.25), gz, tx, tz, py, SURFACE_STEP_UP)) return false;
-    if (!isCrawling) {
+    const inOpenDoor = WorldEngine.isOpenDoorBlock(getBlock(gx, Math.round(py + 0.25), gz)) || WorldEngine.isOpenDoorBlock(getBlock(gx, Math.round(py - 0.2), gz));   // doors are taller than their tile: no head check in the doorway
+    if (!isCrawling && !inOpenDoor) {
       // In the head cell any real part of a slope / stair is in the way; only its very lowest sliver is not.
       const headCell = Math.round(py + 1.05);
       if (cellBlocksPlayer(gx, headCell, gz, tx, tz, py, (headCell + 0.12) - py)) return false;
@@ -10210,11 +11700,13 @@ window.GameplayEngine = (() => {
 
   function updatePlayerPhysics(player, dt, activePads) {
     window.UIEngine?.setToastActor?.(player);
+    if (player && player.rig && player.rig.root && window.LevelProps) { const ps = LevelProps.get().playerScale; if (player.rig.root.scale.x !== ps) player.rig.root.scale.setScalar(ps); }   // level property: player size
     if (player && (player.doorCooldown || 0) > 0) {
       player.doorCooldown = Math.max(0, player.doorCooldown - dt);
     }
     if (player && !player.teleportState && !player.drivingCarId) {
       updateDoorInteractionsForPlayer(player);
+      if (!player.uiOpen) updateContextPrompt(player);
     }
     if (player && player.teleportState) {
       player.vel.set(0, 0, 0);
@@ -10269,6 +11761,8 @@ window.GameplayEngine = (() => {
       }
       return;
     }
+
+    if (player.gxFx && player.gxFx.held && gxHeldStep(player)) return;   // being carried by someone's hands
 
     const isP1 = player.id === 0;
     const ctrl = state.controls;
@@ -10374,7 +11868,7 @@ window.GameplayEngine = (() => {
     );
 
     // Player 1's pad drives the Select/F3 menu, so it must not move or jump the player while the menu is open
-    const objUiOpen = isNewObjUiBlockingPlayer() || (!!state.showPerfMetrics && player.id === 0);
+    const objUiOpen = isNewObjUiBlockingPlayer() || !!player.uiOpen || (!!state.showPerfMetrics && player.id === 0);   // any menu / craft / talk / plant screen owns the sticks
     if (objUiOpen) {
       moveForward = 0;
       moveRight = 0;
@@ -10447,6 +11941,18 @@ window.GameplayEngine = (() => {
     }
     if (window.ViewModes?.blocksAllJump()) wantJump = false;   // bullet shooter: fixed layer, no jumping
     if (player.uiOpen) { moveForward = 0; moveRight = 0; wantJump = false; }   // inventory / shop / craft screen is open
+    if (player.dying) { moveForward = 0; moveRight = 0; wantJump = false; }
+    if (player.gxFx) {   // gadget effects on the receiver: jammed = no input, mixed = reversed, handcuff prompt = no jumping
+      const fxr = player.gxFx;
+      if (fxr.jam > 0) { moveForward = 0; moveRight = 0; wantJump = false; }
+      else if (fxr.mix > 0) { moveForward = -moveForward; moveRight = -moveRight; }
+      if (fxr.cuffs && fxr.cuffs.shown) wantJump = false;
+    }
+    if (player.u15 && window.Extras15) {   // Turtle recording / playback, and the fishing pull minigame, take over the movement inputs
+      const t15 = Extras15.moveInput(player, dt, moveForward, moveRight, wantJump);
+      if (t15) { moveForward = t15.f; moveRight = t15.r; wantJump = t15.j; }
+      else if (window.Fishing15 && Fishing15.fighting(player)) { moveForward = 0; moveRight = 0; wantJump = false; }
+    }
     const jumpJustPressed = wantJump && !player.prevJumpHeld;
     player.prevJumpHeld = wantJump;
     if ((player.ropeState || player.poleState) && handleHangingPlayer(player, dt, moveForward, moveRight, jumpJustPressed, pad)) return;
@@ -10634,12 +12140,44 @@ window.GameplayEngine = (() => {
     const gz = Math.round(player.pos.z);
 
     player.inWater = isLiquidAt(gx, gy, gz) || isLiquidAt(gx, gy + 1, gz);
-    player.nearClimbSurface = findAdjacentClimbSurface(player);
+    if (window.ParticleEngine && state.screen !== 'edit') {   // splash when jumping into water, kicked-up dust / mud while running
+      if (player.inWater && !player.wasInWater && player.vel.y < -1.5) ParticleEngine.burst('floor_splash', { x: player.pos.x, y: gy + 0.55, z: player.pos.z }, { scene, scale: Math.min(1.8, 0.7 + -player.vel.y * 0.08) });
+      player.wasInWater = player.inWater;
+      // ground reactions: mud splatter, grass bits, ice shards, fire / lava embers - while walking, on take-off and on landing
+      const fsurf = player.floorSurface;
+      const belowB = getBlock(gx, gy - 1, gz) || getBlock(gx, gy, gz);
+      const bt = belowB ? String(belowB.type) : '';
+      const fxKey = /lava/.test(bt) ? 'lava' : /fire/.test(bt) ? 'fire' : fsurf;
+      const SURF_FX = {
+        mud:   { p: 'floor_splash', c: ['#6b3f1d', '#3b2410'], walk: 0.55, jump: 1.3, every: 0.12 },
+        grass: { p: 'dust_run', c: ['#86efac', '#4ade80'], walk: 0.8, jump: 1.0, every: 0.18 },
+        ice:   { p: 'dust_run', c: ['#e0f2fe', '#7dd3fc'], walk: 0.8, jump: 1.0, every: 0.14 },
+        snow:  { p: 'dust_run', c: ['#ffffff', '#cbd5e1'], walk: 0.8, jump: 1.0, every: 0.16 },
+        sand:  { p: 'dust_run', c: ['#e7c98a', '#c4a35a'], walk: 0.8, jump: 1.0, every: 0.16 },
+        dirt:  { p: 'dust_run', c: ['#a16207', '#78350f'], walk: 0.8, jump: 1.0, every: 0.18 },
+        fire:  { p: 'hit_spark', c: ['#fde047', '#f97316'], walk: 1.0, jump: 1.3, every: 0.12, idle: 0.3 },
+        lava:  { p: 'floor_splash', c: ['#fb923c', '#dc2626'], walk: 0.6, jump: 1.4, every: 0.14, idle: 0.28 }
+      };
+      const sfx = SURF_FX[fxKey];
+      player.dustT = (player.dustT || 0) - dt;
+      const hsp = Math.hypot(player.vel.x, player.vel.z);
+      const feetPos = { x: player.pos.x, y: player.pos.y + 0.1, z: player.pos.z };
+      if (!player.grounded) player._fxFall = Math.min(player._fxFall || 0, player.vel.y);
+      if (sfx && !player.inWater) {
+        if (player.grounded && !player._fxWasGround && (player._fxFall || 0) < -2.5) ParticleEngine.burst(sfx.p, feetPos, { scene, color: sfx.c, scale: Math.min(2, sfx.jump * (0.6 + -player._fxFall * 0.07)) });   // landing
+        else if (!player.grounded && player._fxWasGround && player.vel.y > 1.5) ParticleEngine.burst(sfx.p, feetPos, { scene, color: sfx.c, scale: sfx.jump });                                                  // jumping off
+        else if (player.grounded && player.dustT <= 0 && (hsp > 0.6 || (sfx.idle && Math.random() < 0.5))) { player.dustT = hsp > 0.6 ? sfx.every : sfx.idle; ParticleEngine.burst(sfx.p, feetPos, { scene, color: sfx.c, scale: sfx.walk }); }
+      }
+      if (player.grounded) player._fxFall = 0;
+      player._fxWasGround = player.grounded;
+    }
+    player.nearClimbSurface = (window.Extras15 && Extras15.ready() && !Extras15.can(player, 'climb')) ? null : findAdjacentClimbSurface(player);   // no climb prompt when climbing is not allowed
     player.inBin = isBinAt(gx, gy, gz) || isBinAt(gx, gy - 1, gz);
 
     const ceilBlock = getBlock(gx, Math.round(player.pos.y + 1.15), gz);
+    const inDoorway = WorldEngine.isOpenDoorBlock(getBlock(gx, Math.round(player.pos.y + 0.25), gz)) || WorldEngine.isOpenDoorBlock(getBlock(gx, Math.round(player.pos.y - 0.2), gz));
     const underLowCeiling = !!(
-      !player.isClimbing &&
+      !player.isClimbing && !inDoorway &&
       ceilBlock &&
       GameConfig.BLOCK_DEFS[ceilBlock.type]?.solid &&
       !GameConfig.BLOCK_DEFS[ceilBlock.type]?.climbable
@@ -11065,6 +12603,8 @@ window.GameplayEngine = (() => {
       const isActivelySprinting = !!(player.sprinting && !player.crouching && !player.sprintDepletedLock && player.sprintEnergy > 0 && hasMoveInput);
       let baseSpeed = player.crouching ? 2.65 : (player.inWater ? 4.3 : (isActivelySprinting ? 10.6 : 6.6));
       if (player.isBot && !pad) baseSpeed *= 0.72;
+      if (window.Extras15 && Extras15.ready()) baseSpeed *= Extras15.mult(player, 'runSpeed');
+      if (player.speedBoost) { baseSpeed *= player.speedBoost.m; player.speedBoost.t -= dt; if (player.speedBoost.t <= 0) player.speedBoost = null; }
       if (player.floorSurface === 'mud') {
         baseSpeed *= window.TileEffects.speedMultiplier('mud');
       } else if (player.floorSurface === 'ice') {
@@ -11144,15 +12684,31 @@ window.GameplayEngine = (() => {
         player.peakAirY = player.pos.y;
         player.jumpCount = 0;
           resetGlidingOnGround(player);
-        if (wantJump) {
-          player.vel.y = 4.6;
+        const canSwim = !(window.Extras15 && Extras15.ready() && !Extras15.can(player, 'swim'));
+        let waterTop = gy + 0.5; for (let q = 0; q < 12 && isLiquidAt(gx, Math.round(waterTop + 0.5), gz); q++) waterTop += 1;   // top of this water column
+        const headUnder = isLiquidAt(gx, Math.round(player.pos.y + 1.5), gz);
+        const circ = swCircleHeld(player, pad), circEdge = circ && !player._wCircPrev; player._wCircPrev = circ;
+        if (canSwim) {
+          // swimmers float half submerged on the surface; Circle dives, Jump comes back up
+          if (circEdge) player.diving = true;
+          if (wantJump) player.diving = false;
+          const floatY = waterTop - 0.95;                                   // feet height when half the body is out of the water
+          if (player.diving) player.vel.y += (-3.2 - player.vel.y) * Math.min(1, 6 * dt);
+          else if (wantJump) player.vel.y += ((player.pos.y < floatY + 0.1 ? 4.8 : 6.2) - player.vel.y) * Math.min(1, 8 * dt);   // surface / hop out
+          else player.vel.y += Math.max(-4, Math.min(4, (floatY - player.pos.y) * 5)) * Math.min(1, 6 * dt) + (0 - player.vel.y) * Math.min(1, 3 * dt);
         } else {
-          player.vel.y += (-4.5 - player.vel.y) * Math.min(1, 5.0 * dt);
+          // cannot swim: sink to the bottom; from the bottom a jump can still carry you out
+          player.diving = false;
+          if (wantJump && (player.grounded || player.vel.y > -0.2 && player.vel.y < 0.2)) player.vel.y = 7.4;
+          else player.vel.y = Math.max(-5, player.vel.y - 15 * dt);
         }
+        if (window.Extras15 && Extras15.ready()) Extras15.oxygen(player, dt, headUnder, canSwim);
         if (Math.random() < dt * 5) {
           spawnWaterBubble(player.pos.x, player.pos.y + 0.8, player.pos.z);
         }
       } else {
+        player.diving = false;
+        if (window.Extras15 && Extras15.ready()) Extras15.oxygen(player, dt, false, true);
         if (player.suppressJumpOnTeleport) {
           if (!wantJump) {
             player.suppressJumpOnTeleport = false;
@@ -11166,14 +12722,14 @@ window.GameplayEngine = (() => {
             const onJumpTile = player.floorSurface === 'jump' ||
               getBlock(Math.round(player.pos.x), Math.floor(player.pos.y - 0.15), Math.round(player.pos.z))?.type === 'jump_tile' ||
               getBlock(Math.round(player.pos.x), Math.floor(player.pos.y - 1.0), Math.round(player.pos.z))?.type === 'jump_tile';
-            player.vel.y = onJumpTile ? window.TileEffects.jumpVelocity('jump_tile', 11.9) : 8.4;
+            player.vel.y = onJumpTile ? window.TileEffects.jumpVelocity('jump_tile', 11.9) : 8.4 * Math.sqrt(window.Extras15 && Extras15.ready() ? Extras15.mult(player, 'jumpHeight') : 1);
             player.grounded = false;
             player.jumpCount = 1;
             player.peakAirY = player.pos.y;
             window.SoundEngine?.playJump?.(onJumpTile);
             if (onJumpTile) window.UIEngine?.showPlayerToast?.(player?.id ?? 0, '2x Jump Tile Boost!');
           } else if (player.jumpCount < player.maxJumps) {
-            player.vel.y = 7.8;
+            player.vel.y = 7.8 * Math.sqrt(window.Extras15 && Extras15.ready() ? Extras15.mult(player, 'jumpHeight') : 1);
             player.jumpCount++;
             player.peakAirY = player.pos.y;
             window.SoundEngine?.playJump?.(true);
@@ -11202,7 +12758,7 @@ window.GameplayEngine = (() => {
         } else if (player.gliderOpen && !player.grounded) {
           player.vel.y = Math.max(-1.15, player.vel.y - 1.8 * dt);
         } else {
-          player.vel.y -= 21.5 * dt;
+          player.vel.y -= 21.5 * (window.LevelProps ? LevelProps.get().gravity : 1) * dt;
         }
       }
 
@@ -11336,6 +12892,12 @@ window.GameplayEngine = (() => {
       }
     }
 
+    if (window.LevelProps && LevelProps.get().edge === 'stop' && !isInActiveEditMode()) {   // level property: invisible walls at the edge and an invisible floor under holes
+      const mb = state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 };
+      player.pos.x = Math.max(mb.minX - 0.1, Math.min(mb.maxX + 0.1, player.pos.x));
+      player.pos.z = Math.max(mb.minZ - 0.1, Math.min(mb.maxZ + 0.1, player.pos.z));
+      if (player.pos.y < 0.5 && player.vel.y <= 0) { player.pos.y = 0.5; player.vel.y = 0; player.grounded = true; }
+    }
     if (player.pos.y < -6) {
       recordEliminationStats(player, 'Fell into Void', -1);
       respawnPlayerAtSpawn(player, 'Fell into Void');
@@ -11348,7 +12910,7 @@ window.GameplayEngine = (() => {
       const hz = Math.round(player.pos.z);
       // Damage values live in data/tiles.json (metadata.effects.damage) - see js/tileeffects.js
       const hzBlock = getBlock(hx, hy, hz) || getBlock(hx, hy - 1, hz);
-      const hzDmg = hzBlock ? window.TileEffects?.damage(hzBlock.type) : null;
+      const hzDmg = hzBlock ? window.TileEffects?.damage(hzBlock.type, tileOv(hzBlock)) : null;
       if (hzDmg) {
         player.hazardCooldown = hzDmg.interval;
         damagePlayer(player, hzDmg.amount, new THREE.Vector3(0, 0, 0), hzDmg.knockback, hzDmg.label, -1);
@@ -11465,10 +13027,30 @@ window.GameplayEngine = (() => {
       }
     }
 
+    if (isDataRig) window.CharRig.jointBend(player.rig);   // elbows / knees follow the swing
+    if (player.dying) {   // death animation plays out, then the player respawns
+      const dy = player.dying;
+      if (dy.t === 0) {
+        if (isDataRig) {
+          const da = window.CharRig.resolveAnim(player.rig.cfg, 'death');
+          if (da) { window.CharRig.startEmote(player, da, { sticky: true }); dy.dur = Math.max(dy.dur, window.CharRig.animDuration(da) + 0.7); }
+        }
+      }
+      dy.t += dt;
+      if (!isDataRig || !player.emote) player.rig.pivot.rotation.x = -Math.min(1, dy.t / 0.6) * Math.PI / 2;   // simple rigs: just topple over
+      if (dy.t >= dy.dur) {
+        player.dying = null;
+        if (isDataRig) window.CharRig.stopEmote(player);
+        player.rig.pivot.rotation.x = 0;
+        respawnPlayerAtSpawn(player, dy.reason);
+        return;
+      }
+    }
     // win / lose / taunt emotes (animations from char_animations.json) take over the skeleton while they play
     if (isDataRig && player.emote) {
       window.CharRig.updateEmote(player, dt, horizSpeed > 0.25 || player.isClimbing);
     }
+    if (window.FightMode) FightMode.pose(player);   // Fighter mode punch / kick / block / crouch poses
 
     // In 1st-person mode, hide own headGroup (including hat brim) for all players so it never clips into their camera,
     // and hide full body rig in solo/same-screen 1st-person view
@@ -11504,7 +13086,18 @@ window.GameplayEngine = (() => {
       fpsViewModel.visible = (state.cameraMode === 'fps' && !player.sniperZoomActive && !player.ctlRocket && state.screen !== 'menu');
     }
 
+    if (player.drivingCarId) seatDriverInCar(player);
     updateBombTrajectoryPreview(player);
+  }
+
+  // the driver sits where the car's tagged parts say: pelvis on the seat, feet on the pedals, hands on the wheel
+  function seatDriverInCar(player) {
+    try {
+      if (!window.BodyParts || !player.rig || !player.rig.bones) return;
+      const car = driveableCars.find(c => c && (c.id === player.drivingCarId || c.driverId === player.id)); const g = car && (car.group || car.mesh); if (!g) return;
+      const m = BodyParts.mounts(g); if (!m.pelvis.length) return;
+      BodyParts.poseSeated(player.rig, m, player.yaw);
+    } catch (e) { /* keep the normal pose */ }
   }
 
   function spawnWaterBubble(x, y, z) {
@@ -11884,8 +13477,8 @@ window.GameplayEngine = (() => {
     window.UIEngine?.showPlayerToast?.(
       player.id,
       isBed
-        ? `Lying on ${label} (+5 HP / 2s) • Press X / Fire / Jump to stand`
-        : `Sat on ${label} • Press X / Fire / Jump to stand`
+        ? `Lying on ${label} (+5 HP / 2s) • Press Square / Jump to stand`
+        : `Sat on ${label} • Press Square / Jump to stand`
     );
     return true;
   }
@@ -11906,7 +13499,7 @@ window.GameplayEngine = (() => {
     return true;
   }
 
-  const TOGGLEABLE_OPEN_TYPES = new Set(['door', 'simple_door', 'gate']);
+  const TOGGLEABLE_OPEN_TYPES = new Set(['door', 'locked_door', 'simple_door', 'gate']);
 
   function findNearbyDoorBlock(player, maxDist = 2.15) {
     if (!player || !player.pos || typeof blocksMap === 'undefined') return null;
@@ -11929,18 +13522,26 @@ window.GameplayEngine = (() => {
     if (!doorBlock) return false;
     const isSimpleOrGate = (doorBlock.type === 'simple_door' || doorBlock.type === 'gate');
     const nameLabel = doorBlock.type === 'simple_door' ? 'Simple Door' : (doorBlock.type === 'gate' ? 'Gate' : 'Door');
-    doorBlock.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 6.2 }, doorBlock.meta || {});
+    doorBlock.meta = Object.assign({ isOpen: false, targetLevel: '', targetX: 0, targetY: 1, targetZ: 6.2 }, doorBlock.meta || {});
+    if (window.Extras15 && !window.Extras15.doorMayOpen(player, doorBlock)) return true;   // locked: shows its own prompt
     doorBlock.meta.isOpen = !doorBlock.meta.isOpen;
     WorldEngine.setDoorOpenVisual?.(doorBlock, doorBlock.meta.isOpen);
     window.SoundEngine?.playUseWeapon?.();
-    const tgtName = doorBlock.meta.targetLevel || 'bar';
+    // a "knock" door remembers being used in a talk variable (only the first time: a finished task is not reset)
+    const knock = doorBlock.meta.props && doorBlock.meta.props.knockVar;
+    if (knock && window.QLang && !QLang.getVar(String(knock).toLowerCase())) {
+      QLang.run(knock + ' = 1'); window.QGame?.save?.();
+      if (player) window.UIEngine?.showPlayerToast?.(player.id, '✊ You knocked on the ' + (doorBlock.meta.label || 'door') + '. Go and tell the guide.');
+      return true;
+    }
+    const tgtName = doorBlock.meta.targetLevel || '';
     if (player) {
       window.UIEngine?.showPlayerToast?.(
         player.id,
         doorBlock.meta.isOpen
           ? (isSimpleOrGate
               ? `${nameLabel} opened -> Walk through (Fire to close)`
-              : `Door opened -> Walk through to enter ${tgtName} (Fire to close)`)
+              : (tgtName ? `Door opened -> Walk through to enter ${tgtName} (Fire to close)` : 'Door opened (Fire to close)'))
           : `${nameLabel} closed (Fire to open)`
       );
     }
@@ -11964,7 +13565,7 @@ window.GameplayEngine = (() => {
       return;
     }
 
-    nearDoor.meta = Object.assign({ isOpen: false, targetLevel: 'bar', targetX: 0, targetY: 1, targetZ: 6.2 }, nearDoor.meta || {});
+    nearDoor.meta = Object.assign({ isOpen: false, targetLevel: '', targetX: 0, targetY: 1, targetZ: 6.2 }, nearDoor.meta || {});
     const promptText = nearDoor.meta.isOpen ? 'Fire to close' : 'Fire to open';
     const promptKey = `${nearDoor.x},${nearDoor.y},${nearDoor.z}:${promptText}`;
     if (player._lastDoorPromptKey !== promptKey) {
@@ -11974,7 +13575,7 @@ window.GameplayEngine = (() => {
       }
     }
 
-    if (nearDoor.type === 'door' && nearDoor.meta.isOpen && !player._doorExitRequired && (player.doorCooldown || 0) <= 0) {
+    if ((nearDoor.type === 'door' || nearDoor.type === 'locked_door') && nearDoor.meta.targetLevel && nearDoor.meta.isOpen && !player._doorExitRequired && (player.doorCooldown || 0) <= 0) {
       const distCenter = Math.hypot(player.pos.x - nearDoor.x, player.pos.z - nearDoor.z);
       if (distCenter <= 0.85) {
         player.doorCooldown = 2.0;
@@ -12297,6 +13898,7 @@ window.GameplayEngine = (() => {
     if (typeof updateActiveEditDrags === 'function') updateActiveEditDrags(dt, players);
     if (typeof updateActiveObjBuilders === 'function') updateActiveObjBuilders(players);
     if (typeof updatePathGizmos === 'function') updatePathGizmos(players);
+    try { window.FishRegions?.update(dt); window.SaveGame?.frame(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('fish regions / clock', e); }
     const nowSec = performance.now() * 0.001;
     for (const p of players) {
       if (window.WeaponEngine) WeaponEngine.tickPlayer(p, dt); // ammo / charge / energy recharge, timed weapons
@@ -12340,7 +13942,12 @@ window.GameplayEngine = (() => {
       }
 
       if (collectedBy) {
-        if (c.type === 'weapon' || c.type === 'ammo') {
+        if (c.type === 'item') {
+          window.InventoryEngine?.add(collectedBy, c.itemId, c.amount);
+          window.SoundEngine?.playCollectCoin?.();
+          if (collectedBy.id < 2 || state.playerCount <= 2) window.UIEngine?.showToast(`P${collectedBy.id + 1} picked up ${c.amount > 1 ? c.amount + ' x ' : ''}${window.InventoryEngine?.info?.(c.itemId)?.name || c.itemId}`);
+          window.UIEngine?.renderHotbar?.(); window.UIEngine?.updateSplitScreenOverlays?.(true);
+        } else if (c.type === 'weapon' || c.type === 'ammo') {
           const msg = c.type === 'weapon' ? WeaponEngine.pickupWeapon(collectedBy, c.weaponId) : (WeaponEngine.addAmmo(collectedBy, c.ammoType, c.amount), `Picked up ${c.amount} ${c.ammoType} ammo`);
           window.SoundEngine?.playCollectCoin?.();
           if (msg && (collectedBy.id < 2 || state.playerCount <= 2)) window.UIEngine?.showToast(`P${collectedBy.id + 1} ${msg}`);
@@ -12380,19 +13987,26 @@ window.GameplayEngine = (() => {
     for (const tb of arrowTrapBlocks) {
       tb.fireCooldown -= dt;
       if (tb.fireCooldown <= 0) {
-        tb.fireCooldown = window.TileEffects?.projectile(tb.type || 'arrow_trap')?.interval ?? 2.6;
+        tb.fireCooldown = trapCfg(tb).interval;
         if (state.screen === 'play' || state.isPreviewingEdit) {
-          // at most maxProjectilesAllowed of this trap's projectiles may exist; it fires again once one has died
-          const fx = window.TileEffects?.projectile(tb.type || 'arrow_trap');
+          // at most maxProjectilesAllowed of this trap's projectiles may exist; firing another removes the oldest
+          if (tb.meta && tb.meta.props && tb.meta.props.needSwitch && !tb.meta.switchActive) continue;   // waits for its connected switch
+          const fx = trapCfg(tb);
           const live = projectiles.reduce((n, pr) => n + (pr.trapRef === tb ? 1 : 0), 0);
-          if (live < (fx ? fx.maxProjectilesAllowed : 1)) fireTrapArrow(tb);
-          else tb.fireCooldown = 0.1; // check again shortly: the next one goes out as soon as one dies
+          const cap = fx ? fx.maxProjectilesAllowed : 1;
+          if (live >= cap) {   // over the limit: the oldest of this trap's projectiles is removed to make room for the new one
+            const oi = projectiles.findIndex(pr => pr.trapRef === tb);
+            if (oi >= 0) { const old = projectiles[oi]; if (old.mesh) { scene.remove(old.mesh); disposeTree(old.mesh); } projectiles.splice(oi, 1); }
+          }
+          fireTrapArrow(tb);
         }
       }
     }
 
     for (const a of animals) {
       if (a.hitFlash > 0) a.hitFlash -= dt;
+      const gf = a.gxFx;   // gadget effects: carried / flung / jammed animals do not walk their path
+      if (gf && (gf.held || gf.fling || gf.jam > 0)) { if (a.actor) a.actor.update(dt, 0); continue; }
       if (a.act) { animalRunAction(a, dt); continue; }
       const target = a.waypoints[a.wpIndex];
       if (!target) continue;
@@ -12406,18 +14020,20 @@ window.GameplayEngine = (() => {
         if (a.actor) a.actor.update(dt, 0);
         if (arrived.actions && arrived.actions.length) animalStartNode(a, arrived);
       } else {
-        const spd = a.speed * (a.speedMul || 1);
-        const vx = (dx / dist) * spd;
-        const vz = (dz / dist) * spd;
+        const gSign = gf && gf.mix > 0 ? -1 : 1;   // mixed signal: walks backwards
+        const spd = a.speed * (a.speedMul || 1) * (gf && gf.blind > 0 ? 0.5 : 1);
+        const vx = (dx / dist) * spd * gSign + (gf && gf.glitch > 0 ? (Math.random() - 0.5) * spd : 0);
+        const vz = (dz / dist) * spd * gSign + (gf && gf.glitch > 0 ? (Math.random() - 0.5) * spd : 0);
         a.pos.x += vx * dt;
         a.pos.z += vz * dt;
-        a.pos.y = findSurfaceY(a.pos.x, a.pos.z);
+        a.pos.y = findSurfaceY(a.pos.x, a.pos.z) + (a.hover ? a.hover + Math.sin(performance.now() / 380 + a.bob) * 0.15 : 0);   // butterflies hover and bob
         a.mesh.position.copy(a.pos);
         a.mesh.rotation.y = Math.atan2(vx, vz);
         if (a.actor) a.actor.update(dt, spd);
       }
     }
 
+    updateHitTexts(dt);
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const proj = projectiles[i];
       proj.life -= dt;
@@ -12425,17 +14041,21 @@ window.GameplayEngine = (() => {
       const isBullet = proj.kind === 'gun' || proj.kind === 'simple_gun' || proj.kind === 'sniper';
       if (isArrow) {
         proj.vel.y -= (proj.gravity !== undefined ? proj.gravity : 6.5) * dt;
-        if (proj.vel.lengthSq() > 0.01) {
+        if (proj.spin) { proj.mesh.rotation.x += 9 * dt; proj.mesh.rotation.z += 6 * dt; }
+        else if (!proj.upright && proj.vel.lengthSq() > 0.01) {
           proj.mesh.lookAt(proj.mesh.position.clone().add(proj.vel));
         }
       }
+      const prevPos = proj.mesh.position.clone();
       proj.mesh.position.addScaledVector(proj.vel, dt);
+      if (proj.trailFx && window.ParticleEngine) ParticleEngine.trail(proj.trailFx, proj, proj.mesh.position, dt, { scene });
 
       let removeProj = proj.life <= 0;
       let keepStuckMesh = false;
       const pos = proj.mesh.position;
 
       if (!removeProj && isSolidAt(Math.round(pos.x), Math.round(pos.y), Math.round(pos.z))) {
+        if (window.Extras15) Extras15.hitNear(pos, getPlayerById(proj.ownerId));   // hit switches toggle when any arrow / bullet / rocket touches them
         if (proj.kind === 'rocket') {
           detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
         } else if (isBullet) {
@@ -12447,6 +14067,10 @@ window.GameplayEngine = (() => {
         removeProj = true;
       }
 
+      if (!removeProj && window.Extras15 && Extras15.shootBall(pos, proj.ownerId)) {   // a bullet / arrow / rocket pops a beach ball
+        removeProj = true;
+        if (isBullet) spawnBulletImpactEffect(pos.clone(), 'surface');
+      }
       if ((proj.shieldCooldown || 0) > 0) {
         proj.shieldCooldown = Math.max(0, proj.shieldCooldown - dt);
       }
@@ -12456,7 +14080,13 @@ window.GameplayEngine = (() => {
           if (targetP.id === proj.ownerId) continue;
           if (proj.shieldDeflectedBy === targetP.id && (proj.shieldCooldown || 0) > 0) continue;
           const pCenter = targetP.pos.clone().add(new THREE.Vector3(0, targetP.crouching ? 0.45 : 0.85, 0));
-          if (pCenter.distanceTo(pos) < 0.92) {
+          // a skeleton with tagged bones: the projectile path is tested against the body parts (which one was hit); otherwise the old sphere
+          let partHit = null, touched;
+          if (window.BodyParts && targetP.rig && !targetP.drivingCarId && BodyParts.hasVolumes(targetP.rig)) {
+            if (pCenter.distanceTo(pos) < 2.4) partHit = BodyParts.hit(targetP.rig, prevPos, pos);
+            touched = !!partHit;
+          } else touched = pCenter.distanceTo(pos) < 0.92;
+          if (touched) {
             const targetEq = getEquippedItemForPlayer(targetP);
             const shieldBlocking = !!(targetP.shieldActive && targetEq?.id === 'shield' && proj.kind !== 'rocket');
             if (shieldBlocking && reflectProjectileOffShield(proj, targetP, pos)) {
@@ -12467,7 +14097,8 @@ window.GameplayEngine = (() => {
               detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
             } else {
               const kb = proj.vel.clone().setY(0).normalize();
-              damagePlayer(targetP, proj.damage, kb, 6, proj.kind === 'trap_arrow' ? 'Arrow Trap' : 'Projectile', proj.ownerId);
+              const pd = partDamage(proj.damage, partHit);
+              damagePlayer(targetP, pd.amount, kb, 6, (proj.kind === 'trap_arrow' ? 'Arrow Trap' : 'Projectile') + (pd.label ? ' (' + pd.label + ')' : ''), proj.ownerId);
               if (isBullet) {
                 spawnBulletImpactEffect(pos.clone(), 'player');
               } else if (isArrow) {
@@ -12500,11 +14131,16 @@ window.GameplayEngine = (() => {
       if (!removeProj && proj.ownerId >= 0) {
         for (let j = animals.length - 1; j >= 0; j--) {
           const a = animals[j];
-          if (a.pos.clone().add(new THREE.Vector3(0, 0.5, 0)).distanceTo(pos) < 0.85) {
+          const aRig = a.actor && a.actor.rig; let aHit = null, aTouched;
+          if (window.BodyParts && aRig && BodyParts.hasVolumes(aRig)) {
+            if (a.pos.clone().add(new THREE.Vector3(0, 0.5, 0)).distanceTo(pos) < 2.4) aHit = BodyParts.hit(aRig, prevPos, pos);
+            aTouched = !!aHit;
+          } else aTouched = a.pos.clone().add(new THREE.Vector3(0, 0.5, 0)).distanceTo(pos) < 0.85;
+          if (aTouched) {
             if (proj.kind === 'rocket') {
               detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
             } else {
-              a.hp -= proj.damage;
+              a.hp -= partDamage(proj.damage, aHit).amount;
               if (isBullet) {
                 spawnBulletImpactEffect(pos.clone(), 'animal');
               }
@@ -12530,8 +14166,9 @@ window.GameplayEngine = (() => {
 
       if (removeProj) {
         if (!keepStuckMesh) {
-          scene.remove(proj.mesh);
+          scene.remove(proj.mesh); disposeTree(proj.mesh);
         }
+        if (proj.trailFx && window.ParticleEngine) ParticleEngine.endTrail(proj);
         projectiles.splice(i, 1);
       }
     }
@@ -12540,6 +14177,7 @@ window.GameplayEngine = (() => {
     for (let i = stuckArrows.length - 1; i >= 0; i--) {
       const arr = stuckArrows[i];
       arr.age += dt;
+      if (arr.age > 60 && !arr.attachedEntity) { scene.remove(arr.mesh); disposeTree(arr.mesh); stuckArrows.splice(i, 1); continue; }
       if (arr.attachedEntity) {
         const stillValid = arr.entityType === 'animal'
           ? animals.includes(arr.attachedEntity)
@@ -12559,7 +14197,7 @@ window.GameplayEngine = (() => {
       ef.age += dt;
       const t = ef.age / ef.maxAge;
       if (t >= 1) {
-        if (ef.group && scene) scene.remove(ef.group);
+        if (ef.group && scene) { scene.remove(ef.group); disposeTree(ef.group); }
         bulletImpactEffects.splice(i, 1);
         continue;
       }
@@ -12583,8 +14221,10 @@ window.GameplayEngine = (() => {
       for (const p of players) {
         if (p.pos.distanceTo(d.pos) < 1.25) {
           const dfx = window.TileEffects.collect(d.matType);
-          const qtyGain = dfx.materials[d.matType] ?? 1;
-          window.StateStore.matsOf(p)[d.matType] = (window.StateStore.matsOf(p)[d.matType] || 0) + qtyGain;
+          const known = dfx.materials[d.matType] !== undefined;
+          const qtyGain = known ? dfx.materials[d.matType] * (d.qty || 1) : (d.qty || 1);
+          if (known || !window.InventoryEngine) window.StateStore.matsOf(p)[d.matType] = (window.StateStore.matsOf(p)[d.matType] || 0) + qtyGain;
+          else InventoryEngine.add(p, d.matType, qtyGain);   // anything else (weapons, food, fish...) goes to a hold slot, then the bag
           if (dfx.points) awardPlayerPoints(p.id, dfx.points);
           if (dfx.heal) p.hp = Math.min(100, p.hp + dfx.heal);
           window.SoundEngine?.playCollectMaterial?.();
@@ -12650,6 +14290,7 @@ window.GameplayEngine = (() => {
       return;
     }
 
+    if (st.playerCount === 1 && players[0] && players[0].uiOpen) return;   // one player: the clock waits while you talk, plant, shop...
     st.matchElapsedSec = (st.matchElapsedSec || 0) + dt;
     st.matchTimeRemainingSec = Math.max(0, (st.matchDurationSec || 180) - st.matchElapsedSec);
 
@@ -12672,6 +14313,7 @@ window.GameplayEngine = (() => {
       } catch (e) { console.warn('emote start failed', e); }
       window.SoundEngine?.playGameOver?.();
       try { window.InventoryEngine?.close?.(); } catch (e) { /* craft / shop screen closes so the results can show */ }
+      try { window.Plants?.close?.(); window.Talk?.close?.(); } catch (e) { console.warn('closing a screen at match end failed', e); }
       for (const p of players) { if (p) p.uiOpen = false; }
       window.UIEngine?.openMatchSummaryModal?.();
     }
@@ -12684,7 +14326,7 @@ window.GameplayEngine = (() => {
         const deaths = p.deaths || 0;
         return {
           id: p.id,
-          label: `P${p.id + 1}${p.isBot ? ' (Bot)' : ''}`,
+          label: `P${p.id + 1}${p.isBot ? ' (Bot)' : ''}${p.team !== undefined && StateStore.state.modeTeams > 0 ? ' [' + (window.ModeEngine ? ModeEngine.teamName(p.team) : 'Team ' + (p.team + 1)) + ']' : ''}`,
           kills,
           deaths,
           netScore: kills - deaths,
@@ -13170,6 +14812,35 @@ window.GameplayEngine = (() => {
     if (!simulatedCtx) players = allPlayers;
   });
 
+
+  // ---- Update 15 modules get their window into the game here
+  function initExtras15() {
+    if (!window.Extras15 || Extras15.ready()) return;
+    const ctx = {
+      scene: () => scene, levelScene: () => WorldEngine.levelScene, state: () => state, players: () => players, animals: () => animals, blocksMap: () => blocksMap,
+      getBlock, isSolidAt, isLiquidAt, removeBlock: (x, y, z, f) => removeBlock(x, y, z, f),
+      rumble: (pl, amt, ms) => triggerJoypadRumble(pl && pl.id != null ? pl.id : 0, amt, ms),
+      damagePlayer, hurtAnimal: swHurtAnimal, toast: swToast, look: swLookDir, eye: swEyePos, floorY: swFloorY,
+      fireHeld: swFireHeld, circleHeld: swCircleHeld, pad: swPad, keys: swKeys, cameraMode: () => state.cameraMode, viewModeActive: () => { const a = window.ViewModes && ViewModes.active && ViewModes.active(); return !!a && a !== 'classic'; },
+      detonate: (c, r, d, owner, label) => detonateAt(c, r, d, owner, 12, label || 'Beach ball'),
+      equipped: getEquippedItemForPlayer, selectedTile: getSelectedTileBlock, flipSwitch: swFlipSwitch, anim: (p, t, d) => triggerWeaponAnimation(p, t, d),
+      aimCell: (p) => getObjBuilderCursorCell(p, 0, false, 0), setBlock: (x, y, z, t) => setBlock(x, y, z, t, true),
+      addItem: (p, id, n) => InventoryEngine.add(p, id, n), spawnDrop: (id, pos) => spawnDroppedMaterial(id, pos.x, pos.y, pos.z),
+      player: (id) => (id >= 0 ? (getPlayerById(id) || allPlayers[id] || null) : null),
+      targets: (viewer) => { const out = []; for (const q of players) if (q && q !== viewer && q.pos && q.hp > 0) out.push({ pos: q.pos, yaw: q.yaw }); for (const a of animals) if (a && a.pos && a.hp > 0) out.push({ pos: a.pos, yaw: a.mesh && a.mesh.rotation ? a.mesh.rotation.y : 0, animal: true }); return out; },
+    };
+    window.QGame?.init({ players: () => players, blocks: () => blocksMap, animals: () => animals, getBlock, toast: (p, m) => window.UIEngine?.showPlayerToast?.(p.id, m, 2400), state: () => state });
+    ctx.blocks = () => blocksMap; ctx.animals = () => animals; ctx.items = () => (typeof droppedItems !== 'undefined' ? droppedItems : []);
+    ctx.setCameraMode = (m) => { state.cameraMode = m; try { window.UIEngine?.syncCameraModeLabel?.(); } catch (e) { /* ignore */ } };
+    ctx.camera = (p) => window.WorldEngine?.playerCameras?.[p.id] || window.WorldEngine?.camera;
+    ctx.itemMesh = (id, size) => itemModelMesh(id, size);
+    ctx.animalSize = (a) => { const d = window.AnimalEngine?.get?.(a.kind); const k = { butterfly: 0.3, blue_butterfly: 0.3, red_butterfly: 0.3, yellow_butterfly: 0.3, ladybird: 0.15, chicken: 0.5, rabbit: 0.5, cat: 0.6, dog: 0.8, pig: 1.1, sheep: 1.3, cow: 1.9, horse: 2.2 }; return Number(a.size) || Number(d && d.size) || k[a.kind] || 1; };
+    ctx.removeAnimal = (a) => { const i = animals.indexOf(a); if (a.mesh) scene.remove(a.mesh); if (a.group) scene.remove(a.group); if (i >= 0) animals.splice(i, 1); };
+    Extras15.init(ctx); window.Camera15?.init(ctx); window.Net15?.init(ctx); window.Fishing15?.init(ctx); window.Blueprint15?.init(ctx); window.Plants?.init?.(ctx);
+    window.FishRegions?.init({ scene: () => scene, state: () => state, players: () => players, isEdit: isInActiveEditMode, equipped: getEquippedItemForPlayer, isLiquidAt, aimTarget: resolveEditTargetBlock, aimCell: (p) => getObjBuilderCursorCell(p, 0, false, 0), camera: (p) => window.WorldEngine?.playerCameras?.[p.id] || window.WorldEngine?.camera, keys: swKeys, toast: (p, m) => window.UIEngine?.showPlayerToast?.(p.id, m, 2800) }); window.CharMenu15?.init(ctx); window.FightMode?.init(ctx);
+  }
+  setTimeout(initExtras15, 0);
+
   return {
     beginLevelSimulation,
     endLevelSimulation,
@@ -13220,6 +14891,7 @@ window.GameplayEngine = (() => {
     performKickBlock,
     performPickupOrDropBlock,
     performPrimaryAction,
+    slotLayout,
     syncPlayerWeaponsForCurrentMode,
     syncAllPlayersWeaponsForCurrentMode,
     rotateAimedTileLeft10,
@@ -13231,6 +14903,7 @@ window.GameplayEngine = (() => {
     deleteAimedSpecialObject,
     deleteSelectedOrAimedBlock,
     rotateAimedBlockForPlayer,
+    flipSwitchBlock, openEditPropsForPlayer,
     scaleAimedBlockForPlayer,
     replaceAimedSingleBlock,
     toggleEditGunDragForPlayer,
@@ -13255,6 +14928,8 @@ window.GameplayEngine = (() => {
     deletePendingSelectionBlocks,
     cancelJetpackForPlayer,
     performPlaceAction,
+    gxBeforeRender,
+    gxAfterRender,
     performRemoveAction,
     removeBlockAtCoords,
     placeSelectedEditItemAt,
@@ -13312,7 +14987,8 @@ window.GameplayEngine = (() => {
       srcKey = srcKey || `${sx},${sy},${sz}`;
 
       let dest = null;
-      if (LETTER_TP.has(src.type)) {
+      { const tg = src.meta && src.meta.props && src.meta.props.target; if (tg) { const tb = getBlock(tg.x, tg.y, tg.z); if (tb && tb !== src && (tb.type === 'teleport_tile' || LETTER_TP.has(tb.type))) dest = tb; } }   // chosen in the L3 menu
+      if (dest) { /* explicit target */ } else if (LETTER_TP.has(src.type)) {
         if (typeof WorldEngine?.findNearestTeleportTile === 'function') {
           dest = WorldEngine.findNearestTeleportTile(src.x, src.y, src.z, src.type);
         } else {

@@ -82,6 +82,9 @@ window.LevelEngine = (() => {
 
   function applyLevelDefinition(lvl) {
     if (!lvl || typeof lvl !== 'object') return;
+    window.LevelProps?.load?.(lvl.levelProps);
+    window.FishRegions?.load?.(lvl.fishing);
+    window.CgiMode?.load?.(lvl.cgi);
 
     if (lvl.range && typeof lvl.range === 'object') {
       applyTileRangeEntry(lvl.range);
@@ -192,7 +195,7 @@ window.LevelEngine = (() => {
     if (blk) {
       blk.rotationDeg = mergedMeta.rotationDeg;
       blk.tileScale = mergedMeta.tileScale;
-      if (rawBlock.type === 'door' || rawBlock.type === 'simple_door' || rawBlock.type === 'gate') {
+      if (rawBlock.type === 'door' || rawBlock.type === 'locked_door' || rawBlock.type === 'simple_door' || rawBlock.type === 'gate') {
         blk.meta = Object.assign({ isOpen: false }, blk.meta || {}, mergedMeta);
         WorldEngine.setDoorOpenVisual?.(blk, !!blk.meta.isOpen);
       }
@@ -648,7 +651,22 @@ window.LevelEngine = (() => {
       spawnAnimal('chicken', [{ x: -14, z: 14 }, { x: -10, z: 15 }, { x: -11, z: 11 }, { x: -15, z: 11 }]);
       spawnAnimal('cow', [{ x: -8, z: 1 }, { x: -5, z: 2 }, { x: -5, z: 4 }, { x: -8, z: 3 }]);
       spawnAnimal('cow', [{ x: 8, z: -12 }, { x: 12, z: -10 }, { x: 12, z: -4 }, { x: 8, z: -4 }]);
+      // critters for the net: butterflies flutter around, ladybirds crawl (anything smaller than the net head is caught)
+      spawnAnimal('blue_butterfly', [{ x: 2, z: 6 }, { x: 5, z: 8 }, { x: 3, z: 11 }, { x: 0, z: 8 }]); spawnAnimal('blue_butterfly', [{ x: -3, z: 7 }, { x: -6, z: 9 }, { x: -4, z: 12 }]);
+      spawnAnimal('red_butterfly', [{ x: 6, z: 4 }, { x: 9, z: 6 }, { x: 8, z: 9 }, { x: 5, z: 7 }]); spawnAnimal('yellow_butterfly', [{ x: -2, z: 3 }, { x: -5, z: 5 }, { x: -3, z: 8 }]);
+      spawnAnimal('ladybird', [{ x: 1, z: 4 }, { x: 2, z: 5 }, { x: 0.5, z: 5.5 }]); spawnAnimal('ladybird', [{ x: -1, z: 9 }, { x: 0, z: 10 }, { x: -2, z: 10 }]);
       spawnAnimal('cow', [{ x: -16, z: -15 }, { x: -11, z: -16 }, { x: -11, z: -12 }, { x: -16, z: -12 }]);
+      // supply chests on the west side of the map: one per inventory tab, each holding every item of that kind
+      [['materials', 'Materials', '#b45309'], ['weapons', 'Weapons', '#dc2626'], ['food', 'Food', '#16a34a'], ['fish', 'Fish', '#2563eb'], ['blueprints', 'Blueprints', '#7c3aed'], ['keys', 'Key items', '#f59e0b'], ['accessories', 'Accessories', '#0891b2'], ['misc', 'Misc', '#64748b']].forEach(([kind, label, color], i) => {
+        setBlock(-30, 1, -12 + i * 4, 'chest', false, null, { chest: { items: {}, color, label, starter: kind, locked: false, breakable: false, editable: true, keyItem: 'magic_key' } });
+      });
+      // talkers: Square next to one (talk files: data/talk/*.json, edited in the Talk & Query editor)
+      setBlock(-24, 1, -12, 'npc_talker', false, null, { props: { talk: 'bridge_builder', label: 'Bridge Builder' } });
+      setBlock(-24, 1, -9, 'npc_talker', false, null, { props: { talk: 'mountain_door', label: 'Mountain Guide' } });
+      // the door the Mountain Guide asks you to knock on (Fire next to it)
+      setBlock(-24, 1, -5, 'door', false, null, { doorId: 'mountain_door', label: 'Mountain Door', isOpen: false, targetLevel: '', targetX: 0, targetY: 1, targetZ: 0, props: { label: 'Mountain Door', knockVar: 'tval4' } });
+      // plant pots: Square next to one for plant / maintain / clear / view
+      for (let i = 0; i < 3; i++) setBlock(-27, 1, -12 + i * 2, 'plant_pot', false, null, {});
       setBlock(0, 1, 8, 'door', false, null, {
         doorId: 'frontier_to_bar',
         label: 'Door to bar.level',
@@ -869,7 +887,10 @@ window.LevelEngine = (() => {
       })),
       cars: exportedCars,
       swings: exportedSwings,
-      slides: exportedSlides
+      slides: exportedSlides,
+      levelProps: window.LevelProps ? LevelProps.snapshot() : undefined,
+      fishing: window.FishRegions && FishRegions.hasData() ? FishRegions.snapshot() : undefined,
+      cgi: window.CgiMode ? CgiMode.snapshot() : undefined
     };
   }
 
@@ -890,6 +911,9 @@ window.LevelEngine = (() => {
     if (!data || (!Array.isArray(data.blocks) && !Array.isArray(data.ranges) && !data.range)) return false;
     const targetRoom = sanitizeLevelFileName(data.roomName || data.name) || getCurrentRoomName() || 'frontier';
     prepareLevelContext(targetRoom, true);
+    window.LevelProps?.load?.(data.levelProps);
+    window.FishRegions?.load?.(data.fishing);   // gravity, light, sky, edge behaviour ... saved with the level
+    window.CgiMode?.load?.(data.cgi);             // pre-rendered CGI scene (camera + baked images)
     if (data.mapBounds && typeof data.mapBounds === 'object') {
       state.mapBounds = {
         minX: Number(data.mapBounds.minX ?? -43),
@@ -998,7 +1022,7 @@ window.LevelEngine = (() => {
     // Final enforcement pass for all blocks, cars, swings, slides, traps, and collectibles
     for (const b of blocksMap.values()) {
       if (!b) continue;
-      if (b.type === 'door' || b.type === 'simple_door' || b.type === 'gate') {
+      if (b.type === 'door' || b.type === 'locked_door' || b.type === 'simple_door' || b.type === 'gate') {
         WorldEngine.setDoorOpenVisual?.(b, !!(b.meta && b.meta.isOpen));
       }
       WorldEngine.applyBlockTransform?.(b);

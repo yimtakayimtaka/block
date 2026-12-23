@@ -3,7 +3,8 @@
 /* Character Studio - part editor, texture / UVW / face painting and point (vertex) editing. */
 (() => {
   const A = CharStudio.api, { S, h, Panel } = A;
-  const TYPES = ['box', 'sphere', 'cylinder', 'cone', 'plane'];
+  const TYPES = ['box', 'sphere', 'cylinder', 'cone', 'plane', 'torus', 'ring', 'disc'];
+  const ADD_TYPES = TYPES.concat(['part']);   // 'part' = a whole other model (tile, character / animal part, weapon, skin, item, spell)
   const clone = CharRig.clone;
   const round = (v, n) => Math.round(v * (n || 1000)) / (n || 1000);
 
@@ -57,6 +58,7 @@
     scr.afterRebuild = (rig) => {
       const s = sel(); if (!s) return;
       rig.root.traverse(o => {
+        if (o.isGroup && o.userData.partId === part.id && o.userData.primId === s.id && THREE.BoxHelper) { try { rig.root.add(new THREE.BoxHelper(o, 0xfbbf24)); } catch (e) { } return; }
         if (o.isMesh && o.userData.partId === part.id && o.userData.primId === s.id && THREE.EdgesGeometry && THREE.LineSegments) {
           const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry), new THREE.LineBasicMaterial({ color: 0xfbbf24 }));
           o.add(e);
@@ -81,20 +83,29 @@
         items.push({ kind: 'action', label: '+ Add socket', onSelect: () => A.prompt('New socket "name x y z"', 'head_top 0 0.55 0', (v) => { const t = String(v).trim().split(/\s+/); if (t[0]) { part.sockets[t[0]] = [Number(t[1]) || 0, Number(t[2]) || 0, Number(t[3]) || 0]; fillInspector(true); } }) });
       }
       items.push({ kind: 'header', label: 'Add a shape' });
-      items.push({ kind: 'choice', label: '＋ Add', get: () => addType, options: TYPES.map(t => ({ v: t, l: t })), set: (v) => { addType = v; }, onSelect: () => addShape(addType) });
+      items.push({ kind: 'choice', label: '＋ Add', get: () => addType, options: ADD_TYPES.map(t => ({ v: t, l: t === 'part' ? 'part (load a model…)' : t })), set: (v) => { addType = v; if (v === 'part') addPartShape(); }, onSelect: () => (addType === 'part' ? addPartShape() : addShape(addType)) });
       if (s) {
         items.push({ kind: 'header', label: 'Shape: ' + s.id + '  (' + s.type + ')   [L1/R1 = prev/next]' });
-        if (s.type !== 'mesh') items.push({ kind: 'choice', label: 'Type', get: () => s.type, options: TYPES.map(t => ({ v: t, l: t })), set: (v) => { s.type = v; if (v !== 'box' && v !== 'plane' && !s.seg) s.seg = 8; touch(true); } });
+        if (s.type === 'part') { items.push({ kind: 'info', label: 'Model', get: () => partLabel(s.ref) }); items.push({ kind: 'action', label: '🔁 Change part…', onSelect: () => choosePart((ref) => { s.ref = ref; touch(true); }) }); }
+        else if (s.type !== 'mesh') items.push({ kind: 'choice', label: 'Type', get: () => s.type, options: TYPES.map(t => ({ v: t, l: t })), set: (v) => { s.type = v; if (v !== 'box' && v !== 'plane' && !s.seg) s.seg = 8; touch(true); } });
         items.push(...vecRows('Move', () => s.pos || (s.pos = [0, 0, 0])));
         items.push(...vecRows('Rotate°', () => s.rot || (s.rot = [0, 0, 0]), { step: 5, dec: 0 }));
         if (s.type !== 'mesh') items.push(...vecRows('Size', () => s.size || (s.size = [0.2, 0.2, 0.2]), { min: 0.01 }));
         items.push(num('Scale', () => (typeof s.scale === 'number' ? s.scale : 1), (v) => { s.scale = v; }, { step: 0.05, min: 0.05 }));
-        if (s.type === 'sphere' || s.type === 'cylinder' || s.type === 'cone') items.push(num('Segments', () => s.seg || 8, (v) => { s.seg = Math.round(v); }, { step: 1, min: 3, max: 24, dec: 0 }));
+        if (s.type !== 'part' && (s.type === 'sphere' || s.type === 'cylinder' || s.type === 'cone')) items.push(num('Segments', () => s.seg || 8, (v) => { s.seg = Math.round(v); }, { step: 1, min: 3, max: 24, dec: 0 }));
         if (s.type === 'cylinder') items.push(num('Taper (top/bottom)', () => (typeof s.taper === 'number' ? s.taper : 1), (v) => { s.taper = v; }, { step: 0.05, min: 0, max: 2 }));
+        if (s.type !== 'part') {
         items.push({ kind: 'color', label: 'Colour', tokens: true, get: () => s.color || '@accent', set: (v) => { s.color = v; touch(true); } });
-        items.push(num('Opacity', () => (typeof s.opacity === 'number' ? s.opacity : 1), (v) => { s.opacity = v >= 1 ? undefined : v; }, { step: 0.1, min: 0.1, max: 1 }));
+        items.push(num('Opacity', () => (typeof s.opacity === 'number' ? s.opacity : 1), (v) => { s.opacity = v >= 1 ? undefined : v; }, { step: 0.05, min: 0.05, max: 1 }));
+        items.push({ kind: 'toggle', label: 'Cut out clear texture pixels', get: () => !!s.cutout, set: (v) => { s.cutout = v || undefined; touch(true); } });
+        items.push({ kind: 'toggle', label: 'Make one colour transparent', get: () => !!s.keyColor, set: (v) => { if (v) { s.keyColor = s.keyColor || '#ff00ff'; } else { delete s.keyColor; } touch(true); fillInspector(true); } });
+        if (s.keyColor) {
+          items.push({ kind: 'color', label: '   transparent colour', get: () => s.keyColor, set: (v) => { s.keyColor = String(v).startsWith('#') ? v : s.keyColor; touch(true); } });
+          items.push(num('   colour tolerance %', () => (typeof s.keyTol === 'number' ? s.keyTol : 8), (v) => { s.keyTol = v; }, { step: 2, min: 0, max: 60 }));
+        }
         items.push({ kind: 'toggle', label: 'Mirror to the other side', get: () => !!s.mirror, set: (v) => { s.mirror = v || undefined; touch(true); } });
         items.push({ kind: 'choice', label: 'On bone', get: () => s.bone || '', options: [{ v: '', l: 'part default' }].concat(skelDef.bones.map(b => ({ v: b.id, l: b.id }))), set: (v) => { s.bone = v || undefined; touch(true); } });
+        items.push({ kind: 'choice', label: 'Tag (body part / car mount)', get: () => s.tag || '', options: [{ v: '', l: 'none' }].concat((window.BodyParts ? BodyParts.tagList() : []).concat(['foot', 'hand']).map(t => ({ v: t, l: t + (t === 'pelvis' ? '  (a seat: the driver sits here)' : t === 'foot' ? '  (a pedal: a foot goes here)' : t === 'hand' ? '  (steering wheel: a hand goes here)' : '') }))), set: (v) => { s.tag = v || undefined; touch(false); } });
         if (slot.id === 'head' || s.faceTarget) items.push({ kind: 'toggle', label: 'Character face is drawn here', get: () => !!s.faceTarget, set: (v) => { s.faceTarget = v || undefined; touch(true); } });
         items.push({ kind: 'header', label: 'Texture' });
         items.push({ kind: 'choice', label: 'Pattern', get: () => (s.tex && s.tex.lib) || '', options: [{ v: '', l: 'none' }].concat(CharRig.getItems('char_textures.json').map(t => ({ v: t.id, l: t.name || t.id }))), set: (v) => { if (v) { s.tex = s.tex || { res: CharRig.DEFAULT_TEX_RES }; s.tex.lib = v; } else if (s.tex) { delete s.tex.lib; if (!s.tex.png) s.tex = undefined; } touch(true); } });
@@ -102,9 +113,24 @@
         items.push({ kind: 'action', label: '🖌 Paint a single face…', onSelect: () => openPaint('face') });
         if (s.tex && s.tex.png) items.push({ kind: 'action', label: 'Clear painted texture', danger: true, onSelect: () => { delete s.tex.png; if (!s.tex.lib) s.tex = undefined; touch(true); } });
         items.push({ kind: 'action', label: '✏ Edit points (vertices / faces)…', onSelect: () => openPoints() });
+        items.push({ kind: 'action', label: '🧱 Edit this object as voxels…', onSelect: () => editAsVoxels() });
+        }
+        if (s.type === 'part') { items.push({ kind: 'toggle', label: 'Mirror to the other side', get: () => !!s.mirror, set: (v) => { s.mirror = v || undefined; touch(true); } }); items.push({ kind: 'choice', label: 'On bone', get: () => s.bone || '', options: [{ v: '', l: 'part default' }].concat(skelDef.bones.map(b => ({ v: b.id, l: b.id }))), set: (v) => { s.bone = v || undefined; touch(true); } }); }
         items.push({ kind: 'action', label: '⧉ Duplicate shape', onSelect: () => { const c = clone(s); c.id = uniqueShapeId(s.id); c.pos = (c.pos || [0, 0, 0]).map((v, i) => (i === 0 ? v + 0.05 : v)); part.prims.splice(part.prims.indexOf(s) + 1, 0, c); selId = c.id; refreshList(); touch(true); } });
         items.push({ kind: 'action', label: '🗑 Delete shape', danger: true, onSelect: () => { const i = part.prims.indexOf(s); part.prims.splice(i, 1); selId = (part.prims[i] || part.prims[i - 1] || {}).id || null; refreshList(); touch(true); } });
       }
+      items.push({ kind: 'header', label: 'Motion (the part animates by itself: swing, spin, flap, bob)' });
+      part.motion = Array.isArray(part.motion) ? part.motion : [];
+      part.motion.forEach((m, i) => {
+        items.push({ kind: 'choice', label: (i + 1) + '. Moves', get: () => m.prim || '', options: () => [{ v: '', l: 'the whole model' }].concat(part.prims.map(q => ({ v: q.id, l: 'shape ' + q.id }))), set: (v) => { m.prim = v || undefined; touch(false); } },
+          { kind: 'choice', label: '   around', get: () => m.axis || 'y', options: ['x', 'y', 'z'].map(v => ({ v, l: v + ' axis' })), noPicker: true, set: (v) => { m.axis = v; touch(false); } },
+          num('   swing (°)', () => Number(m.amp) || 0, (v) => { m.amp = v; }, { step: 5, dec: 0, min: -720, max: 720 }),
+          num('   speed', () => Number(m.speed) || 1, (v) => { m.speed = v; }, { step: 0.5, dec: 1, min: 0, max: 40 }),
+          num('   rest angle (°)', () => Number(m.base) || 0, (v) => { m.base = v; }, { step: 5, dec: 0, min: -360, max: 360 }),
+          num('   start offset', () => Number(m.phase) || 0, (v) => { m.phase = v; }, { step: 0.25, dec: 2, min: -6.3, max: 6.3 }),
+          { kind: 'action', label: '   ✖ remove this motion', danger: true, onSelect: () => { part.motion.splice(i, 1); fillInspector(true); touch(false); } });
+      });
+      items.push({ kind: 'action', label: '➕ Add a motion', onSelect: () => { part.motion.push({ axis: 'y', amp: 30, speed: 3, base: 0, phase: 0 }); fillInspector(true); touch(false); } });
       items.push({ kind: 'header', label: 'Part file' });
       items.push({ kind: 'action', label: '💾 Save part', onSelect: () => save(false) });
       if (!params.saveFn) items.push({ kind: 'action', label: '＋ Save as a new part', onSelect: () => A.prompt('Name for the new part', (part.name || part.id) + ' 2', (n) => { if (n) { part.id = CharRig.uniqueId(file, n); part.name = n; save(true); } }) });
@@ -112,7 +138,35 @@
       items.push({ kind: 'action', label: '↩ Revert to last save', danger: true, onSelect: () => { Object.assign(part, JSON.parse(saved)); part.prims = JSON.parse(saved).prims; selId = part.prims[0] && part.prims[0].id; refreshList(); touch(true); } });
       insp.set(items, keep);
     }
+    // ---- edit the whole object as voxels: sample its shapes into an X x Y x Z grid, edit in the voxel editor, write the result back
+    function editAsVoxels() {
+      if (!window.VoxelEngine) return A.toast('Voxel engine not loaded');
+      A.prompt('Voxel box size "X Y Z" (blocks, max 48 each)', '16 16 16', (v) => {
+        const t = String(v).trim().split(/[\s,x×]+/).map(Number);
+        const m = VoxelEngine.fromPrims(part.prims, t[0], t[1] || t[0], t[2] || t[0]);
+        m.id = '__shape_' + (part.id || 'part'); m.name = (part.name || part.id || 'Object') + ' (voxels)';
+        A.go('voxeledit', { id: m.id, model: m, onApply: (prims) => { part.prims = prims; selId = prims[0] && prims[0].id; refreshList(); touch(true); } });
+      });
+    }
     function uniqueShapeId(base) { let n = 2, id = base.replace(/\d+$/, '') + n; while (part.prims.some(p => p.id === id)) id = base.replace(/\d+$/, '') + (++n); return id; }
+    const SRC_ICON = { charpart: '🧍', weapon: '🔫', skin: '🎨', tile: '🧱', item: '🎒', spell: '✨', spellfx: '✨' };
+    function partLabel(ref) { if (!ref) return '— nothing —'; const c = CharRig.listPartChoices(ref.src).find(o => o.v === ref.id); return (SRC_ICON[ref.src] || '') + ' ' + ref.src + ': ' + (c ? c.l : ref.id); }
+    // two steps: where from (tiles / character parts / weapons / skins / items / spells), then a tile grid with a preview of each model
+    function choosePart(cb) {
+      const srcs = CharRig.listPartSources().filter(x => x.src !== 'spellfx');
+      A.pickOption('Load a part from…', srcs.map(x => ({ v: x.src, l: x.label, icon: SRC_ICON[x.src] || '📦' })), null, (src) => {
+        const opts = CharRig.listPartChoices(src);
+        if (!opts.length) return A.toast('Nothing available in that library yet');
+        A.pickOption(srcs.find(x => x.src === src).label, opts.map(o => Object.assign({ key: src + ':' + o.v }, o)), null, (id) => cb({ src, id }));
+      });
+    }
+    function addPartShape() {
+      choosePart((ref) => {
+        const p = CharRig.newPrim('part', { id: uniqueShapeId('part1'), pos: [0, 0.3, 0], size: [1, 1, 1], ref });
+        delete p.color; delete p.seg;
+        part.prims.push(p); selId = p.id; refreshList(); touch(true); A.toast('Added part: ' + partLabel(ref));
+      });
+    }
     function addShape(type) {
       const p = CharRig.newPrim(type, { id: uniqueShapeId('shape1'), pos: [0, 0.3, 0] });
       part.prims.push(p); selId = p.id; refreshList(); touch(true); A.toast('Added ' + type);

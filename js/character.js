@@ -83,6 +83,20 @@ window.CharacterEngine = (() => {
   function buildHeldToolMesh(itemId, player) {
     const dataMesh = window.WeaponEngine && window.WeaponEngine.buildHeld(itemId, player); // data/weapons.json model, if the weapon has one
     if (dataMesh) return dataMesh;
+    { // a food / consumable in the hand: its own model (voxel model of that name, else the item's saved model, else fish rig)
+      const def = window.GameConfig && GameConfig.ITEM_DEFS && GameConfig.ITEM_DEFS[itemId];
+      if (def && (def.category === 'consumable' || def.pickupOnly) && window.InventoryEngine && InventoryEngine.model) {
+        try {
+          const g0 = InventoryEngine.model(itemId);
+          if (g0) {
+            const bx = new THREE.Box3().setFromObject(g0), sz = new THREE.Vector3(); bx.getSize(sz); const m0 = Math.max(sz.x, sz.y, sz.z);
+            const w = new THREE.Group(), c0 = new THREE.Vector3(); bx.getCenter(c0);
+            if (isFinite(m0) && m0 > 1e-4) { const k = 0.34 / m0; g0.scale.multiplyScalar(k); g0.position.sub(c0.multiplyScalar(k)); }
+            const hold = new THREE.Group(); hold.add(g0); hold.position.set(0, 0.02, 0.2); w.add(hold); return w;
+          }
+        } catch (e) { /* plain fallback below */ }
+      }
+    }
     const group = new THREE.Group();
     const woodMat = new THREE.MeshLambertMaterial({ color: 0x92400e, roughness: 0.7 });
     const steelMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.3 });
@@ -1001,7 +1015,7 @@ window.CharacterEngine = (() => {
 
     return {
       id: index,
-      isBot: index >= 2,
+      isBot: index >= (typeof StateStore.state.modeHumans === 'number' ? StateStore.state.modeHumans : 2),
       botTargetYaw: (index / GameConfig.MAX_PLAYERS) * Math.PI * 2,
       botDecisionTimer: 0.4 + index * 0.25,
       botStrafeSign: index % 2 === 0 ? 1 : -1,

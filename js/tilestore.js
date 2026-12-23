@@ -67,25 +67,37 @@ window.TileStore = (() => {
   // ---- tile parts <-> part-editor prims
   const hex = (n) => '#' + ((Number(n) >>> 0) & 0xffffff).toString(16).padStart(6, '0');
   const num = (h) => parseInt(String(h).replace('#', ''), 16) || 0;
-  const SHAPES = ['box', 'cylinder', 'cone', 'sphere', 'plane'];
+  const SHAPES = ['box', 'cylinder', 'cone', 'sphere', 'plane', 'part'];
   const DEG = 180 / Math.PI;
+  const EXACT = ['plane', 'torus', 'ring', 'disc', 'mesh'];   // kept as the studio's own primitive so they are never turned into a cube
   function toPrims(tile) {
     const prims = [], keep = [];
     (tile.data.parts || []).forEach((p, i) => {
+      if (p.prim && typeof p.prim === 'object') { prims.push(Object.assign(clone(p.prim), { id: 'p' + (i + 1) })); return; }   // exact studio shape (plane / torus / ring / disc / edited mesh)
       if (!SHAPES.includes(p.shape || 'box')) { keep.push(p); return; }
       const sh = p.shape || 'box', sx = Number(p.x) || 1, sy = Number(p.y) || 1, sz = Number(p.z) || 1;
+      if (sh === 'part') { prims.push({ id: 'p' + (i + 1), type: 'part', ref: p.ref, pos: [Number(p.px) || 0, Number(p.py) || 0, Number(p.pz) || 0], rot: [(Number(p.rx) || 0) * DEG, (Number(p.ry) || 0) * DEG, (Number(p.rz) || 0) * DEG], size: [sx, sy, sz], scale: 1, tag: p.tag || undefined }); return; }
       const size = sh === 'cylinder' || sh === 'cone' ? [sx, sy, sx] : sh === 'sphere' ? [sx, sx, sx] : sh === 'plane' ? [sx, sy, 0.02] : [sx, sy, sz];
-      prims.push({ id: 'p' + (i + 1), type: sh, pos: [Number(p.px) || 0, Number(p.py) || 0, Number(p.pz) || 0], rot: [(Number(p.rx) || 0) * DEG, (Number(p.ry) || 0) * DEG, (Number(p.rz) || 0) * DEG], size, scale: 1, color: hex(p.color != null ? p.color : tile.data.color) });
+      prims.push({ id: 'p' + (i + 1), type: sh, pos: [Number(p.px) || 0, Number(p.py) || 0, Number(p.pz) || 0], rot: [(Number(p.rx) || 0) * DEG, (Number(p.ry) || 0) * DEG, (Number(p.rz) || 0) * DEG], size, scale: 1, color: hex(p.color != null ? p.color : tile.data.color), tex: p.tex ? JSON.parse(JSON.stringify(p.tex)) : undefined, tag: p.tag || undefined });
     });
     return { prims, keep };
   }
   function fromPrims(prims, keep) {
     const r = (v) => Math.round(v * 1000) / 1000;
     const parts = (prims || []).map(p => {
-      const sz = p.size || [1, 1, 1], sc = Number(p.scale) || 1, t = p.type === 'mesh' ? 'box' : p.type;
+      const sz = p.size || [1, 1, 1], sc = Number(p.scale) || 1, t = p.type;
       const x = r(sz[0] * sc), y = r(sz[1] * sc), z = r(sz[2] * sc);
-      return { shape: SHAPES.includes(t) ? t : 'box', x, y: t === 'sphere' ? x : y, z: t === 'cylinder' || t === 'cone' ? x : z, px: r((p.pos || [0, 0, 0])[0]), py: r((p.pos || [0, 0, 0])[1]), pz: r((p.pos || [0, 0, 0])[2]), rx: r(((p.rot || [0, 0, 0])[0]) / DEG), ry: r(((p.rot || [0, 0, 0])[1]) / DEG), rz: r(((p.rot || [0, 0, 0])[2]) / DEG), color: num(p.color || '#94a3b8') };
+      if (t === 'part') return { shape: 'part', ref: p.ref, x: r(sz[0] * sc), y: r(sz[1] * sc), z: r(sz[2] * sc), px: r((p.pos || [0, 0, 0])[0]), py: r((p.pos || [0, 0, 0])[1]), pz: r((p.pos || [0, 0, 0])[2]), rx: r(((p.rot || [0, 0, 0])[0]) / DEG), ry: r(((p.rot || [0, 0, 0])[1]) / DEG), rz: r(((p.rot || [0, 0, 0])[2]) / DEG) };
+      if (EXACT.includes(t)) {
+        const q = (p.pos || [0, 0, 0]), rr = (p.rot || [0, 0, 0]);
+        const e = { shape: t, x, y, z, px: r(q[0]), py: r(q[1]), pz: r(q[2]), rx: r(rr[0] / DEG), ry: r(rr[1] / DEG), rz: r(rr[2] / DEG), color: num(p.color || '#94a3b8'), prim: clone(p) };
+        delete e.prim.id; return e;
+      }
+      const o = { shape: SHAPES.includes(t) ? t : 'box', x, y: t === 'sphere' ? x : y, z: t === 'cylinder' || t === 'cone' ? x : z, px: r((p.pos || [0, 0, 0])[0]), py: r((p.pos || [0, 0, 0])[1]), pz: r((p.pos || [0, 0, 0])[2]), rx: r(((p.rot || [0, 0, 0])[0]) / DEG), ry: r(((p.rot || [0, 0, 0])[1]) / DEG), rz: r(((p.rot || [0, 0, 0])[2]) / DEG), color: num(p.color || '#94a3b8') };
+      if (p.tex && (p.tex.lib || p.tex.png)) o.tex = JSON.parse(JSON.stringify(p.tex));
+      return o;
     });
+    parts.forEach((o, i) => { if (prims[i] && prims[i].tag) o.tag = prims[i].tag; });   // body-part / car-mount tag
     return parts.concat(keep || []);
   }
   return { all, get, groups, uniqueName, save, remove, exportFile, boot, apply, merge, onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, toPrims, fromPrims, hex, num, KEY, _loadOv: loadOv };

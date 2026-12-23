@@ -112,6 +112,29 @@
     faces.forEach((f, fi) => { for (let i = 0; i < f.length; i++) { const a = f[i], b = f[(i + 1) % f.length], k = a < b ? a + '_' + b : b + '_' + a; if (!seen.has(k)) { seen.add(k); edges.push({ a, b, fi, ei: i }); } } });
     return { prim, mesh, e, inv: affInv(e), pinv: affInv(pe), verts, faces, edges, wv: verts.map(v => xf(e, v)), isMesh: prim.type === 'mesh' };
   }
+  // an added part (type 'part') is a group of meshes: give it a box-shaped stand-in (its bounds in the group's own space) so it can be hovered, picked and moved
+  function makePartEntry(part, prim, grp) {
+    const inv = new THREE.Matrix4().copy(grp.matrixWorld).invert();
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; let any = false;
+    grp.traverse(m => {
+      if (!m.isMesh || !m.geometry) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      const bb = m.geometry.boundingBox; if (!bb) return;
+      const mm = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+      for (let i = 0; i < 8; i++) {
+        const v = new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(mm);
+        lo[0] = Math.min(lo[0], v.x); lo[1] = Math.min(lo[1], v.y); lo[2] = Math.min(lo[2], v.z); hi[0] = Math.max(hi[0], v.x); hi[1] = Math.max(hi[1], v.y); hi[2] = Math.max(hi[2], v.z); any = true;
+      }
+    });
+    if (!any) { lo[0] = lo[1] = lo[2] = -0.1; hi[0] = hi[1] = hi[2] = 0.1; }
+    const stand = Object.assign({}, prim, { type: 'box', size: [1, 1, 1], scale: 1 });
+    const en = makeEntry(part, stand, grp);
+    const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], d = [Math.max(0.02, hi[0] - lo[0]), Math.max(0.02, hi[1] - lo[1]), Math.max(0.02, hi[2] - lo[2])];
+    en.verts = en.verts.map(v => [v[0] * d[0] + c[0], v[1] * d[1] + c[1], v[2] * d[2] + c[2]]);
+    en.wv = en.verts.map(v => xf(en.e, v));
+    en.prim = prim; en.isMesh = false; en.isPart = true;
+    return en;
+  }
   function pickFace(part, prim, ev) { // used by the point editor: which face of this prim is under the mouse?
     const mesh = findMesh(part.id, prim.id); if (!mesh || prim.type !== 'mesh') return -1;
     mesh.parent && mesh.parent.updateMatrixWorld && S.preview.rig.root.updateMatrixWorld(true);
@@ -194,8 +217,10 @@
       entries = []; const rig = S.preview && S.preview.rig; if (!rig) return;
       rig.root.updateMatrixWorld(true);
       rig.root.traverse(o => {
-        if (!o.isMesh || !o.userData || o.userData.partId !== part.id || !o.userData.primId || o.userData.mirrored) return;
-        const prim = part.prims.find(q => q.id === o.userData.primId); if (prim) entries.push(makeEntry(part, prim, o));
+        if (!o.userData || o.userData.partId !== part.id || !o.userData.primId || o.userData.mirrored) return;
+        const prim = part.prims.find(q => q.id === o.userData.primId); if (!prim) return;
+        if (o.isMesh) entries.push(makeEntry(part, prim, o));
+        else if (prim.type === 'part') { const en = makePartEntry(part, prim, o); if (en) entries.push(en); }   // an added part / imported voxel object: selectable as one block
       });
       dirty = true; hovKey = '';
     }
@@ -310,7 +335,7 @@
         const b = basis(), px = cursor.x, py = cursor.y;
         if (mode === 'object' || mode === 'face' || mode === 'paint') {
           const r = ray(b, px, py); let bt = 1e9;
-          for (const en of (mode === 'face' ? candidates() : mode === 'paint' ? entries.filter(q => q.isMesh) : entries)) en.faces.forEach((f, fi) => { const t = rayFace(r, en.wv, f); if (t > 0 && t < bt) { bt = t; nh = mode !== 'object' ? { kind: 'face', pid: en.prim.id, fi } : { kind: 'object', pid: en.prim.id }; } });
+          for (const en of (mode === 'face' ? candidates() : mode === 'paint' ? entries.filter(q => !q.isPart) : entries)) en.faces.forEach((f, fi) => { const t = rayFace(r, en.wv, f); if (t > 0 && t < bt) { bt = t; nh = mode !== 'object' ? { kind: 'face', pid: en.prim.id, fi } : { kind: 'object', pid: en.prim.id }; } });
         } else if (mode === 'point') {
           let bd = 14;
           for (const en of candidates()) en.wv.forEach((w, vi) => { const s = project(b, w); if (s.z > 0) { const d = Math.hypot(s.x - px, s.y - py); if (d < bd) { bd = d; nh = { kind: 'point', pid: en.prim.id, vi }; } } });
@@ -385,7 +410,15 @@
     }
     function pressDown() {
       if (S.modal || bev) return;
-      if (mode === 'paint') { if (hov && hov.pid) activePid = hov.pid; painting = true; paintCtl.down(); return; }
+      if (mode === 'paint') {
+        if (hov && hov.pid) {
+          const hp = part.prims.find(q => q.id === hov.pid);
+          // a shape that is still a box / plane / ... (e.g. the second plane of a part) becomes an editable mesh the first time it is clicked, so every shape can be painted
+          if (hp && hp.type !== 'mesh' && hp.type !== 'part') { pushUndo(); toMesh(hp); activePid = hp.id; commit(); A.toast('"' + hp.id + '" converted to an editable mesh - click again to paint it', 2200); return; }
+          activePid = hov.pid;
+        }
+        painting = true; paintCtl.down(); return;
+      }
       if (hov && hov.kind !== 'edgepoint') { sel = Object.assign({}, hov); activePid = hov.pid; }
       else if (hov && hov.kind === 'edgepoint') { sel = null; A.toast('Press ◻ to insert a point on this line', 1200); }
       else sel = null;
@@ -514,7 +547,7 @@
       hit() {
         if (!cursorIn) return null;
         const b = basis(), r = ray(b, cursor.x, cursor.y); let best = null, bt = 1e9;
-        for (const en of entries) { if (!en.isMesh) continue; en.faces.forEach((f, fi) => { const t = rayFace(r, en.wv, f); if (t > 0 && t < bt) { bt = t; best = { en, fi }; } }); }
+        for (const en of entries) { if (en.isPart) continue; en.faces.forEach((f, fi) => { const t = rayFace(r, en.wv, f); if (t > 0 && t < bt) { bt = t; best = { en, fi }; } }); }
         if (!best) return null;
         best.local = xf(best.en.inv, add(r.o, mul(r.d, bt))); best.pid = best.en.prim.id; return best;
       },

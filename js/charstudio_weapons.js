@@ -6,7 +6,7 @@
 (() => {
   const A = CharStudio.api, { S, h, Panel } = A;
   const W = window.WeaponEngine, clone = CharRig.clone, FILE = 'weapons.json';
-  const SK = { gunSkin: 'Gun skin', bulletSkin: 'Bullet skin', shieldSkin: 'Shield skin' };
+  const SK = { gunSkin: 'Gun skin', bulletSkin: 'Bullet skin', shieldSkin: 'Shield skin', ballSkin: 'Ball form', hookSkin: 'Grapple hook' };
   const skelId = 'weapon';
 
   const saveWeapon = async (item) => { const r = await CharRig.saveItem(FILE, item); W.changed(); return r; };
@@ -23,19 +23,31 @@
     A.go('partedit', { skel: skelId, slot: 'weapon', part, title, saveFn, onSaved, base: A.newCharacter(skelId) });
   }
   A.openModel = openModel; A.previewPrims = previewPrims;
+  // everything a weapon draws: the held model plus its ball form / hook / bullet, laid out side by side so each is visible
+  function allModelPrims(w) {
+    if (!w) return [];
+    const out = modelPrims(w).slice();
+    const add = (prims, id, dx, sc) => { if (prims && prims.length) out.push({ id, type: 'part', ref: null, _inline: prims, pos: [dx, 0, 0], size: [sc, sc, sc] }); };
+    const ex = (key, kind) => { const sk = w[key] && W.skin(kind, w[key]); return sk ? sk.prims : null; };
+    add(ex('ballSkin', 'ballSkin'), 'x_ball', 0.55, 0.3);
+    add(ex('hookSkin', 'hookSkin'), 'x_hook', -0.55, 1);
+    const bs = w.bullet && W.skin('bulletSkin', w.bullet); add(bs && bs.prims, 'x_bullet', 0.55, 1);
+    return out;
+  }
   const modelPrims = (w) => { const m = w && W.previewModelFor(w); return m ? m.prims : []; };
 
   // ================================================================== tabs
   A.registerTab('weapons', {
     label: 'Weapons',
     cards() {
-      const cards = W.weaponList().map(r => { const w = W.get(r.id); return { kind: 'card', id: r.id, label: w.name, sub: w.type + ' • ' + w.resourceModel + (w.base ? ' ← ' + w.base : ''), badge: w.ownership === 'pickup' ? 'PICKUP' : null, icon: w.icon || '🔫', data: r }; });
+      const cards = W.weaponList().map(r => { const w = W.get(r.id) || Object.assign({ name: r.name || r.id, type: r.type || '?', resourceModel: '', icon: '⚠' }, r); return { kind: 'card', id: r.id, label: w.name, sub: w.type + ' • ' + w.resourceModel + (w.base ? ' ← ' + w.base : ''), badge: w.ownership === 'pickup' ? 'PICKUP' : null, icon: w.icon || '🔫', data: r }; });
+      cards.forEach(c => { if (c.id !== 'new' && !allModelPrims(W.get(c.id)).length) c.badge2 = 'NO MODEL'; });
       cards.push({ kind: 'card', id: 'new', label: '+ New weapon', sub: 'copy of a base weapon', icon: '➕', isNew: true });
       return cards;
     },
     focus(card, scr, info) {
       if (card.isNew) { A.clearPreview(); info.textContent = 'Create a new weapon that inherits from a base weapon'; return; }
-      const w = W.get(card.id); previewPrims(modelPrims(w), w.name);
+      const w = W.get(card.id); if (!w) { A.clearPreview(); info.textContent = card.label + ' — this weapon cannot be resolved (broken or circular "base"); open it to fix'; return; } previewPrims(allModelPrims(w), w.name);
       info.textContent = w.name + ' — ' + (w.description || '') + '  [dmg ' + w.damage + ', ' + w.resourceModel + (w.maxLiveBullets ? ', max live ' + w.maxLiveBullets : '') + ']';
     },
     choose(card, scr) { if (card.isNew) return newWeapon(scr); A.go('weaponedit', { id: card.id }); },
@@ -52,7 +64,7 @@
     label: 'Skins',
     cards() {
       const cards = [];
-      for (const k of Object.keys(SK)) for (const s of W.skinList(k)) cards.push({ kind: 'card', id: s.id, label: s.name || s.id, sub: SK[k], icon: k === 'gunSkin' ? '🔫' : k === 'bulletSkin' ? '•' : '🛡', data: s });
+      for (const k of Object.keys(SK)) for (const s of W.skinList(k)) cards.push({ kind: 'card', id: s.id, label: s.name || s.id, sub: SK[k], icon: k === 'gunSkin' ? '🔫' : k === 'bulletSkin' ? '•' : k === 'ballSkin' ? '⚽' : k === 'hookSkin' ? '🪝' : '🛡', data: s });
       cards.push({ kind: 'card', id: 'new', label: '+ New skin', sub: 'gun, bullet or shield', icon: '➕', isNew: true });
       return cards;
     },
@@ -103,12 +115,12 @@
   function newSkin(scr) {
     A.prompt('New skin name', 'My Skin', (n) => {
       if (!n) return;
-      A.menuModal('Skin for…', [{ key: 'cross', label: 'Gun', run: () => mk('gunSkin', n, scr) }, { key: 'square', label: 'Bullet', run: () => mk('bulletSkin', n, scr) }, { key: 'triangle', label: 'Shield', run: () => mk('shieldSkin', n, scr) }, { key: 'circle', label: 'Cancel' }]);
+      A.pickOption('Skin for…', Object.keys(SK).map(k => ({ v: k, l: SK[k], icon: { gunSkin: '🔫', bulletSkin: '•', shieldSkin: '🛡', ballSkin: '⚽', hookSkin: '🪝' }[k] })), 'gunSkin', (k) => mk(k, n, scr));
     });
   }
   function mk(kind, n, scr) {
     const id = CharRig.uniqueId(FILE, n);
-    const prim = kind === 'bulletSkin' ? CharRig.newPrim('sphere', { id: 'shape1', pos: [0, 0.5, 0], size: [0.12, 0.12, 0.12] }) : CharRig.newPrim('box', { id: 'shape1', pos: [0, 0.5, 0], size: [0.3, 0.3, 0.3] });
+    const prim = kind === 'ballSkin' ? CharRig.newPrim('sphere', { id: 'shape1', pos: [0, 0, 0], size: [1, 1, 1] }) : kind === 'hookSkin' ? CharRig.newPrim('cone', { id: 'shape1', pos: [0, 0, 0], size: [0.16, 0.2, 0.16] }) : kind === 'bulletSkin' ? CharRig.newPrim('sphere', { id: 'shape1', pos: [0, 0.5, 0], size: [0.12, 0.12, 0.12] }) : CharRig.newPrim('box', { id: 'shape1', pos: [0, 0.5, 0], size: [0.3, 0.3, 0.3] });
     editSkin({ id, kind, name: n, prims: [prim] }, scr, true);
   }
   function editSkin(skin, scr, isNew) { openModel(clone(skin), SK[skin.kind] + '  (' + FILE + ')', () => { W.changed(); scr.refresh(); }, async (part) => { part.kind = skin.kind; return saveWeapon(part); }); }
@@ -177,16 +189,17 @@
       const e = eff(); if (f.when && !f.when(e)) return null; if (f.only && !f.only.includes(e.type)) return null;
       const own = W.getPath(draft, f.key) !== undefined; const lbl = f.label + (draft.base && own ? '  ✎' : '');
       if (f.type === 'num') return { kind: 'num', label: lbl, get: () => Number(val(f.key)) || 0, set: (v) => set(f.key, v), step: f.step, min: f.min, max: f.max, dec: f.step && f.step < 1 ? 2 : 0 };
+      if (f.type === 'bool') return { kind: 'toggle', label: lbl, get: () => !!val(f.key), set: (v) => set(f.key, !!v) };
       if (f.type === 'color') return { kind: 'color', label: lbl, get: () => val(f.key) || '#888888', set: (v) => set(f.key, v) };
       if (f.type === 'choice') { const o = () => (typeof f.options === 'function' ? f.options() : f.options).map(x => ({ v: x, l: x })); return { kind: 'choice', label: lbl, get: () => val(f.key) || o()[0].v, options: o, set: (v) => set(f.key, v) }; }
       return { kind: 'text', label: lbl, get: () => val(f.key) || '', set: (v) => set(f.key, String(v)) };
     };
-    const skinRow = (key, kind, label) => ({ kind: 'choice', label, get: () => val(key) || '', options: () => [{ v: '', l: '— none —' }].concat(W.skinList(kind).map(s => ({ v: s.id, l: s.name || s.id }))), set: (v) => { if (v) { draft[key] = v; if (key === 'gun') delete draft.prims; } else delete draft[key]; scr.refill(true); refreshPreview(); } });
+    const skinRow = (key, kind, label) => ({ kind: 'choice', label, get: () => val(key) || '', options: () => [{ v: '', l: '— none —' }].concat(W.skinList(kind).map(s => ({ v: s.id, l: s.name || s.id, prims: s.prims, key: 'sk' + s.id }))), set: (v) => { if (v) { draft[key] = v; if (key === 'gun') delete draft.prims; } else delete draft[key]; scr.refill(true); refreshPreview(); } });
     const custRow = (what, label) => ({ kind: 'toggle', label, get: () => (val('customisable') || []).includes(what), set: (v) => { const c = new Set(val('customisable') || []); v ? c.add(what) : c.delete(what); draft.customisable = [...c]; } });
     async function save() { const r = await saveWeapon(draft); saved = JSON.stringify(draft); A.toast('Saved "' + (draft.name || draft.id) + '"' + where(r), 3800); scr.refill(true); }
     function items() {
       const e = eff(); const it = [{ kind: 'header', label: (draft.name || draft.id) + (dirty() ? '  •  unsaved' : '') + '  (' + draft.id + ')' }];
-      it.push({ kind: 'choice', label: 'Base weapon (inherits all values)', get: () => draft.base || '', options: () => [{ v: '', l: '— none (stand-alone) —' }].concat(W.weaponList().filter(x => x.id !== draft.id).map(x => ({ v: x.id, l: x.name || x.id }))), set: (v) => { if (v) draft.base = v; else delete draft.base; scr.refill(true); refreshPreview(); } });
+      it.push({ kind: 'choice', label: 'Base weapon (inherits all values)', get: () => draft.base || '', options: () => [{ v: '', l: '— none (stand-alone) —' }].concat(W.weaponList().filter(x => x.id !== draft.id).map(x => ({ v: x.id, l: x.name || x.id, prims: modelPrims(W.get(x.id)), key: 'w' + x.id }))), set: (v) => { if (v) draft.base = v; else delete draft.base; scr.refill(true); refreshPreview(); } });
       if (draft.base) it.push({ kind: 'action', label: '↺ Clear my overrides (use base values)', onSelect: () => A.confirmModal('Reset every value to the base weapon (name, skins and model kept)?', () => { const k = { id: draft.id, kind: draft.kind, name: draft.name, base: draft.base, gun: draft.gun, bullet: draft.bullet, shield: draft.shield, prims: draft.prims }; for (const x of Object.keys(draft)) delete draft[x]; for (const [x, y] of Object.entries(k)) if (y !== undefined) draft[x] = y; scr.refill(true); }) });
       for (const f of W.FIELDS) { if (f.key === 'resourceModel') { it.push({ kind: 'header', label: 'Skins & model' }); this_skins(it, e); } it.push(field(f)); }
       it.push({ kind: 'header', label: 'Actions' });
@@ -199,12 +212,19 @@
     function this_skins(it, e) { // gun / bullet / shield pickers and the 3D model
       if (e.type === 'gun' || e.type === 'bow') { it.push(skinRow('gun', 'gunSkin', 'Gun skin'), skinRow('bullet', 'bulletSkin', 'Bullet skin'), custRow('gun', 'Player may pick the gun skin'), custRow('bullet', 'Player may pick the bullet skin')); }
       if (e.type === 'shield') it.push(skinRow('shield', 'shieldSkin', 'Shield skin'), custRow('shield', 'Player may pick the shield design'));
-      if (e.type === 'ball') it.push({ kind: 'action', label: '🎨 Edit ball model (the ball is 1 unit across)', onSelect: () => editExtraModel('ballPrims', 'Ball model') });
-      if (e.type === 'grapple') it.push({ kind: 'action', label: '🎨 Edit hook model (+Z faces the player)', onSelect: () => editExtraModel('hookPrims', 'Hook model') });
+      if (e.type === 'ball') it.push(skinRow('ballSkin', 'ballSkin', 'Ball form (1 unit across)'), { kind: 'action', label: '🎨 Edit the ball form model…', onSelect: () => editLinkedSkin('ballSkin', 'ball_form') });
+      if (e.type === 'grapple') it.push(skinRow('hookSkin', 'hookSkin', 'Hook (+Z faces the player)'), { kind: 'action', label: '🎨 Edit the hook model…', onSelect: () => editLinkedSkin('hookSkin', 'hook') });
       const hasOwn = !!(draft.prims && draft.prims.length);
       it.push({ kind: 'action', label: '🎨 Edit 3D model' + (e.type === 'shield' ? '  (edits the shield skin)' : '') + (hasOwn ? '' : (e.gun ? '  (makes a private copy of skin "' + e.gun + '")' : '')), onSelect: editModel });
     }
     // extra models a weapon type uses besides the one in the hand: the ball you curl into, the grapple hook
+    function editLinkedSkin(key, base) {
+      const cur = val(key) && W.skin(key, val(key));
+      if (cur) return editSkin(cur, scr);
+      const id = CharRig.uniqueId(FILE, draft.id + '_' + base);
+      editSkin({ id, kind: key, name: (draft.name || draft.id) + ' ' + base.replace('_', ' '), prims: clone((eff()[key === 'ballSkin' ? 'ballPrims' : 'hookPrims']) || [CharRig.newPrim(key === 'ballSkin' ? 'sphere' : 'cone', { id: 'shape1', pos: [0, 0, 0], size: key === 'ballSkin' ? [1, 1, 1] : [0.16, 0.2, 0.16] })]) }, scr, true);
+      draft[key] = id;
+    }
     function editExtraModel(key, title) {
       const cur = (draft[key] && draft[key].length) ? draft[key] : (eff()[key] || []);
       openModel({ id: draft.id + '_' + key, name: title, prims: clone(cur) }, title + ' — ' + (draft.name || draft.id), null, async (p) => { draft[key] = clone(p.prims); await save(); });
@@ -271,7 +291,7 @@
       if (window.InventoryEngine) {
         const ID = InventoryEngine.data, ks = (o) => [{ v: '', l: '— choose —' }].concat(Object.keys(o).map(k => ({ v: k, l: (o[k].name || k) + ' (' + k + ')' })));
         it.push({ kind: 'header', label: 'Interaction (Fire next to it on the map)' });
-        it.push({ kind: 'choice', label: 'Opens', get: () => m.interact || '', options: [{ v: '', l: 'nothing' }, { v: 'chest', l: 'a chest' }, { v: 'shop', l: 'a shop (shopkeeper)' }, { v: 'craft', l: 'a craft machine' }, { v: 'quest', l: 'a quest giver' }],
+        it.push({ kind: 'choice', label: 'Opens', get: () => m.interact || '', options: [{ v: '', l: 'nothing' }, { v: 'chest', l: 'a chest' }, { v: 'shop', l: 'a shop (shopkeeper)' }, { v: 'craft', l: 'a craft machine' }, { v: 'quest', l: 'a quest giver' }, { v: 'switch', l: 'a switch (players flip it)' }],
           set: (v) => { if (v) { m.interact = v; m.kind = 'interactable'; } else { delete m.interact; delete m.shop; delete m.craft; delete m.giver; if (m.kind === 'interactable') m.kind = 'block'; } scr.refill(true); } });
         if (m.interact === 'shop') it.push({ kind: 'choice', label: 'Shop', get: () => m.shop || '', options: () => ks(ID.shops), set: (v) => { m.shop = v; const t = new Set(m.tags || []); t.add('shopkeeper'); m.tags = [...t]; } });
         if (m.interact === 'craft') it.push({ kind: 'choice', label: 'Machine', get: () => m.craft || '', options: () => ks(ID.crafts), set: (v) => { m.craft = v; } });
@@ -283,7 +303,7 @@
       it.push({ kind: 'toggle', label: 'Switch (spells toggle it, opening doors / gates)', get: () => !!m.switch, set: (v) => { if (v) m.switch = true; else delete m.switch; } });
       it.push({ kind: 'header', label: 'Pickup' });
       it.push({ kind: 'choice', label: 'Collect gives', get: () => (m.collectType === 'weapon' || m.collectType === 'ammo' ? m.collectType : 'other'), options: [{ v: 'other', l: 'normal / none' }, { v: 'weapon', l: 'a weapon' }, { v: 'ammo', l: 'ammo' }], set: (v) => { if (v === 'other') { if (m.collectType === 'weapon' || m.collectType === 'ammo') delete m.collectType; } else { m.collectType = v; m.kind = 'collectible'; D.isCollectible = true; } scr.refill(true); } });
-      if (m.collectType === 'weapon') it.push({ kind: 'choice', label: 'Weapon', get: () => m.weaponId || '', options: () => W.weaponList().map(x => ({ v: x.id, l: x.name || x.id })), set: (v) => { m.weaponId = v; } });
+      if (m.collectType === 'weapon') it.push({ kind: 'choice', label: 'Weapon', get: () => m.weaponId || '', options: () => W.weaponList().map(x => ({ v: x.id, l: x.name || x.id, prims: modelPrims(W.get(x.id)), key: 'w' + x.id })), set: (v) => { m.weaponId = v; } });
       if (m.collectType === 'ammo') it.push({ kind: 'text', label: 'Ammo type', get: () => m.ammoType || '', set: (v) => { m.ammoType = String(v); } }, { kind: 'num', label: 'Amount', get: () => Number(m.amount) || 1, set: (v) => { m.amount = v; }, min: 1, max: 999, step: 1, dec: 0 });
       it.push({ kind: 'header', label: 'Actions' }, { kind: 'action', label: '💾 Save tile', onSelect: save }, { kind: 'action', label: '⬇ Export tiles.json', onSelect: () => TileStore.exportFile() });
       return it;

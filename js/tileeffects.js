@@ -4,14 +4,26 @@
 // data/tiles.json -> tile.data.metadata.effects, so every number can be changed in the JSON alone.
 // Nothing here holds game numbers: if a tile has no `effects` block it simply has no effect.
 window.TileEffects = (() => {
-  function effectsOf(tileName) {
+  // `ov` = per-tile overrides from the L3 menu: { 'effects.projectile.damage': 5, ... } (dotted paths under the tile's metadata)
+  function effectsOf(tileName, ov) {
     const t = window.TilesetEngine?.lookup?.(tileName);
-    return t?.data?.metadata?.effects || null;
+    const base = t?.data?.metadata?.effects || null;
+    if (!ov || !base) return base;
+    let out = null;
+    for (const path of Object.keys(ov)) {
+      if (path.indexOf('effects.') !== 0) continue;
+      if (!out) out = JSON.parse(JSON.stringify(base));
+      const keys = path.split('.').slice(1);
+      let o = out;
+      for (let i = 0; i < keys.length - 1; i++) { if (!o[keys[i]] || typeof o[keys[i]] !== 'object') { o = null; break; } o = o[keys[i]]; }
+      if (o) o[keys[keys.length - 1]] = ov[path];
+    }
+    return out || base;
   }
 
   // Contact damage of a tile (fire / spikes / lava ...). Returns null when the tile does no damage.
-  function damage(tileName) {
-    const d = effectsOf(tileName)?.damage;
+  function damage(tileName, ov) {
+    const d = effectsOf(tileName, ov)?.damage;
     if (!d || !(Number(d.amount) > 0)) return null;
     return {
       amount: Number(d.amount),
@@ -23,9 +35,9 @@ window.TileEffects = (() => {
 
   // Projectile emitters (arrow trap ...). Tile data: metadata.effects.projectile
   //   emitRate (seconds between shots; "interval" is the older name)   lifeOfProjectile (seconds; "life" is the older name)
-  //   maxProjectilesAllowed  how many of its projectiles may exist at once (default 1: it fires again only after the last one has died)
-  function projectile(tileName) {
-    const p = effectsOf(tileName)?.projectile;
+  //   maxProjectilesAllowed  how many of its projectiles may exist at once (default 1; when a new one is fired beyond the limit the oldest is removed)
+  function projectile(tileName, ov) {
+    const p = effectsOf(tileName, ov)?.projectile;
     if (!p) return null;
     const rate = Number(p.emitRate) > 0 ? Number(p.emitRate) : Number(p.interval);
     const life = Number(p.lifeOfProjectile) > 0 ? Number(p.lifeOfProjectile) : Number(p.life);

@@ -102,7 +102,7 @@ window.InputEngine = (() => {
 
   function isAnyModalOpen() {
     if (isObjMenuBlockingWorld()) return true;
-    return ['modal-character', 'modal-craft', 'modal-controls', 'modal-world'].some(id => {
+    return ['modal-character', 'modal-craft', 'modal-controls', 'modal-world', 'modal-modes', 'modal-bench', 'modal-surgery', 'modal-surgery-ward', 'modal-sewing', 'modal-milking', 'modal-plants', 'modal-talk', 'modal-talkedit', 'modal-nameentry', 'modal-surgery-ward'].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });
@@ -483,6 +483,7 @@ window.InputEngine = (() => {
       const b = hit.object.userData.indexToBlock?.[hit.instanceId];
       return b ? { x: b.x, y: b.y, z: b.z } : null;
     }
+    if (hit.object.userData.merged && hit.point && hit.face) { const n = hit.face.normal; return { x: Math.round(hit.point.x - n.x * 0.01), y: Math.round(hit.point.y - n.y * 0.01), z: Math.round(hit.point.z - n.z * 0.01) }; }
     return hit.object.userData.gridPos || null;
   }
 
@@ -617,7 +618,7 @@ window.InputEngine = (() => {
       playerRaycastMap.set(p1.id, { block: blk, placePos: pPos, normal: nrm });
     }
 
-    const gp = getAimedBlock();
+    let gp = getAimedBlock();
     const isEditActive = (state.screen === 'edit' && !state.isPreviewingEdit);
     const pMain = (typeof players !== 'undefined' && Array.isArray(players) && players[0])
       ? players[0]
@@ -625,7 +626,8 @@ window.InputEngine = (() => {
     const aimedSpecial = (isEditActive && pMain)
       ? window.GameplayEngine?.getAimedSpecialObject?.(pMain)
       : null;
-    const nrm = aimedIntersection?.face ? aimedIntersection.face.normal : null;
+    let nrm = aimedIntersection?.face ? aimedIntersection.face.normal : null;
+    if (isFrontMode() && pMain) { const ft = frontTile(pMain); gp = ft ? (ft.block || (isEditActive ? ft.cell : null)) : null; nrm = ft ? ft.normal : null; }
     applyHighlightToWorldMeshes(
       (gp && (isEditActive || state.cameraMode === 'mouse')) ? gp : null,
       nrm,
@@ -633,6 +635,27 @@ window.InputEngine = (() => {
       isEditActive,
       !!(gp && (isEditActive || state.cameraMode === 'mouse') && nrm)
     );
+  }
+
+
+  // ---- "selected tile" for every view mode except first person and mouse: the tile in front of the player.
+  // The highlight (hover box) and every create / remove / interact action use this ONE tile, so what you see is what is changed.
+  function isFrontMode() { return state.screen !== 'menu' && state.cameraMode !== 'fps' && state.cameraMode !== 'mouse'; }
+  function playerObj(pid) {
+    const ps = (typeof players !== 'undefined' && Array.isArray(players)) ? players : (window.WorldEngine && WorldEngine.players) || [];
+    return ps.find(q => q && q.id === pid) || null;
+  }
+  function frontTile(player) {
+    if (!player || !player.pos) return null;
+    const yaw = typeof player.yaw === 'number' ? player.yaw : 0, sx = Math.sin(yaw), sz = Math.cos(yaw);
+    const own = [Math.round(player.pos.x), Math.round(player.pos.z)];
+    let fx = Math.round(player.pos.x + sx * 1.25), fz = Math.round(player.pos.z + sz * 1.25);
+    if (fx === own[0] && fz === own[1]) { fx = Math.round(player.pos.x + sx * 1.75); fz = Math.round(player.pos.z + sz * 1.75); }
+    const py = Math.max(1, Math.round(player.pos.y));
+    let block = null;
+    for (const dy of [0, -1, 1]) { if (WorldEngine?.getBlock?.(fx, py + dy, fz)) { block = { x: fx, y: py + dy, z: fz }; break; } }
+    const cell = { x: fx, y: py, z: fz };
+    return { block, cell, normal: { x: 0, y: 1, z: 0 }, placePos: block ? { x: fx, y: block.y + 1, z: fz } : { x: fx, y: py, z: fz } };
   }
 
   function computePlayerViewportHighlight(player, targetCam, isEditActiveFrame) {
@@ -645,8 +668,9 @@ window.InputEngine = (() => {
     let blk = rcResult.block;
     let normal = rcResult.normal;
     let placePos = rcResult.placePos;
+    if (isFrontMode()) { const ft = frontTile(player); if (ft) { blk = ft.block; normal = ft.normal; placePos = ft.placePos; rcResult.block = null; if (!blk && isEditActiveFrame) blk = ft.cell; } }
 
-    if (!blk && player.pos) {
+    if (!blk && player.pos && !isFrontMode()) {
       const yaw = typeof player.yaw === 'number' ? player.yaw : 0;
       const fx = Math.round(player.pos.x + Math.sin(yaw) * 1.5);
       const fz = Math.round(player.pos.z + Math.cos(yaw) * 1.5);
@@ -688,6 +712,7 @@ window.InputEngine = (() => {
     const pid = (typeof playerOrId === 'object' && playerOrId !== null)
       ? (typeof playerOrId.id === 'number' ? playerOrId.id : 0)
       : (typeof playerOrId === 'number' ? playerOrId : 0);
+    if (isFrontMode()) { const ft = frontTile(typeof playerOrId === 'object' && playerOrId ? playerOrId : playerObj(pid)); return ft && ft.block ? { ...ft.block } : null; }
     const entry = playerRaycastMap.get(pid);
     if (entry?.block) return { ...entry.block };
     if (pid === 0) return getAimedBlock();
@@ -705,6 +730,7 @@ window.InputEngine = (() => {
     const pid = (typeof playerOrId === 'object' && playerOrId !== null)
       ? (typeof playerOrId.id === 'number' ? playerOrId.id : 0)
       : (typeof playerOrId === 'number' ? playerOrId : 0);
+    if (isFrontMode()) { const ft = frontTile(typeof playerOrId === 'object' && playerOrId ? playerOrId : playerObj(pid)); return ft ? { ...ft.placePos } : null; }
     const entry = playerRaycastMap.get(pid);
     if (entry?.placePos) return { ...entry.placePos };
     if (pid === 0) return getAimedPlacePosition();
@@ -721,6 +747,7 @@ window.InputEngine = (() => {
       const b = aimedIntersection.object.userData.indexToBlock?.[aimedIntersection.instanceId];
       return b ? { x: b.x, y: b.y, z: b.z } : null;
     }
+    if (aimedIntersection.object.userData.merged && aimedIntersection.point && aimedIntersection.face) { const n = aimedIntersection.face.normal, pt = aimedIntersection.point; return { x: Math.round(pt.x - n.x * 0.01), y: Math.round(pt.y - n.y * 0.01), z: Math.round(pt.z - n.z * 0.01) }; }
     return aimedIntersection.object.userData.gridPos || null;
   }
 
@@ -787,6 +814,11 @@ window.InputEngine = (() => {
       const dpadJustPressed = (btnIdx) => !!(pad.buttons[btnIdx]?.pressed && !prevBtns[btnIdx]);
       window.SoundEngine?.unlock?.();
 
+      if (window.NameEntry && NameEntry.active()) {   // the name keyboard reads the pad itself: nothing behind it may react
+        prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed));
+        return;
+      }
+
       if (isObjMenuBlockingWorld()) {
         if (idx === 0 && window.UIEngine?.handleJoypadInObjSelectionMenu) {
           window.UIEngine.handleJoypadInObjSelectionMenu(pad, prevBtns);
@@ -852,7 +884,7 @@ window.InputEngine = (() => {
 
       const player = players[idx];
       window.UIEngine?.setToastActor?.(player);
-      if (!player || state.screen === 'menu' || player.uiOpen) {   // a craft / shop / chest screen owns every button
+      if (!player || state.screen === 'menu' || player.uiOpen || (player.uiSuppressUntil && performance.now() < player.uiSuppressUntil)) {   // a craft / shop / chest / properties screen owns every button
         const nextState = pad.buttons.map(b => !!(b && b.pressed));
         nextState._stickX = pad.axes && typeof pad.axes[0] === 'number' ? pad.axes[0] : 0;
         nextState._stickY = pad.axes && typeof pad.axes[1] === 'number' ? pad.axes[1] : 0;
@@ -916,6 +948,14 @@ window.InputEngine = (() => {
           storePadState();
           return;
         }
+      }
+
+      // Fishing Gun (like the Path Gun): R3 deletes a point, Triangle opens the region's properties, Circle cancels a drag
+      if (state.screen === 'edit' && !state.isPreviewingEdit && eqItemForR3?.id === 'edit_fish_gun') {
+        const FR = window.FishRegions, storeFish = () => { prevPadButtons[idx] = pad.buttons.map(b => !!(b && b.pressed)); };
+        if (justPressed(11)) { FR?.action(player, 'delete'); storeFish(); return; }
+        if (justPressed(3)) { FR?.action(player, 'props'); storeFish(); return; }
+        if (justPressed(1)) { FR?.action(player, 'cancel'); storeFish(); return; }
       }
 
       if (isObjCopyOrPasteEquipped && justPressed(11) && !player.blockPickerOpen) {
@@ -1041,7 +1081,8 @@ window.InputEngine = (() => {
           eqItem?.id === 'edit_obj_break' ||
           eqItem?.id === 'edit_obj_copy' ||
           eqItem?.id === 'edit_obj_paste' ||
-          eqItem?.id === 'edit_path_gun'
+          eqItem?.id === 'edit_path_gun' ||
+          eqItem?.id === 'edit_fish_gun'
         )) {
           // Handled in edit mode tool block below
         } else if ((eqItem?.id === 'edit_drag_gun' || eqItem?.id === 'edit_special_drag_gun') && window.GameplayEngine?.hasActiveEditDragForPlayer?.(player)) {
@@ -1453,6 +1494,8 @@ window.InputEngine = (() => {
     updateRaycastTarget,
     computePlayerViewportHighlight,
     getAimedBlockForPlayer,
+    frontTile,
+    isFrontMode,
     getAimedPointForPlayer,
     getAimedPlacePositionForPlayer,
     getAimedBlock,

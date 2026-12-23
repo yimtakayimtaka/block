@@ -5,7 +5,7 @@
   const A = CharStudio.api, { S, h, Panel } = A;
   const clone = CharRig.clone;
   const FILE = 'char_animations.json';
-  const CATS = ['idle', 'walk', 'win', 'lose', 'taunt'];
+  const CATS = ['idle', 'walk', 'win', 'lose', 'taunt', 'death'];
   const EASES = ['sine', 'linear', 'in', 'out', 'step'];
   const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -337,6 +337,8 @@
           items.push({ kind: 'text', label: 'Label', get: () => b.label || b.id, set: (v) => { b.label = v; } });
           items.push({ kind: 'choice', label: 'Parent', get: () => b.parent || '', options: () => [{ v: '', l: '(root)' }].concat(boneOpts().filter(o => o.v !== b.id && !isDesc(o.v, b.id))), set: (v) => { b.parent = v || null; redrawGfx(); } });
           ['X', 'Y', 'Z'].forEach((ax, i) => items.push(num('Pivot ' + ax + ' (relative to parent)', () => b.pos[i], (v) => { b.pos[i] = v; })));
+          items.push({ kind: 'choice', label: 'Body-part tag (hit detection)', get: () => b.tag || '', options: () => [{ v: '', l: '(auto from name: ' + (window.BodyParts ? (BodyParts.inferTag(b.id) || 'none') : '-') + ')' }].concat((window.BodyParts ? BodyParts.tagList() : []).map(t => ({ v: t, l: t + ' - ' + BodyParts.label(t) + ' (x' + BodyParts.multiplier(t) + ' damage)' }))), set: (v) => { b.tag = v || undefined; } });
+          items.push(num('Hit radius (metres, 0 = default)', () => (b.hit && b.hit.r) || 0, (v) => { if (v > 0) { b.hit = b.hit || { a: [0, 0, 0], b: [0, -0.25, 0] }; b.hit.r = v; } else if (b.hit) { delete b.hit; } }));
           items.push({ kind: 'choice', label: 'Mirror of bone', get: () => b.mirror || '', options: () => [{ v: '', l: 'none' }].concat(boneOpts().filter(o => o.v !== b.id)), set: (v) => { b.mirror = v || undefined; } });
           items.push({ kind: 'action', label: '🗑 Delete bone', danger: true, onSelect: () => { if (b.id === draft.rootBone || !b.parent) return A.toast('The root bone can\'t be deleted'); draft.bones.filter(q => q.parent === b.id).forEach(q => q.parent = b.parent); draft.bones.splice(bi, 1); draft.slots.forEach(s => { if (s.bone === b.id) s.bone = b.parent; }); draft.sockets = draft.sockets.filter(s => s.bone !== b.id); bi = 0; fill(false); redrawGfx(); } });
         }

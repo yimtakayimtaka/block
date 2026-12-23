@@ -14,10 +14,11 @@
   // ---------------------------------------------------------------- shared pieces
   function itemOptions() {
     const seen = new Set(), out = [];
-    const add = (id, label) => { if (!seen.has(id)) { seen.add(id); out.push({ v: id, l: label }); } };
-    D.items.forEach(x => add(x.id, (x.icon || '') + ' ' + x.name));
-    D.foods.forEach(x => add(x.id, (x.icon || '') + ' ' + x.name + ' (food)'));
-    if (W) W.weaponList().forEach(w => add(w.id, (w.icon || '') + ' ' + (w.name || w.id) + ' (weapon)'));
+    const add = (id, label, prims) => { if (!seen.has(id)) { seen.add(id); out.push({ v: id, l: label, prims: prims && prims.length ? prims : null, icon: prims && prims.length ? '' : '📦', key: 'io' + id }); } };
+    D.items.forEach(x => add(x.id, x.name, IE.primsOf(x.id, x.prims)));
+    D.foods.forEach(x => add(x.id, x.name + ' (food)', IE.primsOf(x.id, x.prims)));
+    (IE.allIds ? IE.allIds() : []).forEach(id => { if (!seen.has(id) && IE.fishOf && IE.fishOf(id)) add(id, IE.info(id).name + ' (fish)', null); });
+    if (W) W.weaponList().forEach(w => { const m = W.previewModelFor(W.get(w.id)); add(w.id, (w.name || w.id) + ' (weapon)', m && m.prims); });
     return out;
   }
   const firstItem = () => (itemOptions()[0] || { v: 'wood' }).v;
@@ -79,7 +80,7 @@
         cards.push({ kind: 'card', id: 'new', label: '+ New ' + (kind === 'food' ? 'food' : 'item'), sub: 'name, description, 3D model', icon: '➕', isNew: true });
         return cards;
       },
-      focus(card, scr, info) { if (card.isNew) { A.clearPreview(); info.textContent = 'Create something new'; return; } showItemModel(card.data.prims, card.label); info.textContent = card.label + ' — ' + (card.data.description || ''); },
+      focus(card, scr, info) { if (card.isNew) { A.clearPreview(); info.textContent = 'Create something new'; return; } showItemModel(IE.primsOf(card.id, card.data.prims), card.label); info.textContent = card.label + ' — ' + (card.data.description || ''); },
       choose(card, scr) { if (card.isNew) return create(scr); A.go('invitemedit', { id: card.id, kind }); },
       edit(card) { if (!card.isNew) A.go('invitemedit', { id: card.id, kind }); },
       copy(card, scr) {
@@ -128,12 +129,31 @@
         { kind: 'num', label: 'Value (coins)', get: () => Number(draft.value) || 0, set: (v) => { draft.value = Math.max(0, Math.round(v)); }, min: 0, max: 99999, step: 1, dec: 0 }];
       if (kind === 'food') it.push({ kind: 'num', label: 'Health restored', get: () => Number(draft.hp) || 0, set: (v) => { draft.hp = Math.round(v); }, min: -100, max: 100, step: 5, dec: 0 });
       else if (draft.shared) it.push({ kind: 'info', label: 'Material', get: () => 'counted in the material pool (HUD)' });
+      if (kind === 'food') {
+        const ef = () => (draft.effects = draft.effects || {});
+        it.push({ kind: 'num', label: 'Magic (MP) restored', get: () => Number(ef().mp) || 0, set: (v) => { ef().mp = Math.round(v); if (!ef().mp) delete ef().mp; }, min: 0, max: 100, step: 5, dec: 0 },
+          { kind: 'toggle', label: 'Cures poison', get: () => !!ef().curePoison, set: (v) => { if (v) ef().curePoison = true; else delete ef().curePoison; } },
+          { kind: 'num', label: 'Speed boost (x, 0 = none)', get: () => Number(ef().speed) || 0, set: (v) => { if (v > 0) ef().speed = Math.round(Math.max(1.1, v) * 100) / 100; else delete ef().speed; }, min: 0, max: 3, step: 0.1, dec: 1 },
+          { kind: 'num', label: 'Speed boost lasts (s)', get: () => Number(ef().duration) || 15, set: (v) => { ef().duration = v; }, min: 1, max: 300, step: 5, dec: 0 });
+      } else if (!draft.shared) {
+        it.push({ kind: 'toggle', label: '🗑 Rubbish (vacuum and hands pick it up)', get: () => !!draft.rubbish, set: (v) => { if (v) draft.rubbish = true; else delete draft.rubbish; } });
+        it.push({ kind: 'toggle', label: '💍 Accessory (equip in the character menu)', get: () => draft.kind === 'accessory', set: (v) => { draft.kind = v ? 'accessory' : 'item'; if (v && !draft.abilities) draft.abilities = {}; scr.refill(true); } });
+        if (draft.kind === 'accessory') {
+          const ab = () => (draft.abilities = draft.abilities || {});
+          const tri = (k, label) => ({ kind: 'choice', label, options: [{ v: 'none', l: 'no change' }, { v: 'on', l: 'enable' }, { v: 'off', l: 'disable' }], get: () => (ab()[k] === true ? 'on' : ab()[k] === false ? 'off' : 'none'), set: (v) => { if (v === 'none') delete ab()[k]; else ab()[k] = v === 'on'; } });
+          it.push(tri('climb', 'Climb walls'), tri('swim', 'Swim'),
+            { kind: 'num', label: 'Run speed x', get: () => Number(ab().runSpeed) || 1, set: (v) => { if (v === 1) delete ab().runSpeed; else ab().runSpeed = v; }, min: 0.3, max: 3, step: 0.05, dec: 2 },
+            { kind: 'num', label: 'Jump height x', get: () => Number(ab().jumpHeight) || 1, set: (v) => { if (v === 1) delete ab().jumpHeight; else ab().jumpHeight = v; }, min: 0.3, max: 3, step: 0.05, dec: 2 },
+            { kind: 'num', label: 'Luck +', get: () => Number(ab().luck) || 0, set: (v) => { if (!v) delete ab().luck; else ab().luck = Math.round(v); }, min: -20, max: 50, step: 1, dec: 0 },
+            { kind: 'num', label: 'Max health +', get: () => Number(ab().maxHp) || 0, set: (v) => { if (!v) delete ab().maxHp; else ab().maxHp = Math.round(v); }, min: -50, max: 200, step: 5, dec: 0 });
+        }
+      }
       it.push({ kind: 'action', label: '🎨 Edit 3D model' + (draft.prims && draft.prims.length ? ' (' + draft.prims.length + ' shapes)' : ' (none yet — shown as ' + (draft.icon || '📦') + ')'), onSelect: editModel });
       if (draft.prims && draft.prims.length) it.push({ kind: 'action', label: '🗑 Remove 3D model', onSelect: () => { delete draft.prims; scr.refill(true); A.clearPreview(); } });
       it.push({ kind: 'header', label: 'Actions' }, { kind: 'action', label: '💾 Save', onSelect: save }, { kind: 'action', label: '⬇ Export ' + file, onSelect: () => IE.exportFile(file) });
       return it;
     }
-    scr = A.editorScreen(kind === 'food' ? 'Food editor' : 'Item editor', { items, dirty, save, enter: () => showItemModel(draft.prims, draft.name) });
+    scr = A.editorScreen(kind === 'food' ? 'Food editor' : 'Item editor', { items, dirty, save, enter: () => showItemModel(IE.primsOf(draft.id, draft.prims), draft.name) });
     return scr;
   });
 
@@ -242,6 +262,8 @@
         { kind: 'choice', label: 'How it works', get: () => draft.ui, options: UIS, set: (v) => { draft.ui = v; if (v === 'timed') { draft.temps = draft.temps || [50, 100, 150, 200]; draft.times = draft.times || [10, 30, 60, 90]; draft.timeStep = draft.timeStep || 10; draft.gameMinutesPerSecond = draft.gameMinutesPerSecond || 10; } if (v === 'animated') draft.animSeconds = draft.animSeconds || 2.5; refill(); } },
         { kind: 'num', label: 'Input boxes', get: () => Number(draft.slots) || 3, set: (v) => { draft.slots = Math.max(1, Math.min(8, Math.round(v))); }, min: 1, max: 8, step: 1, dec: 0 },
         { kind: 'text', label: 'Button text', get: () => draft.verb || 'Make', set: (v) => { draft.verb = String(v); } }];
+      if (draft.ui === 'animated') it.push({ kind: 'choice', label: 'Mini game', get: () => draft.minigame || 'none', options: [{ v: 'none', l: 'None (plain animation)' }, { v: 'sewing', l: 'Sewing game' }], set: (v) => { if (v === 'none') { delete draft.minigame; } else { draft.minigame = v; draft.minigameMode = draft.minigameMode || 'choose'; if (draft.passScore == null) draft.passScore = 50; } } });
+      if (draft.ui === 'animated' && draft.minigame) it.push({ kind: 'choice', label: 'Sewing mode', get: () => draft.minigameMode || 'choose', options: [{ v: 'choose', l: 'Player chooses' }, { v: 'manual', l: 'Manual' }, { v: 'auto', l: 'Automatic' }], set: (v) => { draft.minigameMode = v; } }, { kind: 'num', label: 'Pass score (%)', get: () => draft.passScore == null ? 50 : draft.passScore, set: (v) => { draft.passScore = v; }, min: 0, max: 100, step: 5, dec: 0 });
       if (draft.ui === 'animated') it.push({ kind: 'num', label: 'Animation length (s)', get: () => Number(draft.animSeconds) || 2.5, set: (v) => { draft.animSeconds = v; }, min: 0.5, max: 30, step: 0.5, dec: 1 });
       if (draft.ui === 'timed') {
         it.push({ kind: 'choice', label: 'Turning off', get: () => draft.mode || 'manual', options: [{ v: 'manual', l: 'Manual (player turns it off)' }, { v: 'auto', l: 'Automatic (player sets the time)' }], set: (v) => { draft.mode = v; } },
@@ -323,7 +345,7 @@
       cards.push({ kind: 'card', id: 'new', label: '+ New spell', sub: 'wand or flute pattern + visual effects', icon: '➕', isNew: true });
       return cards;
     },
-    focus(card, scr, info) { A.clearPreview(); info.textContent = card.isNew ? 'Create a spell' : (card.data.description || card.label) + '  [' + SpellEngine.glyphs(card.data.pattern) + ']'; },
+    focus(card, scr, info) { if (card.isNew) A.clearPreview(); else A.previewPrims(CharRig.spellPrims(card.data), card.label); info.textContent = card.isNew ? 'Create a spell' : (card.data.description || card.label) + '  [' + SpellEngine.glyphs(card.data.pattern) + ']'; },
     choose(card, scr) { if (card.isNew) return create(scr); A.go('spelledit', { id: card.id }); },
     edit(card) { if (!card.isNew) A.go('spelledit', { id: card.id }); },
     copy(card, scr) { if (card.isNew) return; const c = clone(card.data); c.id = IE.uniqueId(spellCfg().spells.map(s => s.id), c.id + '_copy'); c.name += ' copy'; c.pattern = ''; spellCfg().spells.push(c); persistSpells().then(() => { A.toast('Copied — give it its own pattern'); scr.refresh(); }); },
@@ -336,10 +358,46 @@
       const id = IE.uniqueId(spellCfg().spells.map(s => s.id), n);
       spellCfg().spells.push({ id, name: n, weapon: 'wand', pattern: '', description: '', x: 3, y: 2, z: 3, damage: 20, range: 20, mp: 15, element: 'fire', knockback: 4, hitsCaster: false,
         cast: { scope: 'character', multi: 'simultaneous', delay: 0, hitDelay: 0.4 }, sound: { tone: [440, 200], noise: 0.2 },
-        effects: [{ type: 'decal', shape: 'ring', size: [3, 3, 1], color: '#f97316', opacity: 0.8, anchor: 'ground', offset: [0, 0.06, 0], delay: 0, duration: 1, anim: { opacity: [0.9, 0], scale: [0.3, 1], easing: 'out' } }] });
+        effects: [{ model: { prims: [{ id: 'shape1', type: 'ring', pos: [0, 0, 0], size: [1, 1, 1], color: '#f97316', glow: true }], motion: [] }, size: [3, 3, 1], opacity: 0.8, anchor: 'ground', offset: [0, 0.06, 0], delay: 0, duration: 1, anim: { opacity: [0.9, 0], scale: [0.3, 1], easing: 'out' } }] });
       await persistSpells(); scr.refresh(); A.go('spelledit', { id });
     });
   }
+  // an effect's look is an ordinary part model: same shapes, same part editor, same motion list as tiles / weapons / animals
+  const SHAPE2PRIM = { sphere: 'sphere', box: 'box', cylinder: 'cylinder', cone: 'cone', torus: 'torus', ring: 'ring', plane: 'disc' };
+  function ensureFxModel(e) {
+    if (e.model && Array.isArray(e.model.prims)) return e.model;
+    e.model = { prims: [{ id: 'shape1', type: SHAPE2PRIM[e.shape] || (e.type === 'decal' ? 'ring' : 'sphere'), pos: [0, 0, 0], rot: [0, 0, 0], size: [1, 1, 1], color: e.color || '#ffffff', glow: true }], motion: [] };
+    delete e.shape; delete e.color; delete e.type;
+    return e.model;
+  }
+  function editFxModel(e) {
+    const m = ensureFxModel(e);
+    A.openModel({ id: 'effect', name: 'Spell effect', prims: clone(m.prims), motion: clone(m.motion || []) }, 'Spell effect model  (1 unit = the effect size)', null,
+      async (part) => { e.model = { prims: part.prims, motion: part.motion || [] }; return 'draft'; });
+  }
+
+  // ---- looping animated preview of a spell (or of a single effect): uses the real SpellEngine so opacity, glow and motion look like in the game
+  function spellLoop(getSpell) {
+    let t = 0, running = false;
+    const total = () => { const sp = getSpell(); return Math.max(0.6, ...(sp.effects || []).map(e => (Number(e.delay) || 0) + (Number(e.duration) || 1))) + 0.6; };
+    function castOnce() {
+      const vp = A.ensureViewport && A.ensureViewport(); if (!vp || !window.SpellEngine) return;
+      SpellEngine.clear(); if (window.ParticleEngine) { ParticleEngine.clear(); ParticleEngine.setScene(vp.scene); }
+      const sp = getSpell();
+      SpellEngine.cast(sp, { scene: vp.scene, centre: new THREE.Vector3(0, 0, 0), targets: [{ pos: new THREE.Vector3(0, 0, 0), ref: {} }], onHit() { }, floorY: 0 });
+    }
+    return {
+      start() {
+        const vp = A.ensureViewport && A.ensureViewport(); if (!vp) return;
+        A.clearPreview(); running = true; t = 0; castOnce();
+        A.S.fxTick = (dt) => { SpellEngine.update(dt); if (window.ParticleEngine) { ParticleEngine.update(dt); ParticleEngine.beforeRender(vp.camera); } t += dt; if (t > total()) { t = 0; castOnce(); } };
+      },
+      restart() { if (running) { t = 0; castOnce(); } },
+      stop() { running = false; A.S.fxTick = null; if (window.SpellEngine) SpellEngine.clear(); if (window.ParticleEngine) ParticleEngine.clear(); },
+    };
+  }
+  A.spellLoop = spellLoop;
+
   A.registerScreen('spelledit', (params) => {
     const src = spellCfg().spells.find(s => s.id === params.id);
     const draft = clone(src); let saved = JSON.stringify(draft), scr, fx = 0;
@@ -360,12 +418,13 @@
       const pair = (k, def) => { const v = an()[k]; return Array.isArray(v) ? v : (v === undefined ? def : [v, v]); };
       const sc = (i) => { const v = an().scale; return Array.isArray(v) ? (typeof v[i] === 'number' ? v[i] : 1) : (typeof v === 'number' ? v : 1); };
       rows.push({ kind: 'choice', label: 'Effect', get: () => fx, options: draft.effects.map((_, i) => ({ v: i, l: (i + 1) + ' of ' + draft.effects.length + ' — ' + draft.effects[i].type + ' ' + (draft.effects[i].shape || '') })), set: (v) => { fx = v; refill(); } },
-        { kind: 'choice', label: '   type', get: () => e.type || 'object', options: [{ v: 'object', l: 'object' }, { v: 'decal', l: 'decal (flat on the floor)' }], set: (v) => { e.type = v; } },
-        { kind: 'choice', label: '   shape', get: () => e.shape || (e.type === 'decal' ? 'ring' : 'sphere'), options: SHAPES, set: (v) => { e.shape = v; } },
-        num('   size X', () => arr3(e, 'size', [1, 1, 1])[0], (v) => { arr3(e, 'size', [1, 1, 1])[0] = v; }, { step: 0.1, dec: 1, min: 0.05, max: 30 }),
-        num('   size Y', () => arr3(e, 'size', [1, 1, 1])[1], (v) => { arr3(e, 'size', [1, 1, 1])[1] = v; }, { step: 0.1, dec: 1, min: 0.05, max: 30 }),
-        num('   size Z', () => arr3(e, 'size', [1, 1, 1])[2], (v) => { arr3(e, 'size', [1, 1, 1])[2] = v; }, { step: 0.1, dec: 1, min: 0.05, max: 30 }),
-        { kind: 'color', label: '   colour', get: () => e.color || '#ffffff', set: (v) => { e.color = v; } },
+        { kind: 'info', label: '   Model', get: () => e.model ? (e.model.prims.length + ' shape(s)' + ((e.model.motion || []).length ? ', ' + e.model.motion.length + ' motion(s)' : '')) : 'basic ' + (e.shape || 'sphere') + ' (old style)' },
+        { kind: 'action', label: '   🎨 Edit model (shapes, parts, motion…)', onSelect: () => editFxModel(e) },
+        { kind: 'action', label: '   🧩 Replace with a part from a library…', onSelect: () => A.pickOption('Load a part from…', CharRig.listPartSources().map(x => ({ v: x.src, l: x.label })), null, (src) => { const opts = CharRig.listPartChoices(src); if (!opts.length) return A.toast('Nothing in that library'); A.pickOption('Choose a model', opts.map(o => Object.assign({ key: src + ':' + o.v }, o)), null, (id) => { e.model = { prims: [{ id: 'part1', type: 'part', ref: { src, id }, pos: [0, 0, 0], size: [1, 1, 1] }], motion: [] }; refill(); }); }) },
+        { kind: 'choice', label: '   ✨ Particle system', get: () => (e.particles && e.particles.id) || '', options: () => [{ v: '', l: '(none)' }].concat((window.ParticleEngine ? ParticleEngine.list() : []).map(p => ({ v: p.id, l: p.name || p.id }))), set: (v) => { if (v) e.particles = Object.assign({ id: v }, e.particles || {}, { id: v }); else delete e.particles; refill(); } },
+        num('   scale X', () => arr3(e, 'size', [1, 1, 1])[0], (v) => { arr3(e, 'size', [1, 1, 1])[0] = v; }, { step: 0.1, dec: 1, min: 0.05, max: 30 }),
+        num('   scale Y', () => arr3(e, 'size', [1, 1, 1])[1], (v) => { arr3(e, 'size', [1, 1, 1])[1] = v; }, { step: 0.1, dec: 1, min: 0.05, max: 30 }),
+        num('   scale Z', () => arr3(e, 'size', [1, 1, 1])[2], (v) => { arr3(e, 'size', [1, 1, 1])[2] = v; }, { step: 0.1, dec: 1, min: 0.05, max: 30 }),
         num('   opacity', () => (e.opacity === undefined ? 1 : e.opacity), (v) => { e.opacity = v; }, { step: 0.05, dec: 2, min: 0, max: 1 }),
         { kind: 'choice', label: '   placed', get: () => e.anchor || 'ground', options: ANCHORS, set: (v) => { e.anchor = v; } },
         num('   offset X', () => arr3(e, 'offset', [0, 0, 0])[0], (v) => { arr3(e, 'offset', [0, 0, 0])[0] = v; }, { step: 0.1, dec: 1, min: -20, max: 20 }),
@@ -388,6 +447,7 @@
       const sp = () => (Array.isArray(an().spin) ? an().spin : (an().spin = [0, 0, 0]));
       rows.push(num('   spin around up (°/s)', () => sp()[1], (v) => { sp()[1] = v; }, { step: 10, dec: 0, min: -1440, max: 1440 }),
         { kind: 'choice', label: '   easing', get: () => an().easing || 'linear', options: ['linear', 'in', 'out'].map(v => ({ v, l: v })), set: (v) => { an().easing = v; } },
+        { kind: 'action', label: '   🎞 Animation frames (timeline)…  ' + (Array.isArray(e.frames) && e.frames.length ? e.frames.length + ' frames' : 'none — uses the simple start/end animation above'), onSelect: () => A.go('spellframes', { effect: e, name: draft.name + ' — effect ' + (fx + 1) }) },
         { kind: 'action', label: '   ✖ remove this effect', onSelect: () => { draft.effects.splice(fx, 1); refill(); } });
       return rows;
     }
@@ -421,11 +481,79 @@
         num('Noise', () => Number(snd.noise) || 0, (v) => { snd.noise = v; }, { step: 0.05, dec: 2, min: 0, max: 1 }),
         { kind: 'header', label: 'Visual effects (' + draft.effects.length + ')' }];
       it.push(...effectRows());
-      it.push({ kind: 'action', label: '➕ Add an effect', onSelect: () => { draft.effects.push({ type: 'object', shape: 'sphere', size: [1, 1, 1], color: '#a855f7', opacity: 0.8, anchor: 'over', offset: [0, 2, 0], delay: 0, duration: 0.8, anim: { opacity: [0.9, 0], scale: [0.5, 1.4], easing: 'out' } }); fx = draft.effects.length - 1; refill(); } },
-        { kind: 'header', label: 'Actions' }, { kind: 'action', label: '💾 Save spell', onSelect: save }, { kind: 'action', label: '⬇ Export spells.json', onSelect: () => IE.exportFile('spells.json') });
+      it.push({ kind: 'action', label: '➕ Add an effect', onSelect: () => { draft.effects.push({ model: { prims: [{ id: 'shape1', type: 'sphere', pos: [0, 0, 0], size: [1, 1, 1], color: '#a855f7', glow: true }], motion: [] }, size: [1, 1, 1], opacity: 0.8, anchor: 'over', offset: [0, 2, 0], delay: 0, duration: 0.8, anim: { opacity: [0.9, 0], scale: [0.5, 1.4], easing: 'out' } }); fx = draft.effects.length - 1; refill(); } },
+        { kind: 'header', label: 'Actions' }, { kind: 'action', label: '▶ Play the cast (preview)', onSelect: () => playCast() }, { kind: 'action', label: '💾 Save spell', onSelect: save }, { kind: 'action', label: '⬇ Export spells.json', onSelect: () => IE.exportFile('spells.json') });
       return it;
     }
-    scr = A.editorScreen('Spell editor', { items, dirty, save, enter: () => A.clearPreview() });
+    const loop = spellLoop(() => draft);
+    const showDraft = () => { CharRig.spellDraft = draft; loop.start(); };
+    function playCast() { loop.restart(); }
+    scr = A.editorScreen('Spell editor', { items, dirty, save, enter: showDraft, exit: () => { loop.stop(); CharRig.spellDraft = null; } });
+    return scr;
+  });
+
+
+  // ================================================================== spell effect key frames (timeline like the emote editor)
+  A.registerScreen('spellframes', (params) => {
+    const e = params.effect; let idx = 0, scr;
+    const fr = () => { if (!Array.isArray(e.frames)) e.frames = []; return e.frames; };
+    const sorted = () => { const f = fr(); const cur = f[idx]; f.sort((a, b) => (a.t || 0) - (b.t || 0)); idx = Math.max(0, cur ? f.indexOf(cur) : 0); };
+    const cur = () => fr()[idx] || null;
+    const refill = () => scr.refill(true);
+    const v3 = (f, k, d) => (Array.isArray(f[k]) ? f[k] : (f[k] = d.slice()));
+    const num = (label, get, set, o) => Object.assign({ kind: 'num', label, get, set, step: 0.1, dec: 2 }, o || {});
+    function addFrame(copy) {
+      const f = fr(), c = cur();
+      if (!f.length) { f.push({ t: 0, pos: [0, 0, 0], scale: [1, 1, 1], rot: [0, 0, 0], opacity: typeof e.opacity === 'number' ? e.opacity : 1 }, { t: 1, pos: [0, 0, 0], scale: [1, 1, 1], rot: [0, 0, 0], opacity: 0 }); idx = 0; return; }
+      const nxt = f[idx + 1], t = c ? (nxt ? (c.t + nxt.t) / 2 : Math.min(1, c.t + 0.25)) : 0.5;
+      const n = c && copy ? clone(c) : { t, pos: [0, 0, 0], scale: [1, 1, 1], rot: [0, 0, 0] }; n.t = +t.toFixed(3);
+      f.push(n); sorted(); idx = f.indexOf(n);
+    }
+    function fromSimple() {   // turn the simple start/end animation into two key frames to start from
+      const a = e.anim || {}, mv = Array.isArray(a.move) ? a.move : [0, 0, 0], sc = Array.isArray(a.scale) ? a.scale : [1, 1], op = Array.isArray(a.opacity) ? a.opacity : [e.opacity === undefined ? 1 : e.opacity, e.opacity === undefined ? 1 : e.opacity];
+      const k = (x) => (Array.isArray(x) ? x : [x, x, x]);
+      e.frames = [{ t: 0, pos: [0, 0, 0], scale: k(sc[0]), rot: [0, 0, 0], opacity: op[0], tint: a.tint ? a.tint[0] : undefined }, { t: 1, pos: mv.slice(), scale: k(sc[1] !== undefined ? sc[1] : sc[0]), rot: [0, 0, 0], opacity: op[1], tint: a.tint ? a.tint[1] : undefined }];
+      idx = 0;
+    }
+    const clone = (o) => JSON.parse(JSON.stringify(o));
+    const strip = () => fr().map((f, i) => (i === idx ? '[' + Math.round((f.t || 0) * 100) + '%]' : Math.round((f.t || 0) * 100) + '%')).join('  ›  ') || '(no frames)';
+    function items() {
+      const f = cur();
+      const it = [{ kind: 'header', label: '🎞 ' + params.name + '  —  ' + fr().length + ' frames' }, { kind: 'info', label: 'Timeline', get: strip }];
+      if (!fr().length) it.push({ kind: 'action', label: '➕ Start a timeline (first + last frame)', onSelect: () => { addFrame(false); refill(); } }, { kind: 'action', label: '↳ Start from the simple start/end animation', onSelect: () => { fromSimple(); refill(); } });
+      else {
+        it.push({ kind: 'choice', label: 'Frame  (L1 / R1)', get: () => idx, options: fr().map((x, i) => ({ v: i, l: 'frame ' + (i + 1) + '  @ ' + Math.round((x.t || 0) * 100) + '%' })), set: (v) => { idx = v; refill(); } },
+          num('Time (% of the effect)', () => Math.round((f.t || 0) * 100), (v) => { f.t = Math.max(0, Math.min(100, v)) / 100; }, { step: 5, dec: 0, min: 0, max: 100 }),
+          { kind: 'header', label: 'Object at this frame (relative to its anchor)' },
+          num('Move X', () => v3(f, 'pos', [0, 0, 0])[0], (v) => { v3(f, 'pos', [0, 0, 0])[0] = v; }, { min: -30, max: 30 }),
+          num('Move up / down', () => v3(f, 'pos', [0, 0, 0])[1], (v) => { v3(f, 'pos', [0, 0, 0])[1] = v; }, { min: -30, max: 30 }),
+          num('Move Z', () => v3(f, 'pos', [0, 0, 0])[2], (v) => { v3(f, 'pos', [0, 0, 0])[2] = v; }, { min: -30, max: 30 }),
+          num('Size ×', () => v3(f, 'scale', [1, 1, 1])[0], (v) => { f.scale = [v, v, v]; }, { step: 0.05, min: 0.01, max: 30 }),
+          num('Size X ×', () => v3(f, 'scale', [1, 1, 1])[0], (v) => { v3(f, 'scale', [1, 1, 1])[0] = v; }, { step: 0.05, min: 0.01, max: 30 }),
+          num('Size Y ×', () => v3(f, 'scale', [1, 1, 1])[1], (v) => { v3(f, 'scale', [1, 1, 1])[1] = v; }, { step: 0.05, min: 0.01, max: 30 }),
+          num('Size Z ×', () => v3(f, 'scale', [1, 1, 1])[2], (v) => { v3(f, 'scale', [1, 1, 1])[2] = v; }, { step: 0.05, min: 0.01, max: 30 }),
+          num('Rotate X (°)', () => v3(f, 'rot', [0, 0, 0])[0], (v) => { v3(f, 'rot', [0, 0, 0])[0] = v; }, { step: 15, dec: 0, min: -3600, max: 3600 }),
+          num('Rotate Y (°)', () => v3(f, 'rot', [0, 0, 0])[1], (v) => { v3(f, 'rot', [0, 0, 0])[1] = v; }, { step: 15, dec: 0, min: -3600, max: 3600 }),
+          num('Rotate Z (°)', () => v3(f, 'rot', [0, 0, 0])[2], (v) => { v3(f, 'rot', [0, 0, 0])[2] = v; }, { step: 15, dec: 0, min: -3600, max: 3600 }),
+          num('Opacity (1 solid, 0 invisible)', () => (typeof f.opacity === 'number' ? f.opacity : 1), (v) => { f.opacity = Math.max(0, Math.min(1, v)); }, { step: 0.05, min: 0, max: 1 }),
+          { kind: 'toggle', label: 'Colour at this frame', get: () => !!f.tint, set: (v) => { if (v) f.tint = f.tint || '#ffffff'; else delete f.tint; refill(); } });
+        if (f.tint) it.push({ kind: 'color', label: '   colour', get: () => f.tint, set: (v) => { f.tint = v; } });
+        it.push({ kind: 'header', label: 'Frames' },
+          { kind: 'action', label: '➕ New frame after this one (between the next)', onSelect: () => { addFrame(true); refill(); } },
+          { kind: 'action', label: '⧉ Duplicate this frame', onSelect: () => { const n = clone(f); n.t = Math.min(1, +(f.t + 0.05).toFixed(3)); fr().push(n); sorted(); idx = fr().indexOf(n); refill(); } },
+          { kind: 'action', label: '🗑 Delete this frame', onSelect: () => { fr().splice(idx, 1); idx = Math.max(0, idx - 1); if (!fr().length) delete e.frames; refill(); } },
+          { kind: 'action', label: '✖ Remove the timeline (use the simple animation)', onSelect: () => { delete e.frames; idx = 0; refill(); } });
+      }
+      it.push({ kind: 'header', label: 'Preview' }, { kind: 'action', label: '▶ Play again', onSelect: () => loop.restart() });
+      return it;
+    }
+    const loop = spellLoop(() => ({ effects: [e], cast: { scope: 'area', hitDelay: 0.1 } }));
+    scr = A.editorScreen('Spell animation frames', { items, dirty: () => false, save: () => { }, enter: () => loop.start(), exit: () => { sorted(); loop.stop(); } });
+    const base = scr.onAction;
+    scr.onAction = (a) => {
+      if ((a === 'l1' || a === 'r1') && fr().length) { sorted(); idx = (idx + (a === 'r1' ? 1 : -1) + fr().length) % fr().length; refill(); return true; }
+      return base ? base(a) : false;
+    };
     return scr;
   });
 
@@ -433,7 +561,7 @@
   const AE = window.AnimalEngine;
   if (AE) {
     const MATS = ['leather', 'meat', 'egg', 'fiber', 'wood', 'stone', 'scrap', 'coin', 'apple'].map(v => ({ v, l: v }));
-    const creatureOpts = () => [{ v: '', l: '(its own built-in design)' }].concat(AE.modelChoices().filter(c => !AE.get(c.ref)).map(c => ({ v: c.ref, l: c.label })));
+    const creatureOpts = () => [{ v: '', l: '(its own built-in design)' }].concat(AE.modelChoices().filter(c => !AE.get(c.ref)).map(c => ({ v: c.ref, l: c.label, cfg: AE.resolve(c.ref).cfg, key: 'an' + c.ref })));
     A.registerTab('animals', {
       label: 'Animals',
       cards() {

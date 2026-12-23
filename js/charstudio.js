@@ -79,15 +79,21 @@ window.CharStudio = (() => {
   .cs-val input{width:64px;background:#0a1020;border:1px solid #fbbf24;color:#fff;border-radius:4px;padding:1px 4px}
   .cs-sw{width:20px;height:20px;border-radius:5px;border:1px solid #fff4;flex:none}
   .cs-th{width:38px;height:38px;border-radius:6px;background:#0d1426;flex:none;object-fit:contain}
-  .cs-grid{display:grid;gap:8px;padding:8px}
-  .cs-card{position:relative;background:#121c35;border:2px solid #22304f;border-radius:10px;padding:7px;text-align:center;cursor:pointer}
+  .cs-pick{width:min(760px,92vw);max-height:84vh;display:flex;flex-direction:column}
+  .cs-pick .pgrid{display:grid;gap:8px;overflow:auto;padding:6px;max-height:60vh}
+  .cs-pick .plist{display:flex;flex-direction:column;gap:3px;overflow:auto;padding:4px;max-height:60vh}
+  .cs-pick .pit{padding:7px 12px;border:2px solid #22304f;border-radius:8px;background:#121c35;cursor:pointer;font-weight:600}
+  .cs-pick .pit.on{border-color:#34d399}.cs-pick .pit.focus{border-color:#fbbf24;background:#1b2a52}
+  .cs-pick .cs-card.on{border-color:#34d399}
+  .cs-grid{display:grid;gap:5px;padding:6px}
+  .cs-card{position:relative;background:#121c35;border:2px solid #22304f;border-radius:8px;padding:4px;font-size:11px;text-align:center;cursor:pointer}
   .cs-card:hover{background:#18254a}
   .cs-card.focus{border-color:#fbbf24;box-shadow:0 0 12px #fbbf2455}
   .cs-card.active{border-color:#34d399}
   .cs-panel.dim .cs-card.focus{border-color:#64748b;box-shadow:none}
-  .cs-card img,.cs-card .ph{width:100%;aspect-ratio:1;object-fit:contain;background:#0b1224;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:34px}
+  .cs-card img,.cs-card .ph{width:100%;aspect-ratio:1;object-fit:contain;background:#0b1224;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:24px}
   .cs-card .nm{margin-top:5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .cs-card .sb{font-size:10px;color:#8da0c4}
+  .cs-card .sb{font-size:9px;color:#8da0c4}
   .cs-badge{position:absolute;top:5px;left:5px;background:#059669;color:#fff;border-radius:5px;font-size:9px;font-weight:800;padding:1px 5px}
   .cs-badge.u{background:#7c3aed;left:auto;right:5px}
   .cs-hints{display:flex;flex-wrap:wrap;gap:6px 16px;padding:7px 14px;background:#111a30;border-top:1px solid #243049;color:#9fb0cf;font-size:12px;min-height:32px}
@@ -206,7 +212,12 @@ window.CharStudio = (() => {
       else if (it.kind === 'color') pickColor(it.get(), it.tokens, (v) => { it.set(v); this.rerow(this.index); });
       else if (it.kind === 'text') prompt(it.label, it.get(), (v) => { if (v != null) { it.set(v); this.rerow(this.index); } });
       else if (it.kind === 'num') { const el = this.host().children[this.index]; const val = el && el.querySelector('.cs-val span'); if (val) this.editNum(it, val); }
-      else if (it.kind === 'choice') { if (it.onSelect) it.onSelect(it); else this.adjust('right'); }
+      else if (it.kind === 'choice') {
+        if (it.onSelect) { it.onSelect(it); return; }
+        const opts = typeof it.options === 'function' ? it.options() : it.options;
+        if (opts.length > 2 && !it.noPicker) pickOption(it.label.trim(), opts, it.get(), (v) => { it.set(v); this.rerow(this.index); });
+        else this.adjust('right');
+      }
       else if (it.onSelect) it.onSelect(it, this.index);
     }
     editNum(it, spanEl) {
@@ -283,6 +294,51 @@ window.CharStudio = (() => {
       },
     }, extra || {}));
     return m;
+  }
+  // Option picker: 2D navigation (arrows / D-pad / stick), ✕ picks, ○ cancels.
+  // options: [{v, l, sub?, icon?, thumb? | thumbLazy? | prims? | cfg?}] - any option with a 3D representation turns the list into preview tiles.
+  function pickOption(title, options, curV, cb) {
+    options = options || [];
+    const visual = options.some(o => o.thumb || o.thumbLazy || (o.prims && o.prims.length) || o.cfg);
+    const cols = visual ? Math.min(5, Math.max(3, Math.ceil(Math.sqrt(options.length)))) : 1;
+    let idx = Math.max(0, options.findIndex(o => o.v === curV));
+    let els = [];
+    const mark = () => { els.forEach((e, i) => e.classList.toggle('focus', i === idx)); const e = els[idx]; if (e && e.scrollIntoView) { try { e.scrollIntoView({ block: 'nearest' }); } catch { } } };
+    const pick = (i) => { const o = options[i]; if (!o) return; closeModal(); cb(o.v, o); };
+    const thumbOf = (o) => {
+      if (o.thumb) return typeof o.thumb === 'function' ? o.thumb() : o.thumb;
+      if (o.prims && o.prims.length) return CharRig.renderObject(CharRig.buildPrimsGroup(o.prims, {}), { cacheKey: 'pk' + JSON.stringify(o.prims).length + ':' + (o.key || o.v) });
+      if (o.cfg) return CharRig.renderThumb(o.cfg, { cacheKey: o.key || ('pkc' + o.v) });
+      return o.thumbLazy ? o.thumbLazy() : null;
+    };
+    openModal({
+      build(box) {
+        box.classList.add('cs-pick');
+        box.appendChild(h('h2', null, title));
+        const host = h('div', { class: visual ? 'pgrid' : 'plist', style: visual ? 'grid-template-columns:repeat(' + cols + ',1fr)' : '' });
+        options.forEach((o, i) => {
+          let el;
+          if (visual) {
+            const img = h('img', { style: 'visibility:hidden' }); const ph = h('div', { class: 'ph' }, o.icon || '');
+            const holder = h('div', null, ph);
+            queueThumb(() => thumbOf(o), (u) => { if (u) { img.src = u; img.style.visibility = 'visible'; holder.textContent = ''; holder.appendChild(img); } });
+            el = h('div', { class: 'cs-card' + (o.v === curV ? ' on' : ''), onclick: () => pick(i) }, holder, h('div', { class: 'nm' }, o.l), o.sub ? h('div', { class: 'sb' }, o.sub) : null);
+          } else el = h('div', { class: 'pit' + (o.v === curV ? ' on' : ''), onclick: () => pick(i) }, (o.icon ? o.icon + ' ' : '') + o.l, o.sub ? h('span', { class: 'cs-sub', style: 'margin-left:8px' }, o.sub) : null);
+          els.push(el); host.appendChild(el);
+        });
+        box.appendChild(host);
+        box.appendChild(h('div', { class: 'cs-sub', style: 'margin-top:6px' }, '✕ choose   ○ cancel   arrows / D-pad move'));
+        mark();
+      },
+      onAction(a) {
+        const n = options.length; if (!n) { if (a === 'circle' || a === 'cross') closeModal(); return; }
+        const step = a === 'left' ? -1 : a === 'right' ? 1 : a === 'up' ? -cols : a === 'down' ? cols : 0;
+        if (step) { const j = idx + step; if (j >= 0 && j < n) idx = j; else if (cols === 1) idx = (idx + step + n) % n; mark(); }
+        else if (a === 'cross' || a === 'square') pick(idx);
+        else if (a === 'circle') closeModal();
+        else if (a === 'l1') { idx = Math.max(0, idx - cols * 3); mark(); } else if (a === 'r1') { idx = Math.min(n - 1, idx + cols * 3); mark(); }
+      },
+    });
   }
   function confirmModal(msg, yes, no) {
     menuModal(msg, [{ key: 'cross', label: 'Yes', run: yes }, { key: 'circle', label: 'No', run: no }]);
@@ -369,8 +425,12 @@ window.CharStudio = (() => {
     const r = vp.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     const rc = new THREE.Raycaster(); rc.setFromCamera(ndc, vp.camera);
-    const hits = rc.intersectObjects(vp.group.children, true).filter(x => x.object.userData && x.object.userData.primId);
-    return hits.length ? hits[0].object : null;
+    const hits = rc.intersectObjects(vp.group.children, true);
+    for (const h of hits) {   // the shape may be a child of an added part's group: walk up to the object that carries the shape id
+      let o = h.object; while (o && !(o.userData && o.userData.primId)) o = o.parent;
+      if (o) return o;
+    }
+    return null;
   }
   function fitViewport() {
     const vp = S.vp; if (!vp || !vp.renderer) return;
@@ -458,14 +518,21 @@ window.CharStudio = (() => {
     vp.group.add(p.rig.root);
     if (S.screen && S.screen.afterRebuild) S.screen.afterRebuild(p.rig);
   }
+  // a plain three.js group as the preview (fish, anything that is not a CharRig character); tick(dt,t) animates it
+  function setPreviewGroup(group, tick) {
+    const vp = ensureViewport(); clearPreview(); if (!group) return;
+    S.preview = { cfg: null, opts: {}, anim: null, time: 0, playing: true, rig: null, custom: { group, tick } }; vp.group.add(group);
+  }
   function clearPreview() {
     const p = S.preview; if (!p) return;
+    if (p.custom) { S.vp.group.remove(p.custom.group); S.preview = null; return; }
     if (p.rig) { S.vp.group.remove(p.rig.root); CharRig.disposeRig(p.rig); }
     S.preview = null;
   }
-  function rebuildPreview() { const p = S.preview; if (p) setPreview(p.cfg, p.opts, p.anim); }
+  function rebuildPreview() { const p = S.preview; if (p && !p.custom) setPreview(p.cfg, p.opts, p.anim); }
   function tickPreview(dt) {
-    const p = S.preview; if (!p || !p.rig) return;
+    const p = S.preview; if (p && p.custom) { p.time += dt; if (p.custom.tick) p.custom.tick(dt, p.time); return; }
+    if (!p || !p.rig) return;
     p.time += dt;
     const rig = p.rig;
     if (p.still) return; // quick edit: keep the model perfectly still so picking and dragging stay exact
@@ -538,8 +605,12 @@ window.CharStudio = (() => {
   function go(name, params) { const f = S.screens[name]; if (!f) return console.warn('no screen', name); const scr = f(params || {}); scr.name = name; S.stack.push(scr); enterScreen(scr); }
   function back() { if (S.stack.length <= 1) return close(); const old = S.stack.pop(); if (old.exit) old.exit(); enterScreen(S.stack[S.stack.length - 1], true); }
   function replace(name, params) { const old = S.stack.pop(); if (old && old.exit) old.exit(); go(name, params); }
+  // preview effects (particles / spell animations) belong to the screen or tab that started them: stop them whenever the view changes
+  function stopPreviewFx() { S.fxTick = null; try { if (window.ParticleEngine) ParticleEngine.clear(); if (window.SpellEngine) SpellEngine.clear(); } catch (e) { /* ignore */ } }
+  // a screen that pushes another screen on top of itself (e.g. voxel editor -> part editor) can remove what it put into the 3D view via scr.suspend()
+  function suspendTop() { const t = S.screen; if (t && t.suspend) { try { t.suspend(); } catch (e) { console.warn(e); } } }
   function enterScreen(scr, returning) {
-    closeModal();
+    suspendTop(); closeModal(); stopPreviewFx();
     S.screen = scr;
     const ui = S.ui;
     ui.left.textContent = ''; ui.right.textContent = ''; ui.leftTitle.textContent = ''; ui.rightTitle.textContent = ''; ui.tabs.textContent = '';
@@ -621,6 +692,7 @@ window.CharStudio = (() => {
     if (S.screen && S.screen.onFrame) S.screen.onFrame(dt, axes);
     pumpThumbs();
     tickPreview(dt);
+    if (S.fxTick) { try { S.fxTick(dt); } catch (e) { S.fxTick = null; } }
     fitViewport();
     if (camScr && S.screen.updateCamera) S.screen.updateCamera(dt); else updateCamera(dt);
     if (vp.renderer) vp.renderer.render(vp.scene, camScr || vp.camera);
@@ -658,7 +730,7 @@ window.CharStudio = (() => {
     window.addEventListener('resize', () => { if (S.vp) S.vp.w = 0; });
   }
 
-  async function open() {
+  async function open(opts) {
     build();
     if (!CharRig.isLoaded()) { try { await CharRig.load(); } catch (e) { console.error(e); } }
     if (!CharRig.isReady()) { alert('Character data (data/char_*.json) could not be loaded. Serve the folder with a local web server (python3 tools/devserver.py).'); return; }
@@ -666,14 +738,14 @@ window.CharStudio = (() => {
     if (state.character) CharRig.normalizeChar(state.character);
     S.root.classList.add('open'); S.isOpen = true; S.stack = []; S.last = 0; S.padPrev = [];
     ensureViewport();
-    go('select');
+    go('select', { tab: opts && opts.tab });
     cancelAnimationFrame(S.loop); S.loop = requestAnimationFrame(tick);
   }
   function close() {
     if (!S.isOpen) return;
     closeModal(); S.isOpen = false; cancelAnimationFrame(S.loop);
     const scr = S.screen; if (scr && scr.exit) scr.exit();
-    S.stack = []; S.screen = null; clearPreview();
+    S.stack = []; S.screen = null; clearPreview(); stopPreviewFx();
     S.root.classList.remove('open');
     try { window.GameplayEngine?.syncPlayerRigsWithCharacter?.(); } catch (e) { console.warn(e); }
     window.UIEngine?.updateMenuSummary?.(); window.UIEngine?.updateMenuBadgeCanvas?.();
@@ -732,12 +804,13 @@ window.CharStudio = (() => {
         return cards;
       },
       anims: () => {
-        const cards = [skelCard()].concat(CharRig.listAnimations(scr.skel).map(a => ({ kind: 'card', id: a.id, label: a.name || a.id, sub: a.category + ' • ' + a.length + 'f @' + a.fps, badge: a.loop ? 'LOOP' : null, icon: a.category === 'win' ? '🏆' : a.category === 'lose' ? '😵' : a.category === 'taunt' ? '😜' : '🎞', data: a })));
+        const cards = [skelCard()].concat(CharRig.listAnimations(scr.skel).map(a => ({ kind: 'card', id: a.id, label: a.name || a.id, sub: a.category + ' • ' + a.length + 'f @' + a.fps, badge: a.loop ? 'LOOP' : null, icon: a.category === 'win' ? '🏆' : a.category === 'lose' ? '😵' : a.category === 'taunt' ? '😜' : a.category === 'death' ? '💀' : '🎞', data: a })));
         cards.push({ kind: 'card', id: 'new', label: '+ New animation', sub: 'for ' + scr.skel, icon: '➕', isNew: true });
         return cards;
       },
       skels: () => {
         const cards = CharRig.listSkeletons().filter(s => !s.hidden).map(s => ({ kind: 'card', id: s.id, label: s.name || s.id, sub: s.bones.length + ' bones • ' + s.slots.length + ' slots', badge: s.playable ? 'PLAYABLE' : null, icon: '🦴', data: s }));
+        if (window.FishRig) { const fs = FishRig.skeletons(); Object.keys(fs).forEach(k => cards.push({ kind: 'card', id: 'fish:' + k, label: (fs[k].name || k), sub: 'fish skeleton • ' + fs[k].bones.length + ' bones • ' + fs[k].shapes.length + ' shapes', badge: 'FISH', icon: '🐟', fishSkel: k })); }
         cards.push({ kind: 'card', id: 'new', label: '+ New skeleton', sub: 'copy of the one in focus', icon: '➕', isNew: true });
         return cards;
       },
@@ -763,6 +836,7 @@ window.CharStudio = (() => {
     function onFocus(card) {
       const p = S.ui.info;
       if (!card) { clearPreview(); return; }
+      if (card.fishSkel) { const g = window.CharStudio && CharStudio.api.fishPreview ? CharStudio.api.fishPreview({ skeleton: card.fishSkel }) : null; if (!g) clearPreview(); p.textContent = card.label + '  (fish skeleton - edit bones and shapes)'; scr.focusCfg = null; return; }
       let cfg = null, anim = null;
       if (tabHooks[scr.tab]) { if (tabHooks[scr.tab].focus) tabHooks[scr.tab].focus(card, scr, p); else clearPreview(); return; }
       if (scr.tab === 'chars' || scr.tab === 'creatures') { cfg = card.data || null; if (cfg) { viewFor(cfg.skeleton); p.textContent = cfg.name + '  •  ' + cfg.skeleton; } }
@@ -782,6 +856,7 @@ window.CharStudio = (() => {
     function chooseCard(card) {
       if (!card) return;
       if (card.skelCard) return pickSkeleton();
+      if (card.fishSkel) return go('fishskeledit', { id: card.fishSkel });
       if (tabHooks[scr.tab]) return tabHooks[scr.tab].choose(card, scr);
       if (scr.tab === 'chars') {
         if (card.isNew) { const c = newCharacter('humanoid'); chars().push(c); persistChars(); go('charedit', { index: chars().length - 1 }); return; }
@@ -802,6 +877,7 @@ window.CharStudio = (() => {
       menuModal('Which skeleton?', sk.slice(0, 4).map((s, i) => ({ key: ['cross', 'square', 'triangle', 'r1'][i], label: s.name, run: () => { const c = newCharacter(s.id); chars().push(c); persistChars(); go('charedit', { index: chars().length - 1 }); } })).concat([{ key: 'circle', label: 'Cancel' }]));
     }
     function editCard(card) {
+      if (card.fishSkel) return go('fishskeledit', { id: card.fishSkel });
       if (tabHooks[scr.tab]) return tabHooks[scr.tab].edit(card, scr);
       if (scr.tab === 'chars' || scr.tab === 'creatures') go('charedit', { index: card.idx });
       else if (scr.tab === 'parts') { const sl = CharRig.getSlot(CharRig.getSkeleton(scr.skel), scr.slot); if (sl.kind === 'face') go('paint', { faceId: card.id, base: activeCfg() }); else go('partedit', { slot: scr.slot, skel: scr.skel, base: skelBase(), partId: card.id }); }
@@ -836,6 +912,7 @@ window.CharStudio = (() => {
     }
     // ---- delete / copy for non-character items
     function copyItem(card) {
+      if (card.fishSkel) return window.CharStudio.api.fishSkelCopy(card.fishSkel, () => refresh(true));
       if (tabHooks[scr.tab]) return tabHooks[scr.tab].copy(card, scr);
       if (scr.tab === 'chars' || scr.tab === 'creatures') { copyCharacter(card.idx); refresh(true); return; }
       if (scr.tab === 'parts' && scr.slot) { const sl = CharRig.getSlot(CharRig.getSkeleton(scr.skel), scr.slot); const file = sl.file; const c = CharRig.clone(card.data); c.id = CharRig.uniqueId(file, c.id + '_copy'); c.name = (c.name || c.id) + ' copy'; CharRig.saveItem(file, c).then(() => { toast('Copied part → ' + c.id); CharRig.clearThumbs(); refresh(true); }); }
@@ -843,6 +920,7 @@ window.CharStudio = (() => {
       else if (scr.tab === 'skels') { const c = CharRig.clone(card.data); c.id = CharRig.uniqueId('char_skeletons.json', c.id + '_copy'); c.name += ' copy'; c.playable = false; CharRig.saveItem('char_skeletons.json', c).then(() => { toast('Copied skeleton'); refresh(true); }); }
     }
     function deleteItem(card) {
+      if (card.fishSkel) return window.CharStudio.api.fishSkelDelete(card.fishSkel, () => refresh(true));
       if (tabHooks[scr.tab]) return tabHooks[scr.tab].del(card, scr);
       if (scr.tab === 'chars' || scr.tab === 'creatures') { if (deleteCharacter(card.idx)) refresh(true); return; }
       let file = null;
@@ -874,12 +952,12 @@ window.CharStudio = (() => {
       S.ui.rightCol.style.display = 'none';
       const ui = S.ui;
       TABS.forEach(t => ui.tabs.appendChild(h('div', { class: 'cs-tab' + (t === scr.tab ? ' on' : ''), onclick: () => switchTab(t) }, TAB_LABEL[t])));
-      scr.panel = new Panel(ui.left, { cols: 2, onMove: (card) => onFocus(card) });
+      scr.panel = new Panel(ui.left, { cols: 3, onMove: (card) => onFocus(card) });
       S.ui.leftCol.style.width = '470px';
       refresh(returning);
     };
     scr.exit = () => { S.ui.leftCol.style.width = ''; S.ui.rightCol.style.display = ''; };
-    function switchTab(t) { scr.tab = t; scr.slot = null; S.ui.tabs.textContent = ''; TABS.forEach(x => S.ui.tabs.appendChild(h('div', { class: 'cs-tab' + (x === t ? ' on' : ''), onclick: () => switchTab(x) }, TAB_LABEL[x]))); try { const on = S.ui.tabs.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} if (t === 'anims' || t === 'parts') scr.skel = scr.skel || 'humanoid'; refresh(false); }
+    function switchTab(t) { stopPreviewFx(); scr.tab = t; scr.slot = null; S.ui.tabs.textContent = ''; TABS.forEach(x => S.ui.tabs.appendChild(h('div', { class: 'cs-tab' + (x === t ? ' on' : ''), onclick: () => switchTab(x) }, TAB_LABEL[x]))); try { const on = S.ui.tabs.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} if (t === 'anims' || t === 'parts') scr.skel = scr.skel || 'humanoid'; refresh(false); }
     scr.onAction = (a) => {
       const p = scr.panel;
       if (['up', 'down', 'left', 'right'].includes(a)) { p.move(a); return true; }
@@ -928,12 +1006,12 @@ window.CharStudio = (() => {
         const W = window.WeaponEngine, ws = () => (draft.weaponSkins = draft.weaponSkins || {});
         items.push({ kind: 'header', label: 'Weapons (data/weapons.json)' });
         for (const [k, kind, lbl] of [['gun', 'gunSkin', 'Gun skin'], ['bullet', 'bulletSkin', 'Bullet skin'], ['shield', 'shieldSkin', 'Shield design']])
-          items.push({ kind: 'choice', weaponRow: true, label: lbl + ' (customisable weapons)', get: () => ws()[k] || '', options: () => [{ v: '', l: 'weapon default' }].concat(W.skinList(kind).map(s => ({ v: s.id, l: s.name || s.id }))), set: (v) => { if (v) ws()[k] = v; else delete ws()[k]; dirty = true; rebuild(); } });
+          items.push({ kind: 'choice', weaponRow: true, label: lbl + ' (customisable weapons)', get: () => ws()[k] || '', options: () => [{ v: '', l: 'weapon default' }].concat(W.skinList(kind).map(s => ({ v: s.id, l: s.name || s.id, prims: s.prims, key: 'sk' + s.id }))), set: (v) => { if (v) ws()[k] = v; else delete ws()[k]; dirty = true; rebuild(); } });
         for (const w of W.weaponList().filter(x => (W.get(x.id) || {}).ownership !== 'pickup' && x.id !== 'punch'))
           items.push({ kind: 'toggle', label: '🎒 ' + (w.name || w.id), get: () => !draft.weapons || draft.weapons.includes(w.id), set: (v) => { const all = W.weaponList().map(x => x.id); const cur = new Set(draft.weapons || all); v ? cur.add(w.id) : cur.delete(w.id); draft.weapons = cur.size >= all.length ? undefined : [...cur]; if (!draft.weapons) delete draft.weapons; dirty = true; } });
       }
       items.push({ kind: 'header', label: 'Animations & emotes' });
-      for (const [role, label] of [['win', 'Win emote'], ['lose', 'Lose emote'], ['taunt', 'Taunt emote'], ['idle', 'Idle (default = built-in)'], ['walk', 'Walk (default = built-in)']]) {
+      for (const [role, label] of [['win', 'Win emote'], ['lose', 'Lose emote'], ['taunt', 'Taunt emote'], ['death', 'Death animation'], ['idle', 'Idle (default = built-in)'], ['walk', 'Walk (default = built-in)']]) {
         items.push({
           kind: 'choice', label, get: () => draft.anims[role] || '', set: (v) => { draft.anims[role] = v || null; dirty = true; previewRole(role); },
           options: () => [{ v: '', l: role === 'idle' || role === 'walk' ? 'built-in' : 'default' }].concat(CharRig.listAnimations(draft.skeleton).filter(a => role === 'idle' || role === 'walk' ? true : true).map(a => ({ v: a.id, l: a.name || a.id }))),
@@ -989,7 +1067,7 @@ window.CharStudio = (() => {
     scr.enter = () => {
       S.ui.leftTitle.textContent = 'Parts & colours'; S.ui.rightTitle.textContent = '';
       main = new Panel(S.ui.left, { onMove: (it) => { const w = !!(it && it.weaponRow); if (w !== showShield) { showShield = w; rebuild(); } } });
-      picker = new Panel(S.ui.right, { cols: 2, onMove: (c) => applyPick(c) });
+      picker = new Panel(S.ui.right, { cols: 3, onMove: (c) => applyPick(c) });
       picker.setDim(true); S.ui.rightCol.style.display = 'none';
       main.set(mainItems());
       viewFor(draft.skeleton); S.vp.auto = true;
@@ -1038,5 +1116,5 @@ window.CharStudio = (() => {
     return scr;
   });
 
-  return { open, close, isOpen, api: { ref, held, S, h, Panel, go, back, replace, registerScreen, registerTab, tabHooks, toast, setHints, menuModal, confirmModal, prompt, pickColor, openModal, closeModal, setPreview, clearPreview, rebuildPreview, ensureViewport, viewFor, zoom, chars, persistChars, uniqueName, equip, isPlayable, newCharacter, STEPS, SLOT_ICON, GLYPH, NAV_HINT, studioColors } };
+  return { open, close, isOpen, api: { ref, held, S, h, Panel, go, back, replace, registerScreen, registerTab, tabHooks, pickOption, toast, setHints, menuModal, confirmModal, prompt, pickColor, openModal, closeModal, setPreview, setPreviewGroup, clearPreview, rebuildPreview, ensureViewport, viewFor, zoom, chars, persistChars, uniqueName, equip, isPlayable, newCharacter, STEPS, SLOT_ICON, GLYPH, NAV_HINT, studioColors } };
 })();

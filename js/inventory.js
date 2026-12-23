@@ -27,8 +27,8 @@ window.InventoryEngine = (() => {
   let ui = null;              // the open screen, if any
   let scanT = 0, scanSize = -1, scanMap = null, scanList = [];
 
-  const TABS = [{ id: 'all', label: 'All' }, { id: 'weapons', label: 'Weapons' }, { id: 'food', label: 'Food' }, { id: 'key', label: 'Key items' }, { id: 'materials', label: 'Materials' }];
-  const tabOf = (id) => { const k = info(id).kind; return k === 'weapon' ? 'weapons' : k === 'food' ? 'food' : k === 'material' ? 'materials' : 'key'; };
+  const TABS = [{ id: 'all', label: 'All' }, { id: 'weapons', label: 'Weapons' }, { id: 'food', label: 'Food' }, { id: 'fish', label: 'Fish' }, { id: 'blueprints', label: 'Blueprints' }, { id: 'key', label: 'Key items' }, { id: 'materials', label: 'Materials' }];
+  const tabOf = (id) => { const k = info(id).kind; if (k === 'weapon' && window.WeaponEngine && (WeaponEngine.get(id) || {}).type === 'blueprint') return 'blueprints'; return (k === 'fish' || fishOf(id)) ? 'fish' : k === 'weapon' ? 'weapons' : k === 'food' ? 'food' : k === 'material' ? 'materials' : 'key'; };
   const cap = (s) => String(s || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   const stateOf = () => (window.StateStore && StateStore.state) || {};
   const matsOf = (p) => (window.StateStore && StateStore.matsOf ? StateStore.matsOf(p) : (stateOf().materials || {}));
@@ -100,10 +100,12 @@ window.InventoryEngine = (() => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })); a.download = file; document.body.appendChild(a); a.click(); a.remove();
   }
   const uniqueId = (list, base) => { base = String(base || 'item').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'item'; let n = base, i = 2; while (list.includes(n)) n = base + '_' + (i++); return n; };
-  const allIds = () => [].concat(D.items.map(x => x.id), D.foods.map(x => x.id));
+  const fishList = () => { try { return (window.Fishing15 && Fishing15.data() && Fishing15.data().fish) || []; } catch (e) { return []; } };
+  const fishOf = (id) => fishList().find(f => f.item === id) || null;
+  const allIds = () => { const out = [].concat(D.items.map(x => x.id), D.foods.map(x => x.id)); for (const f of fishList()) if (f.item && !out.includes(f.item)) out.push(f.item); if (window.WeaponEngine) for (const w of WeaponEngine.weaponList()) { const wd = WeaponEngine.get(w.id); if (wd && wd.type === 'blueprint' && !out.includes(w.id)) out.push(w.id); } return out; };
 
   // ------------------------------------------------------------------ items
-  const HIDDEN = new Set(['punch', 'shield', 'clone', 'hat', 'tail', 'place_coin', 'place_apple']);
+  const HIDDEN = new Set(['empty_hand', 'punch', 'shield', 'clone', 'hat', 'tail', 'place_coin', 'place_apple']);
   function weaponValue(w) { return Number(w.value) || Math.round(10 + (Number(w.damage) || 0) * 1.2 + (Number(w.range) || 0) * 0.5); }
   function info(id) {
     if (infoCache.has(id)) return infoCache.get(id);
@@ -117,15 +119,23 @@ window.InventoryEngine = (() => {
     else if (fd) r = Object.assign({ kind: 'food' }, fd);
     else if (w) r = { id, name: w.name, description: w.description, icon: w.icon, kind: 'weapon', value: weaponValue(w) };
     else if (def) r = { id, name: def.name || cap(id), description: def.description || '', icon: def.icon || '📦', kind: def.category === 'collectible' ? 'item' : 'weapon', value: 12 };
+    else if (fishOf(id)) { const f = fishOf(id); r = { id, name: f.name || cap(id), description: 'A fresh ' + (f.name || 'fish').toLowerCase() + '.', icon: f.icon || '🐟', kind: 'fish', value: Math.max(3, Math.round((Number(f.weight) || 0.5) * 12)), hp: Number(f.hp) ? Math.round(Number(f.hp) / 3) : 0 }; }
     else if (tile && tile.data) r = { id, name: tile.data.label || cap(id), description: 'A placeable tile.', icon: '🧱', kind: 'tile', value: 4 };
     else r = { id, name: cap(id), description: '', icon: '📦', kind: 'item', value: 1 };
     infoCache.set(id, r);
     return r;
   }
+  // a voxel model made in the studio with the same id as the item is that item's 3D model (otherwise the item's own prims)
+  function primsOf(id, own) {
+    try { const v = window.VoxelEngine && VoxelEngine.get(id); if (v) { const pr = v.prims && v.prims.length ? v.prims : (VoxelEngine.toPrims ? VoxelEngine.toPrims(v) : []); if (pr && pr.length) return pr; } } catch (e) { /* none */ }
+    return Array.isArray(own) ? own : [];
+  }
   function model(id) {
     const r = info(id);
     try {
-      if (Array.isArray(r.prims) && r.prims.length && window.CharRig) return CharRig.buildPrimsGroup(r.prims, {});
+      const pr = primsOf(id, r.prims);
+      if (pr.length && window.CharRig) return CharRig.buildPrimsGroup(pr, {});
+      if (fishOf(id) && window.Fishing15) { const fo = Fishing15.fishModel(fishOf(id)); if (fo && fo.g) { if (fo.rig && window.FishRig && FishRig.fit) FishRig.fit(fo.g, 1.3); return fo.g; } }
       if (r.kind === 'weapon' && window.WeaponEngine) { const g = WeaponEngine.buildHeld(id, null); if (g) return g; }
       if (window.TilesetEngine && TilesetEngine.lookup(id) && TilesetEngine.lookup(id).data) return TilesetEngine.createObjectFromTileData(id);
     } catch (e) { /* no preview */ }
@@ -158,19 +168,25 @@ window.InventoryEngine = (() => {
   }
   function add(p, id, n) {
     n = Math.max(0, Math.floor(n)); if (!n) return;
+    if (!isShared(id) && window.CharMenu15 && !CharMenu15.canAdd(p, id)) { toast(p, '🎒 Your bag is full'); return; }
     if (isShared(id)) { const m = matsOf(p); m[id] = (m[id] || 0) + n; window.UIEngine?.updateMaterialsHUD?.(); return; }
     if (isWeaponItem(id)) {
       if (!owns(p, id)) {
-        p.stash && p.stash.delete(id);
-        const si = p.inventory.indexOf('shield');
-        p.inventory.splice(si >= 0 ? si : p.inventory.length, 0, id);
-        n -= 1;
+        const full = window.CharMenu15 && CharMenu15.holdIds(p).length >= CharMenu15.caps(p).hold;   // first free hold slot, otherwise the bag
+        if (full) { if (!(p.stash && p.stash.has(id))) { (p.stash || (p.stash = new Set())).add(id); toast(p, '🎒 ' + info(id).name + ' went into your bag (hold slots are full)'); n -= 1; } }
+        else {
+          p.stash && p.stash.delete(id);
+          const si = p.inventory.indexOf('shield');
+          p.inventory.splice(si >= 0 ? si : p.inventory.length, 0, id);
+          n -= 1;
+        }
         window.UIEngine?.renderHotbar?.();
       }
       if (n > 0) bagOf(p)[id] = (bagOf(p)[id] || 0) + n;
       return;
     }
     bagOf(p)[id] = (bagOf(p)[id] || 0) + n;
+    if (window.CharMenu15 && window.GameConfig && GameConfig.ITEM_DEFS[id] && GameConfig.ITEM_DEFS[id].category === 'consumable' && !p.inventory.includes(id)) { CharMenu15.moveToHold(p, id); }   // food goes to a free hold slot first
   }
   function remove(p, id, n) {
     n = Math.max(0, Math.floor(n)); if (!n || count(p, id) < n) return false;
@@ -203,7 +219,30 @@ window.InventoryEngine = (() => {
   const playerAcc = (p) => ({ list: () => list(p), count: (id) => count(p, id), add: (id, n) => add(p, id, n), remove: (id, n) => remove(p, id, n), canAdd: () => true });
 
   // ------------------------------------------------------------------ chest / shop / craft data
-  const chestOf = (b) => { b.meta = b.meta || {}; const c = b.meta.chest || (b.meta.chest = { items: {}, color: '#b45309', label: '' }); c.items = c.items || {}; return c; };
+
+  // the starter chests at the edge of the map: one per inventory tab, holding every item of that kind (filled the first time they are looked at)
+  function starterItems(kind) {
+    const out = {}, ids = allIds(), put = (id, n) => { if (id && !HIDDEN.has(id)) out[id] = n; };
+    const defs = (window.GameConfig && GameConfig.ITEM_DEFS) || {};
+    const bp = (id) => !!(window.WeaponEngine && (WeaponEngine.get(id) || {}).type === 'blueprint');
+    if (kind === 'materials') D.items.filter(i => i.shared).forEach(i => put(i.id, i.id === 'coin' ? 200 : 30));
+    else if (kind === 'food') D.foods.filter(f => !fishOf(f.id)).forEach(f => put(f.id, 10));
+    else if (kind === 'fish') fishList().forEach(f => put(f.item, 5));
+    else if (kind === 'blueprints') ids.filter(bp).forEach(id => put(id, 1));
+    else if (kind === 'accessories') D.items.filter(i => i.kind === 'accessory').forEach(i => put(i.id, 1));
+    else if (kind === 'keys') D.items.filter(i => !i.shared && i.kind !== 'accessory').forEach(i => put(i.id, 3));
+    else if (kind === 'misc') {   // anything that fits no other chest
+      const other = new Set(); ['materials', 'food', 'fish', 'blueprints', 'accessories', 'keys', 'weapons'].forEach(k => Object.keys(starterItems(k)).forEach(i => other.add(i)));
+      ids.forEach(id => { if (!other.has(id) && !/^edit_/.test(id) && !['punch', 'shield', 'empty_hand'].includes(id) && !(defs[id] && defs[id].editOnly)) put(id, 1); });
+    }
+    else if (kind === 'weapons') {
+      const seen = new Set();
+      const add = (id) => { if (seen.has(id) || bp(id) || /^edit_/.test(id) || HIDDEN.has(id) || !isWeaponItem(id)) return; const d = defs[id]; if (d && (d.category === 'consumable' || d.hidden)) return; seen.add(id); put(id, 1); };
+      Object.keys(defs).forEach(add); if (window.WeaponEngine) WeaponEngine.weaponList().forEach(w => add(w.id));
+    }
+    return out;
+  }
+  const chestOf = (b) => { b.meta = b.meta || {}; const c = b.meta.chest || (b.meta.chest = { items: {}, color: '#b45309', label: '' }); c.items = c.items || {}; if (c.locked === undefined) { c.locked = false; c.breakable = false; c.editable = true; c.keyItem = 'magic_key'; } if (c.starter && !c.filled) { c.filled = true; c.items = starterItems(c.starter); } return c; };
   const chestAcc = (b) => { const c = chestOf(b); return {
     list: () => Object.keys(c.items).filter(k => c.items[k] > 0).map(id => ({ id, n: c.items[id] })),
     count: (id) => c.items[id] || 0,
@@ -211,7 +250,20 @@ window.InventoryEngine = (() => {
     remove: (id, n) => { if ((c.items[id] || 0) < n) return false; c.items[id] -= n; if (c.items[id] <= 0) delete c.items[id]; return true; },
     canAdd: () => true }; };
 
-  function shopOf(id) {
+  const blockShops = new WeakMap();
+  function shopOf(id, b) {
+    const ov = b && b.meta && b.meta.props && Array.isArray(b.meta.props.shopItems) ? b.meta.props.shopItems : null;
+    if (ov) {   // this shop block sells its own list (set with the edit-mode properties menu)
+      const sig = JSON.stringify(ov);
+      let r = blockShops.get(b);
+      if (!r || r.sig !== sig) {
+        const def = D.shops[id] || { name: 'Shop', description: '', sellRatio: 0.5 };
+        const items = {};
+        for (const s of ov) if (s && s.id) items[s.id] = { price: Number(s.price) || info(s.id).value, stock: s.stock === undefined || s.stock === null || s.stock === '' ? Infinity : Number(s.stock), max: s.stock === undefined || s.stock === null || s.stock === '' ? Infinity : Number(s.stock) };
+        r = { def, items, sig }; blockShops.set(b, r);
+      }
+      return r;
+    }
     if (shopRt[id]) return shopRt[id];
     const def = D.shops[id]; if (!def) return null;
     const items = {};
@@ -260,6 +312,19 @@ window.InventoryEngine = (() => {
     else if (m.output.id === out.id) m.output.n += out.count || 1;
     else return false;
     return true;
+  }
+  // crafts with "minigame":"sewing" run the sewing game instead of the plain timer; "minigameMode": manual | auto | choose, "passScore": 0-100
+  function startMinigame(c, m) {
+    if (!m.slots.some(Boolean)) return say('Put something in first.');
+    const key = Object.keys(D.crafts).find(k => D.crafts[k] === c), b = ui.b || { meta: {} };
+    if (!matchRecipe(recipeList(key), m.slots, extrasOf(c, m))) { say('Nothing useful can be made from that.'); tone(180, 0.2, 'sawtooth', 0.06); return; }
+    const pass = c.passScore == null ? 50 : c.passScore;
+    Sewing.start({ mode: c.minigameMode || 'choose', pattern: c.pattern }, (res) => {
+      if (!ui) return;
+      if (!res || res.quit) { say('Sewing cancelled.'); render(); return; }
+      if (res.score >= pass) { finishMachine(b, c, key); if (ui) { ui.msg = (machineOf(b, c).last || '') + ' (stitching ' + res.score + '%)'; render(); } }
+      else { say('Too messy (' + res.score + '%) - you need ' + pass + '%. Nothing was used, try again.'); tone(180, 0.2, 'sawtooth', 0.06); render(); }
+    });
   }
   function finishMachine(b, craft, craftId) {
     const m = machineOf(b, craft);
@@ -333,29 +398,35 @@ window.InventoryEngine = (() => {
 
   function promptFor(p) {
     const e = p.activeInteract; if (!e) return '';
-    const nm = (e.def.label || cap(e.b.type));
+    const nm = ((e.b.meta && e.b.meta.props && e.b.meta.props.label) || e.def.label || cap(e.b.type));
     switch (e.kind) {
-      case 'chest': return `P${p.id + 1} ${chestOf(e.b).label || nm}: Fire to open • Triangle to edit`;
+      case 'chest': { const c = chestOf(e.b); return `P${p.id + 1} ${c.label || nm}${c.locked ? ' 🔒' : ''}: Fire to ${c.locked ? 'unlock' : 'open'}${c.editable === false ? '' : ' • Triangle to edit'}`; }
       case 'shop': return `P${p.id + 1} ${D.shops[e.def.shop]?.name || nm}: Fire to trade`;
       case 'craft': return `P${p.id + 1} ${D.crafts[e.def.craft]?.name || nm}: Fire to use`;
       case 'quest': return `P${p.id + 1} ${D.quests[e.def.giver]?.name || nm}: Fire to talk`;
+      case 'talk': return `P${p.id + 1} ${nm}: Fire to talk`;
+      case 'plantgame': return `P${p.id + 1} ${window.Plants ? Plants.potLabel(e.b) : 'Plant pot'}: Fire to plant / maintain / clear / view`;
+      case 'switch': return `P${p.id + 1} ${e.def.label || nm}: Fire to flip`;
       default: return `P${p.id + 1} ${nm}: Fire`;
     }
   }
 
   function update(dt, players) {
     const S = stateOf();
-    if (ui && (S.matchEnded || S.screen === 'menu' || (S.screen === 'edit' && !S.isPreviewingEdit))) close();   // the match ended / left the game: never trap the player in a screen
+    if (ui && (S.matchEnded || S.screen === 'menu' || (S.screen === 'edit' && !S.isPreviewingEdit && ui.kind !== 'props' && ui.kind !== 'edit'))) close();   // the match ended / left the game: never trap the player in a screen
     scan(dt);
     tickMachines(dt);
+    if (window.Plants && Plants.potTick) Plants.potTick(dt, scanList.filter(e => e.kind === 'plantgame'), WorldEngine.worldGroup || WorldEngine.scene);
     const editing = S.screen === 'edit' && !S.isPreviewingEdit;
     for (const e of scanList) if (e.kind === 'chest') syncChest(e);
     for (const p of players) {
       if (!p || !p.pos) continue;
       p.activeInteract = null;
-      if (editing || p.uiOpen || !(p.hp > 0) || p.drivingCarId || p.ropeState || p.poleState || p.zipState || p.sw?.ball) continue;
+      if (editing && (p.dying || p.drivingCarId)) continue;
+      if (p.uiOpen || !(p.hp > 0) || p.drivingCarId || p.ropeState || p.poleState || p.zipState || p.sw?.ball) continue;
       let best = null, bd = 2.3;
       for (const e of scanList) {
+        if (editing && e.kind !== 'plantgame') continue;   // while building only plant pots take the Fire button (it beats the destroy gun)
         const d = Math.hypot(e.b.x - p.pos.x, e.b.z - p.pos.z);
         if (d < bd && p.pos.y > e.b.y - 2.5 && p.pos.y < e.b.y + 2.5) { bd = d; best = e; }
       }
@@ -367,21 +438,69 @@ window.InventoryEngine = (() => {
   function trigger(p, spec) {
     if (!p || p.uiOpen) return false;
     switch (spec.interact) {
-      case 'chest': return !!(spec.b && open(p, { kind: 'chest', b: spec.b }));
-      case 'shop': return open(p, { kind: 'shop', shopId: spec.shop });
+      case 'chest': {
+        if (!spec.b) return false; const c = chestOf(spec.b);
+        if (c.locked) {   // a locked chest opens with its key item (the key stays with you)
+          if (count(p, c.keyItem || 'magic_key') > 0) { c.locked = false; toast(p, '🔓 Unlocked with the ' + info(c.keyItem || 'magic_key').name); tone(660, 0.12, 'triangle', 0.07); return true; }
+          toast(p, '🔒 Locked - needs ' + info(c.keyItem || 'magic_key').name + (c.breakable ? ' (or break it open)' : '')); tone(180, 0.15, 'sawtooth', 0.06); return true;
+        }
+        return !!open(p, { kind: 'chest', b: spec.b });
+      }
+      case 'shop': return open(p, { kind: 'shop', shopId: spec.shop, b: spec.b || null });
       case 'craft': return open(p, { kind: 'craft', craftId: spec.craft, b: spec.b || null, mem: spec.b ? null : {} });
-      case 'quest': return open(p, { kind: 'quest', giverId: spec.giver });
+      case 'quest': return open(p, { kind: 'quest', giverId: spec.giver, b: spec.b || null });
+      case 'talk': return !!(window.Talk && Talk.open && (Talk.open(p, { id: spec.talk, b: spec.b }), true));
+      case 'plantgame': return !!(window.Plants && (Plants.open(p, spec.b ? { pot: { b: spec.b } } : null), true));
+      case 'switch': return !!(window.GameplayEngine?.flipSwitchBlock && spec.b && window.GameplayEngine.flipSwitchBlock(p, spec.b));
       default: return false;
     }
   }
   function tryInteract(p) {
     const e = p.activeInteract; if (!e || p.uiOpen) return false;
     const md = e.def;
-    return trigger(p, { interact: md.interact, shop: md.shop, craft: md.craft, giver: md.giver, b: e.b });
+    return trigger(p, { interact: md.interact, shop: md.shop, craft: md.craft, giver: md.giver, talk: (e.b.meta && e.b.meta.props && e.b.meta.props.talk) || md.talk, b: e.b });
   }
+  // generic properties screen: openProps(player, { title, rows: () => [{t:'num'|'choice'|'toggle'|'action'|'header'|'info', label, get, set, ...}], onClose })
+  function openProps(p, spec) {
+    if (ui || !p) return false;
+    return open(p, { kind: 'props', title: spec.title, rows: spec.rows, onClose: spec.onClose });
+  }
+  // ---- edit-mode L3 properties of a chest (changes apply to the map as you make them)
+  const SWATCHES = [['#b45309', 'Wood'], ['#dc2626', 'Red'], ['#16a34a', 'Green'], ['#2563eb', 'Blue'], ['#7c3aed', 'Purple'], ['#0891b2', 'Teal'], ['#f59e0b', 'Gold'], ['#475569', 'Iron']];
+  function chestRows(p, b) {
+    const c = chestOf(b), opts = () => allIds().map(id => ({ v: id, l: info(id).name }));
+    const rows = [{ t: 'header', label: 'Chest' },
+      { t: 'info', label: 'Label: ' + (c.label || '(none)') },
+      { t: 'action', label: '✎ Change the label…', run: () => { close(); open(p, { kind: 'edit', b }); } },
+      { t: 'choice', label: 'Colour', options: SWATCHES.map(s => ({ v: s[0], l: s[1] })), get: () => c.color, set: (v) => { c.color = v; } },
+      { t: 'toggle', label: 'Locked', get: () => !!c.locked, set: (v) => { c.locked = v; } },
+      { t: 'choice', label: '   Key item that unlocks it', options: opts, get: () => c.keyItem || 'magic_key', set: (v) => { c.keyItem = v; } },
+      { t: 'toggle', label: 'Breakable (spells / explosions; drops its contents)', get: () => !!c.breakable, set: (v) => { c.breakable = v; } },
+      { t: 'toggle', label: 'Players can edit its label / colour in play', get: () => c.editable !== false, set: (v) => { c.editable = v; } },
+      { t: 'header', label: 'Contents' }];
+    const ids = Object.keys(c.items).filter(k => c.items[k] > 0);
+    if (!ids.length) rows.push({ t: 'info', label: 'Empty.' });
+    ids.forEach((k) => {
+      rows.push({ t: 'choice', label: '   Item', options: opts, get: () => k, set: (v) => { if (v === k) return; c.items[v] = (c.items[v] || 0) + c.items[k]; delete c.items[k]; } });
+      rows.push({ t: 'num', label: '      how many', get: () => c.items[k] || 1, set: (v) => { if (c.items[k] !== undefined) c.items[k] = Math.max(1, Math.round(v)); }, step: 1, min: 1, max: 999, dec: 0 });
+      rows.push({ t: 'action', label: '      ✖ Remove', run: () => { delete c.items[k]; } });
+    });
+    rows.push({ t: 'action', label: '➕ Add an item', run: () => { const f = allIds().find(id => !(c.items[id] > 0)); if (f) c.items[f] = 1; } });
+    return rows;
+  }
+  // a chest that is destroyed in play spills everything in it
+  function onChestBroken(b) {
+    const c = b && b.meta && b.meta.chest; if (!c) return; const GE = window.GameplayEngine; if (!GE || !GE.spawnDroppedMaterial) return;
+    let i = 0; for (const id of Object.keys(c.items || {})) { const k = c.items[id]; if (k > 0) { GE.spawnDroppedMaterial(id, b.x + ((i % 3) - 1) * 0.3, b.y, b.z + (Math.floor(i / 3) % 3 - 1) * 0.3, k); i++; } }
+    c.items = {};
+  }
+  const chestBreakable = (b) => !!(b && b.meta && b.meta.chest && b.meta.chest.breakable);
+
   function tryEdit(p) {
     const e = p.activeInteract;
+    if (e && e.kind !== 'chest' && !p.uiOpen) { const P = (e.b.meta = e.b.meta || {}, e.b.meta.props = e.b.meta.props || {}); if (P.labelEditable === false) return false; return open(p, { kind: 'edit', b: e.b, plain: true }); }   // any other object: Triangle renames it
     if (!e || e.kind !== 'chest' || p.uiOpen) return false;
+    if (chestOf(e.b).editable === false) { toast(p, 'This chest cannot be edited'); return true; }
     return open(p, { kind: 'edit', b: e.b });
   }
 
@@ -419,6 +538,8 @@ window.InventoryEngine = (() => {
 #inv-modal .inv-dm{font-size:11px;color:#7dd3fc}
 #inv-modal .inv-qty{margin-left:auto;display:flex;align-items:center;gap:6px;font-weight:700}
 #inv-modal .inv-qty .inv-f{padding:3px 10px}
+#inv-modal .inv-plbl{min-width:210px;color:#cbd5e1}
+#inv-modal .inv-pval{min-width:150px;text-align:center;color:#fff}
 #inv-modal .inv-msg{font-size:12px;color:#fde68a;min-height:16px}
 #inv-modal .inv-bar{height:8px;background:#1e293b;border-radius:4px;overflow:hidden}
 #inv-modal .inv-bar>div{height:100%;background:#f97316}
@@ -438,7 +559,7 @@ window.InventoryEngine = (() => {
     injectStyle();
     const S = stateOf();
     ui = Object.assign({ p, pid: p.id, tab: 'all', shopMode: null, focusKey: null, qty: 1, detail: null, msg: '', book: false, opened: performance.now(), prev: {}, lastDir: 0, say: 0 }, spec);
-    if (spec.kind === 'shop') { ui.shop = shopOf(spec.shopId); if (!ui.shop) { ui = null; toast(p, 'This shop is closed.'); return false; } }
+    if (spec.kind === 'shop') { ui.shop = shopOf(spec.shopId, spec.b); if (!ui.shop) { ui = null; toast(p, 'This shop is closed.'); return false; } }
     if (spec.kind === 'craft') {
       ui.craft = D.crafts[spec.craftId];
       if (!ui.craft) { ui = null; toast(p, 'Unknown craft: ' + spec.craftId); return false; }
@@ -447,9 +568,11 @@ window.InventoryEngine = (() => {
     if (spec.kind === 'quest') {
       ui.giver = D.quests[spec.giverId];
       if (!ui.giver) { ui = null; toast(p, 'Nobody here.'); return false; }
+      const qo = spec.b && spec.b.meta && spec.b.meta.props && spec.b.meta.props.quests;   // this quest giver's own quests (edit-mode properties menu)
+      if (Array.isArray(qo) && qo.length) ui.giver = Object.assign({}, ui.giver, { recipes: qo });
       ui.slots = new Array(ui.giver.slots || 3).fill(null); ui.sel = 0; ui.qsel = 0; ui.say = 0;
     }
-    if (spec.kind === 'edit') { ui.draft = Object.assign({}, chestOf(spec.b)); }
+    if (spec.kind === 'edit') { ui.plain = !!spec.plain; ui.draft = spec.plain ? { label: (spec.b.meta.props && spec.b.meta.props.label) || '' } : Object.assign({}, chestOf(spec.b)); }
     p.uiOpen = true;
     p.vel && (p.vel.x = 0, p.vel.z = 0);
     const root = document.createElement('div'); root.id = 'inv-modal';
@@ -469,18 +592,21 @@ window.InventoryEngine = (() => {
   }
 
   // Circle / Esc: step back inside a shop, otherwise close
-  function closeOrBack() { if (ui && ui.kind === 'shop' && ui.shopMode) { ui.shopMode = null; ui.focusKey = null; ui.focusIdx = 0; render(); return; } close(); }
+  function closeOrBack() { if (ui && ui.kind === 'quest' && ui.picking) { ui.picking = false; ui.focusKey = 'slot:' + ui.sel; render(); return; } if (ui && ui.kind === 'shop' && ui.shopMode) { ui.shopMode = null; ui.focusKey = null; ui.focusIdx = 0; render(); return; } close(); }
 
   function close() {
     if (!ui) return;
     const p = ui.p;
+    const onClose = ui.onClose;
     if (ui.kind === 'quest') { for (const s of ui.slots) if (s) add(p, s.id, s.n); }
     cancelAnimationFrame(ui.raf);
     window.removeEventListener('keydown', ui.kd, true);
     ui.root.remove();
     p.uiOpen = false;
+    p.uiSuppressUntil = performance.now() + 250;   // the button that closed the menu must not also fire a weapon / the block gun
     p.hangCooldown = 0.2;
     ui = null;
+    if (onClose) { try { onClose(); } catch (e) { console.warn(e); } }
     tone(380, 0.08, 'triangle', 0.06);
     window.UIEngine?.renderHotbar?.();
     window.UIEngine?.updateHudStats?.();
@@ -535,12 +661,32 @@ window.InventoryEngine = (() => {
     } else if (ui.kind === 'craft' || ui.kind === 'quest') {
       left = renderCraftLeft();
       title = ui.kind === 'quest' ? ui.giver.name : ui.craft.name;
+      if (ui.kind === 'quest' && !ui.picking) R.style.display = 'none';   // your inventory only opens once you click a box to fill
+    } else if (ui.kind === 'props') {
+      // generic "object properties" screen used by the edit-mode L3 menu: rows are closures supplied by the caller
+      title = ui.title || 'Properties';
+      const rows = ui.rows();
+      left = rows.map((r, i) => {
+        const k = (a) => `data-act="${a}" data-val="${i}" data-key="${a}:${i}"`;
+        const esc = (v) => String(v).replace(/</g, '&lt;');
+        if (r.t === 'header') return `<div class="inv-pt">${esc(r.label)}</div>`;
+        if (r.t === 'info') return `<div class="inv-sub">${esc(r.label)}</div>`;
+        if (r.t === 'toggle') return `<div class="inv-row"><span class="inv-plbl">${esc(r.label)}</span><button class="inv-f" ${k('pt')}>${r.get() ? '✔ ON' : '✖ OFF'}</button></div>`;
+        if (r.t === 'action') return `<div class="inv-act"><button class="inv-f" ${k('pa')}>${esc(r.label)}</button></div>`;
+        let val = '';
+        if (r.t === 'num') val = Number(r.get()).toFixed(r.dec === undefined ? 1 : r.dec) + (r.unit || '');
+        else { const o = ((typeof r.options === 'function' ? r.options() : r.options) || []).find(x => x.v === r.get()); val = o ? o.l : String(r.get()); }
+        return `<div class="inv-row"><span class="inv-plbl">${esc(r.label)}</span><button class="inv-f" ${k('pm')}>◀</button><b class="inv-pval">${esc(val)}</b><button class="inv-f" ${k('pp')}>▶</button></div>`;
+      }).join('');
+      R.style.display = 'none';
+      root.querySelector('.inv-detail').style.display = 'none';
+      root.querySelector('.inv-hint').textContent = 'D-pad / arrows: move • Fire/Enter: change or press • Circle/Esc: close';
     } else if (ui.kind === 'edit') {
-      title = 'Edit chest';
+      title = ui.plain ? 'Rename' : 'Edit chest';
       const swatches = ['#b45309', '#dc2626', '#16a34a', '#2563eb', '#7c3aed', '#0891b2', '#f59e0b', '#475569'];
       const presets = ['Loot', 'Food', 'Tools', 'Weapons', 'Treasure', 'Spare', 'Gems', 'Materials'];
-      left = `<div class="inv-pt">Colour</div><div class="inv-row">${swatches.map(c => `<button class="inv-f inv-sw${ui.draft.color === c ? ' inv-sel' : ''}" style="background:${c}" data-act="color" data-val="${c}" data-key="sw:${c}"></button>`).join('')}</div>
-        <div class="inv-pt">Label (shown in front of the chest)</div><div class="inv-row"><input type="text" maxlength="16" value="${(ui.draft.label || '').replace(/"/g, '&quot;')}" id="inv-label"></div>
+      left = (ui.plain ? '' : `<div class="inv-pt">Colour</div><div class="inv-row">${swatches.map(c => `<button class="inv-f inv-sw${ui.draft.color === c ? ' inv-sel' : ''}" style="background:${c}" data-act="color" data-val="${c}" data-key="sw:${c}"></button>`).join('')}</div>
+        `) + `<div class="inv-pt">Label${ui.plain ? '' : ' (shown in front of the chest)'}</div><div class="inv-row"><input type="text" maxlength="16" value="${(ui.draft.label || '').replace(/"/g, '&quot;')}" id="inv-label"></div>
         <div class="inv-row">${presets.map(t => `<button class="inv-f" data-act="label" data-val="${t}" data-key="pl:${t}">${t}</button>`).join('')}</div>
         <div class="inv-act">${actBtn('saveedit', 'Save')}${actBtn('closeui', 'Cancel')}</div>`;
       rt = '<div class="inv-pt">Preview</div><div class="inv-sub">The chest will be tinted this colour and show the label above it.</div>';
@@ -696,9 +842,10 @@ window.InventoryEngine = (() => {
         if (!q || !remove(p, sel.id, q)) return;
         slots[idx] = { id: sel.id, n: (slots[idx] ? slots[idx].n : 0) + q };
         tone(500, 0.04, 'triangle', 0.05);
+        if (ui.kind === 'quest') { ui.picking = false; ui.focusKey = 'slot:' + idx; }
       } else if (sel.side === 's') {
         const i = Number(el.dataset.slot);
-        if (!slots[i]) { if (ui.kind === 'quest') ui.sel = i; else ui.selSlot = i; tone(420, 0.03); }
+        if (!slots[i]) { if (ui.kind === 'quest') { ui.sel = i; ui.picking = true; const first = list(p)[0]; ui.focusKey = first ? 'r:' + first.id : null; ui.focusIdx = 0; } else ui.selSlot = i; tone(420, 0.03); }
         else {
           if (ui.kind === 'craft' && ui.m.running && ui.craft.ui !== 'boxes') return say('Turn it off first.');
           const q = Math.min(n, slots[i].n);
@@ -727,6 +874,17 @@ window.InventoryEngine = (() => {
       case 'shopback': ui.shopMode = null; ui.focusKey = null; ui.focusIdx = 0; break;
       case 'takeall': { const ca = chestAcc(ui.b), pa = playerAcc(p); for (const e of ca.list()) transfer(ca, pa, e.id, e.n); say('Took everything.'); break; }
       case 'storeall': { const ca = chestAcc(ui.b), pa = playerAcc(p); for (const e of pa.list()) transfer(pa, ca, e.id, e.n); say('Stored everything.'); break; }
+      case 'pm': case 'pp': case 'pt': case 'pa': {
+        const r = ui.rows()[Number(val)]; if (!r) return;
+        const d = act === 'pm' ? -1 : 1;
+        if (act === 'pt') r.set(!r.get());
+        else if (act === 'pa') r.run && r.run();
+        else if (r.t === 'num') { let v = (Number(r.get()) || 0) + d * (r.step || 1); if (r.min !== undefined) v = Math.max(r.min, v); if (r.max !== undefined) v = Math.min(r.max, v); r.set(Math.round(v * 1000) / 1000); }
+        else { const o = (typeof r.options === 'function' ? r.options() : r.options) || []; if (o.length) { const i = Math.max(0, o.findIndex(x => x.v === r.get())); r.set(o[(i + d + o.length) % o.length].v); } }
+        if (!ui) return;
+        tone(600, 0.03, 'square', 0.03);
+        break;
+      }
       case 'next': ui.say++; break;
       case 'qpick': ui.qsel = Number(val); break;
       case 'take': {
@@ -741,6 +899,7 @@ window.InventoryEngine = (() => {
       }
       case 'make': {
         const c = ui.craft, m = ui.m;
+        if (c.minigame && window.Sewing && c.ui === 'animated') { if (!m.running) startMinigame(c, m); break; }
         if (c.ui === 'animated') { if (!m.running) { if (!m.slots.some(Boolean)) return say('Put something in first.'); m.running = true; m.progress = 0; tone(300, 0.1, 'sawtooth', 0.05); } }
         else { const key = Object.keys(D.crafts).find(k => D.crafts[k] === c); finishMachine(ui.b || { meta: {} }, c, key); }
         break;
@@ -756,7 +915,7 @@ window.InventoryEngine = (() => {
       case 'book': ui.book = !ui.book; break;
       case 'color': ui.draft.color = val; break;
       case 'label': ui.draft.label = val; break;
-      case 'saveedit': { const c = chestOf(ui.b); c.color = ui.draft.color; c.label = (ui.draft.label || '').slice(0, 16); say(''); tone(660, 0.1, 'triangle', 0.07); close(); return; }
+      case 'saveedit': { if (ui.plain) { const P = ui.b.meta.props = ui.b.meta.props || {}; P.label = (ui.draft.label || '').slice(0, 24); say(''); close(); return; } const c = chestOf(ui.b); c.color = ui.draft.color; c.label = (ui.draft.label || '').slice(0, 16); say(''); tone(660, 0.1, 'triangle', 0.07); close(); return; }
       default: break;
     }
     render();
@@ -766,7 +925,8 @@ window.InventoryEngine = (() => {
     const sel = selectedItem(); if (!sel || sel.side !== 'r') return;
     const i = info(sel.id);
     const p = ui.p;
-    if (i.kind === 'food' && i.hp) {
+    if (window.CharMenu15 && CharMenu15.isConsumable(sel.id)) { if (CharMenu15.consume(p, sel.id)) { say('Consumed ' + i.name + ': ' + CharMenu15.effectText(sel.id)); render(); } }
+    else if (i.kind === 'food' && i.hp) {
       if (p.hp >= 100) return say('Already at full health.');
       if (remove(p, sel.id, 1)) { p.hp = Math.min(100, p.hp + i.hp); window.UIEngine?.updateHudStats?.(); window.SoundEngine?.playCollectApple?.(); say(`Ate ${i.name}: +${i.hp} HP`); render(); }
     } else if (sel.id === 'apple') {
@@ -779,6 +939,21 @@ window.InventoryEngine = (() => {
   function moveFocus(dx, dy) {
     const cur = focused(); const fs = focusables();
     if (!cur) { if (fs[0]) setFocus(fs[0]); return; }
+    if (ui && ui.kind === 'props') {   // properties menu: Up / Down walk the rows in the order they are listed, Left / Right stay in the row
+      const rowOf = (el) => Number(el.dataset.val);
+      const row = rowOf(cur);
+      if (dy) {
+        const rows = Array.from(new Set(fs.map(rowOf))).sort((x, y) => x - y);
+        const i = rows.indexOf(row), nr = rows[i + (dy > 0 ? 1 : -1)];
+        if (nr === undefined) return;
+        const inRow = fs.filter(f => rowOf(f) === nr);
+        setFocus(inRow.find(f => f.dataset.act === cur.dataset.act) || inRow[inRow.length > 1 ? 1 : 0]);
+      } else if (dx) {
+        const inRow = fs.filter(f => rowOf(f) === row), j = inRow.indexOf(cur), n = inRow[j + (dx > 0 ? 1 : -1)];
+        if (n) setFocus(n);
+      }
+      return;
+    }
     const a = cur.getBoundingClientRect(), ac = { x: a.left + a.width / 2, y: a.top + a.height / 2 };
     let best = null, bs = Infinity;
     for (const f of fs) {
@@ -807,6 +982,7 @@ window.InventoryEngine = (() => {
   }
   function onKey(e) {
     if (!ui) return;
+    if (window.Sewing && Sewing.active()) return;
     if (performance.now() - ui.opened < 180) { e.stopPropagation(); return; }
     const inText = e.target && e.target.tagName === 'INPUT';
     if (e.code === 'Escape' || (!inText && (e.code === 'KeyX' || e.code === 'Slash'))) { e.preventDefault(); e.stopPropagation(); if (inText) { e.target.blur(); return; } closeOrBack(); return; }
@@ -833,6 +1009,7 @@ window.InventoryEngine = (() => {
   function loop() {
     if (!ui) return;
     ui.raf = requestAnimationFrame(loop);
+    if (window.Sewing && Sewing.active()) { if (ui.prev) { const pd = padFor(ui.pid); if (pd) ui.prev = padSnapshot(pd); } return; }
     const pad = padFor(ui.pid);
     if (pad) {
       const was = ui.prev, now = padSnapshot(pad);
@@ -860,5 +1037,5 @@ window.InventoryEngine = (() => {
     if (m && m.running && (performance.now() - (ui.lastRender || 0)) > 180) { ui.lastRender = performance.now(); render(); }
   }
 
-  return { load, info, preview, model, list, count, add, remove, update, promptFor, tryInteract, tryEdit, trigger, close, isOpen: () => !!ui, data: D, raw: (f) => RAW[f], save, exportFile, overlay, onChange, changed, uniqueId, allIds, recipeList, matchRecipe };
+  return { load, info, item: info, preview, model, primsOf, fishOf, chestRows, onChestBroken, chestBreakable, list, count, add, remove, update, promptFor, tryInteract, tryEdit, openProps, trigger, close, isOpen: () => !!ui, data: D, raw: (f) => RAW[f], save, exportFile, overlay, onChange, changed, uniqueId, allIds, recipeList, matchRecipe };
 })();

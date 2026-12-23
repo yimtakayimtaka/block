@@ -75,7 +75,7 @@ window.UIEngine = (() => {
 
   function updateDrivingCamera(cam, player, aspect) {
     const ds = player.driveState;
-    const cc = ds?.camera;
+    const cc = ds?.camera ? (window.ViewEngine ? ViewEngine.carCam(ds.camera) : ds.camera) : null;   // the active view may override / switch off the chase camera
     if (!ds || !cc) return false;
     const nowMs = performance.now();
     const rawDt = (nowMs - (player._driveCamT || nowMs)) / 1000;
@@ -176,6 +176,7 @@ function updatePlayerCamera(cam, player, aspect) {
       return;
     }
     if (!player) return;
+    if (window.ViewEngine) ViewEngine.sync();   // push the active view's numbers into the screen-mode cameras
     if (window.ViewModes) {
       if (window.ViewModes.updateCamera(cam, player, aspect)) return;   // side / shooter / iso
     }
@@ -184,7 +185,8 @@ function updatePlayerCamera(cam, player, aspect) {
       return;
     }
 
-    const baseFov = 62;
+    const VPR = window.ViewEngine ? ViewEngine.props() : {};
+    const baseFov = VPR.fov > 0 ? VPR.fov : 62;
     const zoomPct = player.sniperZoomActive ? Math.max(5, Math.min(80, player.sniperZoomPct || 20)) : 0;
     const targetFov = baseFov * (1 - zoomPct / 100);
     if (Math.abs(cam.fov - targetFov) > 0.01 || Math.abs(cam.aspect - aspect) > 0.001) {
@@ -200,7 +202,7 @@ function updatePlayerCamera(cam, player, aspect) {
       cam.position.set(camFocus.x, camFocus.y + 0.25, camFocus.z);
       cam.lookAt(camFocus.x + player.camFocusDir.x, camFocus.y + 0.25 + player.camFocusDir.y, camFocus.z + player.camFocusDir.z);
     } else if (state.cameraMode === 'fps' || player.sniperZoomActive) {
-      const eyeY = player.crouching ? 0.30 : 1.52;
+      const eyeY = player.crouching ? 0.30 : (VPR.eyeHeight > 0 ? VPR.eyeHeight : 1.52);
       cam.position.set(player.pos.x, player.pos.y + eyeY, player.pos.z);
       const cosP = Math.cos(player.pitch);
       _camLookTarget.set(
@@ -225,8 +227,8 @@ function updatePlayerCamera(cam, player, aspect) {
       const cz = sameScreenMulti && isFinite(minZ) ? (minZ + maxZ) * 0.5 : player.pos.z;
       const span = sameScreenMulti && isFinite(minX) ? Math.hypot(maxX - minX, maxZ - minZ) : 0;
       const zoomScale = sameScreenMulti ? Math.max(1.0, Math.min(2.6, 1.0 + span * 0.085)) : 1.0;
-      const heightOff = 15.5 * zoomScale;
-      const backOff = 8.5 * zoomScale;
+      const heightOff = (VPR.height > 0 ? VPR.height : 15.5) * zoomScale;
+      const backOff = (typeof VPR.back === 'number' ? VPR.back : 8.5) * zoomScale;
       const ox2 = camFocus ? camFocus.x : cx, oz2 = camFocus ? camFocus.z : cz, oy2 = camFocus ? camFocus.y : avgY;
       cam.position.set(ox2, oy2 + heightOff, oz2 + backOff);
       cam.lookAt(ox2, oy2 + 0.6, oz2);
@@ -245,15 +247,23 @@ function updatePlayerCamera(cam, player, aspect) {
       const cx = sameScreenMulti && isFinite(minX) ? (minX + maxX) * 0.5 : player.pos.x;
       const cz = sameScreenMulti && isFinite(minZ) ? (minZ + maxZ) * 0.5 : player.pos.z;
       const span = sameScreenMulti && isFinite(minX) ? Math.hypot(maxX - minX, maxZ - minZ) : 0;
-      const baseDist = player.orbitDist || 10.5;
-      const dist = sameScreenMulti ? Math.max(baseDist, Math.min(34, baseDist + span * 0.95)) : baseDist;
-      const ox = Math.sin(player.orbitYaw) * Math.cos(player.orbitPitch) * dist;
-      const oy = Math.sin(player.orbitPitch) * dist + 1.6;
-      const oz = Math.cos(player.orbitYaw) * Math.cos(player.orbitPitch) * dist;
+      const baseDist = (VPR.distance > 0 ? VPR.distance : (player.orbitDist || 10.5)) * (window.LevelProps ? LevelProps.get().zoom : 1);
+      const dist = sameScreenMulti ? Math.max(baseDist, Math.min(34, baseDist + span * (typeof VPR.spanZoom === 'number' ? VPR.spanZoom : 0.95))) : baseDist;
+      const opx = VPR.pitch > 0 ? VPR.pitch : player.orbitPitch;   // a view can lock the camera tilt
+      const ox = Math.sin(player.orbitYaw) * Math.cos(opx) * dist;
+      const oy = Math.sin(opx) * dist + (typeof VPR.height === 'number' ? VPR.height : 1.6);
+      const oz = Math.cos(player.orbitYaw) * Math.cos(opx) * dist;
       const fx2 = camFocus ? camFocus.x : cx, fz2 = camFocus ? camFocus.z : cz, fy2 = camFocus ? camFocus.y : avgY;
       cam.position.set(fx2 + ox, fy2 + oy, fz2 + oz);
-      cam.lookAt(fx2, fy2 + 1.0, fz2);
+      cam.lookAt(fx2, fy2 + (typeof VPR.lookUp === 'number' ? VPR.lookUp : 1.0), fz2);
     }
+  }
+
+  // where a player's viewport cell is on screen, in % of the window (used by screen-effect overlays)
+  function playerViewPct(i) {
+    if (state.playerCount <= 1) return { left: 0, top: 0, w: 100, h: 100 };
+    const { cols, rows } = computeSplitGrid(state.playerCount);
+    return { left: (i % cols) * 100 / cols, top: Math.floor(i / cols) * 100 / rows, w: 100 / cols, h: 100 / rows };
   }
 
   let lastSplitSignature = '';
@@ -446,11 +456,11 @@ function updatePlayerCamera(cam, player, aspect) {
         if (sniperOn) {
           crossContainer.innerHTML = `
             <div class="sniper-scope-ring" style="left:50%;top:50%;width:320px;height:320px;"></div>
-            <div class="crosshair" style="left:50%;top:50%;"></div>
+            <div class="crosshair" data-p="0" style="left:50%;top:50%;"></div>
             <div class="sniper-zoom-badge" style="left:50%;top:calc(50% + 172px);">SNIPER ${Math.round(p1.sniperZoomPct || 20)}% &bull; L2 Out / R2 In &bull; Circle/RMB Exit</div>
           `;
         } else if (showCross) {
-          crossContainer.innerHTML = `<div class="crosshair" style="left:${crossX}%;top:${crossY}%;"></div>`;
+          crossContainer.innerHTML = `<div class="crosshair" data-p="0" style="left:${crossX}%;top:${crossY}%;"></div>`;
         } else {
           crossContainer.innerHTML = '';
         }
@@ -641,7 +651,7 @@ function updatePlayerCamera(cam, player, aspect) {
           crossHtml += `<div class="sniper-scope-ring" style="left:${cx}%;top:${cy}%;width:210px;height:210px;"></div>`;
           crossHtml += `<div class="sniper-zoom-badge" style="left:${cx}%;top:calc(${cy}% + 114px);">P${i + 1} ${Math.round(p.sniperZoomPct || 20)}%</div>`;
         }
-        crossHtml += `<div class="crosshair" style="left:${cx}%;top:${cy}%;"></div>`;
+        crossHtml += `<div class="crosshair" data-p="${i}" style="left:${cx}%;top:${cy}%;"></div>`;
       }
     }
 
@@ -706,8 +716,11 @@ function updatePlayerCamera(cam, player, aspect) {
     try {
       if (Array.isArray(players)) { for (const pl of players) updatePlayerJetpackFuelBar(pl); }
       window.WorldEngine?.setActiveViewerSelectionVisibility?.(viewerPlayer?.id ?? 0);
+      window.ParticleEngine?.beforeRender?.(targetCam);
+      window.GameplayEngine?.gxBeforeRender?.(viewerPlayer, targetCam);   // thermal heat shapes / own invisibility preview
       renderer.render(scene, targetCam);
     } finally {
+      window.GameplayEngine?.gxAfterRender?.(viewerPlayer);
       partsToHide.forEach((obj, idx) => {
         obj.visible = prevStates[idx];
       });
@@ -747,13 +760,12 @@ function updatePlayerCamera(cam, player, aspect) {
               WorldEngine.hoverBox.visible = false;
               if (WorldEngine.hoverFaceHighlight) WorldEngine.hoverFaceHighlight.visible = false;
             }
-          } else if (state.cameraMode === 'third' || state.cameraMode === 'overhead') {
-            const yaw = (typeof players[0].yaw === 'number') ? players[0].yaw : 0;
-            const tx = Math.round(players[0].pos.x + Math.sin(yaw) * 1.25);
-            const ty = Math.max(1, Math.round(players[0].pos.y));
-            const tz = Math.round(players[0].pos.z + Math.cos(yaw) * 1.25);
-            WorldEngine.hoverBox.position.set(tx, ty, tz);
-            WorldEngine.hoverBox.visible = true;
+          } else if (window.InputEngine && InputEngine.isFrontMode && InputEngine.isFrontMode()) {
+            // the selected tile = the tile in front of the player (also what every action uses)
+            const ft = InputEngine.frontTile(players[0]);
+            const at = ft && (ft.block || ft.cell);
+            if (at) { WorldEngine.hoverBox.scale.set(1, 1, 1); WorldEngine.hoverBox.position.set(at.x, at.y, at.z); WorldEngine.hoverBox.visible = true; }
+            else WorldEngine.hoverBox.visible = false;
           } else if (state.cameraMode === 'fps' && state.screen === 'edit' && !state.isPreviewingEdit && window.InputEngine) {
             window.InputEngine.updateRaycastTarget();
             const aimedBlock = window.InputEngine.getAimedBlock();
@@ -922,7 +934,7 @@ function updatePlayerCamera(cam, player, aspect) {
       return `STUCK: ${player.stickyTimer.toFixed(1)}s — Wiggle stick or mash buttons!`;
     }
     if (player.zipState) {
-      return `P${player.id + 1} ZIP WIRE (${player.zipState.zipType.toUpperCase()}): Sliding down • Jump to leap off • Circle/X to disconnect`;
+      return `P${player.id + 1} ZIP WIRE (${player.zipState.zipType.toUpperCase()}): Sliding down • Jump to leap off • Circle / Square to disconnect`;
     }
     if (player.uiOpen) return '';
     if (player.activeInteract && window.InventoryEngine) { const ip = InventoryEngine.promptFor(player); if (ip) return ip; }
@@ -933,19 +945,19 @@ function updatePlayerCamera(cam, player, aspect) {
       return `P${player.id + 1} POLE: hold a direction to swing faster • Jump to release`;
     }
     if (player.activeRope) {
-      return `P${player.id + 1} near Rope: Press X to grab (or Fire)`;
+      return `P${player.id + 1} near Rope: Press Square to grab (or Fire)`;
     }
     if (player.activePole) {
-      return `P${player.id + 1} near Pole: Press X to hold on (or Fire)`;
+      return `P${player.id + 1} near Pole: Press Square to hold on`;
     }
     if (player.activeZipWire) {
-      return `P${player.id + 1} near Zip Wire (${player.activeZipWire.zipType.toUpperCase()}): Press X to attach (or Fire)`;
+      return `P${player.id + 1} near Zip Wire (${player.activeZipWire.zipType.toUpperCase()}): Press Square to attach`;
     }
     if (player.activeTeleportTile) {
       const tpLabel = ['teleportA', 'teleportB', 'teleportC', 'teleportD', 'teleportE'].includes(player.activeTeleportTile.type)
         ? player.activeTeleportTile.type
         : `Teleport #${player.activeTeleportTile.portalNumber} (${(player.activeTeleportTile.portalRole || 'start').toUpperCase()})`;
-      return `P${player.id + 1} ${tpLabel}: Press X to teleport`;
+      return `P${player.id + 1} ${tpLabel}: Press Square to teleport`;
     }
     if (player.isClimbing) {
       return `P${player.id + 1} CLIMBING: WASD to move • Press Climb to drop`;
@@ -955,15 +967,15 @@ function updatePlayerCamera(cam, player, aspect) {
     }
     const nearStuckArrow = window.GameplayEngine?.findNearbyStuckArrow?.(player, 1.85);
     if (nearStuckArrow) {
-      return `P${player.id + 1} Arrow: Press X to collect`;
+      return `P${player.id + 1} Arrow: Press Square to collect`;
     }
     if (player.sittingChair) {
-      return `P${player.id + 1} Seated: Press X (or Fire / Jump) to stand`;
+      return `P${player.id + 1} Seated: Press Square (or Jump) to stand`;
     }
     const nearSeat = window.GameplayEngine?.findNearbySittableBlock?.(player, 2.2);
     if (nearSeat && !player.drivingCarId && !player.swingId && !player.slideState) {
       const seatLabel = GameConfig.BLOCK_DEFS[nearSeat.type]?.label || nearSeat.type;
-      return `P${player.id + 1} near ${seatLabel}: Press X to sit`;
+      return `P${player.id + 1} near ${seatLabel}: Press Square to sit`;
     }
     if (getEquippedItemForPlayer(player)?.id === 'clone' && player.nearbySceneryTarget) {
       const propName = GameConfig.BLOCK_DEFS[player.nearbySceneryTarget.type]?.label || player.nearbySceneryTarget.type;
@@ -1107,8 +1119,18 @@ function updatePlayerCamera(cam, player, aspect) {
       if (shieldDefIdx >= 0 && defIdx > shieldDefIdx) return false;
       return true;
     });
-    if (filteredInv.length > 0 && !filteredInv.includes(p1.inventory[p1.selectedSlotIndex || 0])) {
+    if (filteredInv.length > 0 && !p1.selectedEmpty && !filteredInv.includes(p1.inventory[p1.selectedSlotIndex || 0])) {
       p1.selectedSlotIndex = p1.inventory.indexOf(filteredInv[0]);
+    }
+    if (!isEditModeNow && window.GameplayEngine && GameplayEngine.slotLayout) {   // play mode: fixed hold slots (default 8), empty ones can be selected too
+      const lay = GameplayEngine.slotLayout(p1); let en = 0;
+      container.innerHTML = lay.map((e, pos) => {
+        if (e.empty) { en++; const active = p1.selectedEmpty === en; return `<button type="button" data-slot="${1000 + en}" class="hotbar-slot-btn voxel-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border ${active ? 'bg-emerald-500/25 border-emerald-400 text-white shadow-md' : 'bg-slate-900/50 border-slate-800 text-slate-500 hover:bg-slate-800'}"><span class="text-[10px] font-mono-code text-slate-500">${pos + 1}</span><span>✋</span><span class="whitespace-nowrap">Empty</span></button>`; }
+        const item = GameConfig.ITEM_DEFS[e.id] || GameConfig.ITEM_DEFS.punch, active = !p1.selectedEmpty && e.idx === p1.selectedSlotIndex;
+        return `<button type="button" data-slot="${e.idx}" class="hotbar-slot-btn voxel-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border ${active ? 'bg-emerald-500/25 border-emerald-400 text-white shadow-md' : 'bg-slate-900/80 border-slate-700/80 text-slate-300 hover:bg-slate-800'}"><span class="text-[10px] font-mono-code text-slate-400">${pos + 1}</span><span>${item.icon}</span><span class="whitespace-nowrap">${item.name}</span>${weaponHud(p1, e.id)}</button>`;
+      }).join('');
+      container.querySelectorAll('.hotbar-slot-btn').forEach(btn => { btn.addEventListener('click', () => { selectPlayerWeaponSlot(p1, parseInt(btn.dataset.slot, 10)); }); });
+      return;
     }
     container.innerHTML = filteredInv.map((itemId) => {
       const idx = p1.inventory.indexOf(itemId);
@@ -1262,6 +1284,18 @@ function updatePlayerCamera(cam, player, aspect) {
           ['△ Triangle', 'Mass Delete Same'],
           ['▢ Square', 'Mass Replace Same'],
           ['R2', 'Mass Select']
+        ]
+      },
+      edit_fish_gun: {
+        title: '🎣 FISHING GUN',
+        accent: 'border-teal-400/80 text-teal-200',
+        badgeBg: 'bg-teal-500/20 border-teal-400/50 text-teal-100',
+        rows: [
+          ['▢ Square', 'Water: make region • Point: grab / drop • Small point: insert'],
+          ['◯ Circle', 'Cancel Drag'],
+          ['R3', 'Delete Point'],
+          ['△ Triangle', 'Region properties (seasons, times, fish)'],
+          ['Keys', 'C cancel • X / Del delete point • P properties']
         ]
       },
       edit_path_gun: {
@@ -1867,6 +1901,8 @@ function updatePlayerCamera(cam, player, aspect) {
     if (id === 'modal-craft') renderCraftingModal();
     if (id === 'modal-controls') renderControlsTable();
     if (id === 'modal-world') renderWorldModal();
+    if (id === 'modal-modes') window.ModeEngine?.renderModal?.();
+    if (id === 'modal-bench') window.BenchUI?.render?.();
     syncTouchControlsVisibility();
     setTimeout(() => {
       const items = getVisibleInteractiveElements();
@@ -3760,6 +3796,8 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   function renderWorldModal() {
+    window.SaveGame?.refreshPanel?.();
+    window.LevelProps?.refreshPanel?.();
     document.getElementById('setting-player-count').value = String(state.playerCount);
     document.getElementById('setting-local-layout').value = state.localLayout;
     document.getElementById('setting-camera-mode').value = state.cameraMode;
@@ -3960,7 +3998,7 @@ function updatePlayerCamera(cam, player, aspect) {
     if (typeof window.InputEngine?.isAnyModalOpen === 'function') {
       return !!window.InputEngine.isAnyModalOpen();
     }
-    return ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-match-summary']
+    return ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-modes', 'modal-bench', 'modal-match-summary']
       .some(id => {
         const el = document.getElementById(id);
         return !!(el && !el.classList.contains('hidden'));
@@ -3968,7 +4006,7 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   function getActiveUiRoot() {
-    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-match-summary']
+    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-modes', 'modal-bench', 'modal-match-summary']
       .map(id => document.getElementById(id))
       .find(el => el && !el.classList.contains('hidden'));
     if (openModal) return openModal;
@@ -4082,7 +4120,7 @@ function updatePlayerCamera(cam, player, aspect) {
 
   function cancelOrCloseActiveUi() {
     if (matchSummaryButtonsLocked) return false;
-    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-match-summary']
+    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-modes', 'modal-bench', 'modal-match-summary']
       .map(id => document.getElementById(id))
       .find(el => el && !el.classList.contains('hidden'));
     if (openModal) {
@@ -4296,18 +4334,34 @@ function updatePlayerCamera(cam, player, aspect) {
       }
     }
     if (lbl) lbl.textContent = state.showPerfMetrics ? 'ON' : 'OFF';
+    window.PerfStats?.setGpuSync?.(state.showPerfMetrics || !!(window.BenchmarkEngine && window.BenchmarkEngine.running));
     updateSameScreenRoster();
   }
 
+  const perfWatch = { t: 0, n: 0, hist: [] };
   function updatePerfMetricsOverlay(fps, frameMs) {
     if (!state.showPerfMetrics) return;
-    const info = renderer.info;
+    const li = window.PerfStats && window.PerfStats.info();
+    const info = li ? { render: { calls: li.calls, triangles: li.triangles }, memory: { geometries: li.geometries, textures: li.textures } } : renderer.info;
     document.getElementById('perf-fps').textContent = `${Math.round(fps)} FPS`;
     document.getElementById('perf-ms').textContent = `${frameMs.toFixed(1)} ms`;
+    const ps = window.PerfStats && window.PerfStats.stats(60);
+    if (ps && ps.frames) {
+      document.getElementById('perf-work').textContent = `${ps.avgMs.toFixed(2)} ms`;
+      document.getElementById('perf-potential').textContent = `${Math.round(ps.potentialFps)} fps`;
+      document.getElementById('perf-range').textContent = `${ps.minMs.toFixed(1)} / ${ps.p95Ms.toFixed(1)} / ${ps.maxMs.toFixed(1)}`;
+    }
     document.getElementById('perf-calls').textContent = info.render.calls;
     document.getElementById('perf-tris').textContent = info.render.triangles.toLocaleString();
     document.getElementById('perf-blocks').textContent = blocksMap.size.toLocaleString();
     document.getElementById('perf-objects').textContent = WorldEngine.levelScene.children.length + WorldEngine.worldGroup.children.length;
+    const nowMs = performance.now();
+    if (!perfWatch.t || nowMs - perfWatch.t > 2000) {
+      let n = 0; try { WorldEngine.scene.traverse(() => { n++; }); } catch (e) { /* no scene */ }
+      perfWatch.t = nowMs; perfWatch.n = n; perfWatch.hist.push([nowMs, n]); while (perfWatch.hist.length && nowMs - perfWatch.hist[0][0] > 60000) perfWatch.hist.shift();
+    }
+    const h0 = perfWatch.hist[0], grow = h0 ? perfWatch.n - h0[1] : 0;
+    const allEl = document.getElementById('perf-allobjs'); if (allEl) allEl.textContent = perfWatch.n.toLocaleString() + ' (' + (grow >= 0 ? '+' : '') + grow + ')';
     document.getElementById('perf-batches').textContent = WorldEngine.instancedBatches.size;
     document.getElementById('perf-mem').textContent = `${info.memory.geometries} / ${info.memory.textures}`;
   }
@@ -4317,6 +4371,9 @@ function updatePlayerCamera(cam, player, aspect) {
     bindTouchControlsUI();
     syncTouchControlsVisibility();
     document.getElementById('menu-btn-play').addEventListener('click', () => {
+      const modeId = document.getElementById('menu-mode-select')?.value;
+      if (modeId && window.ModeEngine && ModeEngine.get(modeId)) { ModeEngine.play(modeId); return; }   // a mode from modes.json: level, camera, rules, bots ...
+      window.ModeEngine?.clear?.();
       GameplayEngine.resetMatchStatsAndTimer();
       setScreenMode('play');
       if (state.cameraMode === 'fps') requestCanvasPointerLock();
@@ -4380,6 +4437,7 @@ function updatePlayerCamera(cam, player, aspect) {
     document.getElementById('btn-open-craft').addEventListener('click', () => openModal('modal-craft'));
     document.getElementById('btn-open-level-io').addEventListener('click', () => openModal('modal-world'));
     document.getElementById('btn-open-controls-hud').addEventListener('click', () => openModal('modal-controls'));
+    document.getElementById('btn-open-charmenu')?.addEventListener('click', () => window.CharMenu15 && CharMenu15.openFirst && CharMenu15.openFirst());
 
     document.getElementById('btn-toggle-preview').addEventListener('click', () => {
       state.isPreviewingEdit = !state.isPreviewingEdit;
@@ -4878,6 +4936,8 @@ function updatePlayerCamera(cam, player, aspect) {
     toggleControlsOverlay,
     setScreenMode,
     cycleCameraMode,
+    syncCameraModeLabel,
+    requestCanvasPointerLock,
     cycleViewMode,
     applyViewMode,
     updateMenuSummary,
@@ -4904,6 +4964,7 @@ function updatePlayerCamera(cam, player, aspect) {
     closeObjSelectionMenu,
     isObjSelectionMenuOpen,
     handleJoypadInObjSelectionMenu,
-    bindUIEvents
+    bindUIEvents,
+    playerViewPct
   };
 })();

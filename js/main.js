@@ -11,9 +11,21 @@ let fpsSmooth = 60;
 
 function animate(now) {
   requestAnimationFrame(animate);
+  const PS = window.PerfStats;
+  if (PS) PS.begin();
+  const dtBench = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+  try { window.BenchmarkEngine?.update?.(dtBench, now); window.ModeEngine?.update?.(dtBench); } catch (e) { console.warn(e); }
+  frameBody(now);
+  if (PS) PS.end(now);
+}
+
+function frameBody(now) {
   const rawMs = now - lastTime;
   const dt = Math.min(0.05, rawMs / 1000);
   lastTime = now;
+
+  // the Level Painter covers the whole screen: no need to simulate or draw the 3D game underneath (it made the tool crawl)
+  if (window.LevelPaint && LevelPaint.isOpen()) return;
 
   if (rawMs > 0) {
     const instFps = 1000 / rawMs;
@@ -100,7 +112,14 @@ function animate(now) {
 
 (async function bootstrapGame() {
   await GameConfig.loadExternalData();
+  try { await window.VoxelEngine?.load?.(); } catch (e) { console.warn('voxel models failed to load', e); }   // item / weapon / character models may use voxel parts
   try { await window.InventoryEngine?.load?.(); } catch (e) { console.warn('inventory data failed to load; using the built-in copy', e); }
+  try { await window.LevelPaint?.load?.(); } catch (e) { console.warn('paintmaps.json failed to load', e); }
+  try { await window.ViewEngine?.load?.(); } catch (e) { console.warn('views.json failed to load', e); }
+  try { await window.ModeEngine?.load?.(); } catch (e) { console.warn('modes.json failed to load', e); }
+  try { await window.BenchmarkEngine?.load?.(); } catch (e) { console.warn('benchmark scenes failed to load', e); }
+  try { await window.VoxelEngine?.load?.(); } catch (e) { console.warn('voxels.json failed to load', e); }
+  try { await window.ParticleEngine?.load?.(); } catch (e) { console.warn('particles.json failed to load', e); }
   try { await window.SpellEngine?.load?.(); } catch (e) { console.warn('spells.json failed to load; using the built-in copy', e); }
   try { await window.AnimalEngine?.load?.(); } catch (e) { console.warn("animals failed to load; using built-in animals", e); }
   try { await window.CharRig?.load?.(); } catch (e) { console.warn('CharRig data failed to load; using the built-in rig', e); }

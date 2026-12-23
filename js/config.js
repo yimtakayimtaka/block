@@ -138,6 +138,8 @@ window.GameConfig = (() => {
     edit_obj_break:         { id: 'edit_obj_break',         name: 'Obj Break',         category: 'weapon', icon: '🧨', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     edit_obj_copy:          { id: 'edit_obj_copy',          name: 'Obj Copy',          category: 'weapon', icon: '📋', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     edit_path_gun:          { id: 'edit_path_gun',          name: 'Path Gun',          category: 'weapon', icon: '🧭', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
+    empty_hand:             { id: 'empty_hand',             name: 'Empty slot',        category: 'none', icon: '✋', damage: 0, range: 0, knockback: 0, hidden: true },
+    edit_fish_gun:          { id: 'edit_fish_gun',          name: 'Fishing Gun',       category: 'weapon', icon: '🎣', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     edit_obj_paste:         { id: 'edit_obj_paste',         name: 'Obj Paste',         category: 'weapon', icon: '📌', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     shield:      { id: 'shield',      name: 'Shield',       category: 'weapon',    icon: '🛡️', damage: 0,  range: 0,   knockback: 0, animType: 'swing' },
     hat:         { id: 'hat',         name: 'Explorer Hat', category: 'wearable',  icon: '🎩', wearSlot: 'hat',  animType: 'swing' },
@@ -200,7 +202,7 @@ window.GameConfig = (() => {
     kickBlock: { label: 'Kick Block',                p1Key: 'KeyK',         p2Key: 'Comma',      padBtn: 6  },
     pickupDrop:{ label: 'Pick Up / Drop Blk',        p1Key: 'KeyR',         p2Key: 'Semicolon',  padBtn: 7  },
     cameraMode:{ label: 'Cycle Camera View (incl. Side / Shooter / Iso)',         p1Key: 'KeyV',         p2Key: 'Enter',      padBtn: 9  },
-    viewMode:  { label: 'Cycle Screen Mode (Side / Shooter / Iso)', p1Key: 'KeyN', p2Key: 'Numpad5', padBtn: null }
+    viewMode:  { label: 'Cycle Screen Mode (Side / Shooter / Iso / Beat em up / Fighter / CGI)', p1Key: 'KeyN', p2Key: 'Numpad5', padBtn: null }
   };
 
   function isValidLevelDef(def) {

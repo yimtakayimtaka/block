@@ -94,12 +94,51 @@ window.SpellEngine = (() => {
   const lerp = (a, b, t) => a + (b - a) * t;
   const vec3 = (v, d) => (Array.isArray(v) ? [Number(v[0]) || 0, Number(v[1]) || 0, Number(v[2]) || 0] : (typeof v === 'number' ? [v, v, v] : (d || [1, 1, 1])));
 
+
+  // ---- keyframes: effect.frames = [{ t: 0..1 (share of the effect's duration), pos:[x,y,z], scale:[x,y,z], rot:[x,y,z] degrees, opacity, tint }]
+  // Values between two frames are interpolated; a frame that leaves a field out keeps the value of the previous frame.
+  function normFrames(frames) {
+    if (!Array.isArray(frames) || frames.length < 1) return null;
+    return frames.map(f => ({ t: Math.max(0, Math.min(1, Number(f.t) || 0)), pos: vec3(f.pos, [0, 0, 0]), scale: vec3(f.scale, [1, 1, 1]), rot: vec3(f.rot, [0, 0, 0]), opacity: typeof f.opacity === 'number' ? f.opacity : null, tint: f.tint || null })).sort((a, b) => a.t - b.t);
+  }
+  function sampleFrames(fr, k) {
+    let a = fr[0], b = fr[fr.length - 1];
+    if (k <= a.t) b = a; else if (k >= b.t) a = b; else { for (let i = 0; i < fr.length - 1; i++) if (k >= fr[i].t && k <= fr[i + 1].t) { a = fr[i]; b = fr[i + 1]; break; } }
+    const u = b.t === a.t ? 0 : (k - a.t) / (b.t - a.t), mix = (x, y) => [lerp(x[0], y[0], u), lerp(x[1], y[1], u), lerp(x[2], y[2], u)];
+    const out = { pos: mix(a.pos, b.pos), scale: mix(a.scale, b.scale), rot: mix(a.rot, b.rot), opacity: null, tint: null };
+    if (a.opacity !== null || b.opacity !== null) { const oa = a.opacity === null ? b.opacity : a.opacity, ob = b.opacity === null ? a.opacity : b.opacity; out.opacity = lerp(oa, ob, u); }
+    if (a.tint || b.tint) { const ca = new THREE.Color(a.tint || b.tint), cb = new THREE.Color(b.tint || a.tint); out.tint = ca.lerp(cb, u); }
+    return out;
+  }
+
   function spawnFx(scene, e, at, t0) {
+    if (e.particles && e.particles.id && window.ParticleEngine) {   // a particle system as (part of) the effect
+      const pc = e.particles, off = vec3(e.offset, [0, 0, 0]);
+      let h = null;
+      queued.push({ t: t0 + (Number(e.delay) || 0), fn: () => { h = ParticleEngine.spawn(pc.id, { scene, pos: { x: at.x + off[0], y: at.y + off[1], z: at.z + off[2] }, color: pc.color, texture: pc.texture, scale: pc.scale, once: !!pc.once }); } });
+      queued.push({ t: t0 + (Number(e.delay) || 0) + Math.max(0.05, Number(e.duration) || 1), fn: () => { if (h) h.stop(); } });
+      if (pc.only) return;
+    }
     const n = Math.max(1, e.count | 0 || 1);
     for (let i = 0; i < n; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(e.color || '#ffffff'), transparent: true, opacity: e.opacity === undefined ? 1 : e.opacity, depthWrite: false, side: THREE.DoubleSide,
-        blending: e.blend === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending });
-      const m = new THREE.Mesh(geometry(e.shape || (e.type === 'decal' ? 'ring' : 'sphere')), mat);
+      let m, mat = null, mats = null;
+      const baseOpacity = e.opacity === undefined ? 1 : e.opacity;
+      if (e.model && Array.isArray(e.model.prims) && e.model.prims.length && window.CharRig) {
+        // the effect is an ordinary model (same shapes / parts / motion as any object made in the studio)
+        m = CharRig.buildPrimsGroup(e.model.prims, {}, e.model.motion);
+        mats = [];
+        m.traverse(o => {
+          if (!o.isMesh || !o.material || mats.includes(o.material)) return;
+          const mm = o.material; mm.transparent = true; mm.depthWrite = false; mm.side = THREE.DoubleSide;
+          mm.userData.base = typeof mm.opacity === 'number' ? mm.opacity : 1;
+          if (e.blend === 'add') mm.blending = THREE.AdditiveBlending;
+          mats.push(mm);
+        });
+      } else {
+        mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(e.color || '#ffffff'), transparent: true, opacity: baseOpacity, depthWrite: false, side: THREE.DoubleSide,
+          blending: e.blend === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending });
+        m = new THREE.Mesh(geometry(e.shape || (e.type === 'decal' ? 'ring' : 'sphere')), mat);
+      }
       const s = vec3(e.size);
       const sp = Number(e.spread) || 0;
       const ang = Math.random() * Math.PI * 2, rr = sp * Math.sqrt(Math.random());
@@ -110,14 +149,16 @@ window.SpellEngine = (() => {
       scene.add(m);
       const a = e.anim || {};
       running.push({
-        mesh: m, mat, scene, base, size: s, t0: t0 + (Number(e.delay) || 0) + (n > 1 ? i * 0.02 : 0), dur: Math.max(0.05, Number(e.duration) || 1), a,
+        mesh: m, mat, mats, scene, base, size: s, t0: t0 + (Number(e.delay) || 0) + (n > 1 ? i * 0.02 : 0), dur: Math.max(0.05, Number(e.duration) || 1), a,
         c0: a.tint ? new THREE.Color(a.tint[0]) : null, c1: a.tint ? new THREE.Color(a.tint[1] !== undefined ? a.tint[1] : a.tint[0]) : null,
         op: a.opacity || [e.opacity === undefined ? 1 : e.opacity, e.opacity === undefined ? 1 : e.opacity],
-        started: false,
+        started: false, frames: normFrames(e.frames), baseOpacity,
       });
       m.visible = false;
     }
   }
+
+  function disposeFx(f) { if (f.mat) f.mat.dispose(); if (f.mats) f.mats.forEach(m => m.dispose && m.dispose()); }
 
   function updateFx(dt) {
     for (let i = running.length - 1; i >= 0; i--) {
@@ -137,10 +178,19 @@ window.SpellEngine = (() => {
       const mv = f.a.move ? vec3(f.a.move, [0, 0, 0]) : null;
       f.mesh.position.set(f.base.x + (mv ? mv[0] * q : 0), f.base.y + (mv ? mv[1] * q : 0), f.base.z + (mv ? mv[2] * q : 0));
       if (f.a.spin) { const sp = vec3(f.a.spin, [0, 0, 0]); const R = Math.PI / 180; f.mesh.rotation.set(sp[0] * R * t, sp[1] * R * t, sp[2] * R * t); }
-      f.mat.opacity = Math.max(0, lerp(f.op[0], f.op[1], q));
-      if (f.c0) f.mat.color.copy(f.c0).lerp(f.c1, q);
+      let opv = Math.max(0, lerp(f.op[0], f.op[1], q));
+      if (f.frames) {   // keyframed effect: the frames decide position, size, rotation, opacity and colour
+        const fr = sampleFrames(f.frames, k), R = Math.PI / 180;
+        f.mesh.position.set(f.base.x + fr.pos[0], f.base.y + fr.pos[1], f.base.z + fr.pos[2]);
+        f.mesh.scale.set(Math.max(0.001, f.size[0] * fr.scale[0]), Math.max(0.001, f.size[1] * fr.scale[1]), Math.max(0.001, f.size[2] * fr.scale[2]));
+        f.mesh.rotation.set(fr.rot[0] * R, fr.rot[1] * R, fr.rot[2] * R);
+        if (fr.opacity !== null) opv = Math.max(0, fr.opacity);
+        if (fr.tint) { f.c0 = fr.tint; f.c1 = fr.tint; }
+      }
+      if (f.mats) { for (const mm of f.mats) { mm.opacity = opv * (mm.userData.base === undefined ? 1 : mm.userData.base); if (f.c0) mm.color.copy(f.c0).lerp(f.c1, q); } if (window.CharRig && CharRig.animateGroup) CharRig.animateGroup(f.mesh, t); }
+      else { f.mat.opacity = opv; if (f.c0) f.mat.color.copy(f.c0).lerp(f.c1, q); }
       if (k >= 1) {
-        f.scene.remove(f.mesh); f.mat.dispose();
+        f.scene.remove(f.mesh); disposeFx(f);
         running.splice(i, 1);
       }
     }
@@ -157,7 +207,7 @@ window.SpellEngine = (() => {
   }
 
   function clear() {
-    for (const f of running) { f.scene.remove(f.mesh); f.mat.dispose(); }
+    for (const f of running) { f.scene.remove(f.mesh); disposeFx(f); }
     running.length = 0; queued.length = 0;
   }
 
@@ -217,5 +267,5 @@ window.SpellEngine = (() => {
     return true;
   }
 
-  return { load, set, cfg, list, get, match, schedule: later, glyph, glyphs, areaTiles, inArea, cast, update, clear, onChange, get data() { return data; } };
+  return { sampleFrames, normFrames, load, set, cfg, list, get, match, schedule: later, glyph, glyphs, areaTiles, inArea, cast, update, clear, onChange, get data() { return data; } };
 })();

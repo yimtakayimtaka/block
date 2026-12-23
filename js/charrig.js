@@ -339,6 +339,9 @@ window.CharRig = (() => {
       case 'cylinder': g = new THREE.CylinderGeometry(0.5 * taper, 0.5, 1, seg); break;
       case 'cone': g = new THREE.ConeGeometry(0.5, 1, seg); break;
       case 'plane': g = new THREE.PlaneGeometry(1, 1); break;
+      case 'torus': g = new THREE.TorusGeometry(0.5, 0.08, 8, Math.max(12, seg * 3)); break;
+      case 'ring': g = new THREE.RingGeometry(0.36, 0.5, Math.max(12, seg * 4)); g.rotateX(-Math.PI / 2); break;
+      case 'disc': g = new THREE.CircleGeometry(0.5, Math.max(12, seg * 4)); g.rotateX(-Math.PI / 2); break;
       default: g = boxGeometry();
     }
     if (p.type === 'cylinder' || p.type === 'cone') remapRoundUVs(g, seg, p.type === 'cylinder' && taper > 0);
@@ -706,7 +709,7 @@ window.CharRig = (() => {
     const res = texRes(p, hasFace);
     const layout = primLayout(p);
     const lib = hasTex && p.tex.lib ? getTexture(p.tex.lib) : null;
-    const key = [p.type, p.decal ? 'decal' : '', res, layout.cols, layout.rows, colorHex, lib ? lib.id + hashStr(JSON.stringify(lib.ops)) : '', hasTex && p.tex.png ? hashStr(p.tex.png) : '', hasFace ? faceDef.id + hashStr(faceDef.png || JSON.stringify(faceDef.ops)) : ''].join('~');
+    const key = [p.type, p.decal ? 'decal' : '', p.keyColor ? p.keyColor + (p.keyTol || 8) : '', res, layout.cols, layout.rows, colorHex, lib ? lib.id + hashStr(JSON.stringify(lib.ops)) : '', hasTex && p.tex.png ? hashStr(p.tex.png) : '', hasFace ? faceDef.id + hashStr(faceDef.png || JSON.stringify(faceDef.ops)) : ''].join('~');
     if (texCache.has(key)) return texCache.get(key);
     const canvas = document.createElement('canvas');
     canvas.width = layout.cols * res; canvas.height = layout.rows * res;
@@ -725,6 +728,14 @@ window.CharRig = (() => {
           if (faceDef.png) { const img = imgCache.get(faceDef.png); if (img && img.complete && img.naturalWidth) ctx.drawImage(img, fc.col * res, fc.row * res, res, res); }
           drawOps(ctx, faceDef.ops, fc.col * res, fc.row * res, res);
         }
+      }
+      if (p.keyColor && /^#[0-9a-f]{6}$/i.test(p.keyColor)) {   // "make this colour transparent": pixels close to the key colour lose their alpha
+        try {
+          const kr = parseInt(p.keyColor.slice(1, 3), 16), kg = parseInt(p.keyColor.slice(3, 5), 16), kb = parseInt(p.keyColor.slice(5, 7), 16), tol = Math.max(0, Math.min(100, Number(p.keyTol) || 8)) * 2.55;
+          const im = ctx.getImageData(0, 0, canvas.width, canvas.height), d = im.data;
+          for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - kr) <= tol && Math.abs(d[i + 1] - kg) <= tol && Math.abs(d[i + 2] - kb) <= tol) d[i + 3] = 0;
+          ctx.putImageData(im, 0, 0);
+        } catch (e) { /* tainted canvas: leave as is */ }
       }
       tex.needsUpdate = true;
     };
@@ -791,6 +802,26 @@ window.CharRig = (() => {
       if (slot.accessory) continue;
       for (const [name, p] of Object.entries(part.sockets || {})) sockets[name] = { bone: (sockets[name] && sockets[name].bone) || part.bone || slot.bone, pos: vec(p) };
     }
+    // joints (elbow / knee): sockets below the joint (the hand) ride on the lower bone
+    const jointsOf = (id) => opts.noJoints ? null : (skel.joints || []).find(j => j.bone === id && bones[j.child]);
+    for (const so of Object.values(sockets)) { const j = jointsOf(so.bone); if (j && so.pos[1] < j.y) { so.bone = j.child; so.pos = [so.pos[0], so.pos[1] - j.y, so.pos[2]]; } }
+    // splits one prim at its bone's joint: [{prim, bone}] (box / cylinder crossing the joint are cut in two, others follow their centre)
+    function splitAtJoint(p, boneId) {
+      const j = jointsOf(boneId);
+      if (!j) return [{ prim: p, bone: boneId }];
+      const pos = vec(p.pos), sz = vec(p.size, [1, 1, 1]), eps = 1e-4;
+      const flat = !p.rot || p.rot.every(v => !v);
+      const top = pos[1] + sz[1] / 2, bot = pos[1] - sz[1] / 2;
+      const lower = (q, y) => Object.assign({}, q, { pos: [pos[0], y - j.y, pos[2]] });
+      if (bot >= j.y - eps) return [{ prim: p, bone: boneId }];
+      if (top <= j.y + eps) return [{ prim: lower(p, pos[1]), bone: j.child }];
+      if ((p.type === 'box' || p.type === 'cylinder') && flat && !p.taper) {
+        const uh = top - j.y, lh = j.y - bot;
+        return [{ prim: Object.assign({}, p, { pos: [pos[0], j.y + uh / 2, pos[2]], size: [sz[0], uh, sz[2]] }), bone: boneId },
+                { prim: Object.assign({}, p, { pos: [pos[0], -lh / 2, pos[2]], size: [sz[0], lh, sz[2]] }), bone: j.child }];
+      }
+      return pos[1] < j.y ? [{ prim: lower(p, pos[1]), bone: j.child }] : [{ prim: p, bone: boneId }];
+    }
     rig.sockets = sockets;
     const overrides = {};
     for (const { part } of equipped) Object.assign(overrides, part.overrides || {});
@@ -798,13 +829,13 @@ window.CharRig = (() => {
     const faceDef = cfg.parts.face ? (opts.faceOverride || getFace(cfg.parts.face)) : null;
     const matCache = new Map();
     const getMat = (color, tex, p) => {
-      const key = color + '|' + (tex ? tex.uuid || tex.id || Math.random() : '') + '|' + (p.opacity || 1) + '|' + (p.type === 'plane' ? 'd' : 's') + (p.decal ? 'D' : '');
+      const key = color + '|' + (tex ? tex.uuid || tex.id || Math.random() : '') + '|' + (p.opacity || 1) + '|' + (p.type === 'plane' ? 'd' : 's') + (p.decal ? 'D' : '') + (p.keyColor || p.cutout ? 'K' : '');
       let m = matCache.get(key);
       if (!m) {
         const o = { color: new THREE.Color(color) };
         if (tex) { o.map = tex; o.color = new THREE.Color('#ffffff'); }
         if (typeof p.opacity === 'number' && p.opacity < 1) { o.transparent = true; o.opacity = p.opacity; }
-        if (p.decal) { o.transparent = true; o.alphaTest = 0.02; }
+        if (p.decal || p.keyColor || p.cutout) { o.transparent = true; o.alphaTest = 0.02; if (p.keyColor || p.cutout) o.side = THREE.DoubleSide; }
         if (p.type === 'plane' || p.type === 'mesh') o.side = THREE.DoubleSide;
         m = new THREE.MeshLambertMaterial(o);
         rig._mats = rig._mats || [];
@@ -846,10 +877,12 @@ window.CharRig = (() => {
         };
         for (const p of (part.prims || [])) {
           const boneId = p.bone || baseBone;
-          addPrim(p, boneId, false);
-          if (p.mirror) {
-            const mb = boneDef(boneId)?.mirror;
-            addPrim(p, mb && bones[mb] ? mb : boneId, true);
+          for (const seg of splitAtJoint(p, boneId)) {   // arms / legs bend: the lower half rides on the elbow / knee bone
+            addPrim(seg.prim, seg.bone, false);
+            if (p.mirror) {
+              const mb = boneDef(seg.bone)?.mirror;
+              addPrim(seg.prim, mb && bones[mb] ? mb : seg.bone, true);
+            }
           }
         }
         const mainGroup = groups[baseBone] || groups[attachBone] || groupFor(baseBone);
@@ -890,7 +923,35 @@ window.CharRig = (() => {
     return rig;
   }
 
+  // ---- "part" shapes: a shape that is a whole other model (map tile, character / animal part, weapon, skin, item, spell ...)
+  // { type:'part', ref:{ src:'tile'|'charpart'|'weapon'|'skin'|'item'|'spell', id }, pos, rot, size (scale ×), scale }
+  const partSources = {};
+  let partDepth = 0;
+  function registerPartSource(src, o) { partSources[src] = o; }
+  const listPartSources = () => Object.keys(partSources).map(k => ({ src: k, label: partSources[k].label || k }));
+  function listPartChoices(src) { const o = partSources[src]; try { return o ? o.list() : []; } catch (e) { return []; } }
+  function resolvePartPrims(ref) {
+    const o = ref && partSources[ref.src];
+    if (!o) return [];
+    try { return o.prims(ref.id) || []; } catch (e) { return []; }
+  }
+  function makePartGroup(p, cfg) {
+    const g = new THREE.Group();
+    if (partDepth > 3) return g;   // a part that (indirectly) contains itself stops here
+    partDepth++;
+    try { g.add(buildPrimsGroup(p._inline || resolvePartPrims(p.ref), cfg)); } finally { partDepth--; }
+    return g;
+  }
   function makePrimMesh(p, cfg, faceDef, getMat) {
+    if (p.type === 'part') {
+      const g = makePartGroup(p, cfg);
+      const pos0 = vec(p.pos), rot0 = vec(p.rot), s0 = typeof p.scale === 'number' ? p.scale : 1, sz0 = vec(p.size, [1, 1, 1]);
+      g.position.set(pos0[0], pos0[1], pos0[2]);
+      g.rotation.set(rot0[0] * DEG, rot0[1] * DEG, rot0[2] * DEG);
+      g.scale.set(sz0[0] * s0 * (p._mirrored ? -1 : 1), sz0[1] * s0, sz0[2] * s0);
+      if (p.tag) g.userData.tag = p.tag;
+      return g;
+    }
     const color = resolveColor(p.color, cfg);
     const geo = p.type === 'mesh' ? meshGeometry({ verts: p.verts || [], faces: p.faces || [] }) : getGeometry(p);
     const tex = getPrimTexture(p, color, faceDef);
@@ -902,23 +963,24 @@ window.CharRig = (() => {
     const sz = p.type === 'mesh' ? [1, 1, 1] : vec(p.size, [1, 1, 1]);
     mesh.scale.set(sz[0] * s * (p._mirrored && p.type === 'mesh' ? -1 : 1), sz[1] * s, sz[2] * s);
     mesh.castShadow = p.cast !== false;
+    if (p.tag) mesh.userData.tag = p.tag;   // body-part / car-mount tag (see js/bodyparts.js)
     return mesh;
   }
 
 
   // A plain group of meshes from a list of shapes (used for held weapons, bullets and shields in the game itself).
   // Shapes use the same format as character parts, so anything made in the part editor works. Colours may use the character tokens (@accent ...).
-  function buildPrimsGroup(prims, cfg) {
+  function buildPrimsGroup(prims, cfg, motionDefs) {
     const group = new THREE.Group(), cache = new Map(), mats = [];
     cfg = cfg || {};
     const getMat = (color, tex, p) => {
-      const key = color + '|' + (tex ? tex.uuid || tex.id || Math.random() : '') + '|' + (p.opacity || 1) + '|' + (p.type === 'plane' ? 'd' : 's') + (p.decal ? 'D' : '') + (p.glow ? 'G' : '');
+      const key = color + '|' + (tex ? tex.uuid || tex.id || Math.random() : '') + '|' + (p.opacity || 1) + '|' + (p.type === 'plane' ? 'd' : 's') + (p.decal ? 'D' : '') + (p.keyColor || p.cutout ? 'K' : '') + (p.glow ? 'G' : '');
       let m = cache.get(key);
       if (!m) {
         const o = { color: new THREE.Color(color) };
         if (tex) { o.map = tex; o.color = new THREE.Color('#ffffff'); }
         if (typeof p.opacity === 'number' && p.opacity < 1) { o.transparent = true; o.opacity = p.opacity; }
-        if (p.decal) { o.transparent = true; o.alphaTest = 0.02; }
+        if (p.decal || p.keyColor || p.cutout) { o.transparent = true; o.alphaTest = 0.02; if (p.keyColor || p.cutout) o.side = THREE.DoubleSide; }
         if (p.type === 'plane' || p.type === 'mesh') o.side = THREE.DoubleSide;
         m = p.glow ? new THREE.MeshBasicMaterial(o) : new THREE.MeshLambertMaterial(o); // glow = unlit (bullets, lenses, flames)
         mats.push(m); cache.set(key, m);
@@ -929,9 +991,24 @@ window.CharRig = (() => {
       try { const m = makePrimMesh(p, cfg, null, getMat); m.userData = { primId: p.id }; if (p.type === 'plane' || p.type === 'mesh') m.castShadow = false; group.add(m); } catch (e) { console.warn('weapon shape skipped', e); }
     }
     group.userData.mats = mats;
+    // procedural motion (same data as a part's "motion" list): [{prim, axis, amp, speed, base, phase}]
+    if (Array.isArray(motionDefs) && motionDefs.length) {
+      group.userData.motions = [];
+      for (const m of motionDefs) {
+        const obj = m.prim ? group.children.find(c => c.userData && c.userData.primId === m.prim) : group;
+        if (!obj) continue;
+        const ax = m.axis || 'y';
+        group.userData.motions.push({ obj, axis: ax, init: obj.rotation[ax], amp: Number(m.amp) || 0, speed: Number(m.speed) || 1, base: Number(m.base) || 0, phase: Number(m.phase) || 0 });
+      }
+    }
     return group;
   }
 
+  function animateGroup(group, tSec) {
+    const ms = group && group.userData && group.userData.motions;
+    if (!ms) return;
+    for (const m of ms) m.obj.rotation[m.axis] = m.init + (m.base + m.amp * Math.sin(tSec * m.speed + m.phase)) * DEG;
+  }
   function disposeRig(rig) {
     if (!rig || !rig.root) return;
     rig.root.traverse(o => { if (o.isMesh && o.geometry && o.geometry.userData && o.geometry.userData.shared === false) o.geometry.dispose(); });
@@ -1017,10 +1094,19 @@ window.CharRig = (() => {
   }
   const animDuration = (a) => (a.length || 1) / (a.fps || 24);
 
+  // knees and elbows follow the swing of the hip / shoulder (called every frame before emotes; an emote's own keys win)
+  function jointBend(rig) {
+    const b = rig && rig.bones; if (!b || !b.kneeL) return;
+    for (const s of ['L', 'R']) {
+      const leg = b['leg' + s], knee = b['knee' + s], arm = b['arm' + s], el = b['elbow' + s];
+      if (leg && knee) knee.rotation.x = Math.min(2.2, Math.max(0, leg.rotation.x) * 0.9 + 0.03);
+      if (arm && el) el.rotation.x = -(0.1 + Math.min(0.8, Math.abs(arm.rotation.x) * 0.3));
+    }
+  }
   // emotes (win / lose / taunt / any animation id) layered on top of the normal locomotion pose
   function startEmote(player, animOrRole, opts) {
     if (!player || !player.rig || !player.rig.bones) return false;
-    const anim = typeof animOrRole === 'string' && ['win', 'lose', 'taunt'].includes(animOrRole) ? resolveAnim(player.rig.cfg, animOrRole) : (typeof animOrRole === 'string' ? getAnimation(animOrRole) : animOrRole);
+    const anim = typeof animOrRole === 'string' && ['win', 'lose', 'taunt', 'death'].includes(animOrRole) ? resolveAnim(player.rig.cfg, animOrRole) : (typeof animOrRole === 'string' ? getAnimation(animOrRole) : animOrRole);
     if (!anim) return false;
     player.emote = { anim: anim.id, t: 0, sticky: !!(opts && opts.sticky) || anim.category === 'win' || anim.category === 'lose', role: animOrRole };
     return true;
@@ -1183,13 +1269,13 @@ window.CharRig = (() => {
   }
 
   return {
-    renderObject,
+    renderObject, registerPartSource, listPartSources, listPartChoices, resolvePartPrims, animateGroup,
     DEG, COLOR_TOKENS, FIXED_FILES, EASES, BOX_FACES, BOX_GRID, MeshOps,
     load, isReady, isLoaded: () => store.loaded, onChange, configure,
     getItems, getItem, saveItem, removeItem, uniqueId, exportFile, exportBundle, importText, resetOverlay, saveCharacterPresets, detectServer,
     getSkeleton, listSkeletons, getSlot, getPart, listParts, getFace, getTexture, getAnimation, listAnimations, defaultAnimFor, resolveAnim,
     normalizeChar, resolveColor, primLayout, uvToLocal, uvFromLocal, faceTemplate, texRes, DEFAULT_TEX_RES, getPrimTexture, meshGeometry, hashStr,
-    buildRig, buildPrimsGroup, disposeRig, updateMotion, resetBones, sampleAnim, applyPose, playAt, animDuration, startEmote, stopEmote, updateEmote, locomotion, createActor,
+    buildRig, buildPrimsGroup, disposeRig, updateMotion, resetBones, sampleAnim, applyPose, playAt, animDuration, startEmote, stopEmote, updateEmote, jointBend, locomotion, createActor,
     renderThumb, clearThumbs, createAvatar, newPrim, clone, vec, _store: store,
   };
 })();

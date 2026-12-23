@@ -190,6 +190,13 @@ window.WorldEngine = (() => {
   function applyBlockTransform(entry) {
     if (!entry) return;
     const sc = typeof entry.tileScale === 'number' ? entry.tileScale : 1.0;
+    // a wall stain sits on the +Z face of its cell: turn it so that face is against the wall it was placed on (once; the rotate gun still works afterwards)
+    if ((entry.type === 'wall_stain' || window.TilesetEngine?.lookup?.(entry.type)?.data?.metadata?.stain === 'wall') && !(entry.rotationDeg) && !(entry.meta && entry.meta.autoFaced)) {
+      for (const [dx, dz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+        if (isFullSolidAt(entry.x + dx, entry.y, entry.z + dz)) { entry.rotationDeg = Math.round(Math.atan2(dx, dz) * 180 / Math.PI + 360) % 360; break; }
+      }
+      entry.meta = Object.assign(entry.meta || {}, { autoFaced: true });
+    }
     const rotDeg = typeof entry.rotationDeg === 'number' ? entry.rotationDeg : 0;
     const rotRad = (rotDeg * Math.PI) / 180;
     const needsIndividualMesh = Math.abs(sc - 1.0) > 0.001 || (Math.abs(rotDeg % 360) > 0.001);
@@ -760,6 +767,69 @@ window.WorldEngine = (() => {
     return mat;
   }
 
+  // ---------------------------------------------------------------- merge mode (static terrain -> few big quads, per 16^3 chunk)
+  // Plain opaque cubes are greedily merged by ChunkMesh (js/chunkmesh.js); placing / breaking a tile re-meshes only the chunks it touches.
+  const MERGE_TYPES = new Set(['grass', 'dirt', 'mud', 'stone', 'building', 'wood', 'iron']);
+  let mergeEnabled = false;
+  const isMergeable = (b) => mergeEnabled && b && b.isBatched && MERGE_TYPES.has(b.type) && !(b.rotationDeg) && (b.tileScale == null || b.tileScale === 1);
+  function markChunkDirty(x, y, z) {
+    if (!mergeEnabled || !window.ChunkMesh) return;
+    const S = ChunkMesh.SIZE, cs = activeCtx.chunkDirty = activeCtx.chunkDirty || new Set();
+    for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) cs.add(ChunkMesh.chunkKey(x + dx, y + dy, z + dz));
+    for (const t of MERGE_TYPES) batchDirtySet.add(t);
+  }
+  function clearChunkMeshes(ctx) {
+    ctx = ctx || activeCtx; if (!ctx.chunks) return;
+    for (const m of ctx.chunks.values()) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); }
+    ctx.chunks.clear(); if (ctx.chunkDirty) ctx.chunkDirty.clear();
+  }
+  function rebuildChunks() {
+    const ctx = activeCtx, chunks = ctx.chunks = ctx.chunks || new Map();
+    if (!mergeEnabled || !window.ChunkMesh) { if (chunks.size) clearChunkMeshes(ctx); return; }
+    let dirty = ctx.chunkDirty; const all = ctx.chunkAll || !dirty || dirty.size === 0; ctx.chunkAll = false;
+    const byChunk = new Map();   // chunkKey -> type -> [cells]
+    for (const b of blocksMap.values()) {
+      if (!isMergeable(b)) continue;
+      const ck = ChunkMesh.chunkKey(b.x, b.y, b.z); if (!all && !dirty.has(ck)) continue;
+      let t = byChunk.get(ck); if (!t) byChunk.set(ck, t = new Map());
+      let l = t.get(b.type); if (!l) t.set(b.type, l = []); l.push([b.x, b.y, b.z]);
+    }
+    const opaque = (x, y, z) => { const n = blocksMap.get(x + ',' + y + ',' + z); return !!(n && n.isBatched && MERGE_TYPES.has(n.type)); };
+    // drop the meshes of every chunk being re-meshed (they are rebuilt below if they still hold tiles)
+    for (const [k, m] of Array.from(chunks.entries())) { const ck = k.slice(0, k.lastIndexOf('|')); if (all || dirty.has(ck)) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); chunks.delete(k); } }
+    for (const [ck, types] of byChunk) for (const [type, cells] of types) {
+      const r = ChunkMesh.mesh(cells, opaque); if (!r.tris) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(r.positions, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(r.normals, 3)); g.setIndex(r.indices);
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, getCachedBlockMaterial(type)); m.castShadow = false; m.receiveShadow = ['grass', 'dirt', 'mud', 'stone', 'building'].includes(type);
+      m.userData.merged = true; m.userData.chunkType = type; worldGroup.add(m); chunks.set(ck + '|' + type, m);
+    }
+    if (dirty) dirty.clear();
+  }
+  // true: static terrain is drawn as merged chunk meshes (play mode); false: one instanced cube per tile (editing, picking per cube)
+  function setMergeMode(on) {
+    on = !!on && !!window.ChunkMesh; if (on === mergeEnabled) return;
+    mergeEnabled = on;
+    for (const ctx of contexts.values()) { ctx.chunkAll = true; for (const t of MERGE_TYPES) ctx.batchDirtySet.add(t); }
+  }
+  // triangles the merged terrain WOULD use in play (edit-mode budget meter); everything else keeps its normal cost
+  function mergedEstimate() {
+    if (!window.ChunkMesh) return null;
+    const was = mergeEnabled; mergeEnabled = true; let merged = 0, saved = 0;
+    try {
+      const byChunk = new Map();
+      for (const b of blocksMap.values()) {
+        if (!isMergeable(b)) continue;
+        const k = ChunkMesh.chunkKey(b.x, b.y, b.z) + '|' + b.type; let l = byChunk.get(k); if (!l) byChunk.set(k, l = []); l.push([b.x, b.y, b.z]);
+      }
+      const opaque = (x, y, z) => { const n = blocksMap.get(x + ',' + y + ',' + z); return !!(n && n.isBatched && MERGE_TYPES.has(n.type)); };
+      for (const cells of byChunk.values()) { merged += ChunkMesh.mesh(cells, opaque).tris; saved += cells.length * 12; }
+    } finally { mergeEnabled = was; }
+    return { merged, instanced: saved };
+  }
+  const mergeStats = () => { let tris = 0, n = 0; if (activeCtx.chunks) for (const m of activeCtx.chunks.values()) { n++; tris += m.geometry.index.count / 3; } return { enabled: mergeEnabled, chunks: n, tris }; };
+
   function getOrCreateInstancedBatch(type) {
     if (instancedBatches.has(type)) return instancedBatches.get(type);
     const mat = getCachedBlockMaterial(type);
@@ -776,6 +846,8 @@ window.WorldEngine = (() => {
     return im;
   }
 
+  // a tile with a texture on one of its parts is drawn piece by piece (the instanced batches only know a flat colour)
+  const tileTextured = (type) => { const d = window.TilesetEngine?.lookup?.(type)?.data; return !!(d && Array.isArray(d.parts) && d.parts.some(q => q && q.tex && (q.tex.lib || q.tex.png))); };
   function markBatchDirty(type) {
     if (SIMPLE_BATCH_TYPES.has(type)) {
       batchDirtySet.add(type);
@@ -829,9 +901,34 @@ window.WorldEngine = (() => {
     if (activeCtx !== prevCtx) bindInternals(prevCtx);
   }
 
+  // placed blocks of an instanced type whose tile now has a texture are switched to individual meshes
+  function unbatchTexturedTiles() {
+    const prevCtx = activeCtx;
+    for (const ctx of contexts.values()) {
+      let any = false;
+      for (const b of ctx.blocksMap.values()) {
+        if (!b || !b.isBatched || !SIMPLE_BATCH_TYPES.has(b.type) || !tileTextured(b.type)) continue;
+        if (!any) { bindInternals(ctx); any = true; }
+        b.isBatched = false;
+        markBatchDirty(b.type);
+        const mesh = createSpecialBlockMesh(b.type, b.facingDir, b.meta);
+        mesh.position.set(b.x, b.y, b.z);
+        mesh.rotation.y = ((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) * Math.PI) / 180;
+        if (typeof b.tileScale === 'number') mesh.scale.setScalar(b.tileScale);
+        mesh.receiveShadow = false;
+        mesh.userData.gridPos = { x: b.x, y: b.y, z: b.z };
+        mesh.traverse(child => { if (child.isMesh) child.userData.gridPos = { x: b.x, y: b.y, z: b.z }; });
+        worldGroup.add(mesh);
+        b.mesh = mesh;
+      }
+    }
+    if (activeCtx !== prevCtx) bindInternals(prevCtx);
+  }
+
   function refreshTilesetOverride() {
     materialCache.clear();
     try { rebuildEditedTileMeshes(); } catch (e) { console.warn('tile refresh', e); }
+    try { unbatchTexturedTiles(); } catch (e) { console.warn('tile texture refresh', e); }
     for (const ctx of contexts.values()) {
       for (const [bType, im] of ctx.instancedBatches.entries()) {
         const def = getEffectiveTileDef(bType);
@@ -867,6 +964,7 @@ window.WorldEngine = (() => {
 
       for (const b of blocksMap.values()) {
         if (b.type !== type || !b.isBatched) continue;
+        if (isMergeable(b)) continue;
         if (type !== 'water' && isBlockOccluded(b.x, b.y, b.z)) continue;
         if (count >= MAX_INSTANCES_PER_TYPE) break;
         const rotDeg = typeof b.rotationDeg === 'number' ? b.rotationDeg : 0;
@@ -885,6 +983,7 @@ window.WorldEngine = (() => {
       im.instanceMatrix.needsUpdate = true;
     }
     batchDirtySet.clear();
+    rebuildChunks();
     activeCtx.shadowDirty = true;
   }
 
@@ -1246,8 +1345,9 @@ window.WorldEngine = (() => {
       return group;
     }
 
-    if (type === 'door' || type === 'simple_door') {
+    if (type === 'door' || type === 'simple_door' || type === 'locked_door') {
       const isSimple = type === 'simple_door';
+      const isLocked = type === 'locked_door';
       const group = new THREE.Group();
       const frameMat = new THREE.MeshLambertMaterial({ color: isSimple ? 0x1d4ed8 : 0x5c2d0c });
       const leafMat = new THREE.MeshLambertMaterial({ color: isSimple ? 0x2563eb : 0xb45309 });
@@ -1269,6 +1369,16 @@ window.WorldEngine = (() => {
       const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.22), trimMat);
       handle.position.set(0.60, 0.85, 0);
       hingeGroup.add(leaf, handle);
+      if (isLocked) {   // a brass key plate on the leaf (both faces) marks it as a locked door
+        const keyMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+        for (const zz of [0.07, -0.07]) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 12), keyMat); ring.position.set(0.36, 1.12, zz);
+          const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.03), keyMat); shaft.position.set(0.36, 0.86, zz);
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.03), keyMat); tooth.position.set(0.41, 0.76, zz);
+          hingeGroup.add(ring, shaft, tooth);
+        }
+        leaf.material = new THREE.MeshLambertMaterial({ color: 0x6b7280 });
+      }
       group.add(hingeGroup);
 
       group.userData.doorHinge = hingeGroup;
@@ -1401,7 +1511,7 @@ window.WorldEngine = (() => {
     if (type !== 'arrow_trap') {
       const td = window.TilesetEngine?.lookup?.(type)?.data;
       const ps = td && Array.isArray(td.parts) ? td.parts : null;
-      const custom = ps && (ps.length > 1 || ps.some(q => q && ((q.shape || 'box') !== 'box' || Math.abs((Number(q.x) || 1) - 1) > 0.01 || Math.abs((Number(q.y) || 1) - 1) > 0.01 || Math.abs((Number(q.z) || 1) - 1) > 0.01 || Math.abs(Number(q.py) || 0) > 0.01)));
+      const custom = ps && (ps.length > 1 || ps.some(q => q && ((q.tex && (q.tex.lib || q.tex.png)) || (q.shape || 'box') !== 'box' || Math.abs((Number(q.x) || 1) - 1) > 0.01 || Math.abs((Number(q.y) || 1) - 1) > 0.01 || Math.abs((Number(q.z) || 1) - 1) > 0.01 || Math.abs(Number(q.py) || 0) > 0.01)));
       if (custom) {
         const obj = window.TilesetEngine.createObjectFromTileData(type);
         if (obj) return obj;
@@ -1457,9 +1567,12 @@ window.WorldEngine = (() => {
     return blocksMap.get(blockKey(x, y, z)) || null;
   }
 
+  // an OPEN door / gate can be walked through (and shot through)
+  const OPENABLE = { door: 1, locked_door: 1, simple_door: 1, gate: 1 };
+  function isOpenDoorBlock(b) { return !!(b && OPENABLE[b.type] && b.meta && b.meta.isOpen); }
   function isSolidAt(x, y, z) {
     const b = getBlock(x, y, z);
-    return !!(b && getEffectiveTileDef(b.type)?.solid);
+    return !!(b && getEffectiveTileDef(b.type)?.solid && !isOpenDoorBlock(b));
   }
 
   // ---- walkable surfaces (slopes, slope corners, stairs) --------------------------------------
@@ -1481,7 +1594,7 @@ window.WorldEngine = (() => {
   // Solid block that is a plain full cube for the player (not a slope / stairs surface).
   function isFullSolidAt(x, y, z) {
     const b = getBlock(x, y, z);
-    return !!(b && getEffectiveTileDef(b.type)?.solid && !getSurfaceSpec(b));
+    return !!(b && getEffectiveTileDef(b.type)?.solid && !getSurfaceSpec(b) && !isOpenDoorBlock(b));
   }
 
   // Height of a surface block's top at world point (x, z), in player pos.y units (= blockY + h).
@@ -1629,13 +1742,14 @@ window.WorldEngine = (() => {
       }
     }
 
-    const isBatched = SIMPLE_BATCH_TYPES.has(type);
+    const isBatched = SIMPLE_BATCH_TYPES.has(type) && !tileTextured(type);
     let mesh = null;
 
     if (isBatched) {
       getOrCreateInstancedBatch(type);
       markBatchDirty(type);
       markNeighborsDirty(x, y, z);
+      markChunkDirty(x, y, z);
     } else {
       const resolvedMeta = type === 'teleport_tile'
         ? { portalNumber: extraMeta?.portalNumber ?? 1, portalRole: extraMeta?.portalRole || 'start' }
@@ -1692,7 +1806,7 @@ window.WorldEngine = (() => {
       motion: motionMeta
     };
     blocksMap.set(blockKey(x, y, z), entry);
-    if (type === 'arrow_trap') arrowTrapBlocks.push(entry);
+    if (type === 'arrow_trap' || window.TileEffects?.projectile?.(type)) { if (!entry.facingDir) entry.facingDir = { x: 0, z: 1 }; arrowTrapBlocks.push(entry); }
     if (isMoving) movingBlocks.push(entry);
 
     if (recordGroupLog && StateStore.state.groupEditEnabled && typeof window.logGroupAction === 'function') {
@@ -1760,10 +1874,17 @@ window.WorldEngine = (() => {
     const key = blockKey(x, y, z);
     const existing = blocksMap.get(key);
     if (!existing) return false;
+    if (recordGroupLog && window.LevelProps && LevelProps.get().breakable === false && (StateStore.state.screen === 'play' || StateStore.state.isPreviewingEdit)) return false;   // level property: nothing can be destroyed
+    if (recordGroupLog && existing.meta && existing.meta.chest && StateStore.state.screen === 'play' && !StateStore.state.isPreviewingEdit) { try { window.InventoryEngine?.onChestBroken?.(existing); } catch (e) { console.warn(e); } }
+    if (window.ParticleEngine && StateStore.state.screen === 'play') {   // chunks fly when a block breaks
+      const bd = GameConfig.BLOCK_DEFS[existing.type], c = bd && typeof bd.color === 'number' ? '#' + bd.color.toString(16).padStart(6, '0') : '#a8a29e';
+      window.ModeEngine && ModeEngine.note && ModeEngine.note('break'); ParticleEngine.burst('block_break', { x, y: y + 0.5, z }, { color: [c, c], scene: worldGroup.parent || undefined });
+    }
 
     if (existing.isBatched) {
       markBatchDirty(existing.type);
       markNeighborsDirty(x, y, z);
+      markChunkDirty(x, y, z);
     } else if (existing.mesh) {
       worldGroup.remove(existing.mesh);
     }
@@ -1797,6 +1918,7 @@ window.WorldEngine = (() => {
     blocksMap.clear();
     arrowTrapBlocks.length = 0;
     movingBlocks.length = 0;
+    clearChunkMeshes();
     for (const [type, im] of instancedBatches.entries()) {
       im.count = 0;
       im.userData.indexToBlock.length = 0;
@@ -1847,6 +1969,7 @@ window.WorldEngine = (() => {
     for (const im of instancedBatches.values()) {
       if (im.count > 0) targets.push(im);
     }
+    if (activeCtx.chunks) for (const m of activeCtx.chunks.values()) targets.push(m);
     for (const b of blocksMap.values()) {
       if (!b.isBatched && b.mesh) targets.push(b.mesh);
     }
@@ -1861,7 +1984,18 @@ window.WorldEngine = (() => {
     return targets;
   }
 
+  // sky / fog / light from the level properties
+  function applyAtmosphere(p) {
+    const light = Math.max(0, Math.min(1, p && p.light !== undefined ? p.light : 1));
+    const k = 0.06 + 0.94 * light;   // never fully black: the sky glow is the only light left when it is dark
+    const sky = new THREE.Color((p && p.skyColor) || '#7dd3fc').multiplyScalar(k);
+    scene.background = sky;
+    scene.fog = new THREE.FogExp2(sky.getHex(), p && p.fogDensity !== undefined ? p.fogDensity : 0.0095);
+    hemiLight.intensity = 0.92 * (0.04 + 0.96 * light);
+    for (const c of contexts.values()) if (c.dirLight) c.dirLight.intensity = 1.15 * light;
+  }
   return {
+    applyAtmosphere,
     setDoorOpenVisual,
     canvas,
     renderer,
@@ -1869,6 +2003,7 @@ window.WorldEngine = (() => {
     get levelScene() { return activeCtx.group; },
     getSurfaceSpec,
     isSurfaceBlock,
+    isOpenDoorBlock,
     isFullSolidAt,
     getSurfaceBlockHeight,
     getWalkSurfaceAt,
@@ -1908,6 +2043,7 @@ window.WorldEngine = (() => {
     get instancedBatches() { return instancedBatches; },
     blockKey,
     createSpecialBlockMesh,
+    setMergeMode, mergeStats, mergedEstimate,
     createBlockMesh: createSpecialBlockMesh,
     getBlock,
     isSolidAt,
