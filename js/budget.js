@@ -32,7 +32,7 @@
   }
   let el = null, timer = 0, est = null, estT = 0;
   function ensure() {
-    if (el) return el; el = document.createElement('div');
+    if (el) return el; el = document.createElement('div'); el.id = 'poly-budget-hud';
     el.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:9000;background:rgba(15,23,42,.88);color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:6px 10px;font:12px/1.35 monospace;pointer-events:none;display:none;min-width:210px';
     document.body.appendChild(el); return el;
   }

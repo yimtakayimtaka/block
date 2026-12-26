@@ -206,6 +206,13 @@ window.Extras15 = (() => {
     spawnBall('tennis', p, eye.clone().addScaledVector(d, 0.8), d.clone().multiplyScalar(speed), { r: 0.14, color: 0xd9f99d, bounce: c.bounce, fric: 0.95, gravity: c.gravity, damage: c.damage, life: c.life, roll: 1.4, maxPower: 1, kickPower: 0 });
     C.anim(p, 'swing', 0.25); window.SoundEngine?.playUseWeapon?.();
   }
+  function showThrow(p, wd, charge01) {
+    if (!window.Powers?.ready()) return;
+    const c = cfg(wd, 'tennis', { minSpeed: 8, maxSpeed: 30, gravity: 16 });
+    const d = aimDir(p), o = C.eye(p).clone().addScaledVector(d, 0.8), speed = c.minSpeed + (c.maxSpeed - c.minSpeed) * clamp(charge01, 0, 1);
+    const sim = Ballistics.path(o, { x: d.x * speed, y: d.y * speed, z: d.z * speed }, c.gravity, solidAt, { time: 2.5 });
+    Powers.showAim('tennis' + p.id, sim.pts, sim.hit, '#d9f99d');   // marks the first bounce
+  }
   function throwBeach(p, wd) {
     const c = cfg(wd, 'beachball', { throwSpeed: 11, damage: 6, kickPower: 0.35, maxPower: 3, radius: 0.6, life: 60 });
     const d = aimDir(p).clone(); d.y = Math.max(d.y, 0) + 0.25; d.normalize();
@@ -783,7 +790,7 @@ window.Extras15 = (() => {
       if (!wd || wd.type !== 'tennis') u.tennisCh = null;
       else {
         const c = cfg(wd, 'tennis', { chargeTime: 1.2 });
-        if (fireHeld(p, pad)) u.tennisCh.t += dt;
+        if (fireHeld(p, pad)) { u.tennisCh.t += dt; showThrow(p, wd, u.tennisCh.t / c.chargeTime); }
         else { throwTennis(p, wd, u.tennisCh.t / c.chargeTime); u.tennisCh = null; }
       }
     }

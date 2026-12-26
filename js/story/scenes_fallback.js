@@ -1,0 +1,2 @@
+// copy of data/scenes.json for file:// use
+window.SCENE_DATA_FALLBACK = {"version":1,"scenes":[{"id":"open_the_pass","name":"Open the pass","desc":"The rocks blocking the way are blown apart. Put Story Rock tiles in the group 'rocks' on your map.","once":true,"script":"say \"Elder\" \"You have earned this. Stand back!\"\ncamera group rocks\nwait 1\nexplode group rocks\nwait 1.5\nsay \"Elder\" \"The pass is open.\"\ncamera reset"}]};

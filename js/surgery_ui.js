@@ -200,7 +200,7 @@
       else if (t.dataset.d !== undefined) { di = +t.dataset.d; render(); }
       else if (t.dataset.newd !== undefined) { const c = JSON.parse(JSON.stringify(D.difficulties[di])); c.id = 'custom_' + Date.now().toString(36); c.name = c.name + ' copy'; D.difficulties.push(c); di = D.difficulties.length - 1; save(); render(); }
       else if (t.dataset.save !== undefined) { save(); t.textContent = '✔ Saved'; }
-      else if (t.dataset.go !== undefined) { root.remove(); play(D.patients[pi] || {}, D.difficulties[di], null); }
+      else if (t.dataset.go !== undefined) { root.remove(); const pat = D.patients[pi] || {}; play(pat, D.difficulties[di], (res) => { if (res && res.status === 'done' && pat.animal) window.LifeGame?.offerFirst(pat.animal); }); }
     });
     box.addEventListener('change', (e) => {
       const el = e.target, d = D.difficulties[di];

@@ -1003,6 +1003,7 @@ window.CharacterEngine = (() => {
 
   function createPlayerEntity(index, startX, startZ, charCfg, explicitY = null) {
     const rig = buildBlockyCharacterRig(charCfg);
+    window.CharRig?.ground?.(rig);
     const y = explicitY !== null ? explicitY : findSurfaceY(startX, startZ);
     rig.root.position.set(startX, y, startZ);
     scene.add(rig.root);

@@ -36,9 +36,9 @@
     s.t += dt / s.c.swipeTime; const t = Math.min(1, s.t), yaw = p.yaw || 0, head = headAt(p.pos, yaw, t, s.c.length, s.c.arc); u.head = head;
     const y = p.pos.y + 1.0;
     for (const a of C.animals().slice()) {
-      if (!a || !a.pos || a.hp <= 0) continue; const size = C.animalSize ? C.animalSize(a) : 1;
+      if (!a || a.enemy || !a.pos || a.hp <= 0) continue; const size = C.animalSize ? C.animalSize(a) : 1;
       if (!caught(head, y, a.pos, size, s.c.netsize)) continue;
-      const id = itemFor(a.kind); if (C.removeAnimal) C.removeAnimal(a); C.addItem(p, id, 1); s.got++; if (C.rumble) C.rumble(p, 0.4, 100);
+      const id = itemFor(a.kind); if (C.removeAnimal) C.removeAnimal(a); C.addItem(p, id, 1); window.LifeGame?.offer(p, a.kind, () => window.InventoryEngine?.remove(p, id, 1)); s.got++; if (C.rumble) C.rumble(p, 0.4, 100);
       C.toast(p, '🦋 Caught a ' + String(a.kind).replace(/_/g, ' ') + '!');
     }
     if (s.t >= 1) { if (!s.got) C.toast(p, '…nothing in the net'); u.sw = null; }

@@ -140,6 +140,7 @@ window.GameConfig = (() => {
     edit_path_gun:          { id: 'edit_path_gun',          name: 'Path Gun',          category: 'weapon', icon: '🧭', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     empty_hand:             { id: 'empty_hand',             name: 'Empty slot',        category: 'none', icon: '✋', damage: 0, range: 0, knockback: 0, hidden: true },
     edit_fish_gun:          { id: 'edit_fish_gun',          name: 'Fishing Gun',       category: 'weapon', icon: '🎣', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
+    edit_code_gun:          { id: 'edit_code_gun',          name: 'Code Region',       category: 'weapon', icon: '📜', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     edit_obj_paste:         { id: 'edit_obj_paste',         name: 'Obj Paste',         category: 'weapon', icon: '📌', damage: 0, range: 32, knockback: 0, animType: 'shoot', editOnly: true },
     shield:      { id: 'shield',      name: 'Shield',       category: 'weapon',    icon: '🛡️', damage: 0,  range: 0,   knockback: 0, animType: 'swing' },
     hat:         { id: 'hat',         name: 'Explorer Hat', category: 'wearable',  icon: '🎩', wearSlot: 'hat',  animType: 'swing' },

@@ -769,6 +769,13 @@ window.CharStudio = (() => {
   const TABS = ['chars', 'creatures', 'parts', 'anims', 'skels'];
   const TAB_LABEL = { chars: 'Characters', creatures: 'Creatures', parts: 'Parts', anims: 'Animations', skels: 'Skeletons' };
   // extra library tabs added by other files (weapons, skins, tiles): { label, cards(scr), focus(card, scr), choose, edit, copy, del, hints }
+  // up to four buttons fit the pad: with more skeletons the fourth button shows the next ones
+  function chooseSkeleton(title, list, label, run, from) {
+    const keys = ['cross', 'square', 'triangle', 'r1'], paged = list.length > 4, start = from || 0, page = list.slice(start, start + (paged ? 3 : 4));
+    const buttons = page.map((x, i) => ({ key: keys[i], label: label(x), run: () => run(x) }));
+    if (paged) buttons.push({ key: 'r1', label: 'More…', run: () => setTimeout(() => chooseSkeleton(title, list, label, run, start + 3 >= list.length ? 0 : start + 3), 0) });
+    menuModal(title, buttons.concat([{ key: 'circle', label: 'Cancel' }]));
+  }
   const tabHooks = {};
   function registerTab(id, hook) { tabHooks[id] = hook; TAB_LABEL[id] = hook.label; if (!TABS.includes(id)) TABS.push(id); }
 
@@ -777,10 +784,10 @@ window.CharStudio = (() => {
     const activeCfg = () => { const c = chars().find(x => x.name === (state.character || {}).name) || chars().find(isPlayable) || chars()[0]; return c; };
     // the Parts / Animations tabs work on ONE skeleton at a time; the first card switches it (humanoid, quadruped, your own...)
     const skelBase = () => (scr.skel === 'humanoid' ? activeCfg() : (chars().find(c => c.skeleton === scr.skel) || newCharacter(scr.skel)));
-    const skelCard = () => ({ kind: 'card', id: '__skel', skelCard: true, label: 'Skeleton: ' + (CharRig.getSkeleton(scr.skel).name || scr.skel), sub: 'press ✕ to switch (animals use the quadruped)', icon: '🦴' });
+    const skelCard = () => ({ kind: 'card', id: '__skel', skelCard: true, label: 'Skeleton: ' + (CharRig.getSkeleton(scr.skel).name || scr.skel), sub: 'press ✕ to switch (animals: quadruped, butterflies: insect)', icon: '🦴' });
     function pickSkeleton() {
       const sk = CharRig.listSkeletons().filter(x => !x.hidden && x.id !== 'weapon');
-      menuModal('Edit parts / animations for which skeleton?', sk.slice(0, 4).map((x, i) => ({ key: ['cross', 'square', 'triangle', 'r1'][i], label: x.name + (x.id === scr.skel ? '  ✓' : ''), run: () => { scr.skel = x.id; scr.slot = null; refresh(false); } })).concat([{ key: 'circle', label: 'Cancel' }]));
+      chooseSkeleton('Edit parts / animations for which skeleton?', sk, (x) => x.name + (x.id === scr.skel ? '  ✓' : ''), (x) => { scr.skel = x.id; scr.slot = null; refresh(false); });
     }
     const cardsFor = {
       chars: () => {
@@ -874,7 +881,7 @@ window.CharStudio = (() => {
     function newCreature() {
       const sk = CharRig.listSkeletons().filter(s => !s.playable && !s.hidden);
       if (!sk.length) return toast('Make a non-playable skeleton first (Skeletons tab)');
-      menuModal('Which skeleton?', sk.slice(0, 4).map((s, i) => ({ key: ['cross', 'square', 'triangle', 'r1'][i], label: s.name, run: () => { const c = newCharacter(s.id); chars().push(c); persistChars(); go('charedit', { index: chars().length - 1 }); } })).concat([{ key: 'circle', label: 'Cancel' }]));
+      chooseSkeleton('Which skeleton?', sk, (s) => s.name, (s) => { const c = newCharacter(s.id); chars().push(c); persistChars(); go('charedit', { index: chars().length - 1 }); });
     }
     function editCard(card) {
       if (card.fishSkel) return go('fishskeledit', { id: card.fishSkel });

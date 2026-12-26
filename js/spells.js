@@ -67,6 +67,7 @@ window.SpellEngine = (() => {
   }
   // is a world point inside the spell's area (tiles are unit cubes centred on integer coordinates)
   function inArea(spell, c, p, pad) {
+    if (spell && spell.area && window.Patterns) return Patterns.contains(Patterns.cells(spell.area, c.x, c.z, c.face ? c.face[0] : 0, c.face ? c.face[1] : 1), p.x, p.z) && Math.abs(p.y - c.y) <= (Number(spell.y) || 3);
     const e = pad === undefined ? 0.3 : pad;
     for (const t of areaTiles(spell, c)) {
       if (Math.abs(p.x - t.x) <= 0.5 + e && Math.abs(p.z - t.z) <= 0.5 + e && p.y >= t.y - 1.0 - e && p.y <= t.y + 0.5 + e) return true;

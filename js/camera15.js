@@ -60,7 +60,7 @@
   const css = (c) => 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')';
   // draw a saved picture into a 2D canvas context (W x H), extra zoom multiplies the saved zoom, pan = {x,y} pixels
   function renderPicture(g, W, H, pic, zoom, pan) {
-    const v = Object.assign({}, pic.view); v.fov = pic.view.fov / (zoom || 1); const B = basis(v); pan = pan || { x: 0, y: 0 };
+    const v = Object.assign({}, pic.view); v.fov = pic.view.fov / (pic.view.zoom || 1) / (zoom || 1); const B = basis(v); pan = pan || { x: 0, y: 0 };
     const sky = pic.night ? [10, 14, 30] : [135, 190, 235]; g.fillStyle = css(filter(sky, pic)); g.fillRect(0, 0, W, H);
     const draws = [];
     for (const b of pic.blocks) {
@@ -130,10 +130,13 @@
     for (const t of pic.tiles) scene.add(tileMesh(t)); for (const e of pic.ents) scene.add(entMesh(e));
     o = { scene }; SC.set(pic.id, o); if (SC.size > 3) SC.delete(SC.keys().next().value); return o;
   }
-  function drawPicture(cv, pic, zoom) {
+  // cx, cy = the part of the picture in the middle of the view, as a fraction of its width / height from the centre (panning a zoomed picture)
+  function drawPicture(cv, pic, zoom, cx, cy) {
+    cx = cx || 0; cy = cy || 0; zoom = zoom || 1;
     const g = cv.getContext('2d'), W = cv.width, H = cv.height, r = pic.v >= 2 ? r3() : null;
-    if (!r) return renderPicture(g, W, H, pic.v >= 2 ? { view: pic.view, night: pic.night, ents: pic.ents, blocks: pic.tiles.map(t => [t.x, t.y, t.z, t.n, (window.TilesetEngine && TilesetEngine.lookup(t.n) && TilesetEngine.lookup(t.n).data.color) || 0x888888]) } : pic, zoom, { x: 0, y: 0 });
-    const o = sceneOf(pic), v = pic.view, cam = new THREE.PerspectiveCamera(clamp(v.fov / (zoom || 1), 5, 140), W / H, 0.1, 200);
+    if (!r) return renderPicture(g, W, H, pic.v >= 2 ? { view: pic.view, night: pic.night, ents: pic.ents, blocks: pic.tiles.map(t => [t.x, t.y, t.z, t.n, (window.TilesetEngine && TilesetEngine.lookup(t.n) && TilesetEngine.lookup(t.n).data.color) || 0x888888]) } : pic, zoom, { x: -cx * W * zoom, y: -cy * H * zoom });
+    const o = sceneOf(pic), v = pic.view, cam = new THREE.PerspectiveCamera(clamp(v.fov / (v.zoom || 1), 5, 140), W / H, 0.1, 200);
+    if (zoom > 1) cam.setViewOffset(W, H, (0.5 + cx - 0.5 / zoom) * W, (0.5 + cy - 0.5 / zoom) * H, W / zoom, H / zoom);   // a true pan and zoom inside the picture
     cam.position.set(v.x, v.y, v.z); cam.lookAt(v.x + v.dx, v.y + v.dy, v.z + v.dz); r.setSize(W, H, false); r.render(o.scene, cam);
     g.drawImage(r.domElement, 0, 0, W, H);
     if (pic.night || (v.colordepth && v.colordepth !== 'full')) { const id = g.getImageData(0, 0, W, H), d = id.data; for (let i = 0; i < d.length; i += 4) { const c = filter([d[i], d[i + 1], d[i + 2]], pic); d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; } g.putImageData(id, 0, 0); }
@@ -238,13 +241,38 @@
   function clear() { for (const [id, u] of US) u.on = false; if (overlay) overlay.style.display = 'none'; }
   // ---- Pictures tab (called by CharMenu15)
   function ms(M) { return M.cam = M.cam || { sel: 0, zoom: 1, info: false, px: 0, py: 0 }; }
+  const MAXZOOM = 12;
+  function keepInside(s) { s.zoom = clamp(s.zoom, 1, MAXZOOM); const m = (1 - 1 / s.zoom) / 2; s.px = clamp(s.px, -m, m); s.py = clamp(s.py, -m, m); }
+  // redraw just the picture (the menu is not rebuilt, so this is smooth while a stick or trigger is held)
+  function redraw(p, M) {
+    const s = ms(M), cv = M.root && M.root.querySelector('#cam15-cv'), pic = list(p)[s.sel]; if (!cv || !pic) return;
+    drawPicture(cv, pic, s.zoom, s.px, s.py);
+    const z = M.root.querySelector('#cam15-zm'); if (z) z.textContent = 'x' + s.zoom.toFixed(1);
+  }
+  // every frame the menu is open: right stick pans, R2 zooms in, L2 zooms out
+  function analog(p, M, g, dt) {
+    const s = ms(M), ax = (i) => { const v = g.axes[i] || 0; return Math.abs(v) < 0.18 ? 0 : v; }, tr = (i) => { const b = g.buttons[i]; return b ? b.value || (b.pressed ? 1 : 0) : 0; };
+    const x = ax(2), y = ax(3), zin = tr(7), zout = tr(6), dz = (zin > 0.05 ? zin : 0) - (zout > 0.05 ? zout : 0);
+    if (!x && !y && !dz) return;
+    const before = s.zoom + ',' + s.px + ',' + s.py;
+    if (dz) s.zoom *= Math.exp(dz * 1.6 * dt);
+    s.px += x * 0.7 * dt / s.zoom; s.py += y * 0.7 * dt / s.zoom; keepInside(s);
+    if (before !== s.zoom + ',' + s.px + ',' + s.py) redraw(p, M);
+  }
+  function bindMouse(cv, p, M) {
+    let last = null; const s = ms(M); cv.style.cursor = 'grab'; cv.style.touchAction = 'none';
+    cv.onpointerdown = (e) => { last = e; cv.setPointerCapture(e.pointerId); };
+    cv.onpointerup = () => { last = null; };
+    cv.onpointermove = (e) => { if (!last) return; const r = cv.getBoundingClientRect(); s.px -= (e.clientX - last.clientX) / r.width / s.zoom; s.py -= (e.clientY - last.clientY) / r.height / s.zoom; last = e; keepInside(s); redraw(p, M); };
+    cv.onwheel = (e) => { e.preventDefault(); s.zoom *= e.deltaY < 0 ? 1.15 : 1 / 1.15; keepInside(s); redraw(p, M); };
+  }
   function menuHtml(p, M) {
     const s = ms(M), L = list(p); s.sel = clamp(s.sel, 0, Math.max(0, L.length - 1)); const pic = L[s.sel];
     let h = '<h4>PICTURES ' + L.length + '</h4>';
     const io = ' <button class="b" data-c="imp">📥 Import .json</button><input id="cam15-file" type="file" accept=".json,application/json" style="display:none">';
     if (!pic) return h + '<div style="opacity:.7">No pictures yet. Equip a camera, press Square to open the viewfinder and Square again to take one.</div><div style="margin-top:6px">' + io + '</div>';
     h += '<canvas id="cam15-cv" width="480" height="320" style="width:100%;max-width:480px;background:#000;border:1px solid #475569;border-radius:8px"></canvas>';
-    h += '<div style="margin:6px 0">◀ ' + (s.sel + 1) + ' / ' + L.length + ' ▶ &nbsp; zoom x' + s.zoom.toFixed(1) + ' &nbsp; <button class="b" data-c="prev">◀</button> <button class="b" data-c="next">▶</button> <button class="b" data-c="zin">🔍+</button> <button class="b" data-c="zout">🔍-</button> <button class="b" data-c="info">ℹ Items</button> <button class="b" data-c="del">🗑 Delete</button> <button class="b" data-c="exp">📤 Export</button> <button class="b" data-c="expall">📤 Export all</button>' + io + '</div>';
+    h += '<div style="margin:6px 0">◀ ' + (s.sel + 1) + ' / ' + L.length + ' ▶ &nbsp; zoom <span id="cam15-zm">x' + s.zoom.toFixed(1) + '</span> &nbsp; <button class="b" data-c="prev">◀</button> <button class="b" data-c="next">▶</button> <button class="b" data-c="zin">🔍+</button> <button class="b" data-c="zout">🔍-</button> <button class="b" data-c="info">ℹ Items</button> <button class="b" data-c="del">🗑 Delete</button> <button class="b" data-c="exp">📤 Export</button> <button class="b" data-c="expall">📤 Export all</button>' + io + '</div>';
     h += '<div style="opacity:.8">' + new Date(pic.t).toLocaleString() + (pic.auto ? ' (motion)' : '') + (pic.night ? ' 🌙' : '') + ' • ' + tilesOf(pic).length + ' tiles, ' + pic.ents.length + ' things in frame</div>';
     if (s.info) {
       if (!pic.detect) h += '<div style="margin-top:6px;color:#fca5a5">Object detection was not enabled on the camera for this picture.</div>';
@@ -253,16 +281,16 @@
         h += '<div style="margin-top:6px">' + sec('Tiles', d.tiles) + sec('Animals', d.animals) + sec('Enemies', d.enemies) + sec('Items', d.items) + sec('Spells', d.spells) + (d.players ? '<div><b>Players</b> ' + d.players + '</div>' : '') + '</div>';
       }
     }
-    return h + '<div style="opacity:.6;margin-top:6px">←→ browse • ↑↓ zoom • Cross / Enter: items • Square / F: delete</div>';
+    return h + '<div style="opacity:.6;margin-top:6px">←→ browse • right stick / drag: pan • L2 R2 / ↑↓ / wheel: zoom • Cross / Enter: items • Square / F: delete</div>';
   }
   function afterRender(root, p, M) {
     const cv = root.querySelector('#cam15-cv'); if (!cv) return; const s = ms(M), pic = list(p)[s.sel]; if (!pic) return;
-    drawPicture(cv, pic, s.zoom);
+    keepInside(s); drawPicture(cv, pic, s.zoom, s.px, s.py); bindMouse(cv, p, M);
     const fi = root.querySelector('#cam15-file'); if (fi) fi.onchange = () => { const f = fi.files && fi.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { M.msg = importText(p, String(rd.result)); if (M.render) M.render(); }; rd.readAsText(f); };
   }
-  function nav(dx, dy, M, p) { const s = ms(M), n = list(p).length; if (dx) s.sel = clamp(s.sel + dx, 0, Math.max(0, n - 1)); if (dy) s.zoom = clamp(s.zoom * (dy < 0 ? 1.4 : 1 / 1.4), 1, 12); }
+  function nav(dx, dy, M, p) { const s = ms(M), n = list(p).length; if (dx) { s.sel = clamp(s.sel + dx, 0, Math.max(0, n - 1)); s.zoom = 1; s.px = s.py = 0; } if (dy) { s.zoom *= dy < 0 ? 1.4 : 1 / 1.4; keepInside(s); } }
   function enterKey(M) { const s = ms(M); s.info = !s.info; }
   function del(M, p) { const s = ms(M), L = list(p); if (!L[s.sel]) return; L.splice(s.sel, 1); persist(); M.msg = 'Picture deleted'; s.sel = clamp(s.sel, 0, Math.max(0, L.length - 1)); }
   function click(what, M, p) { const s = ms(M); if (what === 'prev') nav(-1, 0, M, p); else if (what === 'next') nav(1, 0, M, p); else if (what === 'zin') nav(0, -1, M, p); else if (what === 'zout') nav(0, 1, M, p); else if (what === 'info') enterKey(M); else if (what === 'del') del(M, p); else if (what === 'exp') exportPics(p, false, s.sel); else if (what === 'expall') exportPics(p, true); else if (what === 'imp') { const f = M.root && M.root.querySelector('#cam15-file'); if (f) f.click(); } }
-  window.Camera15 = Object.assign({ init, press, update, hud, tick, wantsOverlay, clear, menuHtml, afterRender, nav, enter: enterKey, del, click, list, shoot, leave, pictures: (p) => list(p), count: (p, kind, n) => list(p).filter(x => contains(x, kind, n)).length }, pure);
+  window.Camera15 = Object.assign({ analog, init, press, update, hud, tick, wantsOverlay, clear, menuHtml, afterRender, nav, enter: enterKey, del, click, list, shoot, leave, pictures: (p) => list(p), count: (p, kind, n) => list(p).filter(x => contains(x, kind, n)).length }, pure);
 })();

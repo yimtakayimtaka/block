@@ -15,10 +15,12 @@
   ];
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  if (window.Insects) for (const d of Insects.DEFS) if (!BUILTIN.some(b => b.kind === d.kind)) BUILTIN.push(clone(d));
   const loadOv = () => { try { return JSON.parse(localStorage.getItem(OV_KEY) || 'null'); } catch (e) { return null; } };
   function set(list) {
     defs = (Array.isArray(list) ? list : []).filter(d => d && d.kind);
     if (!defs.length) defs = clone(BUILTIN);
+    if (window.Insects) defs = Insects.upgrade(defs);
     listeners.forEach(f => { try { f(); } catch (e) { } });
   }
   async function load() {

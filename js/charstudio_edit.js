@@ -171,11 +171,16 @@
       const p = CharRig.newPrim(type, { id: uniqueShapeId('shape1'), pos: [0, 0.3, 0] });
       part.prims.push(p); selId = p.id; refreshList(); touch(true); A.toast('Added ' + type);
     }
-    function refreshList() {
-      list.set(part.prims.map(p => ({ kind: 'row', label: p.id, sub: p.type + (p.mirror ? ' • mirrored' : '') + (p.tex ? ' • textured' : ''), onSelect: () => select(p.id) })), true);
-      const i = part.prims.findIndex(p => p.id === selId); if (i >= 0) list.setIndex(i, true);
+    // whole object: remove every texture, or turn edited meshes back into boxes
+    function lighten(op, what) {
+      const n = window.PerfTools[op](part.prims); if (!n) return A.toast('Nothing to change on this object');
+      selId = part.prims[0] && part.prims[0].id; refreshList(); fillInspector(false); touch(true); A.toast(n + ' ' + what + ' - save to keep it');
     }
-    function select(id) { selId = id; const i = part.prims.findIndex(p => p.id === id); if (i >= 0) list.setIndex(i, true); fillInspector(false); refreshPreview(); }
+    function refreshList() {
+      list.set([{ kind: 'row', label: '🧽 Remove ALL textures', sub: 'whole object', onSelect: () => A.confirmModal('Remove every texture and sticker from this object?', () => lighten('removeTextures', 'textures removed'), () => { }) }, { kind: 'row', label: '⬛ Meshes to plain boxes', sub: 'whole object', onSelect: () => A.confirmModal('Turn every edited mesh in this object back into a plain box?', () => lighten('simplifyMeshes', 'meshes turned into boxes'), () => { }) }].concat(part.prims.map(p => ({ kind: 'row', label: p.id, sub: p.type + (p.mirror ? ' • mirrored' : '') + (p.tex ? ' • textured' : ''), onSelect: () => select(p.id) }))), true);
+      const i = part.prims.findIndex(p => p.id === selId); if (i >= 0) list.setIndex(i + 2, true);
+    }
+    function select(id) { selId = id; const i = part.prims.findIndex(p => p.id === id); if (i >= 0) list.setIndex(i + 2, true); fillInspector(false); refreshPreview(); }
     async function save(asNew) {
       const where = params.saveFn ? await params.saveFn(part) : await CharRig.saveItem(file, part);
       saved = JSON.stringify(part); CharRig.clearThumbs();

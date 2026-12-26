@@ -46,6 +46,7 @@ window.CharMenu15 = (() => {
     const ids = new Set();
     for (const [id, n] of Object.entries(p.bag || {})) if (n > 0 && !isHeldFood(p, id)) ids.add(id);
     for (const id of (p.stash || [])) ids.add(id);
+    for (const [id, d] of Object.entries(GameConfig.ITEM_DEFS)) if (d.treat && !(p.inventory || []).includes(id) && IE().count(p, id) > 0) ids.add(id);   // materials an animal cares about can be held
     return [...ids];
   }
   const isFood = (id) => !!(GameConfig.ITEM_DEFS[id] && GameConfig.ITEM_DEFS[id].category === 'consumable');
@@ -60,7 +61,7 @@ window.CharMenu15 = (() => {
   }
   function moveToHold(p, id) {
     if (holdIds(p).length >= caps(p).hold) return 'Hold slots are full - swap with one instead';
-    if (isFood(id)) { if ((p.bag[id] || 0) < 1) return 'None left'; if (!p.inventory.includes(id)) insertBeforeShield(p, id); }
+    if (isFood(id)) { if (!(IE().count(p, id) > 0)) return 'None left'; if (!p.inventory.includes(id)) insertBeforeShield(p, id); }
     else { if (!p.stash || !p.stash.has(id)) return 'Not in the bag'; p.stash.delete(id); insertBeforeShield(p, id); }
     window.UIEngine?.renderHotbar?.(); return null;
   }
@@ -94,6 +95,8 @@ window.CharMenu15 = (() => {
     if (e.mp) t.push('MP +' + e.mp);
     if (e.curePoison) t.push('cures poison');
     if (e.speed) t.push('speed x' + e.speed + ' ' + (e.duration || 15) + 's');
+    if (e.remstatus) t.push('cures ' + e.remstatus);
+    if (e.statuses) t.push('gives ' + e.statuses);
     return t.join(', ') || 'no effect';
   };
   const isConsumable = (id) => { const i = infoOf(id); return !!(i && (i.kind === 'food' || i.consumable) && (effectsOf(id).hp || Object.keys(effectsOf(id)).length)); };
@@ -102,11 +105,12 @@ window.CharMenu15 = (() => {
     const e = effectsOf(id);
     if (!(IE().count(p, id) > 0)) return false;
     const maxHp = 100 + (window.Extras15 ? Extras15.ab(p).maxHp : 0);
-    if (e.hp > 0 && !e.mp && !e.curePoison && !e.speed && p.hp >= maxHp) { C.toast(p, 'Already at full health'); return true; }
+    if (e.hp > 0 && !e.mp && !e.curePoison && !e.speed && !e.remstatus && !e.statuses && !e.code && p.hp >= maxHp) { C.toast(p, 'Already at full health'); return true; }
     IE().remove(p, id, 1);
     if (e.hp) p.hp = clamp((p.hp || 0) + e.hp, 0, maxHp);
     if (e.mp) p.mp = Math.min(window.SpellEngine ? SpellEngine.cfg().mp.max : 100, (p.mp === undefined ? 0 : p.mp) + e.mp);
-    if (e.curePoison) { p.poisoned = 0; p.poison = 0; if (p.status) delete p.status.poison; }
+    if (e.curePoison) { p.poisoned = 0; p.poison = 0; if (p.status) delete p.status.poison; window.StoryGame?.remStatus(p, 'poison'); }
+    window.StoryGame?.itemUsed(p, e);
     if (e.speed) { p.speedBoost = { m: e.speed, t: e.duration || 15 }; }
     window.UIEngine?.updateHudStats?.(); window.SoundEngine?.playCollectApple?.();
     C.toast(p, '😋 ' + infoOf(id).name + ': ' + effectText(id));
@@ -116,22 +120,26 @@ window.CharMenu15 = (() => {
   // Square while a consumable is the equipped hold item
   function useEquipped(p) {
     const id = !p.selectedEmpty && p.inventory && p.inventory[p.selectedSlotIndex || 0];
-    if (!id || !isFood(id)) return false;
+    if (!id || !isFood(id) || !isConsumable(id)) return false;
     consume(p, id); return true;
   }
   function equippedPrompt(p) {
     const id = !p.selectedEmpty && p.inventory && p.inventory[p.selectedSlotIndex || 0];
     if (!id || !isFood(id)) return '';
+    if (!isConsumable(id)) return '<div style="color:#86efac">Holding ' + esc(infoOf(id).name) + ' x' + IE().count(p, id) + ' (animals may notice)</div>';
     return '<div>Press Square to consume</div><div style="color:#86efac">' + esc(infoOf(id).name) + ' x' + IE().count(p, id) + ': ' + esc(effectText(id)) + '</div>';
   }
   // consumables need an ITEM_DEFS entry to appear in the hotbar; they go before 'shield' like weapons do
   function registerFoods() {
     const defs = window.GameConfig && GameConfig.ITEM_DEFS; if (!defs || !IE()) return;
     const foods = (IE().data.foods || []).filter(f => !(f.id in defs));
+    // things animals like or dislike must be holdable too (apples, grass fibre, worms...)
+    const known = new Set([...Object.keys(defs), ...foods.map(f => f.id)]);
+    if (window.AnimalFood && window.AnimalEngine) for (const id of AnimalFood.treats(AnimalEngine.list())) if (!known.has(id)) { const i = infoOf(id) || {}; foods.push({ id, name: i.name || id, icon: i.icon, description: i.description, treat: true }); known.add(id); }
     if (!foods.length) return;
     const next = {};
-    for (const [k, v] of Object.entries(defs)) { if (k === 'shield') for (const f of foods) next[f.id] = { id: f.id, name: f.name, icon: f.icon || '🍎', description: f.description || '', category: 'consumable', pickupOnly: true, fromFoodData: true }; next[k] = v; }
-    for (const f of foods) if (!(f.id in next)) next[f.id] = { id: f.id, name: f.name, icon: f.icon || '🍎', description: f.description || '', category: 'consumable', pickupOnly: true, fromFoodData: true };
+    for (const [k, v] of Object.entries(defs)) { if (k === 'shield') for (const f of foods) next[f.id] = { id: f.id, name: f.name, icon: f.icon || '🍎', description: f.description || '', category: 'consumable', pickupOnly: true, fromFoodData: true, treat: !!f.treat }; next[k] = v; }
+    for (const f of foods) if (!(f.id in next)) next[f.id] = { id: f.id, name: f.name, icon: f.icon || '🍎', description: f.description || '', category: 'consumable', pickupOnly: true, fromFoodData: true, treat: !!f.treat };
     for (const k of Object.keys(defs)) delete defs[k];
     Object.assign(defs, next);
   }
@@ -302,7 +310,9 @@ window.CharMenu15 = (() => {
   function pollPad() {
     if (!M) return;
     const g = C.pad(M.p);
+    const now = performance.now(), dt = Math.min(0.05, (now - (M.last || now)) / 1000); M.last = now;
     if (g) {
+      if (M.tab === 5 && window.Camera15) Camera15.analog(M.p, M, g, dt);
       const b = (i) => !!(g.buttons[i] && g.buttons[i].pressed), edge = (i) => { const n = b(i), o = M.prev[i]; M.prev[i] = n; return n && !o; };
       if (edge(1) || edge(8)) return close();
       if (edge(4)) { M.tab = (M.tab + TABS.length - 1) % TABS.length; M.sel = 0; render(); }
@@ -334,6 +344,7 @@ window.CharMenu15 = (() => {
     window.addEventListener('keydown', onGlobalKey);
     registerFoods();
     if (window.InventoryEngine && InventoryEngine.onChange) InventoryEngine.onChange(() => registerFoods());
+    window.AnimalEngine?.onChange?.(() => registerFoods());
   }
   function attach(p) { if (p) p.pad15 = true; }
 

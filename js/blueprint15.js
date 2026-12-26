@@ -162,10 +162,32 @@
     const pr = progress(s.blocks, typeAt); s.pct = pr.pct;
     const missing = pr.missing.concat(pr.wrong);
     v.fill = missing.length ? ghost(missing, missing.map(() => BLUE), 0.28) : null;
-    v.red = outline(pr.wrong, 0xef4444);
+    v.red = outline(pr.wrong.length || !(s.quest && pr.pct >= 100) ? pr.wrong : s.blocks, s.quest && pr.pct >= 100 ? 0xfacc15 : 0xef4444);   // a finished quest blueprint stays, outlined gold
+    if (pr.pct < 100) s.done = false;
     if (v.fill) C.scene().add(v.fill); if (v.red) C.scene().add(v.red);
     v.sig = pr.done + '/' + pr.wrong.length; v.pr = pr; vis.set(s.id, v);
     return pr;
+  }
+
+  // ---- blueprints placed by quests: they stay after completion until the quest reward is collected (js/quests.js removes them)
+  const here = () => { const p = (C.players ? C.players() : [])[0]; return (p && p.roomName) || 'frontier'; };
+  const otherLevel = (s) => !!(s.level && s.level !== here());
+  const cellsAt = (name, x, y, z) => { const o = objByName(name); return o ? plan(o, x, y, z) : []; };
+  const questSite = (key) => (C ? sites().find(s => s.quest === key) : null);
+  function builtAt(name, x, y, z) { const c = C ? cellsAt(name, x, y, z) : []; return c.length ? progress(c, typeAt) : null; }
+  function existsAt(name, x, y, z) { if (!C) return false; const o = objByName(name), c = cellsAt(name, x, y, z); if (!c.length) return false; const first = keyOf(c[0]); return sites().some(s => !otherLevel(s) && s.objName === o.name && s.blocks.length && keyOf(s.blocks[0]) === first) || progress(c, typeAt).pct >= 100; }
+  function placeAt(name, x, y, z, key, owner) {
+    if (!C) return 'noworld';
+    const o = objByName(name), cells = cellsAt(name, x, y, z); if (!cells.length) return 'noobject';
+    if (key && questSite(key)) return 'exists';
+    if (!key && existsAt(name, x, y, z)) return 'exists';
+    if (!canPlace(cells, typeAt, mapOk).ok) return 'blocked';
+    const s = { id: 'bp_' + Date.now() + '_' + Math.floor(Math.random() * 1000), obj: o.name, objName: o.name, objId: o.id || null, blocks: cells, pre: cells.filter(c => typeAt(c.x, c.y, c.z) === c.type).map(keyOf), mode: '', rewardItem: '', rewardAmount: 0, rewardXp: 0, owner: owner || 0, pct: 0, quest: key || null, level: here() };
+    sites().push(s); rebuildSite(s); return 'placed';
+  }
+  function removeQuest(key) {
+    if (!C) return; const list = sites();
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].quest === key) { const s = list[i]; list.splice(i, 1); anims.delete(s.id); dropVis(vis.get(s.id)); vis.delete(s.id); }
   }
 
   // ---- the green / red preview under the cursor while a blueprint is equipped
@@ -193,7 +215,7 @@
     if (!pv.ok) { toast(p, '📐 Cannot place here - the red blocks are in the way'); C.rumble(p, 0.4, 120); return; }
     const bp = wd.blueprint;
     const pre = pv.cells.filter(b => typeAt(b.x, b.y, b.z) === b.type).map(keyOf);   // already there before: never taken back by "reclaim"
-    const s = { id: 'bp_' + Date.now() + '_' + Math.floor(Math.random() * 1000), obj: pv.obj.name, objId: pv.obj.id || null, blocks: pv.cells.map(b => ({ x: b.x, y: b.y, z: b.z, type: b.type })), pre,
+    const s = { id: 'bp_' + Date.now() + '_' + Math.floor(Math.random() * 1000), objName: pv.obj.name, level: here(), obj: pv.obj.name, objId: pv.obj.id || null, blocks: pv.cells.map(b => ({ x: b.x, y: b.y, z: b.z, type: b.type })), pre,
       mode: bp.mode || '', rewardItem: bp.rewardItem || '', rewardAmount: bp.rewardAmount || 1, rewardXp: bp.rewardXp || 0, owner: p.id, pct: 0 };
     sites().push(s); clearPreview(ud(p));
     const pr = rebuildSite(s);
@@ -256,8 +278,11 @@
     } catch (e) { /* no DOM */ }
   }
   function complete(s, p) {
-    const list = sites(), i = list.indexOf(s); if (i >= 0) list.splice(i, 1);
+    if (s.quest && s.done) return;
+    const list = sites(), i = list.indexOf(s); if (i >= 0 && !s.quest) list.splice(i, 1);
     anims.delete(s.id); dropVis(vis.get(s.id)); vis.delete(s.id);
+    if (s.quest) { s.done = true; rebuildSite(s); }
+    if (window.Harvest) { const o = objByName(s.objName || s.obj); if (o) Harvest.add(here(), o.name, Harvest.tagOf(o), s.blocks); }
     // the remaining blue goes with a bang, then confetti over the finished build
     let cx = 0, cy = -1e9, cz = 0; s.blocks.forEach((b, k) => { cx += b.x; cz += b.z; cy = Math.max(cy, b.y); if (k % 2 === 0) emit(b.x, b.y, b.z, BLUE, 3, 3, 2, 6); });
     cx /= Math.max(1, s.blocks.length); cz /= Math.max(1, s.blocks.length);
@@ -273,7 +298,7 @@
     if (S && S.playTone) [523, 659, 784, 1047, 1319].forEach((f, k) => S.playTone({ freq: f, duration: 0.2, type: 'triangle', gain: 0.12, delay: k * 0.12 }));
   }
 
-  function siteAt(p) { for (const s of sites()) if (inside(s.blocks, p.pos.x, p.pos.y, p.pos.z, 0.5)) return s; return null; }
+  function siteAt(p) { for (const s of sites()) if (!s.done && !otherLevel(s) && inside(s.blocks, p.pos.x, p.pos.y, p.pos.z, 0.5)) return s; return null; }
   function press(p, wd) {   // Square with the blueprint equipped
     const u = ud(p);
     if (u.bpMenu > 0 && u.bpMenuSite) { const s = sites().find(x => x.id === u.bpMenuSite); if (s) cancelSite(p, s, false); return; }
@@ -316,6 +341,7 @@
     T.acc += dt; if (T.acc < 0.4) return; T.acc = 0;
     for (const s of list.slice()) {
       if (anims.has(s.id)) continue;
+      if (otherLevel(s)) { dropVis(vis.get(s.id)); vis.delete(s.id); continue; }
       const v = vis.get(s.id);
       if (!v) { const pr = rebuildSite(s); if (pr.pct >= 100) complete(s, C.player(s.owner)); continue; }
       const pr = progress(s.blocks, typeAt), sig = pr.done + '/' + pr.wrong.length;
@@ -364,5 +390,5 @@
     card(who, title, lines || []); C.rumble(who, 0.8, 450);
     const S = window.SoundEngine; if (S && S.playTone) [523, 659, 784, 1047, 1319].forEach((f, k) => S.playTone({ freq: f, duration: 0.2, type: 'triangle', gain: 0.12, delay: k * 0.12 }));
   }
-  window.Blueprint15 = Object.assign({ init, press, update, tick, hud, wantsOverlay, clear, info, celebrate, sites: () => (C ? sites() : []) }, pure);
+  window.Blueprint15 = Object.assign({ builtAt, existsAt, placeAt, questSite, removeQuest, init, press, update, tick, hud, wantsOverlay, clear, info, celebrate, sites: () => (C ? sites() : []) }, pure);
 })();

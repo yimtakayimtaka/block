@@ -1268,7 +1268,25 @@ window.CharRig = (() => {
     return Object.assign({ id: 'p' + Math.floor(Math.random() * 1e6).toString(36), type, pos: [0, 0, 0], size: type === 'plane' ? [0.3, 0.3, 1] : [0.2, 0.2, 0.2], color: '@accent', seg: type === 'box' || type === 'plane' ? undefined : 8 }, extra || {});
   }
 
+  // The world stands things at block y + 1 while a block is drawn up to y + 0.5: draw them down by the difference.
+  // Only the picture moves; positions, collisions and hit tests are unchanged.
+  const FOOT_DROP = -0.5;
+  function ground(obj) {
+    const root = obj && (obj.root || obj); if (!root || root.userData.lift) return obj;
+    const lift = new THREE.Group(); lift.name = 'ground-lift'; lift.position.y = FOOT_DROP;
+    for (const c of root.children.slice()) lift.add(c);
+    root.add(lift); root.userData.lift = lift; return obj;
+  }
+  // seats, swings, vehicles and ropes already place the body by eye: no drop there
+  function settle(players) {
+    for (const p of players || []) {
+      const lift = p && p.rig && p.rig.root && p.rig.root.userData.lift; if (!lift) continue;
+      const held = p.sittingChair || p.swingId || p.slideState || p.zipState || p.ropeState || p.poleState || (p.drivingCarId !== null && p.drivingCarId !== undefined);
+      lift.position.y = held ? 0 : FOOT_DROP;
+    }
+  }
   return {
+    ground, settle, FOOT_DROP,
     renderObject, registerPartSource, listPartSources, listPartChoices, resolvePartPrims, animateGroup,
     DEG, COLOR_TOKENS, FIXED_FILES, EASES, BOX_FACES, BOX_GRID, MeshOps,
     load, isReady, isLoaded: () => store.loaded, onChange, configure,

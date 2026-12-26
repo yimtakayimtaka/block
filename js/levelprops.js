@@ -14,7 +14,7 @@
  * The editor lives in the World menu (Level Properties panel).
  */
 window.LevelProps = (() => {
-  const DEFAULTS = { gravity: 1, breakable: true, light: 1, skyColor: '#7dd3fc', fogDensity: 0.0095, edge: 'fall', zoom: 1, playerScale: 1, polyBudget: 500000, mergeStatic: true };
+  const DEFAULTS = { gravity: 1, breakable: true, light: 1, skyColor: '#7dd3fc', fogDensity: 0.0095, edge: 'fall', zoom: 1, playerScale: 1, polyBudget: 500000, mergeStatic: true, textures: true };
   const LIMITS = { gravity: [0.1, 3], light: [0, 1], fogDensity: [0, 0.08], zoom: [0.4, 2.5], playerScale: [0.3, 2], polyBudget: [20000, 5000000] };
   let cur = Object.assign({}, DEFAULTS);
   const listeners = new Set();
@@ -24,6 +24,7 @@ window.LevelProps = (() => {
     for (const [k, [a, b]] of Object.entries(LIMITS)) { const v = Number(o[k]); o[k] = Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : DEFAULTS[k]; }
     o.breakable = o.breakable !== false;
     o.mergeStatic = o.mergeStatic !== false;
+    o.textures = o.textures !== false;
     o.edge = o.edge === 'stop' ? 'stop' : 'fall';
     o.skyColor = /^#[0-9a-f]{6}$/i.test(o.skyColor) ? o.skyColor : DEFAULTS.skyColor;
     return o;
@@ -34,13 +35,18 @@ window.LevelProps = (() => {
   function set(p) { cur = normalize(Object.assign({}, cur, p || {})); apply(); listeners.forEach(f => { try { f(cur); } catch (e) { /* ignore */ } }); return cur; }
   function load(p) { cur = normalize(p); apply(); listeners.forEach(f => { try { f(cur); } catch (e) { /* ignore */ } }); return cur; }
   const onChange = (f) => { listeners.add(f); return () => listeners.delete(f); };
-  function apply() { if (window.WorldEngine && WorldEngine.applyAtmosphere) WorldEngine.applyAtmosphere(cur); }
+  let texShown = true;
+  function apply() {
+    if (window.WorldEngine && WorldEngine.applyAtmosphere) WorldEngine.applyAtmosphere(cur);
+    if (texShown !== cur.textures && window.WorldEngine && WorldEngine.refreshTilesetOverride) { texShown = cur.textures; WorldEngine.refreshTilesetOverride(); }
+  }
 
   // ------------------------------------------------------------------ small panel inside the World menu
   const FIELDS = [
     ['gravity', 'Gravity strength', 'num', 0.1, 3, 0.1],
     ['breakable', 'Tiles can be destroyed', 'bool'],
     ['mergeStatic', 'Merge terrain into big surfaces while playing (faster)', 'bool'],
+    ['textures', 'Show textures on tiles (off = faster)', 'bool'],
     ['light', 'Light level (0 dark - 1 day)', 'num', 0, 1, 0.05],
     ['skyColor', 'Sky colour', 'color'],
     ['fogDensity', 'Distance fog', 'num', 0, 0.08, 0.002],

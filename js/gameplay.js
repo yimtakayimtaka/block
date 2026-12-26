@@ -104,6 +104,7 @@ window.GameplayEngine = (() => {
   }
 
   function awardPlayerPoints(playerId, pts, reason = '') {
+    if (reason) window.EnemyGame?.noteKill(playerId, reason);
     const p = getPlayerById(playerId);
     if (!p) return;
     p.points = (p.points || 0) + pts;
@@ -159,6 +160,8 @@ window.GameplayEngine = (() => {
   if (window.VoxelEngine && VoxelEngine.onChange) VoxelEngine.onChange(() => { try { window.InventoryEngine && InventoryEngine.info && InventoryEngine.onChange && refreshItemModels(); } catch (e) { /* ignore */ } });
 
   function spawnCollectible(type, x, y, z) {
+    // levels pass tile names; pickup, drawing and scoring all look for 'coin' / 'apple'
+    if (type === 'collect_coin') type = 'coin'; else if (type === 'collect_apple') type = 'apple';
     const group = new THREE.Group();
     const pickup = pickupTileInfo(type);
     if (pickup) {
@@ -2265,7 +2268,7 @@ window.GameplayEngine = (() => {
   }
 
   function isFireHeldForPlayer(player, pad, keysDown, ctrl) {
-    if (!player) return false;
+    if (!player || player.sceneMoveOnly) return false;
     if (player.boomerangFireHeld) return true;
     if (isSquareShieldHeldForPlayer(player, pad)) return true;
     if (player.id === 0 && ctrl?.useAction?.p1Key && keysDown.has(ctrl.useAction.p1Key)) return true;
@@ -3793,7 +3796,7 @@ window.GameplayEngine = (() => {
   // All numbers come from data/weapons.json (ball / grapple / controlRocket / caster blocks);
   // spells come from data/spells.json through SpellEngine (js/spells.js).
   // =====================================================================================
-  const SPECIAL_TYPES = new Set(['ball', 'grapple', 'controlrocket', 'wand', 'flute', 'ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net']);
+  const SPECIAL_TYPES = new Set(['ball', 'grapple', 'controlrocket', 'wand', 'flute', 'ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net', 'matches', 'bucket', 'thrower', 'remote', 'possess', 'clone']);
   const swRockets = [];
   const swFx = { marker: null, markerScene: null };
   const SW_STICK_DIRS = { left: ['1', '2', '3', '4'], right: ['7', '8', '9', 'A'] };   // up, right, down, left
@@ -4058,6 +4061,21 @@ window.GameplayEngine = (() => {
     return isSolidAt(gx, Math.round(y + 0.1), gz) || isSolidAt(gx, Math.round(y + 0.95), gz);
   }
 
+  // where ball mode would stop with the current charge: the same steps as the roll itself, without moving the player
+  function swBallPreview(p, b, ratio) {
+    const cfg = b.cfg, min = Number(cfg.minDistance) || 2, dir = swBallDir(p, b), at = p.pos.clone(), r = Number(cfg.radius) || 0.55;
+    let left = min + ((Number(cfg.maxDistance) || 24) - min) * ratio;
+    const pts = [{ x: at.x, y: at.y + r, z: at.z }];
+    while (left > 0.01) {
+      const s = Math.min(0.25, left), nx = at.x + dir.x * s, nz = at.z + dir.z * s;
+      let ny = at.y + dir.y * s;
+      if (Math.abs(dir.y) < 0.15) { const cell = Math.round(ny - 1); if (!isSolidAt(Math.round(nx), cell, Math.round(nz))) ny -= Math.min(0.3, s + 0.05); else if (ny < cell + 1) ny = cell + 1; }
+      if (swBallBlocked(nx, ny, nz)) break;
+      at.set(nx, ny, nz); left -= s; pts.push({ x: nx, y: ny + r, z: nz });
+    }
+    window.Powers?.ready() && Powers.showAim('ball' + p.id, pts, { x: at.x, y: at.y, z: at.z }, '#38bdf8');
+  }
+
   function swBallPulse(p, b, ratio, dt) {
     const cfg = b.cfg, au = cfg.audio || {}, vi = cfg.vibration || {};
     const levels = Math.max(2, cfg.levels | 0 || 8);
@@ -4095,6 +4113,7 @@ window.GameplayEngine = (() => {
       if (held) {
         b.power = Math.min(maxP, b.power + (Number(cfg.chargeRate) || 50) * dt);
         swBallPulse(p, b, b.power / maxP, dt);
+        swBallPreview(p, b, b.power / maxP);
       } else if (b.prevHeld) {
         // released
         if (b.power >= (Number(cfg.minCharge) || 5)) {
@@ -4210,7 +4229,7 @@ window.GameplayEngine = (() => {
   // grapple gun cursor: a green ring round the crosshair when the hook can attach, red when the target is too far or there is none
   function swGrappleCursor(p, editing) {
     let ring = null;
-    if (!editing && p.hp > 0 && !p.drivingCarId && !p.uiOpen) {
+    if (!editing && p.hp > 0 && !p.drivingCarId && !window.InputEngine?.uiCaptured?.(p)) {
       const eq = getEquippedItemForPlayer(p), wd = eq && window.WeaponEngine && WeaponEngine.get(eq.id);
       if (wd && wd.type === 'grapple') {
         p._ringT = (p._ringT || 0) - 1;
@@ -4632,6 +4651,11 @@ window.GameplayEngine = (() => {
   function swFlipSwitch(p, sw) {
     sw.meta = sw.meta || {};
     const pr = sw.meta.props || {};
+    if (pr.needKey && !sw.meta.unlocked) {   // a locked switch: the key (a quest reward, say) frees it, and stays with you
+      const say = (t) => p && window.UIEngine?.showPlayerToast?.(p.id, t, 2400), name = pr.needKey.replace(/_/g, ' ');
+      if (!p || !(window.InventoryEngine && InventoryEngine.count(p, pr.needKey) > 0)) { say('🔒 Locked - you need the ' + name); return; }
+      sw.meta.unlocked = true; say('🔓 Unlocked with the ' + name);
+    }
     const n = Math.max(2, Math.floor(Number(pr.states) || 2));
     sw.meta.state = ((Number(sw.meta.state) || 0) + 1) % n;
     const active = swSwitchActive(sw);
@@ -4649,12 +4673,16 @@ window.GameplayEngine = (() => {
         if (same) swApplySwitchTarget(d, active);
       }
     }
+    if (active) window.EnemyGame?.onSwitch(sw, p);
+    if (active && pr.scene) window.StoryGame?.play(pr.scene, p);
     swToast(p, n > 2 ? `Switch ${sw.meta.state + 1}/${n}${active ? ' - ACTIVE' : ''}` : (active ? 'Switch ON' : 'Switch OFF'));
     return true;
   }
   function flipSwitchBlock(p, b) { return swFlipSwitch(p, b); }
 
   function swCastSpell(p, spell, centre, countHelp, rating) {
+    if (window.StoryGame) spell = StoryGame.leveled(spell);
+    centre.face = [Math.sin(p.yaw || 0), Math.cos(p.yaw || 0)];
     const dmgCfg = SpellEngine.cfg().difficulty;
     const scale = (countHelp ? (swSpellHelpOn() ? dmgCfg.helpDamageScale : dmgCfg.noHelpDamageScale) : 1) * (rating ? rating.mult : 1);
     const targets = [];
@@ -4665,6 +4693,7 @@ window.GameplayEngine = (() => {
     }
     for (const a of animals) { if (a && a.pos && SpellEngine.inArea(spell, centre, a.pos)) targets.push({ pos: a.pos.clone(), ref: a, kind: 'animal' }); }
     for (const car of driveableCars) { if (car && car.pos && !(car.dead) && SpellEngine.inArea(spell, centre, car.pos)) targets.push({ pos: car.pos.clone(), ref: car, kind: 'car' }); }
+    if (spell.target === 'single' && targets.length > 1) targets.splice(0, targets.length, targets.sort((a, b) => a.pos.distanceTo(centre) - b.pos.distanceTo(centre))[0]);
     const snd = spell.sound || {};
     if (snd.tone) window.SoundEngine?.playTone?.({ freq: snd.tone[0], endFreq: snd.tone[1], duration: 0.5, type: 'triangle', gain: 0.12 });
     if (snd.noise) window.SoundEngine?.playNoise?.({ duration: 0.5, filterFreq: 900, gain: 0.1 * snd.noise });
@@ -4677,7 +4706,8 @@ window.GameplayEngine = (() => {
       onHit: (t) => {
         const o = t.ref;
         if (!o) return;
-        if (t.kind === 'animal') { if (base > 0) swHurtAnimal(o, Math.round(base), p); return; }
+        if (window.StoryGame && t.kind !== 'car') StoryGame.spellHit(spell, o, p);
+        if (t.kind === 'animal') { if (base > 0) { if (o.enemy && window.EnemyGame) EnemyGame.withElement(spell.element, () => swHurtAnimal(o, Math.round(base), p)); else swHurtAnimal(o, Math.round(base), p); } return; }
         if (t.kind === 'car') { if (base > 0) damageCar(o, Math.round(base), p.id, spell.name); return; }
         if (!(o.hp > 0)) return;
         if (base < 0) {
@@ -4731,7 +4761,7 @@ window.GameplayEngine = (() => {
       }
       const s = p.sw;
       if (!s) continue;
-      if (editing || !(p.hp > 0) || p.drivingCarId || p.uiOpen) { swReset(p); continue; }
+      if (editing || !(p.hp > 0) || p.drivingCarId || window.InputEngine?.uiCaptured?.(p)) { swReset(p); continue; }
       const eq = getEquippedItemForPlayer(p);
       const pad = swPad(p);
       if (s.ball && eq?.id !== s.ball.wd.id) swBallEnd(p, false);
@@ -4804,7 +4834,7 @@ window.GameplayEngine = (() => {
   // Screen effects (decals, blindness, glitch, thermal tint, map, tracker arrow, cuff prompt) are DOM layers laid over the
   // player's own viewport cell (UIEngine.playerViewPct).
   // =====================================================================================
-  const GX_TYPES = new Set(['ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net']);
+  const GX_TYPES = new Set(['ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net', 'matches', 'bucket', 'thrower', 'remote', 'possess', 'clone']);
   const GX_DEFAULT_SCOOPS = {
     grass: { kind: 'stick', color: '#4ade80', count: 7, dur: 30, shape: 'leaf', label: 'Grass' },
     short_grass: { kind: 'stick', color: '#22c55e', count: 6, dur: 30, shape: 'leaf', label: 'Grass' },
@@ -4934,7 +4964,7 @@ window.GameplayEngine = (() => {
         if (wd.type === 'hands' && window.Extras15?.handsPickup(p, wd)) break;   // rubbish within reach is picked up first
         if (!g.ch) g.ch = { wd, t: 0, type: wd.type };
         break;
-      default: break;
+      default: window.Powers?.press(p, wd); break;
     }
   }
   function gxPlace(p) {   // Triangle / G: torch on-off
@@ -5019,6 +5049,7 @@ window.GameplayEngine = (() => {
 
   // ------------------------------------------------------------------ HANDS / SLAP / KICK (hold to charge, release to act)
   function gxChargeRelease(p, ch) {
+    window.PowerClone?.note(p, { type: 'gx', weapon: ch.wd.id, gx: ch.type, held: ch.t });
     const wd = ch.wd, g = gxOf(p);
     if (ch.type === 'hands') return gxHandsRelease(p, wd, ch.t);
     const c = gxCfg(wd, ch.type, ch.type === 'slap' ? { damage: 14, reach: 2.4, launch: 15, hitDamage: 12, chargeMax: 1.2, cooldown: 0.6 } : { damage: 16, reach: 2.6, launch: 11, lift: 8, hitDamage: 12, chargeMax: 1.2, cooldown: 0.8 });
@@ -5568,7 +5599,7 @@ window.GameplayEngine = (() => {
       if (window.Extras15 && Extras15.ready()) { const e0 = getEquippedItemForPlayer(p); Extras15.update(p, dt, e0 && window.WeaponEngine ? WeaponEngine.get(e0.id) : null, swPad(p)); }
       const f = p.gxFx;
       if (f) { f.jam = Math.max(0, f.jam - dt); f.mix = Math.max(0, f.mix - dt); f.blind = Math.max(0, f.blind - dt); f.glitch = Math.max(0, f.glitch - dt); if (f.cuffs) gxCuffUpdate(p, dt); }
-      if (!p.gx && !f) continue;
+      if (!p.gx && !f && !p.possessing) continue;
       const g = gxOf(p);
       for (const k of Object.keys(g.cd)) if (g.cd[k] > 0) g.cd[k] = Math.max(0, g.cd[k] - dt);
       for (const k of Object.keys(g.timers)) if (g.timers[k] > 0) {
@@ -5576,7 +5607,7 @@ window.GameplayEngine = (() => {
         if (g.timers[k] <= 0) { g.timers[k] = 0; const a = g.after && g.after[k]; if (a) { g.cd[a.id] = a.cooldown; gxToast(p, 'Visible again'); } }
       }
       if (!(p.hp > 0)) { if (g.carry) gxDrop(p, true); g.ch = null; g.sig = null; g.torch = false; if (f) { f.cuffs = null; f.held = null; } }
-      const wantA = g.timers.invis > 0 ? 0 : g.timers.ghost > 0 ? 0.35 : 1;
+      const wantA = p.possessing || g.timers.invis > 0 ? 0 : g.timers.ghost > 0 ? 0.35 : 1;
       g.alphaT = (g.alphaT || 0) - dt;
       if (wantA !== g.alphaApplied || (wantA < 1 && g.alphaT <= 0)) { gxApplyAlpha(p, wantA, true); g.alphaApplied = wantA; g.alphaT = 0.25; }   // re-applied while hidden so parts added later (accessories, new rigs) are caught too
       const eq = getEquippedItemForPlayer(p), wd = eq && window.WeaponEngine && WeaponEngine.get(eq.id);
@@ -6054,6 +6085,9 @@ window.GameplayEngine = (() => {
 
   function clearDynamicEntities() {
     animals.forEach(a => scene.remove(a.mesh));
+    window.Insects?.clear(scene);
+    window.EnemyGame?.clear();
+    window.Harvest?.clearFx(scene);
     animals.length = 0;
 
     traps.forEach(t => scene.remove(t.mesh));
@@ -6157,6 +6191,11 @@ window.GameplayEngine = (() => {
 
   // ---------- animals: models come from characters.json "animals" (AnimalEngine); boxes are only the fallback ----------
   function buildBoxAnimal(kind) {
+    if (kind === 'fish') {
+      const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: 0xfb923c });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.6), mat), tail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.22), mat);
+      body.position.y = 0.45; tail.position.set(0, 0.45, -0.4); g.add(body, tail); return g;
+    }
     const isCow = kind === 'cow';
     const isSheep = kind === 'sheep';
     const group = new THREE.Group();
@@ -6188,13 +6227,14 @@ window.GameplayEngine = (() => {
     group.add(body, patch, head);
     return group;
   }
-  const BOX_STATS = { cow: [50, 2.1], sheep: [35, 2.5], chicken: [20, 3.2] };
+  const BOX_STATS = { cow: [50, 2.1], sheep: [35, 2.5], chicken: [20, 3.2], frog: [25, 1.6], fish: [15, 1.8], monkey: [40, 2.8], elephant: [160, 1.2] };
 
   function animalApplyModel(a, ref) {
     const old = a.mesh;
     let built = null;
     try { built = window.AnimalEngine?.build?.(ref); } catch (e) { built = null; }
     const grp = built ? built.group : buildBoxAnimal(a.kind);
+    window.CharRig?.ground?.(grp);
     if (old) { scene.remove(old); old.traverse?.(o => { if (o.geometry && !built) { /* box geometry is cheap */ } }); }
     grp.position.copy(a.pos);
     if (old) grp.rotation.y = old.rotation.y;
@@ -6205,6 +6245,7 @@ window.GameplayEngine = (() => {
   }
 
   function dropAnimalLoot(a, only) {
+    if (a.enemy) return;   // enemy loot comes from enemies.json
     const d = window.AnimalEngine?.get?.(a.kind);
     let drops = (d && Array.isArray(d.drops)) ? d.drops : (a.kind === 'chicken' ? ['egg', 'fiber'] : ['leather', 'meat']);
     if (only) drops = drops.slice(0, 1);
@@ -6246,8 +6287,50 @@ window.GameplayEngine = (() => {
     if (a.act) { a.act.t = 0; animalEnterAction(a, a.act); }
   }
 
+  const insectEnv = { def: (a) => window.AnimalEngine?.get?.(a.kind) || null, ground: (x, z) => findSurfaceY(x, z), players: () => players, get scene() { return scene; } };
+  // what js/harvest.js needs from the game
+  const harvestRoom = (p) => (p && p.roomName) || players[0]?.roomName || 'frontier';
+  const harvestTypeAt = (x, y, z) => getBlock(x, y, z)?.type || '';
+  const harvestEnv = {
+    scene: () => scene,
+    colour: (type) => GameConfig.BLOCK_DEFS[type]?.color ?? 0x94a3b8,
+    removeBlock: (x, y, z) => removeBlock(x, y, z, true),
+    drop: (item, x, y, z, qty) => spawnDroppedMaterial(item, x, y, z, qty),
+    ground: (x, z) => findSurfaceY(x, z),
+    say: (p, text) => window.UIEngine?.showPlayerToast?.(p.id, text, 1600),
+    sound: (kind) => window.SoundEngine?.playTone?.({ freq: kind === 'rock' ? 220 : kind === 'thud' ? 70 : 140, duration: kind === 'thud' ? 0.35 : 0.09, type: 'square', gain: 0.1 })
+  };
+  // what js/animalfood.js needs from the game
+  const animalFoodEnv = {
+    def: (a) => window.AnimalEngine?.get?.(a.kind) || null,
+    players: () => players,
+    held: (p) => {
+      if (p.selectedEmpty || p.dying || p.drivingCarId || isInActiveEditMode() || !Array.isArray(p.inventory)) return '';
+      const id = p.inventory[p.selectedSlotIndex || 0];
+      return id && window.InventoryEngine && InventoryEngine.count(p, id) > 0 ? id : '';
+    },
+    take: (p, id) => {
+      if (!window.InventoryEngine || !InventoryEngine.remove(p, id, 1)) return false;
+      if (InventoryEngine.count(p, id) <= 0) { const i = p.inventory.indexOf(id); if (i >= 0) { p.inventory.splice(i, 1); p.selectedSlotIndex = Math.max(0, Math.min(p.selectedSlotIndex || 0, p.inventory.length - 1)); } }
+      window.UIEngine?.renderHotbar?.(); window.SoundEngine?.playCollectApple?.();
+      return true;
+    },
+    move: (a, dx, dz, spd, dt) => {
+      const x = a.pos.x + dx * spd * dt, z = a.pos.z + dz * spd * dt, y = findSurfaceY(x, z);
+      const climbs = !a.hover && y - a.pos.y > 1.1;   // a wall: stop rather than jump to the top of it
+      if (!climbs) { a.pos.x = x; a.pos.z = z; a.pos.y = y + (a.hover ? a.hover + Math.sin(performance.now() / 380 + a.bob) * 0.15 : 0); }
+      if (a.mesh) { a.mesh.position.copy(a.pos); a.mesh.rotation.y = Math.atan2(dx, dz); }
+      if (a.actor) a.actor.update(dt, climbs ? 0 : spd);
+    },
+    face: (a, p) => { if (a.mesh) a.mesh.rotation.y = Math.atan2(p.pos.x - a.pos.x, p.pos.z - a.pos.z); },
+    idle: (a, dt) => { if (a.actor) a.actor.update(dt, 0); },
+    hurt: (p, dmg, a) => damagePlayer(p, dmg, new THREE.Vector3(p.pos.x - a.pos.x, 0.1, p.pos.z - a.pos.z).normalize(), 6, 'Angry ' + a.kind.replace(/_/g, ' '), -1),
+    say: (p, text) => window.UIEngine?.showPlayerToast?.(p.id, text, 2400)
+  };
+
   function spawnAnimal(kind, waypoints, opts) {
     opts = opts || {};
+    if (opts.enemy) return window.EnemyGame?.spawn(opts.enemy, waypoints, { square: true }) || null;
     const def = window.AnimalEngine?.get?.(kind) || null;
     const stats = BOX_STATS[kind] || [30, 2.4];
     const startWp = waypoints[0];
@@ -6372,7 +6455,8 @@ window.GameplayEngine = (() => {
 
   function respawnPlayerAtSpawn(targetPlayer, reasonLabel = 'Hazard') {
     if (targetPlayer.drivingCarId !== null && targetPlayer.drivingCarId !== undefined) exitCarForPlayer(targetPlayer, 'respawn');
-    const sp = findSpawnPointForPlayer(targetPlayer.id, { respawn: true });
+    const save = targetPlayer.savePoint && targetPlayer.savePoint.level === (targetPlayer.roomName || WorldEngine.getActiveContext().name) ? targetPlayer.savePoint : null;   // set by a code region
+    const sp = save || findSpawnPointForPlayer(targetPlayer.id, { respawn: true });
     clearHangStates(targetPlayer);
     swReset(targetPlayer);
     targetPlayer.keepMomentum = false;
@@ -6408,8 +6492,11 @@ window.GameplayEngine = (() => {
 
   function damagePlayer(targetPlayer, amount, knockbackDir = null, knockbackForce = 8, sourceLabel = 'Attack', attackerId = -1) {
     if (!targetPlayer || targetPlayer.dying) return;
+    if (window.BattleGame && BattleGame.active()) return;   // a battle keeps the score itself
+    if (window.StoryGame && amount > 0) amount = StoryGame.incoming(targetPlayer, amount);
     if (window.FightMode && FightMode.on()) { amount = FightMode.filterDamage(targetPlayer, amount, attackerId); if (amount < (arguments[1] || 0)) knockbackForce *= 0.3; }   // blocking
-    if (isInActiveEditMode()) return;
+    if (isInActiveEditMode() || targetPlayer.isClone) return;
+    if (targetPlayer.possessing && window.PowerPossess?.damage(targetPlayer, amount)) return;
     if (attackerId >= 0 && attackerId !== targetPlayer.id && StateStore.state.modeTeams > 0) {   // teams: no friendly fire
       const att = players.find(q => q && q.id === attackerId);
       if (att && att.team !== undefined && att.team === targetPlayer.team) return;
@@ -6628,7 +6715,7 @@ window.GameplayEngine = (() => {
       return;
     }
 
-    const adj = (window.Extras15 && Extras15.ready() && !Extras15.can(player, 'climb')) ? null : findAdjacentClimbSurface(player);
+    const adj = (player.possessing ? !PowerPossess.can(player, 'climb') : (window.Extras15 && Extras15.ready() && !Extras15.can(player, 'climb'))) ? null : findAdjacentClimbSurface(player);
     if (adj) {
       player.isClimbing = true;
       player._climbTrans = null;
@@ -6737,13 +6824,15 @@ window.GameplayEngine = (() => {
   }
 
   function pushBlockInDirection(blockObj, dx, dz, speed = 0) {
-    if (!blockObj || !GameConfig.BLOCK_DEFS[blockObj.type]?.pushable) return false;
+    if (!blockObj || blockObj.sliding || !GameConfig.BLOCK_DEFS[blockObj.type]?.pushable) return false;
     const nx = Math.round(blockObj.x + dx);
     const nz = Math.round(blockObj.z + dz);
     const ny = blockObj.y;
     if (!getBlock(nx, ny, nz)) {
+      const meta = blockObj.meta, facing = blockObj.facingDir;
       removeBlock(blockObj.x, ny, blockObj.z, false);
-      const moved = setBlock(nx, ny, nz, blockObj.type, false);
+      const moved = setBlock(nx, ny, nz, blockObj.type, false, facing, meta);
+      if (moved && window.Powers?.ready()) Powers.slide(moved, dx, dz, speed > 0 ? 0.18 : 0.4);
       if (moved && speed > 0) {
         moved.velX = dx * speed;
         moved.velZ = dz * speed;
@@ -6860,8 +6949,8 @@ window.GameplayEngine = (() => {
 
     const matchesToolFilter = (blk) => {
       if (!blk || blk.type === 'water') return false;
-      if (toolId === 'axe') return blk.type === 'wood';
-      if (toolId === 'pickaxe') return blk.type === 'stone';
+      if (toolId === 'axe') return blk.type === 'wood' || blk.type === 'leaves';
+      if (toolId === 'pickaxe') return blk.type === 'stone' || (blk.type === 'iron' && !!window.Harvest);
       return true;
     };
 
@@ -7327,7 +7416,8 @@ window.GameplayEngine = (() => {
     'edit_obj_copy',
     'edit_obj_paste',
     'edit_path_gun',
-    'edit_fish_gun'
+    'edit_fish_gun',
+    'edit_code_gun'
   ];
 
   function isInActiveEditMode() {
@@ -7948,6 +8038,13 @@ window.GameplayEngine = (() => {
       window.UIEngine?.showPlayerToast?.(player.id, `Created ${cType}`);
       return true;
     }
+    if (tileType === 'spawn_enemy') {
+      const id = window.EnemyGame?.placeId();
+      const e = id && EnemyGame.spawn(id, [{ x: Math.round(targetPos.x), z: Math.round(targetPos.z) }], { square: true });
+      window.SoundEngine?.playUseWeapon?.();
+      window.UIEngine?.showPlayerToast?.(player.id, e ? `Placed ${EnemyGame.def(id).name} - L3 on its path point to pick another enemy` : 'No enemies are defined yet (Studio > Enemies)', 4000);
+      return true;
+    }
     if (tileType && tileType.startsWith('animal_')) {
       const kind = tileType.replace('animal_', '');
       const bx = Math.round(targetPos.x);
@@ -8199,7 +8296,7 @@ window.GameplayEngine = (() => {
       const targetPos = getAimedFaceCreatePos(player);
       if (!targetPos) return true;
       if (tileType && (
-        tileType.startsWith('animal_') ||
+        tileType.startsWith('animal_') || tileType === 'spawn_enemy' ||
         tileType === 'spawn_car_red' ||
         tileType === 'spawn_car_amber' ||
         tileType === 'spawn_swing' ||
@@ -8241,6 +8338,8 @@ window.GameplayEngine = (() => {
     if (itemId === 'edit_fish_gun') {
       return !!window.FishRegions?.press(player);
     }
+
+    if (itemId === 'edit_code_gun') return !!window.CodeRegions?.press(player);
 
     if (itemId === 'edit_delete_gun') {
       return deleteSelectedOrAimedBlock(player);
@@ -9110,6 +9209,7 @@ window.GameplayEngine = (() => {
         created++;
       }
     }
+    if (created) window.Harvest?.addObject(harvestRoom(players[0]), obj, { x: baseX, y: baseY, z: baseZ });
     return created;
   }
 
@@ -9937,7 +10037,7 @@ window.GameplayEngine = (() => {
   }
   function pathMenuCycleModel(player, dir) {
     const i = pathMenuInfo(player);
-    if (!i) return false;
+    if (!i || i.a.enemy) return false;
     const choices = window.AnimalEngine?.modelChoices?.() || [];
     if (!choices.length) return true;
     const cur = choices.findIndex(c => c.ref === (i.a.model || i.a.kind));
@@ -10090,7 +10190,7 @@ window.GameplayEngine = (() => {
     else if (kind === 'teleport') build = () => teleportPropRows(b);
     else if (md.interact === 'shop') build = () => shopPropRows(b, md);
     else if (md.interact === 'quest') build = () => questPropRows(b, md);
-    else if (md.switch || md.interact === 'switch') build = () => switchPropRows(player, b);
+    else if (md.switch || md.interact === 'switch') build = () => switchPropRows(player, b).concat(window.EnemyGame ? EnemyGame.switchRows(b) : [], window.StoryGame ? StoryGame.switchRows(b) : []);
     // every other changeable property of the tile (doors, emitters, base-tile numbers ...) is appended / offered too
     const specific = build;
     const more = () => tilePropRows(player, b, md, label);
@@ -10166,6 +10266,7 @@ window.GameplayEngine = (() => {
     }
     // ---- every numeric / on-off property of the base tile; changed values override it for this tile only
     const leaves = []; tileFlatten(md, '', leaves, 0);
+    if (window.Powers) for (let i = leaves.length - 1; i >= 0; i--) if (leaves[i].path === 'burnable') leaves.splice(i, 1);   // the Fire section below has this toggle
     if (leaves.length) {
       rows.push({ t: 'header', label: 'Tile properties (override the base tile)' });
       for (const lf of leaves) {
@@ -10179,7 +10280,8 @@ window.GameplayEngine = (() => {
       }
       rows.push({ t: 'action', label: '↺ Reset this tile to the base values', run: () => { delete P.ov; delete P.emitSide; delete P.projSrc; delete P.projId; delete P.projScale; delete P.projOrient; delete P.projRot; } });
     }
-    return rows;
+    if (window.StoryGame) rows.push(...StoryGame.groupRows(b));
+    return window.Powers ? rows.concat(Powers.propRows(b)) : rows;
   }
 
   function shopPropRows(b, md) {
@@ -10281,6 +10383,7 @@ window.GameplayEngine = (() => {
     if (!w) return false;
     const animIds = () => { const sk = a.actor?.rig?.skeleton?.id; return (window.CharRig && sk ? CharRig.listAnimations(sk) : []).map(x => ({ v: x.id, l: x.name || x.id })); };
     const rows = () => {
+      if (a.enemy) return EnemyGame.pointRows(a).concat([{ t: 'header', label: `Path point ${pp.idx + 1} of ${a.waypoints.length}` }, { t: 'info', label: 'Move points with the Path Gun. Stats, moves and behaviours: Studio > Enemies.' }]);
       const r = [{ t: 'header', label: `Animal: ${a.kind}` },
         { t: 'choice', label: 'Model following the path', options: () => (window.AnimalEngine?.modelChoices?.() || []).map(c => ({ v: c.ref, l: c.label })), get: () => a.model || a.kind, set: (v) => { animalApplyModel(a, v); } },
         { t: 'num', label: 'Walk speed', get: () => a.speed, set: (v) => { a.speed = v; }, step: 0.2, min: 0.2, max: 12, dec: 1 },
@@ -10301,6 +10404,14 @@ window.GameplayEngine = (() => {
         r.push({ t: 'action', label: '      ✖ remove', run: () => { acts.splice(i, 1); if (!acts.length) delete w.actions; } });
       });
       r.push({ t: 'action', label: '➕ Add an action to this point', run: () => { acts.push({ type: 'wait', time: 2 }); } });
+      if (window.PowerPossess) {   // what the player can do after possessing this particular animal (kept on its first path point)
+        const cur = () => PowerPossess.profileOf(a), own = () => (a.waypoints[0].possess = a.waypoints[0].possess || {});
+        r.push({ t: 'header', label: 'When possessed' });
+        r.push({ t: 'toggle', label: 'Can be possessed', get: () => !!cur().possessable, set: (v) => { own().possessable = v; } });
+        for (const ab of PowerPossess.ABILITIES) r.push({ t: 'toggle', label: 'Can ' + ab, get: () => cur().can.includes(ab), set: (v) => { const s = new Set(cur().can); if (v) s.add(ab); else s.delete(ab); own().can = Array.from(s); } });
+        r.push({ t: 'num', label: 'Speed ×', get: () => cur().speed, set: (v) => { own().speed = v; }, step: 0.1, min: 0.2, max: 4, dec: 1 });
+        r.push({ t: 'num', label: 'Jump ×', get: () => cur().jump, set: (v) => { own().jump = v; }, step: 0.1, min: 0.2, max: 4, dec: 1 });
+      }
       return r;
     };
     InventoryEngine.openProps(player, { title: `Animal path point ${pp.idx + 1}`, rows });
@@ -10636,11 +10747,13 @@ window.GameplayEngine = (() => {
 
   // Fires a gun / bow style weapon from its data (speed, life, damage, bullet skin ...). The bullet keeps the older kinds
   // ('gun' bullet, 'bow' arrow, 'rocket' explosive) so hit, shield and impact handling all keep working.
-  function fireDataProjectile(player, item, wd) {
+  function fireDataProjectile(player, item, wd, shot) {
+    if (wd.charge && !shot && !player.isBot && window.Powers?.ready()) { Powers.beginCharge(player, wd, 'bow', item); return; }
     const behaviour = (wd.projectile && wd.projectile.behaviour) || (wd.type === 'bow' ? 'arrow' : 'bullet');
     const isArrow = behaviour === 'arrow', isRocket = behaviour === 'rocket';
     if (!WeaponEngine.playSound(wd)) window.SoundEngine?.playShoot?.(isArrow ? 'bow' : 'gun');
-    const dir = computeProjectileAimDirection(player, isArrow);
+    const dir = shot ? shot.dir.clone() : computeProjectileAimDirection(player, isArrow);
+    if (behaviour === 'ricochet' && window.Powers?.ready()) { if (state.cameraMode !== 'fps') dir.setY(0).normalize(); Powers.spawnBall(player, wd, dir, new THREE.Vector3(player.pos.x + dir.x * 0.9, player.pos.y + 0.35, player.pos.z + dir.z * 0.9)); return; }   // low enough to strike one-block-high walls and switches
     let mesh = WeaponEngine.buildBullet(wd, player);
     if (!mesh) {
       mesh = new THREE.Mesh(new THREE.BoxGeometry(isArrow ? 0.1 : 0.16, isArrow ? 0.1 : 0.16, isArrow ? 0.72 : 0.44), new THREE.MeshBasicMaterial({ color: isArrow ? 0xfde047 : 0x38bdf8 }));
@@ -10654,8 +10767,9 @@ window.GameplayEngine = (() => {
       const mp = (wd.muzzleParticle === undefined || wd.muzzleParticle === 'default') ? 'muzzle_flash' : wd.muzzleParticle;
       if (mp && mp !== 'none' && window.ParticleEngine) ParticleEngine.burst(mp, mesh.position, { scene, dir });
     }
-    const speed = Number(wd.speed) || 30;
+    const speed = (shot && shot.speed) || Number(wd.speed) || 30;
     projectiles.push({
+      element: wd.element || '', flammable: wd.flammable !== undefined ? !!wd.flammable : isArrow,
       kind: isArrow ? 'bow' : (isRocket ? 'rocket' : 'gun'),
       trailFx: (wd.trailParticle === undefined || wd.trailParticle === 'default') ? (isRocket ? 'rocket_trail' : '') : (wd.trailParticle === 'none' ? '' : wd.trailParticle),
       weaponId: wd.id,
@@ -10673,7 +10787,7 @@ window.GameplayEngine = (() => {
   // ---------------------------------------------------------------------------------------------------------------
   // Square next to an animal / another player: 1st curing, surgery, helping   2nd caring (milking, shearing)   3rd the tool in your hand.
   // contextTarget() says what Square would do right now; performPrimaryAction runs it before anything else.
-  const nearestAnimal = (player, pred, maxD) => { let best = null, bd = maxD || 2.4; for (const a of animals) { if (!a || !(a.hp > 0) || !a.pos || (pred && !pred(a))) continue; const d = Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z); if (d < bd) { bd = d; best = a; } } return best; };
+  const nearestAnimal = (player, pred, maxD) => { let best = null, bd = maxD || 2.4; for (const a of animals) { if (!a || a.enemy || !(a.hp > 0) || !a.pos || (pred && !pred(a))) continue; const d = Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z); if (d < bd) { bd = d; best = a; } } return best; };
   function healingFoodFor(player) {
     if (!window.InventoryEngine || !window.CharMenu15) return null;
     for (const it of InventoryEngine.list(player)) if (CharMenu15.isConsumable(it.id) && !it.id.startsWith('edit_') && (InventoryEngine.info(it.id).kind === 'food')) return it.id;
@@ -10685,10 +10799,12 @@ window.GameplayEngine = (() => {
     const hurt = nearestAnimal(player, (a) => a.maxHp && a.hp < a.maxHp * 0.5 && window.Surgery && Surgery.play);
     if (hurt) return { tier: 1, key: 'op' + hurt.kind, label: '🩺 Square: operate on the ' + hurt.kind, run: () => {
       const data = Surgery.data ? Surgery.data() : null, diff = (data && data.difficulties && data.difficulties[0]) || undefined, pat = { id: 'wild_' + hurt.kind, name: 'The ' + hurt.kind, icon: '🐾', animal: ({ cow: 'bear', sheep: 'bear', chicken: 'bear', pig: 'bear' })[hurt.kind] || 'bear', color: '#8b5a2b', story: 'Hurt in the field.', hair: { enabled: true, density: 1, color: '#6b3f1d' } };
-      player.uiOpen = true; Surgery.play(pat, diff, (res) => { player.uiOpen = false; player.uiSuppressUntil = performance.now() + 350; if (res && res.status === 'done') { hurt.hp = hurt.maxHp; window.UIEngine?.showPlayerToast?.(player.id, '🩺 The ' + hurt.kind + ' is going to be fine!'); } }); } };
+      player.uiOpen = true; Surgery.play(pat, diff, (res) => { player.uiOpen = false; player.uiSuppressUntil = performance.now() + 350; if (res && res.status === 'done') { hurt.hp = hurt.maxHp; window.UIEngine?.showPlayerToast?.(player.id, '🩺 The ' + hurt.kind + ' is going to be fine!'); window.LifeGame?.offer(player, hurt.kind, () => { const i = animals.indexOf(hurt); if (hurt.mesh) scene.remove(hurt.mesh); if (i >= 0) animals.splice(i, 1); }); } }); } };
     const other = players.find(q => q && q !== player && q.pos && q.hp > 0 && q.hp < 50 && Math.hypot(q.pos.x - player.pos.x, q.pos.z - player.pos.z) < 2.2);
     const food = other && healingFoodFor(player);
     if (other && food) return { tier: 1, key: 'help' + other.id, label: '💊 Square: help P' + (other.id + 1) + ' (give ' + InventoryEngine.info(food).name + ')', run: () => { InventoryEngine.remove(player, food, 1); const e = CharMenu15.effectsOf ? CharMenu15.effectsOf(food) : { hp: 20 }; other.hp = Math.min(100, other.hp + ((e && e.hp) || 20)); if (other.poisoned) other.poisoned = 0; window.UIEngine?.showPlayerToast?.(player.id, 'You helped P' + (other.id + 1)); window.UIEngine?.showPlayerToast?.(other.id, 'P' + (player.id + 1) + ' gave you ' + InventoryEngine.info(food).name); window.UIEngine?.updateHudStats?.(); } };
+    const own = window.LifeGame && LifeGame.context(player);   // your pet, or a grow plot
+    if (own) return own;
     // 2nd: care
     if (window.Milking && !Milking.active()) { const cow = Milking.findCow(player, animals); if (cow) return Milking.ready(cow) ? { tier: 2, key: 'milk', label: '🥛 Square: milk the cow', run: () => Milking.interact(player, animals) } : { tier: 2, key: 'milkwait', label: 'The cow needs a rest', run: () => window.UIEngine?.showPlayerToast?.(player.id, 'The cow needs a rest') }; }
     const sheep = nearestAnimal(player, (a) => a.kind === 'sheep');
@@ -10703,13 +10819,16 @@ window.GameplayEngine = (() => {
 
   function performPrimaryAction(player) {
     if (!player) return;
-    if (player.uiOpen) return;
+    if (player.uiOpen || player.sceneMoveOnly) return;
     if (player.uiSuppressUntil && performance.now() < player.uiSuppressUntil) return;   // the press that closed a menu
+    if (window.StoryGame && (StoryGame.skips(player) || StoryGame.pressTool(player, getEquippedItemForPlayer(player)))) return;
     if (player.propsPick && isInActiveEditMode()) { handlePropsPick(player); return; }       // connect mode: Fire picks the tile, no weapon fires
     if (player.dying || (player.gxFx && (player.gxFx.jam > 0 || player.gxFx.held))) return;   // dying / jammed / being carried: inputs ignored
     if (window.FightMode && FightMode.on()) { FightMode.press(player, 'punch'); return; }   // Fighter mode: Square = punch
     if (gxTryUncuff(player)) return;
-    { const cx = contextTarget(player); if (cx) { cx.run(); return; } }   // curing / operating / helping first, then caring, then the tool
+    window.PowerClone?.note(player, { type: 'primary' });
+    if (player.possessing && !isInActiveEditMode() && window.PowerPossess?.action(player)) return;
+    if (!player.possessing && !player.isClone) { const cx = contextTarget(player); if (cx) { cx.run(); return; } }   // curing / operating / helping first, then caring, then the tool
     if (window.InventoryEngine && (state.screen !== 'edit' || state.isPreviewingEdit || player.activeInteract?.kind === 'plantgame') && InventoryEngine.tryInteract(player)) return;
     // While driving, Square is the accelerator (handled in updateDriveableCarsSystem), not an attack/interact button.
     if (player.drivingCarId && (state.screen !== 'edit' || state.isPreviewingEdit)) return;
@@ -11044,7 +11163,7 @@ window.GameplayEngine = (() => {
       const a = animals[i];
       const dist = a.pos.distanceTo(player.pos);
       if (dist <= meleeReach) {
-        a.hp -= item.damage || 15;
+        a.hp -= window.StoryGame ? StoryGame.statOf(player, 'str', item.damage || 15) : item.damage || 15;
         a.hitFlash = 0.2;
         if (a.hp <= 0) {
           awardPlayerPoints(player.id, 25, a.kind); window.GlobalQuests?.event(player, 'defeat', a.kind);
@@ -11062,6 +11181,11 @@ window.GameplayEngine = (() => {
       if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget(null);
       const nearbyBlock = findNearbyMeleeBlock(player, meleeReach, item.id);
       if (nearbyBlock && !spendBreakPoint(player)) return;
+      // trees, logs and rocks come down as a whole (js/harvest.js)
+      if (nearbyBlock && window.Harvest && !isInActiveEditMode() && Harvest.strike(harvestEnv, harvestRoom(player), player, item.id, nearbyBlock, harvestTypeAt)) {
+        triggerWeaponAnimation(player, 'chop', 0.28); awardPlayerPoints(player.id, 2);
+        return;
+      }
       if (nearbyBlock) {
         const bDef = GameConfig.BLOCK_DEFS[nearbyBlock.type];
         const label = bDef.label;
@@ -11157,6 +11281,9 @@ window.GameplayEngine = (() => {
     if (player.uiSuppressUntil && performance.now() < player.uiSuppressUntil) return;
     if (player.dying || (player.gxFx && (player.gxFx.jam > 0 || player.gxFx.held))) return;
     if (window.FightMode && FightMode.on()) { FightMode.press(player, 'kick'); return; }   // Fighter mode: Triangle = kick
+    if (player.possessing && !isInActiveEditMode()) { window.PowerPossess.release(player, 'left'); return; }
+    if (!isInActiveEditMode() && !player.isClone && getEquippedItemForPlayer(player)?.id === 'clone_tool') { window.PowerClone?.play(player); return; }
+    window.PowerClone?.note(player, { type: 'place' });
     if (gxPlace(player)) return;
     if (player.propsPick && handlePropsPick(player)) return;
     if (window.InventoryEngine && (state.screen !== 'edit' || state.isPreviewingEdit) && InventoryEngine.tryEdit(player)) return;
@@ -11222,6 +11349,10 @@ window.GameplayEngine = (() => {
           });
           triggerWeaponAnimation(player, 'swing', 0.22);
         }
+        return;
+      }
+      if (sel === 'spawn_enemy') {
+        if (window.EnemyGame?.spawn(EnemyGame.placeId(), [{ x: Math.round(pos.x), z: Math.round(pos.z) }], { square: true })) triggerWeaponAnimation(player, 'swing', 0.22);
         return;
       }
       if (sel === 'spawn_swing') {
@@ -11341,6 +11472,7 @@ window.GameplayEngine = (() => {
   }
 
   function getPlayerCharacterConfig(index) {
+    if (state.partyChars && state.partyChars[index]) return structuredClone(state.partyChars[index]);   // party players bring their own
     const mc = state.modeChars && state.modeChars[index];   // a play mode can pick the character of a bot
     if (mc) { const found = (state.savedCharacters || []).find(c => c && c.name === mc); if (found) return structuredClone(found); }
     if (index === 0) return structuredClone(state.character);
@@ -11425,6 +11557,7 @@ window.GameplayEngine = (() => {
     const home = WorldEngine.getPlayerContext(p0)?.group || scene;
     p0.rig.root.parent?.remove(p0.rig.root);
     p0.rig = buildBlockyCharacterRig(state.character);
+    window.CharRig?.ground?.(p0.rig);
     p0.rig.root.position.copy(oldPos);
     p0.yaw = oldYaw;
     home.add(p0.rig.root);
@@ -11706,8 +11839,7 @@ window.GameplayEngine = (() => {
       player.doorCooldown = Math.max(0, player.doorCooldown - dt);
     }
     if (player && !player.teleportState && !player.drivingCarId) {
-      updateDoorInteractionsForPlayer(player);
-      if (!player.uiOpen) updateContextPrompt(player);
+      if (!player.possessing) { updateDoorInteractionsForPlayer(player); if (!player.uiOpen) updateContextPrompt(player); }
     }
     if (player && player.teleportState) {
       player.vel.set(0, 0, 0);
@@ -11845,7 +11977,7 @@ window.GameplayEngine = (() => {
         if (keysDown.has('KeyQ')) player.orbitYaw += turnSpeed * dt;
         if (keysDown.has('KeyE')) player.orbitYaw -= turnSpeed * dt;
       }
-    } else if (player.id === 1) {
+    } else if (player.id === 1 && !window.Party?.playing) {   // in a party the second player uses a controller
       if (keysDown.has(ctrl.forward.p2Key)) moveForward += 1;
       if (keysDown.has(ctrl.backward.p2Key)) moveForward -= 1;
       if (keysDown.has(ctrl.right.p2Key)) moveRight += 1;
@@ -11924,6 +12056,12 @@ window.GameplayEngine = (() => {
       moveRight = player.botStrafeSign * 0.22;
     }
 
+    if (window.Powers?.ready() && Powers.locksMovement(player)) { moveForward = 0; moveRight = 0; wantJump = false; }
+    if (player.possessing) {
+      const P = window.PowerPossess, swimming = player.inWater && P.can(player, 'swim');
+      if (!P.can(player, 'walk') && !swimming) { moveForward = 0; moveRight = 0; }
+      if (!P.can(player, 'jump') && !swimming) wantJump = false;
+    }
     const inTileSelect = state.screen === 'edit' && !state.isPreviewingEdit && !!player.blockPickerOpen;
     if (inTileSelect) {
       player.jumpLockedByTileSelect = true;
@@ -11941,7 +12079,7 @@ window.GameplayEngine = (() => {
       }
     }
     if (window.ViewModes?.blocksAllJump()) wantJump = false;   // bullet shooter: fixed layer, no jumping
-    if (player.uiOpen) { moveForward = 0; moveRight = 0; wantJump = false; }   // inventory / shop / craft screen is open
+    if (window.InputEngine?.uiCaptured?.(player) ?? player.uiOpen) { moveForward = 0; moveRight = 0; wantJump = false; }   // inventory / shop / craft screen is open
     if (player.dying) { moveForward = 0; moveRight = 0; wantJump = false; }
     if (player.gxFx) {   // gadget effects on the receiver: jammed = no input, mixed = reversed, handcuff prompt = no jumping
       const fxr = player.gxFx;
@@ -12605,6 +12743,8 @@ window.GameplayEngine = (() => {
       let baseSpeed = player.crouching ? 2.65 : (player.inWater ? 4.3 : (isActivelySprinting ? 10.6 : 6.6));
       if (player.isBot && !pad) baseSpeed *= 0.72;
       if (window.Extras15 && Extras15.ready()) baseSpeed *= Extras15.mult(player, 'runSpeed');
+      if (player.possessing) baseSpeed *= PowerPossess.mult(player, 'runSpeed');
+      if (window.StoryGame) baseSpeed *= StoryGame.speedMul(player);
       if (player.speedBoost) { baseSpeed *= player.speedBoost.m; player.speedBoost.t -= dt; if (player.speedBoost.t <= 0) player.speedBoost = null; }
       if (player.floorSurface === 'mud') {
         baseSpeed *= window.TileEffects.speedMultiplier('mud');
@@ -12676,9 +12816,11 @@ window.GameplayEngine = (() => {
         const nextX = Math.round(player.pos.x + dirX * 0.65);
         const nextZ = Math.round(player.pos.z + dirZ * 0.65);
         const frontBlock = getBlock(nextX, gy, nextZ) || getBlock(nextX, gy + 1, nextZ);
-        if (frontBlock && GameConfig.BLOCK_DEFS[frontBlock.type]?.pushable) {
-          pushBlockInDirection(frontBlock, Math.sign(dirX) || 0, Math.sign(dirZ) || 0, 0);
+        if (frontBlock && GameConfig.BLOCK_DEFS[frontBlock.type]?.pushable && (!window.PowerPossess || PowerPossess.can(player, 'push'))) {
+          const sx = Math.abs(dirX) >= Math.abs(dirZ) ? Math.sign(dirX) : 0, sz = sx ? 0 : Math.sign(dirZ), was = { x: frontBlock.x, y: frontBlock.y, z: frontBlock.z };
+          if (pushBlockInDirection(frontBlock, sx, sz, 0)) window.PowerClone?.note(player, { type: 'push', at: was, dx: sx, dz: sz });
         }
+        if (window.Powers?.ready() && (!window.PowerPossess || PowerPossess.can(player, 'push'))) Powers.tryPull(player, dirX, dirZ);
       }
 
       if (player.inWater) {
@@ -12689,7 +12831,7 @@ window.GameplayEngine = (() => {
         let waterTop = gy + 0.5; for (let q = 0; q < 12 && isLiquidAt(gx, Math.round(waterTop + 0.5), gz); q++) waterTop += 1;   // top of this water column
         const headUnder = isLiquidAt(gx, Math.round(player.pos.y + 1.5), gz);
         const circ = swCircleHeld(player, pad), circEdge = circ && !player._wCircPrev; player._wCircPrev = circ;
-        if (canSwim) {
+        if (player.possessing ? PowerPossess.can(player, 'swim') : canSwim) {
           // swimmers float half submerged on the surface; Circle dives, Jump comes back up
           if (circEdge) player.diving = true;
           if (wantJump) player.diving = false;
@@ -12703,7 +12845,7 @@ window.GameplayEngine = (() => {
           if (wantJump && (player.grounded || player.vel.y > -0.2 && player.vel.y < 0.2)) player.vel.y = 7.4;
           else player.vel.y = Math.max(-5, player.vel.y - 15 * dt);
         }
-        if (window.Extras15 && Extras15.ready()) Extras15.oxygen(player, dt, headUnder, canSwim);
+        if (window.Extras15 && Extras15.ready() && !(player.possessing && PowerPossess.session(player)?.profile.waterOnly)) Extras15.oxygen(player, dt, headUnder, canSwim);
         if (Math.random() < dt * 5) {
           spawnWaterBubble(player.pos.x, player.pos.y + 0.8, player.pos.z);
         }
@@ -12723,7 +12865,7 @@ window.GameplayEngine = (() => {
             const onJumpTile = player.floorSurface === 'jump' ||
               getBlock(Math.round(player.pos.x), Math.floor(player.pos.y - 0.15), Math.round(player.pos.z))?.type === 'jump_tile' ||
               getBlock(Math.round(player.pos.x), Math.floor(player.pos.y - 1.0), Math.round(player.pos.z))?.type === 'jump_tile';
-            player.vel.y = onJumpTile ? window.TileEffects.jumpVelocity('jump_tile', 11.9) : 8.4 * Math.sqrt(window.Extras15 && Extras15.ready() ? Extras15.mult(player, 'jumpHeight') : 1);
+            player.vel.y = onJumpTile ? window.TileEffects.jumpVelocity('jump_tile', 11.9) : 8.4 * Math.sqrt((window.Extras15 && Extras15.ready() ? Extras15.mult(player, 'jumpHeight') : 1) * (player.possessing ? PowerPossess.mult(player, 'jumpHeight') : 1));
             player.grounded = false;
             player.jumpCount = 1;
             window.GlobalQuests?.event(player, 'jump');
@@ -12907,7 +13049,7 @@ window.GameplayEngine = (() => {
       return;
     }
 
-    if (player.hazardCooldown <= 0) {
+    if (player.hazardCooldown <= 0 && !(window.Powers?.isDamp(player) && getHazardAt(player.pos.x, player.pos.y, player.pos.z) === 'fire')) {
       const hx = Math.round(player.pos.x);
       const hy = Math.round(player.pos.y);
       const hz = Math.round(player.pos.z);
@@ -13594,7 +13736,7 @@ window.GameplayEngine = (() => {
   }
 
   function performPriorityAction(player) {
-    if (!player || player.uiOpen) return false;
+    if (!player || player.uiOpen || player.sceneMoveOnly) return false;
     if (player.drivingCarId) return false;
 
     const nearArrow = findNearbyStuckArrow(player, 1.85);
@@ -13898,9 +14040,13 @@ window.GameplayEngine = (() => {
   }
 
   function updateWorldEntities(dt) {
+    window.LifeGame?.tick(dt);
+    try { const on = state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit); window.BattleGame?.tick(dt, on); window.StoryGame?.tick(dt, on); } catch (e) { console.warn('story / battle', e); }
+    try { window.EnemyGame?.tick(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('enemies', e); }
     if (typeof updateActiveEditDrags === 'function') updateActiveEditDrags(dt, players);
     if (typeof updateActiveObjBuilders === 'function') updateActiveObjBuilders(players);
     if (typeof updatePathGizmos === 'function') updatePathGizmos(players);
+    try { window.Powers?.tick(dt); } catch (e) { console.warn('powers', e); }
     try { window.FishRegions?.update(dt); window.SaveGame?.frame(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('fish regions / clock', e); }
     try { window.GlobalQuests?.frame(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('quests', e); }
     const nowSec = performance.now() * 0.001;
@@ -14009,8 +14155,12 @@ window.GameplayEngine = (() => {
 
     for (const a of animals) {
       if (a.hitFlash > 0) a.hitFlash -= dt;
+      if (a.isBody) continue;   // the body left behind by possession
+      if (a.enemy) continue;    // enemies move themselves (js/enemies/enemy_game.js)
       const gf = a.gxFx;   // gadget effects: carried / flung / jammed animals do not walk their path
       if (gf && (gf.held || gf.fling || gf.jam > 0)) { if (a.actor) a.actor.update(dt, 0); continue; }
+      if (window.AnimalFood && AnimalFood.step(a, dt, animalFoodEnv)) { if (a.mesh) { a.mesh.rotation.x = 0; a.mesh.rotation.z = 0; } continue; }
+      if (window.Insects && Insects.step(a, dt, insectEnv)) continue;
       if (a.act) { animalRunAction(a, dt); continue; }
       const target = a.waypoints[a.wpIndex];
       if (!target) continue;
@@ -14025,7 +14175,7 @@ window.GameplayEngine = (() => {
         if (arrived.actions && arrived.actions.length) animalStartNode(a, arrived);
       } else {
         const gSign = gf && gf.mix > 0 ? -1 : 1;   // mixed signal: walks backwards
-        const spd = a.speed * (a.speedMul || 1) * (gf && gf.blind > 0 ? 0.5 : 1);
+        const spd = a.speed * (a.speedMul || 1) * (gf && gf.blind > 0 ? 0.5 : 1) * (window.AnimalFood ? AnimalFood.speedFactor(a) : 1);
         const vx = (dx / dist) * spd * gSign + (gf && gf.glitch > 0 ? (Math.random() - 0.5) * spd : 0);
         const vz = (dz / dist) * spd * gSign + (gf && gf.glitch > 0 ? (Math.random() - 0.5) * spd : 0);
         a.pos.x += vx * dt;
@@ -14034,8 +14184,11 @@ window.GameplayEngine = (() => {
         a.mesh.position.copy(a.pos);
         a.mesh.rotation.y = Math.atan2(vx, vz);
         if (a.actor) a.actor.update(dt, spd);
+        window.Insects?.after(a);
       }
     }
+    window.Insects?.corpses(animals, dt, insectEnv);
+    window.Harvest?.tick(harvestEnv, dt);
 
     updateHitTexts(dt);
     for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -14058,7 +14211,9 @@ window.GameplayEngine = (() => {
       let keepStuckMesh = false;
       const pos = proj.mesh.position;
 
+      if (!removeProj && window.Powers?.ready() && Powers.projectile(proj, prevPos)) removeProj = true;   // fire / water in the flight path
       if (!removeProj && isSolidAt(Math.round(pos.x), Math.round(pos.y), Math.round(pos.z))) {
+        window.Powers?.ready() && Powers.impact(proj, pos);
         if (window.Extras15) Extras15.hitNear(pos, getPlayerById(proj.ownerId));   // hit switches toggle when any arrow / bullet / rocket touches them
         if (proj.kind === 'rocket') {
           detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
@@ -14132,9 +14287,10 @@ window.GameplayEngine = (() => {
         }
       }
 
-      if (!removeProj && proj.ownerId >= 0) {
+      if (!removeProj) {
         for (let j = animals.length - 1; j >= 0; j--) {
           const a = animals[j];
+          if (!(proj.ownerId >= 0 || proj.hitsAnimals || a.isBody) || (a.isBody && a.ownerPid === proj.ownerId)) continue;
           const aRig = a.actor && a.actor.rig; let aHit = null, aTouched;
           if (window.BodyParts && aRig && BodyParts.hasVolumes(aRig)) {
             if (a.pos.clone().add(new THREE.Vector3(0, 0.5, 0)).distanceTo(pos) < 2.4) aHit = BodyParts.hit(aRig, prevPos, pos);
@@ -14144,7 +14300,7 @@ window.GameplayEngine = (() => {
             if (proj.kind === 'rocket') {
               detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
             } else {
-              a.hp -= partDamage(proj.damage, aHit).amount;
+              a.hp -= partDamage(proj.damage, aHit).amount * (window.StoryGame ? StoryGame.mult(getPlayerById(proj.ownerId), 'str') : 1);
               if (isBullet) {
                 spawnBulletImpactEffect(pos.clone(), 'animal');
               }
@@ -14263,6 +14419,7 @@ window.GameplayEngine = (() => {
     if (!p || isInActiveEditMode()) return true;
     if (breakPointsOf(p) <= 0) { if (!quiet) window.UIEngine?.showPlayerToast?.(p.id, 'No break points left — you cannot break any more blocks'); return false; }
     p.breakPoints -= 1;
+    p.blocksBroken = (p.blocksBroken || 0) + 1;
     window.UIEngine?.showPlayerToast?.(p.id, `Break points left: ${p.breakPoints}`);
     window.UIEngine?.updateSplitScreenOverlays?.(true);
     return true;
@@ -14478,6 +14635,13 @@ window.GameplayEngine = (() => {
     if (!player || !pos) return false;
     setMapClearedFlag(false);
     const sel = player.editBlockType || state.editSelectedBlock;
+    if (sel === 'spawn_enemy') {
+      const id = window.EnemyGame?.placeId();
+      const e = id && EnemyGame.spawn(id, [{ x: Math.round(pos.x), z: Math.round(pos.z) }], { square: true });
+      triggerWeaponAnimation(player, 'swing', 0.22);
+      window.UIEngine?.showPlayerToast?.(player.id, e ? `Placed ${EnemyGame.def(id).name} - L3 on its path point to pick another enemy` : 'No enemies are defined yet (Studio > Enemies)', 4000);
+      return true;
+    }
     if (sel && sel.startsWith('animal_')) {
       const kind = sel.replace('animal_', '');
       const bx = Math.round(pos.x);
@@ -14840,10 +15004,74 @@ window.GameplayEngine = (() => {
     ctx.itemMesh = (id, size) => itemModelMesh(id, size);
     ctx.animalSize = (a) => { const d = window.AnimalEngine?.get?.(a.kind); const k = { butterfly: 0.3, blue_butterfly: 0.3, red_butterfly: 0.3, yellow_butterfly: 0.3, ladybird: 0.15, chicken: 0.5, rabbit: 0.5, cat: 0.6, dog: 0.8, pig: 1.1, sheep: 1.3, cow: 1.9, horse: 2.2 }; return Number(a.size) || Number(d && d.size) || k[a.kind] || 1; };
     ctx.removeAnimal = (a) => { const i = animals.indexOf(a); if (a.mesh) scene.remove(a.mesh); if (a.group) scene.remove(a.group); if (i >= 0) animals.splice(i, 1); };
+    window.StoryGame?.init({ scene: () => scene, players: () => players, animals: () => animals, blocks: () => blocksMap, getBlock, isEdit: isInActiveEditMode, levelName: () => WorldEngine.getActiveContext().name,
+      removeBlock: (x, y, z) => removeBlock(x, y, z, false), setBlock: (x, y, z, type, meta) => WorldEngine.setBlock(x, y, z, type, false, null, meta), doorVisual: (b, open) => WorldEngine.setDoorOpenVisual?.(b, open),
+      equipped: getEquippedItemForPlayer, hitText: spawnHitText, hurtAnimal: swHurtAnimal, swing: (p) => triggerWeaponAnimation(p, 'swing', 0.3), toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 2600) });
+    window.BattleGame?.init({ scene: () => scene, players: () => players, isEdit: isInActiveEditMode, equipped: getEquippedItemForPlayer, toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 2600) });
+    window.EnemyGame?.init({ scene: () => scene, players: () => players, animals: () => animals, ground: (x, z) => findSurfaceY(x, z), damagePlayer,
+      drop: (item, x, y, z, qty) => spawnDroppedMaterial(item, x, y, z, qty), hitText: spawnHitText, tileModel: (id, size) => itemModelMesh(id, size), toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 2600) });
+    window.LifeGame?.init({
+      scene: () => scene, ctxName: () => WorldEngine.getActiveContext().name, players: () => players, blocks: () => blocksMap, isEdit: isInActiveEditMode,
+      getBlock, isLiquidAt, equipped: getEquippedItemForPlayer, itemModel: itemModelMesh, toast: (p, m) => window.UIEngine?.showPlayerToast?.(p.id, m, 3200)
+    });
     Extras15.init(ctx); window.Camera15?.init(ctx); window.Net15?.init(ctx); window.Fishing15?.init(ctx); window.Blueprint15?.init(ctx); window.Plants?.init?.(ctx);
     window.FishRegions?.init({ scene: () => scene, state: () => state, players: () => players, isEdit: isInActiveEditMode, equipped: getEquippedItemForPlayer, isLiquidAt, aimTarget: resolveEditTargetBlock, aimCell: (p) => getObjBuilderCursorCell(p, 0, false, 0), camera: (p) => window.WorldEngine?.playerCameras?.[p.id] || window.WorldEngine?.camera, keys: swKeys, toast: (p, m) => window.UIEngine?.showPlayerToast?.(p.id, m, 2800) }); window.CharMenu15?.init(ctx); window.FightMode?.init(ctx);
   }
   setTimeout(initExtras15, 0);
+  // ---- update 40 (js/powers/): what the new systems may see and do
+  function powersEnv() {
+    const yawOf = (p) => { if (state.cameraMode === 'third' && typeof p.orbitYaw === 'number') { const c = window.WorldEngine?.playerCameras?.[p.id]; if (c) { const d = new THREE.Vector3(); c.getWorldDirection(d); d.y = 0; if (d.lengthSq() > 0.001) return d.normalize(); } } return new THREE.Vector3(Math.sin(p.yaw || 0), 0, Math.cos(p.yaw || 0)); };
+    const stick = (p) => {
+      const pad = swPad(p), keys = swKeys(), c = state.controls, k = p.id === 0 ? 'p1Key' : 'p2Key';
+      const dead = (v) => (Math.abs(v || 0) > 0.16 ? v : 0);
+      let x = pad ? dead(pad.axes[0]) : 0, y = pad ? -dead(pad.axes[1]) : 0;
+      if (p.id < 2) { if (keys.has(c.right[k])) x += 1; if (keys.has(c.left[k])) x -= 1; if (keys.has(c.forward[k])) y += 1; if (keys.has(c.backward[k])) y -= 1; }
+      return { x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)) };
+    };
+    return {
+      ctxName: () => WorldEngine.getActiveContext().name,
+      scene: () => scene, blocks: () => blocksMap, players: () => players, animals: () => animals, projectiles: () => projectiles,
+      animalsOf: (name) => (WorldEngine.getContext(name) || WorldEngine.getActiveContext()).animals,
+      playerById: getPlayerById, isEdit: isInActiveEditMode, equipped: getEquippedItemForPlayer,
+      getBlock, setBlock: (x, y, z, t, f, m) => WorldEngine.setBlock(x, y, z, t, false, f || null, m || null), removeBlock: (x, y, z) => WorldEngine.removeBlock(x, y, z, false),
+      applyTransform: (b) => WorldEngine.applyTransform(b), isSolidAt, isLiquidAt,
+      floorY: (x, z, from) => { for (let y = Math.round(from) + 2; y >= -4; y--) if (isSolidAt(Math.round(x), y, Math.round(z))) return y + 0.5; return from; },
+      toast: (p, m) => window.UIEngine?.showPlayerToast?.(p.id, m, 2600),
+      burst: (name, at) => window.ParticleEngine?.burst(name === 'smoke' ? 'dust_run' : name, { x: at.x, y: at.y + 0.3, z: at.z }, { scene, scale: 1.6 }),
+      sound: (k) => window.SoundEngine?.playTone?.({ freq: k === 'tick' ? 900 : k === 'turret' ? 260 : 520, duration: 0.07, type: 'square', gain: 0.05 }),
+      stick, cameraForward: yawOf, fireHeld: (p) => swFireHeld(p, swPad(p)), circleHeld: (p) => swCircleHeld(p, swPad(p)),
+      aimDir: (p, arrow) => computeProjectileAimDirection(p, arrow), aimPoint: (p) => { const t = resolveEditTargetBlock(p); return t ? { x: t.x, y: t.y, z: t.z } : null; },
+      itemDef: (id) => GameConfig.ITEM_DEFS[id], fireData: fireDataProjectile, animate: triggerWeaponAnimation,
+      damagePlayer, hurtAnimal: (a, d, p) => { if (a.isBody) a.hp -= d; else swHurtAnimal(a, Math.round(d), p); },
+      hitNear: (pos, p) => !!window.Extras15?.hitNear(pos, p),
+      useDoor: (p) => { const d = findNearbyDoorBlock(p, 2.1); if (!d || (d.meta && d.meta.targetLevel)) return false; toggleDoorBlock(p, d); return true; },
+      creatureShot: (p, shot) => fireDataProjectile(p, null, { id: 'creature_shot', name: 'Creature shot', type: 'bow', speed: 16, damage: 12, life: 1.4, element: shot === 'arrow' ? '' : shot, flammable: false, sound: { preset: 'bow' }, projectile: { behaviour: shot === 'fire' ? 'bullet' : 'arrow' } }, { dir: computeProjectileAimDirection(p, false).clone(), speed: 16 }),
+      killPlayer: (p, why) => { p.hp = 0; recordEliminationStats(p, why, -1); if (p.rig) beginDeath(p, why); else respawnPlayerAtSpawn(p, why); },
+      savepoint: (p) => { p.savePoint = { x: p.pos.x, y: p.pos.y, z: p.pos.z, level: WorldEngine.getActiveContext().name }; p.spawnPos.copy(p.pos); },
+      gotoLevel: (p, name, x, y, z) => window.LevelEngine?.enterLevelAtLocation(name, x, y, z, p),
+      resetSwitches: () => { for (const b of blocksMap.values()) if (b.meta && (b.meta.state || b.meta.on)) { b.meta.state = 0; b.meta.on = false; const pr = b.meta.props || {}; for (const t of pr.targets || []) swApplySwitchTarget(getBlock(t.x, t.y, t.z), swSwitchActive(b)); if (b.mesh) b.mesh.traverse(o => { if (o.isMesh && o.material && o.material.emissive) o.material.emissive.setHex(0); }); } },
+      isPushable: (type) => !!GameConfig.BLOCK_DEFS[type]?.pushable, pushBlock: (b, dx, dz) => { const at = { x: b.x, y: b.y, z: b.z }; const ok = pushBlockInDirection(b, dx, dz, 0); return ok; },
+      makeGhost: (p) => {
+        const rig = buildBlockyCharacterRig((p.rig && p.rig.cfg) || state.character); if (!rig) return null;
+        window.CharRig?.ground?.(rig);
+        rig.root.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material)) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.6; } });
+        scene.add(rig.root);
+        return Object.assign({}, p, { rig, pos: p.pos.clone(), vel: new THREE.Vector3(), spawnPos: p.pos.clone(), inventory: p.inventory.slice(), isClone: true, isBot: true, possessing: false, gx: null, gxFx: null, sw: null, u15: null, weaponState: null, ballState: null, uiOpen: false, drivingCarId: null, swingId: null, slideState: null, sittingChair: null, ropeState: null, poleState: null, zipState: null, shieldActive: false, boomerangFireHeld: false, _ctxKey: '' });
+      },
+      showHeld: (g) => window.CharacterEngine?.updatePlayerHeldToolVisual?.(g, getEquippedItemForPlayer(g)?.id),
+      // the clone repeats one recorded action
+      replay: (g, ev) => {
+        const wd = ev.weapon ? window.WeaponEngine?.get(ev.weapon) : null;
+        if (ev.type === 'push') { const b = getBlock(ev.at.x, ev.at.y, ev.at.z); if (b) pushBlockInDirection(b, ev.dx, ev.dz, 0); return; }
+        if (ev.type === 'gx') { if (wd) gxChargeRelease(g, { wd, t: ev.held, type: ev.gx }); return; }
+        if (ev.type === 'charged') { if (wd) Powers.release(g, wd, ev.kind, GameConfig.ITEM_DEFS[wd.id], { dir: new THREE.Vector3(ev.dx, ev.dy, ev.dz), speed: ev.speed }); return; }
+        const eq = getEquippedItemForPlayer(g), w = eq && window.WeaponEngine?.get(eq.id);
+        if (ev.type === 'primary' && w && (w.charge || ['thrower', 'hands', 'slap', 'kick', 'ball', 'tennis', 'fishing', 'grapple', 'controlrocket', 'wand', 'flute', 'boomerang', 'map', 'camera'].includes(w.type))) return;   // replayed by their release, or need a live player
+        if (ev.type === 'primary') performPrimaryAction(g); else performPlaceAction(g);
+      }
+    };
+  }
+  setTimeout(() => window.Powers?.init(powersEnv()), 0);
 
   return {
     beginLevelSimulation,

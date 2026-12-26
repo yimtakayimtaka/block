@@ -108,6 +108,27 @@ window.InputEngine = (() => {
     });
   }
 
+  // ---- a settings screen owns the pad: the game behind it must not see it (movement is read from the pad list by gameplay.js)
+  const SCREEN_MODALS = ['modal-world', 'modal-controls', 'modal-character', 'modal-craft', 'modal-modes', 'modal-bench', 'modal-match-summary', 'modal-talkedit', 'modal-quests', 'modal-nameentry'];
+  function uiCaptured(player) {
+    if (player && player.uiOpen) return true;
+    if (state.screen === 'menu' || (state.showPerfMetrics && (!player || !player.id))) return true;
+    if (document.querySelector('#cs-root.open')) return true;
+    return SCREEN_MODALS.some(id => { const el = document.getElementById(id); return !!(el && !el.classList.contains('hidden')); });
+  }
+  const padMask = [];   // buttons still held from the screen that was just closed: ignored until released
+  function gamePads(pads) {
+    return pads.map((pad, i) => {
+      const mask = padMask[i] || (padMask[i] = new Set()), players = window.QGame && QGame.players ? QGame.players() : [];
+      const blocked = uiCaptured(players[i] || { id: i });
+      pad.buttons.forEach((b, n) => { const down = !!(b && b.pressed); if (blocked && down) mask.add(n); else if (!down) mask.delete(n); });
+      if (!blocked && !mask.size) return pad;
+      const off = { pressed: false, touched: false, value: 0 };
+      return { id: pad.id, index: pad.index, connected: true, mapping: pad.mapping, vibrationActuator: pad.vibrationActuator, hapticActuators: pad.hapticActuators,
+        axes: blocked ? pad.axes.map(() => 0) : pad.axes, buttons: pad.buttons.map((b, n) => (blocked || mask.has(n) ? off : b)) };
+    });
+  }
+
   function isPointerLocked() {
     return document.pointerLockElement === canvas;
   }
@@ -771,14 +792,15 @@ window.InputEngine = (() => {
 
   function pollJoypads(dt) {
     const rawPads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const activePads = [];
-    for (let i = 0; i < rawPads.length; i++) {
+    const seated = window.Party?.seatPads();   // party games: pad N is player N
+    const activePads = seated || [];
+    for (let i = 0; !seated && i < rawPads.length; i++) {
       if (rawPads[i]) activePads.push(rawPads[i]);
     }
     setLatestActivePads(activePads);
 
     const statusEl = document.getElementById('gamepad-status-text');
-    if (activePads.length === 0) {
+    if (!activePads.some(Boolean)) {
       if (statusEl && !listeningBinding) {
         statusEl.textContent = 'Joypad status: No controller detected (press a button on a connected gamepad)';
       }
@@ -786,7 +808,7 @@ window.InputEngine = (() => {
     }
 
     if (statusEl && !listeningBinding) {
-      statusEl.textContent = `Joypads connected: ${activePads.length} (${activePads[0].id.slice(0, 36)}) • Rumble on hit active`;
+      statusEl.textContent = `Joypads connected: ${activePads.length} (${activePads.find(Boolean).id.slice(0, 36)}) • Rumble on hit active`;
     }
 
     if (listeningBinding && listeningBinding.field === 'padBtn') {
@@ -884,7 +906,7 @@ window.InputEngine = (() => {
 
       const player = players[idx];
       window.UIEngine?.setToastActor?.(player);
-      if (!player || state.screen === 'menu' || player.uiOpen || (player.uiSuppressUntil && performance.now() < player.uiSuppressUntil)) {   // a craft / shop / chest / properties screen owns every button
+      if (!player || state.screen === 'menu' || uiCaptured(player) || player.uiOpen || (player.uiSuppressUntil && performance.now() < player.uiSuppressUntil)) {   // a craft / shop / chest / properties screen owns every button
         const nextState = pad.buttons.map(b => !!(b && b.pressed));
         nextState._stickX = pad.axes && typeof pad.axes[0] === 'number' ? pad.axes[0] : 0;
         nextState._stickY = pad.axes && typeof pad.axes[1] === 'number' ? pad.axes[1] : 0;
@@ -1338,7 +1360,7 @@ window.InputEngine = (() => {
     });
     window.UIEngine?.setToastActor?.(null);
 
-    return activePads;
+    return gamePads(activePads);
   }
 
   const mouseDragState = {
@@ -1489,6 +1511,7 @@ window.InputEngine = (() => {
     setListeningBinding,
     getListeningBinding,
     isAnyModalOpen,
+    uiCaptured,
     isPointerLocked,
     requestCanvasPointerLock,
     updateRaycastTarget,
@@ -1513,6 +1536,7 @@ window.InputEngine = (() => {
 })();
 
     window.addEventListener('keydown', (e) => {
+      const players = window.WorldEngine?.players || [];
       const p1 = players[0];
       if (!p1 || !p1.blockPickerOpen || state.screen !== 'edit' || state.isPreviewingEdit) return;
       const pickerTiles = window.UIEngine?.getEditTilesForTab?.(p1.blockPickerTab) || [];

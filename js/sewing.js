@@ -40,7 +40,7 @@
       this.black = 0; for (let i = 0; i < this.mask.length; i++) if (this.mask[i]) this.black++;
       this.reach = new Uint8Array(this.W * this.H); this.covered = 0;
       const p0 = pattern.start || (pattern.poly && pattern.poly[0]) || (pattern.shapes && pattern.shapes[0].pts[0]) || [this.W / 2, this.H / 2];
-      this.needle = { x: p0[0], y: p0[1] }; this.sew = false; this.h = 0; this.ang = 0; this.len = 40; this.maxLen = opts.maxArrow || 120; this.minLen = 16;
+      this.needle = { x: p0[0], y: p0[1] }; this.sew = false; this.h = 0; this.ang = 0; this.len = 0; this.maxLen = opts.maxArrow || 120; this.minLen = 16;
       this.stitches = []; this.inCount = 0; this.total = 0; this.status = 'run'; this.t = 0; this.last = null; this.holdX = false; this.doneT = 0; this.final = null; this.msg = '';
     }
     dir(a) { return { x: Math.sin(a), y: -Math.cos(a) }; }
@@ -64,14 +64,15 @@
       if (this.status === 'done') return; this.t += dt;
       if (this.status === 'ending') { this.doneT -= dt; if (this.doneT <= 0) this.finish(); return; }
       const mx = inp.mx || 0, my = inp.my || 0;
-      if (inp.sq) { this.sew = !this.sew; this.last = null; this.msg = this.sew ? (this.mode === 'auto' ? 'Foot down - turn with left / right, hold X to sew' : 'Needle down - left / right turns the arrow, X sews') : 'Needle up - move to the next spot'; if (this.mode === 'manual' && this.sew) this.len = Math.max(this.len, this.minLen); }
+      if (inp.sq) { this.sew = !this.sew; this.last = null; this.msg = this.sew ? (this.mode === 'auto' ? 'Foot down - turn with left / right, hold X to sew' : 'Needle down - tilt the stick to aim, X sews') : 'Needle up - move to the next spot'; this.len = 0; }
       if (inp.circle) { this.finish(); return; }
       if (!this.sew) {   // walk about: in the automatic game the picture may be turned, so the stick is relative to it
         const c = Math.cos(this.h), s = Math.sin(this.h), sp = 170 * dt;
         this.needle.x = clamp(this.needle.x + (mx * c - my * s) * sp, 0, this.W); this.needle.y = clamp(this.needle.y + (mx * s + my * c) * sp, 0, this.H);
       } else if (this.mode === 'manual') {
-        if (Math.abs(mx) > 0.12) { this.ang += mx * 2.2 * dt; this.len = this.minLen + (this.maxLen - this.minLen) * Math.min(1, Math.abs(mx)); }
-        if (inp.x) {
+        // the arrow IS the stick: same direction, length = how far it is tilted, nothing when it is let go
+        const tilt = Math.min(1, Math.hypot(mx, my)); if (tilt > 0.15) { this.ang = Math.atan2(mx, -my); this.len = this.maxLen * tilt; } else this.len = 0;
+        if (inp.x && this.len > 0) {
           const d = this.dir(this.ang), tx = clamp(this.needle.x + d.x * this.len, -60, this.W + 60), ty = clamp(this.needle.y + d.y * this.len, -60, this.H + 60), dist = Math.hypot(tx - this.needle.x, ty - this.needle.y), n = Math.max(1, Math.round(dist / this.L));
           for (let k = 0; k < n; k++) this.addStitch(this.needle.x + (tx - this.needle.x) * k / n, this.needle.y + (ty - this.needle.y) * k / n, this.needle.x + (tx - this.needle.x) * (k + 1) / n, this.needle.y + (ty - this.needle.y) * (k + 1) / n);
           this.needle.x = tx; this.needle.y = ty;
@@ -85,7 +86,7 @@
             const dd = Math.hypot(this.needle.x - this.last.x, this.needle.y - this.last.y), nx = this.last.x + (this.needle.x - this.last.x) / dd * this.L, ny = this.last.y + (this.needle.y - this.last.y) / dd * this.L;
             this.addStitch(this.last.x, this.last.y, nx, ny); this.last = { x: nx, y: ny };
           }
-        } else this.last = null;
+        }   // letting go of X keeps the last needle hole: a stitch only appears once a full stitch length has been sewn from it
       }
       if (this.coverage >= 0.97 && this.status === 'run') { this.status = 'ending'; this.doneT = 1.2; this.msg = 'All stitched!'; }
     }
@@ -130,9 +131,10 @@
     // the picture drawn once
     const pic = document.createElement('canvas'); pic.width = W; pic.height = H; const pc = pic.getContext('2d');
     if (pat.image) pc.drawImage(pat.image, 0, 0); else { pc.fillStyle = '#fff'; pc.fillRect(0, 0, W, H); pc.strokeStyle = '#000'; pc.lineWidth = pat.thickness || 22; pc.lineCap = 'round'; pc.lineJoin = 'round'; for (const s of polysOf(pat)) { pc.beginPath(); s.pts.forEach((p, i) => (i ? pc.lineTo(p[0], p[1]) : pc.moveTo(p[0], p[1]))); if (s.closed) pc.closePath(); pc.stroke(); } }
+    let stitch = +(opts.stitchLength || localStorage.getItem('bf_sew_stitch') || (D.settings && D.settings.stitchLength) || 12);
     let g = null, mode = opts.mode === 'manual' || opts.mode === 'auto' ? opts.mode : 'choose', raf = 0, last = performance.now(), closed = false;
-    const keys = new Set(), prev = {};
-    const onDown = (e) => { keys.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) e.preventDefault(); e.stopImmediatePropagation(); };
+    const keys = new Set(), prev = { x: true, sq: true, c: true, q: true, k1: true, k2: true, lf: true, rt: true };   // a button still held from opening the machine is not a choice
+    const onDown = (e) => { if (!e.repeat) keys.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) e.preventDefault(); e.stopImmediatePropagation(); };
     const onUp = (e) => { keys.delete(e.code); e.stopImmediatePropagation(); };
     window.addEventListener('keydown', onDown, true); window.addEventListener('keyup', onUp, true);
     const edge = (n, on) => { const w = prev[n]; prev[n] = on; return on && !w; };
@@ -140,26 +142,35 @@
       let mx = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0), my = (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
       let sq = keys.has('Space'), x = keys.has('Enter') || keys.has('KeyX'), c = keys.has('KeyC'), q = keys.has('Escape'), k1 = keys.has('Digit1'), k2 = keys.has('Digit2');
       const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+      for (const pd0 of pads) { if (pd0.buttons[14] && pd0.buttons[14].pressed) mx = -1; if (pd0.buttons[15] && pd0.buttons[15].pressed) mx = 1; }
       for (const pd of pads) { const ax = pd.axes[0] || 0, ay = pd.axes[1] || 0; if (Math.hypot(ax, ay) > 0.15) { mx = ax; my = ay; } const b = (i) => !!(pd.buttons[i] && pd.buttons[i].pressed); sq = sq || b(2); x = x || b(0); c = c || b(1); q = q || b(9); }
       const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
-      return { mx, my, xHeld: x, x: edge('x', x), sq: edge('sq', sq), circle: edge('c', c), quit: edge('q', q), k1: edge('k1', k1), k2: edge('k2', k2) };
+      return { mx, my, xHeld: x, lf: edge('lf', mx < -0.6), rt: edge('rt', mx > 0.6), x: edge('x', x), sq: edge('sq', sq), circle: edge('c', c), quit: edge('q', q), k1: edge('k1', k1), k2: edge('k2', k2) };
     }
     function finish(res) { if (closed) return; closed = true; cancelAnimationFrame(raf); window.removeEventListener('keydown', onDown, true); window.removeEventListener('keyup', onUp, true); root.remove(); activeFlag = false; if (done) done(res); }
     const text = (t, x, y, size, col, al) => { ctx.font = '700 ' + size + 'px system-ui,sans-serif'; ctx.fillStyle = col || '#fff'; ctx.textAlign = al || 'left'; ctx.fillText(t, x, y); ctx.textAlign = 'left'; };
+    function drawStitch(s) {
+      const dx = s.x1 - s.x0, dy = s.y1 - s.y0, len = Math.hypot(dx, dy); if (!len) return;
+      const gap = Math.min(len * 0.22, 3) / len, ax = s.x0 + dx * gap, ay = s.y0 + dy * gap, bx = s.x1 - dx * gap, by = s.y1 - dy * gap;
+      const line = (w, col, off) => { ctx.lineWidth = w; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(ax, ay + off); ctx.lineTo(bx, by + off); ctx.stroke(); };
+      ctx.lineCap = 'round'; line(4.5, 'rgba(0,0,0,.45)', 1); line(3.5, s.ok > 0.9 ? '#facc15' : s.ok > 0.5 ? '#fb923c' : '#ef4444', 0); line(1, 'rgba(255,255,255,.65)', -0.8);
+      ctx.fillStyle = '#57534e'; for (const [x, y] of [[s.x0, s.y0], [s.x1, s.y1]]) { ctx.beginPath(); ctx.arc(x, y, 1.3, 0, 7); ctx.fill(); }
+    }
     function draw() {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#3b2f24'; ctx.fillRect(0, 0, VW, VH);
       // the camera stays on the needle (the automatic game turns the picture, the red line always points up)
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.translate(VW / 2, VH / 2); ctx.scale(ZOOM, ZOOM); ctx.rotate(-g.h); ctx.translate(-g.needle.x, -g.needle.y);
       ctx.drawImage(pic, 0, 0); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.strokeRect(0, 0, g.W, g.H);
       ctx.lineCap = 'round'; ctx.lineWidth = 4;
-      for (const s of g.stitches) { ctx.strokeStyle = s.ok > 0.9 ? '#facc15' : s.ok > 0.5 ? '#fb923c' : '#ef4444'; ctx.beginPath(); ctx.moveTo(s.x0, s.y0); ctx.lineTo(s.x1, s.y1); ctx.stroke(); }
-      if (g.mode === 'manual' && g.sew) { const d = g.dir(g.ang); ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(g.needle.x, g.needle.y); ctx.lineTo(g.needle.x + d.x * g.len, g.needle.y + d.y * g.len); ctx.stroke(); const ex = g.needle.x + d.x * g.len, ey = g.needle.y + d.y * g.len; ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(ex, ey, 4, 0, 7); ctx.fill(); }
+      for (const s of g.stitches) drawStitch(s);
+      if (g.mode === 'auto' && g.sew && g.last) { ctx.strokeStyle = 'rgba(250,204,21,.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(g.last.x, g.last.y); ctx.lineTo(g.needle.x, g.needle.y); ctx.stroke(); }   // loose thread
+      if (g.mode === 'manual' && g.sew && g.len > 0) { const d = g.dir(g.ang); ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(g.needle.x, g.needle.y); ctx.lineTo(g.needle.x + d.x * g.len, g.needle.y + d.y * g.len); ctx.stroke(); const ex = g.needle.x + d.x * g.len, ey = g.needle.y + d.y * g.len; ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(ex, ey, 4, 0, 7); ctx.fill(); }
       if (g.mode === 'auto' && g.sew) { ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(g.needle.x, g.needle.y); const d = g.dir(g.h); ctx.lineTo(g.needle.x + d.x * 70, g.needle.y + d.y * 70); ctx.stroke(); }
       ctx.strokeStyle = g.sew ? '#0ea5e9' : '#475569'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(g.needle.x, g.needle.y, 6, 0, 7); ctx.moveTo(g.needle.x - 10, g.needle.y); ctx.lineTo(g.needle.x + 10, g.needle.y); ctx.moveTo(g.needle.x, g.needle.y - 10); ctx.lineTo(g.needle.x, g.needle.y + 10); ctx.stroke();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = 'rgba(15,23,42,.82)'; ctx.fillRect(0, 0, VW, 40); ctx.fillRect(0, VH - 38, VW, 38);
       text((g.mode === 'auto' ? '🧵 Automatic' : '🧵 Manual') + '   accuracy ' + Math.round(g.accuracy * 100) + '%   stitched ' + Math.round(g.coverage * 100) + '%   score ' + g.score, 12, 26, 18);
-      text(g.sew ? (g.mode === 'auto' ? 'Foot DOWN  -  left / right: turn the picture  -  hold X: sew  -  SQ: lift foot  -  Circle: finish' : 'Needle DOWN  -  left / right: turn + tilt = length  -  X: stitch to the arrow tip  -  SQ: lift  -  Circle: finish') : 'Needle up  -  stick: move  -  SQ: put the needle down  -  Circle: finish', 12, VH - 14, 15, '#e2e8f0');
+      text(g.sew ? (g.mode === 'auto' ? 'Foot DOWN  -  left / right: turn the picture  -  hold X: sew  -  SQ: lift foot  -  Circle: finish' : 'Needle DOWN  -  tilt the stick: aim and length  -  X: stitch to the arrow tip  -  SQ: lift  -  Circle: finish') : 'Needle up  -  stick: move  -  SQ: put the needle down  -  Circle: finish', 12, VH - 14, 15, '#e2e8f0');
       if (g.msg) text(g.msg, VW / 2, 74, 20, '#fde047', 'center');
       if (g.status === 'done') {
         ctx.fillStyle = 'rgba(2,6,23,.88)'; ctx.fillRect(0, 0, VW, VH); const f = g.final;
@@ -171,7 +182,9 @@
     function chooser(inp) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#3b2f24'; ctx.fillRect(0, 0, VW, VH);
       text('🧵 Sewing machine', VW / 2, 160, 44, '#fff', 'center'); text('Follow the black lines with your stitches', VW / 2, 210, 20, '#cbd5e1', 'center');
-      text('Square / 1:   Manual   (aim an arrow, X stitches to its tip)', VW / 2, 300, 24, '#fde047', 'center'); text('X / 2:   Automatic   (hold X to sew, turn the picture)', VW / 2, 350, 24, '#fde047', 'center'); text('Esc / Start: leave', VW / 2, 430, 16, '#94a3b8', 'center');
+      text('Square / 1:   Manual   (aim an arrow, X stitches to its tip)', VW / 2, 300, 24, '#fde047', 'center'); text('X / 2:   Automatic   (hold X to sew, turn the picture)', VW / 2, 350, 24, '#fde047', 'center'); text('Stitch length  ◀  ' + stitch + '  ▶', VW / 2, 420, 22, '#7dd3fc', 'center'); text('left / right changes it  -  Esc / Start: leave', VW / 2, 460, 16, '#94a3b8', 'center');
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.setLineDash([Math.max(2, stitch - 6), 6]); ctx.beginPath(); ctx.moveTo(VW / 2 - 150, 490); ctx.lineTo(VW / 2 + 150, 490); ctx.stroke(); ctx.setLineDash([]);
+      if (inp.lf || inp.rt) { stitch = clamp(stitch + (inp.rt ? 2 : -2), 6, 40); try { localStorage.setItem('bf_sew_stitch', stitch); } catch (e) { /* not saved */ } }
       if (inp.sq || inp.k1) return 'manual'; if (inp.x || inp.k2) return 'auto'; return null;
     }
     function frame(now) {
@@ -179,7 +192,7 @@
       const dt = Math.min(0.05, (now - last) / 1000); last = now, inp = read();
       if (!g) {
         const m = mode === 'choose' ? chooser(inp) : mode; if (inp.quit) { finish({ quit: true }); return; }
-        if (m) { g = new SewingGame(pat, m, { stitchLength: (D.settings && D.settings.stitchLength) || 12 }); }
+        if (m) { g = new SewingGame(pat, m, { stitchLength: stitch }); }
       } else if (g.status === 'done') { if (inp.x || inp.sq || inp.quit) { finish(Object.assign({ mode: g.mode }, g.final)); return; } draw(); }
       else { if (inp.quit) { finish({ quit: true }); return; } g.step(dt, inp); draw(); }
       raf = requestAnimationFrame(frame);

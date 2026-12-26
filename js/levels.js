@@ -84,6 +84,7 @@ window.LevelEngine = (() => {
     if (!lvl || typeof lvl !== 'object') return;
     window.LevelProps?.load?.(lvl.levelProps);
     window.FishRegions?.load?.(lvl.fishing);
+    window.CodeRegions?.load?.(lvl.codeRegions);
     window.CgiMode?.load?.(lvl.cgi);
 
     if (lvl.range && typeof lvl.range === 'object') {
@@ -101,7 +102,7 @@ window.LevelEngine = (() => {
     }
 
     if (Array.isArray(lvl.animals)) {
-      for (const a of lvl.animals) spawnAnimal(a.kind, a.waypoints, { model: a.model || null });
+      for (const a of lvl.animals) spawnAnimal(a.kind, a.waypoints, { model: a.model || null, enemy: a.enemy || null });
     }
 
     if (Array.isArray(lvl.cars)) {
@@ -785,6 +786,41 @@ window.LevelEngine = (() => {
     };
   }
 
+  // ---- scene levels: built into their own context so nothing the player has is touched (see js/scenes/director.js)
+  async function buildSceneLevel(rawName, inline) {
+    const name = sanitizeLevelFileName(rawName); if (!name) return null;
+    let data = inline || null;
+    const saved = (state.savedLevels || []).find(l => l && l.name && l.name.toLowerCase() === String(rawName).toLowerCase());
+    if (!data && saved && saved.data) data = saved.data;
+    if (!data) { try { const r = await fetch(`data/${encodeURIComponent(name)}.json`, { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j && (Array.isArray(j.blocks) || j.ranges || j.range || j.basePreset)) data = j; } } catch (e) { /* file:// */ } }
+    const presets = GameConfig.LEVEL_DATA || {};
+    if (!data) data = presets[name] || null;
+    if (!data) return null;
+    const prevCtx = WorldEngine.getActiveContext();
+    const prevProps = window.LevelProps ? LevelProps.snapshot() : null;
+    const prevBounds = state.mapBounds, prevRoom = currentRoomName;
+    const ctx = WorldEngine.createLevelContext('cut:' + name);
+    try {
+      WorldEngine.activateContext(ctx);
+      WorldEngine.clearAllBlocks();
+      if (data.basePreset && presets[data.basePreset] && presets[data.basePreset] !== data) applyLevelDefinition(presets[data.basePreset]);
+      if (Array.isArray(data.blocks) && data.version) {   // a saved level snapshot
+        if (data.range) applyTileRangeEntry(data.range);
+        for (const rng of data.ranges || []) applyTileRangeEntry(rng);
+        for (const b of data.blocks) applyTilePlacementEntry(b);
+        for (const a of data.animals || []) if (a && a.kind) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }], { model: a.model || null, enemy: a.enemy || null });
+        if (Array.isArray(data.cars)) restoreCarsFromList(data.cars);
+      } else applyLevelDefinition(data);
+      ctx.levelProps = data.levelProps || null;
+    } finally {
+      if (prevCtx) WorldEngine.activateContext(prevCtx);
+      if (prevProps) LevelProps.load(prevProps);
+      state.mapBounds = prevBounds; currentRoomName = prevRoom; state.currentLevelName = prevRoom;
+    }
+    return ctx;
+  }
+  function disposeSceneLevel(ctx) { if (ctx && String(ctx.name).startsWith('cut:')) WorldEngine.disposeContext(ctx); }
+
   function serializeWorldSnapshot(levelName = '') {
     const exportedBlocks = [];
     const linkedRooms = [];
@@ -879,8 +915,9 @@ window.LevelEngine = (() => {
       timestamp: Date.now(),
       mapBounds: state.mapBounds || { minX: -43, maxX: 43, minZ: -43, maxZ: 43 },
       blocks: allTileBlocks,
-      animals: animals.map(a => ({
+      animals: animals.filter(a => !(a.enemy && a.enemy.spawned)).map(a => ({
         kind: a.kind,
+        enemy: a.enemy ? a.enemy.id : undefined,
         model: a.model || null,
         waypoints: Array.isArray(a.waypoints) ? JSON.parse(JSON.stringify(a.waypoints)) : [],
         meta: a.meta ? JSON.parse(JSON.stringify(a.meta)) : null
@@ -889,7 +926,9 @@ window.LevelEngine = (() => {
       swings: exportedSwings,
       slides: exportedSlides,
       levelProps: window.LevelProps ? LevelProps.snapshot() : undefined,
+      harvest: window.Harvest ? Harvest.snapshot(getCurrentRoomName()) : undefined,   // which blocks make up each tree / rock
       fishing: window.FishRegions && FishRegions.hasData() ? FishRegions.snapshot() : undefined,
+      codeRegions: window.CodeRegions ? CodeRegions.snapshot() : undefined,
       cgi: window.CgiMode ? CgiMode.snapshot() : undefined
     };
   }
@@ -912,6 +951,8 @@ window.LevelEngine = (() => {
     const targetRoom = sanitizeLevelFileName(data.roomName || data.name) || getCurrentRoomName() || 'frontier';
     prepareLevelContext(targetRoom, true);
     window.LevelProps?.load?.(data.levelProps);
+    window.Harvest?.restore(targetRoom, data.harvest);
+    window.CodeRegions?.load?.(data.codeRegions);
     window.FishRegions?.load?.(data.fishing);   // gravity, light, sky, edge behaviour ... saved with the level
     window.CgiMode?.load?.(data.cgi);             // pre-rendered CGI scene (camera + baked images)
     if (data.mapBounds && typeof data.mapBounds === 'object') {
@@ -946,7 +987,7 @@ window.LevelEngine = (() => {
     }
     if (Array.isArray(data.animals)) {
       for (const a of data.animals) {
-        if (a && a.kind) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }], { model: a.model || null });
+        if (a && a.kind) spawnAnimal(a.kind, a.waypoints || [{ x: 0, z: 0 }, { x: 4, z: 4 }], { model: a.model || null, enemy: a.enemy || null });
       }
     }
     const targetScene = WorldEngine.levelScene;
@@ -1115,6 +1156,8 @@ window.LevelEngine = (() => {
     buildPresetWorld,
     sanitizeLevelFileName,
     loadLevelByName,
+    buildSceneLevel,
+    disposeSceneLevel,
     serializeWorldSnapshot,
     downloadLevelJson,
     loadWorldSnapshot

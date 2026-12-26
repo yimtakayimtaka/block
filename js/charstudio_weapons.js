@@ -265,6 +265,10 @@
     async function save() { const r = await TileStore.save(draft); saved = JSON.stringify(draft); A.toast('Saved tile "' + draft.name + '"' + (r === 'file' ? ' → data/tiles.json' : ' (browser storage — run tools/devserver.py or ⬇ Export tiles.json)'), 3800); scr.refill(true); }
     // plain blocks are drawn from the tile colour on the map: keep it in step with the first part's colour
     function syncTileColour() { const q = (D.parts || [])[0]; if (q && typeof q.color === 'number') { D.color = q.color; D.hex = col(q.color); } }
+    function strip(op, done) {
+      const n = window.PerfTools.onTile(draft, window.PerfTools[op]);
+      if (!n) return A.toast('Nothing to change on this tile'); A.toast(n + ' ' + done + ' - press Save tile to keep it'); refreshPreview(); scr.refill(true);
+    }
     function editShape() {
       const { prims, keep } = TileStore.toPrims(draft);
       openModel({ id: draft.name, name: D.label || draft.name, prims }, 'Tile shape — ' + draft.name, null, async (p) => { D.parts = TileStore.fromPrims(p.prims, keep); syncTileColour(); await save(); refreshPreview(); });
@@ -278,7 +282,9 @@
         { kind: 'color', label: 'Colour', get: () => col(D.color), set: (v) => { const was = D.color, nc = TileStore.num(v); (D.parts || []).forEach(q => { if (q && (q.color === was || (D.parts.length === 1))) q.color = nc; }); D.color = nc; D.hex = v; } },
         dim('x'), dim('y'), dim('z'),
         flag('solid', 'Solid'), flag('climbable', 'Climbable'), flag('liquid', 'Liquid'), flag('glass', 'Glass'), flag('scenery', 'Scenery only'), flag('door', 'Door'),
-        { kind: 'action', label: '🎨 Edit 3D shape (' + (D.parts || []).length + ' parts)', onSelect: editShape }];
+        { kind: 'action', label: '🎨 Edit 3D shape (' + (D.parts || []).length + ' parts)', onSelect: editShape },
+        { kind: 'action', label: '🧽 Remove all textures (faster)', onSelect: () => strip('removeTextures', 'textures removed') },
+        { kind: 'action', label: '⬛ Turn edited meshes into plain boxes', onSelect: () => strip('simplifyMeshes', 'meshes turned into boxes') }];
       const m = meta(), p = proj();
       it.push({ kind: 'header', label: 'Projectile emitter (traps / guns)' });
       it.push({ kind: 'toggle', label: 'Emits projectiles', get: () => !!p, set: (v) => { const ef = (m.effects = m.effects || {}); if (v) ef.projectile = ef.projectile || { damage: 20, emitRate: 2.6, speed: 19, lifeOfProjectile: 1.8, maxProjectilesAllowed: 1, label: D.label || draft.name }; else delete ef.projectile; scr.refill(true); } });

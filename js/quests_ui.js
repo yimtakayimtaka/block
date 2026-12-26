@@ -123,6 +123,7 @@
     if (ed.dirty && !ed.leaving) { ed.leaving = true; ed.msg = 'Unsaved changes. Press Close again to throw them away, or Save.'; return render(); }
     if (ed.nav) ed.nav.stop(); ed.root.remove(); ed = null;
   }
+  const bpNames = (d) => { const l = ((window.StateStore && StateStore.state.savedObjects) || []).map(o => o.name); if (d.blueprint && !l.includes(d.blueprint.object)) l.push(d.blueprint.object); return l; };
   function field(label, html, hint) { return '<label style="display:block;margin-bottom:7px"><div style="font-weight:700">' + label + (hint ? ' <span style="opacity:.55;font-weight:400">' + hint + '</span>' : '') + '</div>' + html + '</label>'; }
   function render() {
     const d = ed.defs[ed.sel], keep = ed.root.querySelector('#qe-form'), keepL = ed.root.querySelector('#qe-list'), sf = keep ? keep.scrollTop : 0, sl = keepL ? keepL.scrollTop : 0;
@@ -138,6 +139,8 @@
       '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">' + field('Level needed', inp('level', d.level, 'number', 'min="1"')) + field('Time limit (seconds)', inp('timeLimit', d.timeLimit, 'number', 'min="0" step="30"'), '0 = none') + field('Who gave it', inp('giver', d.giver), 'name or talk id') + '</div>' +
       '<div style="margin-bottom:7px"><label style="margin-right:14px"><input type="checkbox" data-f="autoStart"' + (d.autoStart ? ' checked' : '') + '> Starts by itself when there is room</label><label><input type="checkbox" data-f="addOnTalk"' + (d.addOnTalk ? ' checked' : '') + '> Given by talking to the giver</label></div>' +
       field('Add to the quest list when', inp('startWhen', d.startWhen), 'script; empty = only by talk or "quest add"; 1 = straight away') +
+      field('Blueprint to build', '<select data-f="bpObject" style="' + INP + '"><option value="">none</option>' + bpNames(d).map(n => '<option value="' + esc(n) + '"' + (d.blueprint && d.blueprint.object === n ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>', 'a saved object; placed when the quest is active, removed when the reward is collected') +
+      (d.blueprint ? '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 2fr auto;gap:6px;align-items:end">' + field('x', inp('bpx', d.blueprint.x, 'number')) + field('y', inp('bpy', d.blueprint.y, 'number')) + field('z', inp('bpz', d.blueprint.z, 'number')) + field('Level', inp('bplevel', d.blueprint.level), 'empty = any') + '<button type="button" data-a="here" style="' + BTN + ';margin-bottom:7px">📍 Where I stand</button></div>' : '') +
       field('Requirements', area('requirements', reqText(d), 4), 'one per line, all needed. Add  :: text  to show friendly words') +
       field('Reward is given', '<select data-f="rewardMode" style="' + INP + '">' + [['auto', 'automatically on completion'], ['log', 'collect it from the quest log'], ['giver', 'go back to the quest giver']].map(o => '<option value="' + o[0] + '"' + (d.rewardMode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>') +
       '<div style="display:grid;grid-template-columns:2fr 1fr;gap:6px">' + field('Reward items', inp('items', GQ.itemsText(d.reward.items)), 'apple 3, coin 10') + field('Reward XP', inp('xp', d.reward.xp, 'number', 'min="0" step="10"')) + '</div>' +
@@ -179,6 +182,7 @@
     else if (a === 'exp1' && d) download([d], 'quest ' + d.id + '.json');
     else if (a === 'expsel') { const l = ed.defs.filter(q => ed.ticked.has(q.id)); if (l.length) download(l, 'quests selected.json'); else ed.msg = 'Tick the quests to export first.'; }
     else if (a === 'expall') download(ed.defs, 'quests all.json');
+    else if (a === 'here' && d && d.blueprint) { if (!ed.p || !ed.p.pos) ed.msg = 'Start a level first.'; else { Object.assign(d.blueprint, { x: Math.round(ed.p.pos.x), y: Math.floor(ed.p.pos.y + 0.6), z: Math.round(ed.p.pos.z), level: ed.p.roomName || 'frontier' }); ed.dirty = true; } }
     else if (a === 'imp') { ed.root.querySelector('[data-s=file]').click(); return; }
     render();
   }
@@ -190,6 +194,9 @@
     if (t.dataset.s) { const v = +t.value; if (v > 0) { ed.cfg[t.dataset.s] = v; ed.dirty = true; } return render(); }
     const d = ed.defs[ed.sel], k = t.dataset.f; if (!d || !k) return;
     if (k === 'autoStart' || k === 'addOnTalk') d[k] = t.checked;
+    else if (k === 'bpObject') d.blueprint = t.value ? Object.assign({ x: 0, y: 1, z: 0, level: '' }, d.blueprint || {}, { object: t.value }) : null;
+    else if (k === 'bpx' || k === 'bpy' || k === 'bpz') d.blueprint[k[2]] = Math.round(+t.value || 0);
+    else if (k === 'bplevel') d.blueprint.level = t.value.trim();
     else if (k === 'level') d.level = Math.max(1, Math.floor(+t.value || 1));
     else if (k === 'timeLimit') d.timeLimit = Math.max(0, Math.floor(+t.value || 0));
     else if (k === 'xp') d.reward.xp = Math.max(0, Math.floor(+t.value || 0));
@@ -202,7 +209,7 @@
     else if (k === 'name') { d.name = t.value.trim() || d.name; if (ed.fresh.has(d)) d.id = GQ.slug(d.name); }
     else d[k] = t.value.trim();
     ed.dirty = true;
-    if (['autoStart', 'addOnTalk', 'rewardMode', 'addNext'].includes(k)) return render();
+    if (['autoStart', 'addOnTalk', 'rewardMode', 'addNext', 'bpObject'].includes(k)) return render();
     // typing: update in place (redrawing here would swallow the click that left the field)
     const q = ed.root.querySelector('[data-a=pick][data-i="' + ed.sel + '"]'); if (q) q.textContent = (GQ.problems(d).length ? '⚠ ' : '') + d.name;
     const s = ed.root.querySelector('[data-a=save]'); if (s) s.textContent = '💾 Save *';

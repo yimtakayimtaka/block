@@ -771,7 +771,7 @@ window.WorldEngine = (() => {
   // Plain opaque cubes are greedily merged by ChunkMesh (js/chunkmesh.js); placing / breaking a tile re-meshes only the chunks it touches.
   const MERGE_TYPES = new Set(['grass', 'dirt', 'mud', 'stone', 'building', 'wood', 'iron']);
   let mergeEnabled = false;
-  const isMergeable = (b) => mergeEnabled && b && b.isBatched && MERGE_TYPES.has(b.type) && !(b.rotationDeg) && (b.tileScale == null || b.tileScale === 1);
+  const isMergeable = (b) => mergeEnabled && b && b.isBatched && MERGE_TYPES.has(b.type) && !texturedCube(b.type) && !(b.rotationDeg) && (b.tileScale == null || b.tileScale === 1);
   function markChunkDirty(x, y, z) {
     if (!mergeEnabled || !window.ChunkMesh) return;
     const S = ChunkMesh.SIZE, cs = activeCtx.chunkDirty = activeCtx.chunkDirty || new Set();
@@ -832,8 +832,8 @@ window.WorldEngine = (() => {
 
   function getOrCreateInstancedBatch(type) {
     if (instancedBatches.has(type)) return instancedBatches.get(type);
-    const mat = getCachedBlockMaterial(type);
-    const im = new THREE.InstancedMesh(unitBoxGeo, mat, MAX_INSTANCES_PER_TYPE);
+    const look = texturedCube(type);
+    const im = new THREE.InstancedMesh(look ? look.geo : unitBoxGeo, look ? look.mat : getCachedBlockMaterial(type), MAX_INSTANCES_PER_TYPE);
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     im.frustumCulled = false;
     im.castShadow = false;
@@ -846,8 +846,28 @@ window.WorldEngine = (() => {
     return im;
   }
 
-  // a tile with a texture on one of its parts is drawn piece by piece (the instanced batches only know a flat colour)
-  const tileTextured = (type) => { const d = window.TilesetEngine?.lookup?.(type)?.data; return !!(d && Array.isArray(d.parts) && d.parts.some(q => q && q.tex && (q.tex.lib || q.tex.png))); };
+  // Textures. A level can switch them all off (level property "textures"). A plain textured cube stays in the fast instanced batch with its
+  // texture; only odd shaped textured tiles are drawn piece by piece.
+  const texturesOn = () => window.LevelProps?.get?.().textures !== false;
+  const hasTexPart = (q) => !!(q && ((q.tex && (q.tex.lib || q.tex.png)) || (q.prim && q.prim.tex && (q.prim.tex.lib || q.prim.tex.png))));
+  const tileHasTexture = (type) => { const d = window.TilesetEngine?.lookup?.(type)?.data; return !!(d && Array.isArray(d.parts) && d.parts.some(hasTexPart)); };
+  const lookCache = new Map();
+  function texturedCube(type) {   // { geo, mat } when the whole tile is one full size textured box, else null
+    if (!texturesOn() || !SIMPLE_BATCH_TYPES.has(type) || !window.CharRig?.buildPrimsGroup) return null;
+    if (lookCache.has(type)) return lookCache.get(type);
+    let look = null;
+    try {
+      const parts = window.TilesetEngine?.lookup?.(type)?.data?.parts, q = parts && parts.length === 1 ? parts[0] : null;
+      const full = q && (q.shape || 'box') === 'box' && !q.prim && ['x', 'y', 'z'].every(k => Math.abs((Number(q[k]) || 1) - 1) < 0.01) && ['px', 'py', 'pz', 'rx', 'ry', 'rz'].every(k => !Number(q[k]));
+      if (full && hasTexPart(q)) {
+        const col = '#' + ((Number(q.color) || 0) >>> 0 & 0xffffff).toString(16).padStart(6, '0');
+        const m = window.CharRig.buildPrimsGroup([{ id: 'tb', type: 'box', pos: [0, 0, 0], rot: [0, 0, 0], size: [1, 1, 1], color: col, tex: q.tex }], {}).children[0];
+        if (m && m.geometry && m.material) look = { geo: m.geometry, mat: m.material };
+      }
+    } catch (e) { console.warn('textured batch', type, e); }
+    lookCache.set(type, look); return look;
+  }
+  const tileTextured = (type) => texturesOn() && tileHasTexture(type) && !texturedCube(type);   // true = needs its own mesh
   function markBatchDirty(type) {
     if (SIMPLE_BATCH_TYPES.has(type)) {
       batchDirtySet.add(type);
@@ -874,13 +894,15 @@ window.WorldEngine = (() => {
   }
 
   const tileSigs = new Map();
-  const tileSig = (type) => { const d = window.TilesetEngine?.lookup?.(type)?.data; return d ? JSON.stringify([d.color, d.parts, d.dimensions3d, d.metadata && d.metadata.animation]) : ''; };
+  let drawnWithTextures = true;
+  const tileSig = (type) => { const d = window.TilesetEngine?.lookup?.(type)?.data; return d ? JSON.stringify([d.color, d.parts, d.dimensions3d, d.metadata && d.metadata.animation, texturesOn()]) : ''; };
   // Placed tiles that are drawn individually (not instanced) are rebuilt when their tile was edited in the studio.
   function rebuildEditedTileMeshes() {
     const types = new Set();
     for (const ctx of contexts.values()) for (const b of ctx.blocksMap.values()) if (b && b.mesh && !b.isBatched) types.add(b.type);
     const changed = new Set();
-    for (const t of types) { const sig = tileSig(t); if (tileSigs.has(t) && tileSigs.get(t) !== sig) changed.add(t); tileSigs.set(t, sig); }
+    const switched = drawnWithTextures !== texturesOn(); drawnWithTextures = texturesOn();
+    for (const t of types) { const sig = tileSig(t); if ((tileSigs.has(t) && tileSigs.get(t) !== sig) || (switched && tileHasTexture(t))) changed.add(t); tileSigs.set(t, sig); }
     if (!changed.size) return;
     const prevCtx = activeCtx;
     for (const ctx of contexts.values()) {
@@ -901,38 +923,47 @@ window.WorldEngine = (() => {
     if (activeCtx !== prevCtx) bindInternals(prevCtx);
   }
 
-  // placed blocks of an instanced type whose tile now has a texture are switched to individual meshes
-  function unbatchTexturedTiles() {
+  // After a tile was edited or textures were switched on / off: put every placed block back on the right drawing path - BOTH ways
+  // (a tile whose texture was removed returns to the fast batch at once).
+  function redrawTextureTiles() {
     const prevCtx = activeCtx;
     for (const ctx of contexts.values()) {
-      let any = false;
+      bindInternals(ctx);
       for (const b of ctx.blocksMap.values()) {
-        if (!b || !b.isBatched || !SIMPLE_BATCH_TYPES.has(b.type) || !tileTextured(b.type)) continue;
-        if (!any) { bindInternals(ctx); any = true; }
-        b.isBatched = false;
-        markBatchDirty(b.type);
-        const mesh = createSpecialBlockMesh(b.type, b.facingDir, b.meta);
-        mesh.position.set(b.x, b.y, b.z);
-        mesh.rotation.y = ((typeof b.rotationDeg === 'number' ? b.rotationDeg : 0) * Math.PI) / 180;
-        if (typeof b.tileScale === 'number') mesh.scale.setScalar(b.tileScale);
-        mesh.receiveShadow = false;
-        mesh.userData.gridPos = { x: b.x, y: b.y, z: b.z };
-        mesh.traverse(child => { if (child.isMesh) child.userData.gridPos = { x: b.x, y: b.y, z: b.z }; });
-        worldGroup.add(mesh);
-        b.mesh = mesh;
+        if (!b || !SIMPLE_BATCH_TYPES.has(b.type) || b.motion) continue;
+        const own = tileTextured(b.type) || Math.abs((b.rotationDeg || 0) % 360) > 0.001 || Math.abs((b.tileScale ?? 1) - 1) > 0.001;
+        if (own === !b.isBatched) continue;
+        if (b.mesh) { b.mesh.traverse(c => { if (c.isMesh && c.geometry && c.geometry !== unitBoxGeo) c.geometry.dispose(); }); worldGroup.remove(b.mesh); b.mesh = null; }
+        b.isBatched = !own;
+        if (own) {
+          const mesh = createSpecialBlockMesh(b.type, b.facingDir, b.meta);
+          mesh.position.set(b.x, b.y, b.z); mesh.rotation.y = ((b.rotationDeg || 0) * Math.PI) / 180;
+          if (typeof b.tileScale === 'number') mesh.scale.setScalar(b.tileScale);
+          mesh.receiveShadow = false; mesh.userData.gridPos = { x: b.x, y: b.y, z: b.z };
+          mesh.traverse(child => { if (child.isMesh) child.userData.gridPos = { x: b.x, y: b.y, z: b.z }; });
+          worldGroup.add(mesh); b.mesh = mesh;
+        } else getOrCreateInstancedBatch(b.type);
+        markBatchDirty(b.type); markChunkDirty(b.x, b.y, b.z);
       }
+      ctx.chunkAll = true;
+      for (const [type, im] of ctx.instancedBatches.entries()) {
+        const look = texturedCube(type);
+        im.geometry = look ? look.geo : unitBoxGeo; im.material = look ? look.mat : getCachedBlockMaterial(type);
+        ctx.batchDirtySet.add(type);
+      }
+      for (const t of MERGE_TYPES) ctx.batchDirtySet.add(t);
     }
     if (activeCtx !== prevCtx) bindInternals(prevCtx);
   }
 
   function refreshTilesetOverride() {
-    materialCache.clear();
+    materialCache.clear(); lookCache.clear();
     try { rebuildEditedTileMeshes(); } catch (e) { console.warn('tile refresh', e); }
-    try { unbatchTexturedTiles(); } catch (e) { console.warn('tile texture refresh', e); }
+    try { redrawTextureTiles(); } catch (e) { console.warn('tile texture refresh', e); }
     for (const ctx of contexts.values()) {
       for (const [bType, im] of ctx.instancedBatches.entries()) {
         const def = getEffectiveTileDef(bType);
-        if (im && im.material && def && typeof def.color === 'number' && im.material.color) {
+        if (im && im.material && def && typeof def.color === 'number' && im.material.color && !texturedCube(bType)) {
           im.material.color.setHex(def.color);
           im.material.needsUpdate = true;
         }
@@ -2076,6 +2107,7 @@ window.WorldEngine = (() => {
     setBlock,
     removeBlock,
     rotateBlockByDegrees,
+    applyTransform: applyBlockTransform,
     moveBlockToPosition,
     scaleBlockByDelta,
     replaceConnectedTiles,

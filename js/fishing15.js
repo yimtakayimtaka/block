@@ -145,8 +145,8 @@ window.Fishing15 = (() => {
       applyHit(p, fs, r);
     }
   }
-  function cast(p, wd, charge) {
-    const u = p.u15, fs = u.fish, rod = rodOf(wd);
+  // where a cast with this much charge comes down (used by the cast itself and by the preview while charging)
+  function castTarget(p, rod, charge) {
     const dist = rod.castDistance * (0.2 + 0.8 * clamp(charge / 1.4, 0, 1));
     const look = C.look(p); const d = new THREE.Vector3(look.x, 0, look.z);
     if (C.cameraMode() !== 'fps') { const sel = C.selectedTile(p, 40); if (sel) { d.set(sel.x - p.pos.x, 0, sel.z - p.pos.z); } else d.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)); }
@@ -158,6 +158,19 @@ window.Fishing15 = (() => {
       if (C.isLiquidAt(Math.round(tx), y, Math.round(tz))) { wy = y; if (!C.isLiquidAt(Math.round(tx), y + 1, Math.round(tz))) break; }
       else if (wy !== null) break;
     }
+    return { dist, tx, tz, wy };
+  }
+  function showCast(p, wd, charge) {
+    if (!window.Powers?.ready()) return;
+    const t = castTarget(p, rodOf(wd), charge), tip = rodTip(p);
+    const end = { x: t.tx, y: (t.wy === null ? p.pos.y - 1 : t.wy) + 0.55, z: t.tz };
+    const arc = 1 + t.dist * 0.18, pts = [];
+    for (let i = 0; i <= 30; i++) { const k = i / 30; pts.push({ x: tip.x + (end.x - tip.x) * k, y: tip.y + (end.y - tip.y) * k + Math.sin(k * Math.PI) * arc, z: tip.z + (end.z - tip.z) * k }); }
+    Powers.showAim('fish' + p.id, pts, end, t.wy === null ? '#ef4444' : '#38bdf8');   // blue = water, red = no water there
+  }
+  function cast(p, wd, charge) {
+    const u = p.u15, fs = u.fish, rod = rodOf(wd);
+    const { dist, tx, tz, wy } = castTarget(p, rod, charge);
     if (wy === null) { u.fish = null; C.toast(p, '🎣 No water there - aim at a pond, lake or river'); return; }
     // bait: use the best one in the bag
     let bait = null;
@@ -273,7 +286,7 @@ window.Fishing15 = (() => {
       startRetract(p, fs, fs.state === 'fight' ? '🎣 You let the fish go - hook back on the rod' : '🎣 Hook back on the rod');
     }
     if (fs.state === 'charging') {
-      if (held) { fs.t += dt; }
+      if (held) { fs.t += dt; showCast(p, wd, fs.t); }
       else { if (fs.t < 0.05) fs.t = 0.05; cast(p, wd, fs.t); }
       return;
     }

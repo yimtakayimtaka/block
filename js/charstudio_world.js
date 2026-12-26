@@ -472,6 +472,14 @@
         num('Magic cost (MP)', () => draft.mp || 0, (v) => { draft.mp = Math.round(v); }, { min: 0, max: 100 }),
         num('Knockback', () => draft.knockback || 0, (v) => { draft.knockback = v; }, { min: -30, max: 60 }),
         { kind: 'toggle', label: 'Also hits the caster', get: () => !!draft.hitsCaster, set: (v) => { draft.hitsCaster = v; } },
+        { kind: 'header', label: 'Story and battle (target area, statuses, code)' },
+        { kind: 'choice', label: 'Area pattern', get: () => draft.area || '', options: [{ v: '', l: 'the width / depth box above' }].concat(Object.keys(window.Patterns ? Patterns.PATTERNS : {}).map(v => ({ v, l: v }))), set: (v) => { if (v) draft.area = v; else delete draft.area; } },
+        { kind: 'text', label: 'Area by level (e.g. single,line3,square1)', get: () => (draft.levels || []).join(','), set: (v) => { const l = String(v).split(',').map(x => x.trim()).filter(x => window.Patterns && Patterns.PATTERNS[x]); if (l.length) draft.levels = l; else delete draft.levels; } },
+        { kind: 'choice', label: 'Targets', get: () => draft.target || '', options: [{ v: '', l: 'everyone in the area' }, { v: 'single', l: 'the nearest one only' }, { v: 'ally', l: 'a friend (battles)' }], set: (v) => { draft.target = v; } },
+        { kind: 'text', label: 'Gives statuses (e.g. poison,sleep)', get: () => draft.statuses || '', set: (v) => { draft.statuses = String(v).trim(); } },
+        { kind: 'text', label: 'Removes statuses (or all)', get: () => draft.remstatus || '', set: (v) => { draft.remstatus = String(v).trim(); } },
+        num('Status turns (0 = the status\'s own)', () => draft.turns || 0, (v) => { draft.turns = Math.round(v); }, { min: 0, max: 99 }),
+        { kind: 'text', label: 'Code on each target (lines split by ;)', get: () => draft.code || '', set: (v) => { draft.code = String(v); } },
         { kind: 'header', label: 'Casting' },
         { kind: 'choice', label: 'Plays', get: () => c.scope || 'character', options: [{ v: 'area', l: 'once at the target point' }, { v: 'group', l: 'once over all targets' }, { v: 'character', l: 'for each target' }], set: (v) => { c.scope = v; } },
         { kind: 'choice', label: 'Several targets', get: () => c.multi || 'simultaneous', options: [{ v: 'simultaneous', l: 'all at the same time' }, { v: 'sequential', l: 'one after another' }, { v: 'once', l: 'once' }], set: (v) => { c.multi = v; } },
@@ -562,11 +570,12 @@
   if (AE) {
     const MATS = ['leather', 'meat', 'egg', 'fiber', 'wood', 'stone', 'scrap', 'coin', 'apple'].map(v => ({ v, l: v }));
     const creatureOpts = () => [{ v: '', l: '(its own built-in design)' }].concat(AE.modelChoices().filter(c => !AE.get(c.ref)).map(c => ({ v: c.ref, l: c.label, cfg: AE.resolve(c.ref).cfg, key: 'an' + c.ref })));
-    A.registerTab('animals', {
-      label: 'Animals',
+    const insect = (d) => !!(window.Insects && Insects.isInsect(d));
+    const creatureTab = (tabId, label, mine, icon, newLabel, newSub, template) => A.registerTab(tabId, {
+      label,
       cards() {
-        const cards = AE.list().map(d => ({ kind: 'card', id: d.kind, label: d.name || d.kind, sub: 'hp ' + d.hp + ' • speed ' + d.speed + ' • ' + d.kind, icon: '🐄', data: d }));
-        cards.push({ kind: 'card', id: 'new', label: '+ New animal', sub: 'appears on the map, any creature or character as model', icon: '➕', isNew: true });
+        const cards = AE.list().filter(mine).map(d => ({ kind: 'card', id: d.kind, label: d.name || d.kind, sub: 'hp ' + d.hp + ' • speed ' + d.speed + ' • ' + d.kind, icon, data: d }));
+        cards.push({ kind: 'card', id: 'new', label: newLabel, sub: newSub, icon: '➕', isNew: true });
         return cards;
       },
       focus(card, scr, info) {
@@ -574,19 +583,29 @@
         const r = AE.resolve(card.id); if (r.cfg) A.setPreview(clone(r.cfg)); else A.clearPreview();
         info.textContent = card.label + ' — hp ' + card.data.hp + ', speed ' + card.data.speed + ', drops ' + (card.data.drops || []).join(', ');
       },
-      choose(card, scr) { if (card.isNew) return create(scr); A.go('animaledit', { id: card.id }); },
+      choose(card, scr) { if (card.isNew) return create(scr, template); A.go('animaledit', { id: card.id }); },
       edit(card) { if (!card.isNew) A.go('animaledit', { id: card.id }); },
       copy(card, scr) { if (card.isNew) return; const c = clone(card.data); c.kind = IE.uniqueId(AE.list().map(x => x.kind), c.kind + '_copy'); c.name += ' copy'; if (c.character) c.character.name = c.name; AE.list().push(c); AE.save(AE.list()).then(() => { A.toast('Copied'); scr.refresh(); }); },
       del(card, scr) { if (card.isNew) return; A.confirmModal('Delete animal "' + card.label + '"? Levels that use it fall back to a plain box.', async () => { const l = AE.list().filter(x => x.kind !== card.id); await AE.save(l); A.toast('Deleted'); scr.refresh(); }); },
     });
-    function create(scr) {
+    creatureTab('animals', 'Animals', (d) => !insect(d), '🐄', '+ New animal', 'appears on the map, any creature or character as model', () => AE.BUILTIN()[0]);
+    creatureTab('insects', 'Insects', insect, '🦋', '+ New insect', 'starts as a butterfly; pick parts in the Parts tab (skeleton: Insect)', () => AE.BUILTIN().find(d => d.kind === 'blue_butterfly') || AE.BUILTIN()[0]);
+    function create(scr, template) {
       A.prompt('New animal name', 'My Animal', async (n) => {
         if (!n) return;
-        const kind = IE.uniqueId(AE.list().map(x => x.kind), n), base = AE.BUILTIN()[0];
+        const kind = IE.uniqueId(AE.list().map(x => x.kind), n), base = template();
         base.kind = kind; base.name = n; base.character.name = n;
         AE.list().push(base); await AE.save(AE.list()); scr.refresh(); A.go('animaledit', { id: kind });
       });
     }
+    const foodOpts = () => { const d = (window.InventoryEngine && InventoryEngine.data) || { items: [], foods: [] }; return [{ v: '', l: '(nothing)' }].concat([...(d.items || []).filter(i => i.id !== 'coin' && i.kind !== 'accessory'), ...(d.foods || [])].map(i => ({ v: i.id, l: (i.icon || '') + ' ' + i.name }))); };
+    const tasteRows = (draft) => {
+      if (!window.AnimalFood) return [];
+      const t = () => AnimalFood.tastes(draft, draft.kind);
+      const row = (key, n, label) => ({ kind: 'choice', label, options: foodOpts(), get: () => t()[key][n] || '', set: (v) => { const l = t()[key].slice(); if (v) l[n] = v; else l.splice(n, 1); draft.likes = key === 'likes' ? l.filter(Boolean) : t().likes; draft.dislikes = key === 'dislikes' ? l.filter(Boolean) : t().dislikes; } });
+      return [{ kind: 'header', label: 'Food' }, row('likes', 0, 'Likes (1st)'), row('likes', 1, 'Likes (2nd)'), row('likes', 2, 'Likes (3rd)'), row('dislikes', 0, 'Dislikes (1st)'), row('dislikes', 1, 'Dislikes (2nd)'),
+        { kind: 'choice', label: 'Near disliked food it', options: AnimalFood.ACTIONS, get: () => t().action, set: (v) => { draft.dislikeAction = v; } }];
+    };
     A.registerScreen('animaledit', (params) => {
       const src = AE.get(params.id);
       const draft = clone(src); let saved = JSON.stringify(draft), scr;
@@ -603,6 +622,7 @@
         { kind: 'num', label: 'Size (×)', get: () => draft.scale || 1, set: (v) => { draft.scale = v; }, step: 0.05, dec: 2, min: 0.2, max: 6 },
         { kind: 'choice', label: 'Drops (1st)', get: () => (draft.drops || [])[0] || 'meat', options: MATS, set: (v) => { draft.drops = draft.drops || []; draft.drops[0] = v; } },
         { kind: 'choice', label: 'Drops (2nd)', get: () => (draft.drops || [])[1] || '', options: [{ v: '', l: '(none)' }].concat(MATS), set: (v) => { draft.drops = draft.drops || []; if (v) draft.drops[1] = v; else draft.drops.length = Math.min(draft.drops.length, 1); } },
+        ...tasteRows(draft),
         { kind: 'header', label: 'Actions' },
         { kind: 'action', label: '💾 Save animal', onSelect: save },
         { kind: 'action', label: '⬇ Export animals', onSelect: () => AE.exportFile() }];

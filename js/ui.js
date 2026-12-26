@@ -717,6 +717,7 @@ function updatePlayerCamera(cam, player, aspect) {
       if (Array.isArray(players)) { for (const pl of players) updatePlayerJetpackFuelBar(pl); }
       window.WorldEngine?.setActiveViewerSelectionVisibility?.(viewerPlayer?.id ?? 0);
       window.ParticleEngine?.beforeRender?.(targetCam);
+      window.StoryGame?.applyCamera(targetCam);   // story scenes and battles frame the action
       window.GameplayEngine?.gxBeforeRender?.(viewerPlayer, targetCam);   // thermal heat shapes / own invisibility preview
       renderer.render(scene, targetCam);
     } finally {
@@ -1192,7 +1193,8 @@ function updatePlayerCamera(cam, player, aspect) {
       { id: 'spawn_car_red', label: '🚗 Car (Crimson)', hex: '#e11d48' },
       { id: 'spawn_car_amber', label: '🚕 Car (Amber)', hex: '#f59e0b' },
       { id: 'spawn_swing', label: '🎢 Swing Set', hex: '#ef4444' },
-      { id: 'spawn_slide', label: '🛝 Slide & Ladder', hex: '#38bdf8' }
+      { id: 'spawn_slide', label: '🛝 Slide & Ladder', hex: '#38bdf8' },
+      { id: 'spawn_enemy', label: '👾 Enemy', hex: '#7c3aed' }
     ].map(c => makeBtn(c.id, c.label, c.hex)).join('');
 
     const blockHtml = Object.values(GameConfig.BLOCK_DEFS || {}).map(b =>
@@ -2303,6 +2305,21 @@ function updatePlayerCamera(cam, player, aspect) {
     return true;
   }
 
+  // tree / log / rock: what an axe or pickaxe does to this object once it is on the map (js/harvest.js)
+  function objTagLabel(obj) {
+    if (!window.Harvest) return 'auto';
+    const t = Harvest.TAGS.find(x => x.v === (obj.tag || '')) || Harvest.TAGS[0];
+    return t.v ? t.l : 'auto (' + (Harvest.tagOf(obj) || 'none') + ')';
+  }
+  function cycleObjTag(idx) {
+    const obj = ensureSavedObjectsArray()[idx];
+    if (!obj || !window.Harvest) return;
+    const i = Harvest.TAGS.findIndex(x => x.v === (obj.tag || ''));
+    obj.tag = Harvest.TAGS[(i + 1) % Harvest.TAGS.length].v;
+    saveAllSettings();
+    renderObjSelectionOverlay();
+  }
+
   function loadSavedObjectIntoPasteMemory(entry, idx) {
     if (!entry) return;
     if (typeof idx === 'number') {
@@ -2338,6 +2355,7 @@ function updatePlayerCamera(cam, player, aspect) {
       const updated = {
         id: existing && existing.id ? existing.id : ('obj_' + Date.now() + '_' + Math.floor(Math.random() * 1000)),
         name: existing && existing.name ? existing.name : sanitizeObjName(nameStr, 'Object ' + (overwriteIdx + 1)),
+        tag: (existing && existing.tag) || '',
         updatedAt: Date.now(),
         shapeName: draft.shapeName || 'Box',
         bounds: draft.bounds ? structuredClone(draft.bounds) : null,
@@ -2984,7 +3002,8 @@ function updatePlayerCamera(cam, player, aspect) {
       const optDefs = [
         { idx: 0, label: 'Square: Rename', cls: 'bg-sky-500/25 border-sky-300 text-sky-100' },
         { idx: 1, label: 'Triangle: Delete', cls: 'bg-rose-500/25 border-rose-300 text-rose-100' },
-        { idx: 2, label: 'Circle: Cancel', cls: 'bg-slate-700/70 border-slate-500 text-slate-200' }
+        { idx: 2, label: 'Circle: Cancel', cls: 'bg-slate-700/70 border-slate-500 text-slate-200' },
+        { idx: 3, label: 'Tag (×): ' + objTagLabel(targetItem), cls: 'bg-emerald-500/25 border-emerald-300 text-emerald-100' }
       ];
       const optBtns = optDefs.map(od => {
         const focused = objMenuState.itemOptionsIdx === od.idx;
@@ -3329,6 +3348,8 @@ function updatePlayerCamera(cam, player, aspect) {
           openRenameObjKeyboard(objMenuState.selectedIdx);
         } else if (opt === 1) {
           deleteSavedObjectAtIndex(objMenuState.selectedIdx);
+        } else if (opt === 3) {
+          cycleObjTag(objMenuState.selectedIdx);
         } else {
           objMenuState.itemOptionsOpen = false;
           renderObjSelectionOverlay();
@@ -3596,10 +3617,10 @@ function updatePlayerCamera(cam, player, aspect) {
     // 5. Triangle item options sub-menu active (Square=Rename, Triangle=Delete, Circle=Cancel)
     if (objMenuState.itemOptionsOpen) {
       if (dLeft || dUp) {
-        objMenuState.itemOptionsIdx = (objMenuState.itemOptionsIdx + 2) % 3;
+        objMenuState.itemOptionsIdx = (objMenuState.itemOptionsIdx + 3) % 4;
         renderObjSelectionOverlay();
       } else if (dRight || dDown) {
-        objMenuState.itemOptionsIdx = (objMenuState.itemOptionsIdx + 1) % 3;
+        objMenuState.itemOptionsIdx = (objMenuState.itemOptionsIdx + 1) % 4;
         renderObjSelectionOverlay();
       } else if (justPressed(2)) {
         // Square -> Rename
@@ -3617,6 +3638,8 @@ function updatePlayerCamera(cam, player, aspect) {
           openRenameObjKeyboard(objMenuState.selectedIdx);
         } else if (objMenuState.itemOptionsIdx === 1) {
           deleteSavedObjectAtIndex(objMenuState.selectedIdx);
+        } else if (objMenuState.itemOptionsIdx === 3) {
+          cycleObjTag(objMenuState.selectedIdx);
         } else {
           objMenuState.itemOptionsOpen = false;
           renderObjSelectionOverlay();
@@ -4799,6 +4822,7 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   function openMatchSummaryModal() {
+    if (window.Party?.playing) { Party.matchOver(); return; }   // a party shows its own scores
     const modal = document.getElementById('modal-match-summary');
     const banner = document.getElementById('match-winner-banner');
     const tbody = document.getElementById('match-scoreboard-body');

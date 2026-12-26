@@ -81,7 +81,9 @@
     const cv = document.createElement('canvas'); cv.width = 1000; cv.height = 640; cv.style.cssText = 'max-width:100vw;max-height:100vh;width:min(100vw,calc(100vh*1.5625))'; root.appendChild(cv); document.body.appendChild(root);
     const ctx = cv.getContext('2d'), VW = 1000, VH = 640;
     let g = null, stage = 'intro', sel = 0, raf = 0, last = performance.now(), closed = false, drops = [], flash = 0;
-    const keys = new Set(), prev = {}, rep = { t: 0 };
+    // cow.noSetup (party turns): everyone plays the same saved settings, and the button that opened the game must be let go first
+    const fixed = !!(cow && cow.noSetup);
+    const keys = new Set(), prev = fixed ? { x: true, c: true, q: true } : {}, rep = { t: 0 };
     const onDown = (e) => { keys.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) e.preventDefault(); e.stopImmediatePropagation(); };
     const onUp = (e) => { keys.delete(e.code); e.stopImmediatePropagation(); };
     window.addEventListener('keydown', onDown, true); window.addEventListener('keyup', onUp, true);
@@ -134,11 +136,12 @@
     function intro(inp, dt) {
       scene(dt); ctx.fillStyle = 'rgba(2,6,23,.82)'; ctx.fillRect(120, 70, 760, 500);
       text('🐄 Milking', 500, 130, 38, '#fff', 'center'); text('Hold L2 / R2 while the marker moving DOWN is in the green area', 500, 166, 16, '#cbd5e1', 'center');
-      ROWS.forEach((r, i) => { const y = 225 + i * 42, v = S[r.k]; if (i === sel) rr(160, y - 26, 680, 36, 8, 'rgba(250,204,21,.18)'); text(r.l, 180, y, 20, i === sel ? '#fde047' : '#e2e8f0'); text('◀ ' + Number(v).toFixed(r.d) + ' ▶', 820, y, 20, '#fff', 'right'); });
-      text('Up / Down choose  -  Left / Right change  -  X / Enter: start  -  Circle / Esc: leave', 500, 535, 15, '#94a3b8', 'center');
+      if (!fixed) ROWS.forEach((r, i) => { const y = 225 + i * 42, v = S[r.k]; if (i === sel) rr(160, y - 26, 680, 36, 8, 'rgba(250,204,21,.18)'); text(r.l, 180, y, 20, i === sel ? '#fde047' : '#e2e8f0'); text('◀ ' + Number(v).toFixed(r.d) + ' ▶', 820, y, 20, '#fff', 'right'); });
+      if (fixed) text('Fill ' + S.target + ' L as fast as you can', 500, 330, 30, '#fde047', 'center');
+      text(fixed ? 'X / Enter: start  -  Circle / Esc: give up' : 'Up / Down choose  -  Left / Right change  -  X / Enter: start  -  Circle / Esc: leave', 500, 535, 15, '#94a3b8', 'center');
       rep.t -= dt; const row = ROWS[sel];
       const mv = (inp.up ? -1 : 0) + (inp.dn ? 1 : 0), hz = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
-      if ((mv || hz) && rep.t <= 0) { rep.t = rep.first ? 0.12 : 0.35; rep.first = true; if (mv) sel = (sel + mv + ROWS.length) % ROWS.length; if (hz) { const r = ROWS[sel]; S[r.k] = Math.round(clamp(S[r.k] + hz * r.step, r.min, r.max) * 1000) / 1000; saveSettings(); } }
+      if (!fixed && (mv || hz) && rep.t <= 0) { rep.t = rep.first ? 0.12 : 0.35; rep.first = true; if (mv) sel = (sel + mv + ROWS.length) % ROWS.length; if (hz) { const r = ROWS[sel]; S[r.k] = Math.round(clamp(S[r.k] + hz * r.step, r.min, r.max) * 1000) / 1000; saveSettings(); } }
       if (!mv && !hz) { rep.t = 0; rep.first = false; }
       if (inp.x) { g = new MilkingGame(S); stage = 'play'; }
       if (inp.c || inp.q) finish({ quit: true });

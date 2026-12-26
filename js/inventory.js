@@ -158,7 +158,7 @@ window.InventoryEngine = (() => {
   const isWeaponItem = (id) => {
     if (HIDDEN.has(id) || isShared(id)) return false;
     const def = window.GameConfig && GameConfig.ITEM_DEFS && GameConfig.ITEM_DEFS[id];
-    if (!def || def.editOnly || /^edit_/.test(id)) return false;
+    if (!def || def.editOnly || def.fromFoodData || /^edit_/.test(id)) return false;   // food is counted in the bag, a hotbar slot only shows it
     return def.category !== 'collectible' && def.category !== 'wearable';
   };
   function count(p, id) {

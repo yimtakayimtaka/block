@@ -35,6 +35,17 @@ function frameBody(now) {
   const state = StateStore.state;
   const players = WorldEngine.players;
 
+  // timeline scenes: the editor owns the whole frame; a playing scene may pause the world and draws through its own camera
+  if (window.SceneEditor && SceneEditor.isOpen() && !(window.CutScenes && CutScenes.active())) { SceneEditor.frame(dt); return; }
+  // party screens freeze the world (briefing fly-round, countdown, pause, scores)
+  if (window.Party && Party.frame()) return;
+  if (window.CutScenes && CutScenes.current) {
+    if (state.screen === 'menu') CutScenes.stop();
+    else if (!CutScenes.frame(dt)) {
+      if (CutScenes.current) { InputEngine.pollJoypads(dt); WorldEngine.rebuildDirtyBatches(); CutScenes.render(); return; }
+    }
+  }
+
   if (state.screen === 'menu') {
     InputEngine.pollJoypads(dt);
     const t = now * 0.00025;
@@ -56,7 +67,7 @@ function frameBody(now) {
   }
 
   if (!state.matchEnded && !state.matchSummaryOpen) {
-    GameplayEngine.updateMatchTimer(dt);
+    if (!window.CutScenes?.current) GameplayEngine.updateMatchTimer(dt);
 
     // Group players by the level they are in. Only levels that currently have players are
     // simulated; empty levels stay frozen exactly as they were left.
@@ -107,7 +118,8 @@ function frameBody(now) {
     UIEngine.updatePerfMetricsOverlay(fpsSmooth, rawMs);
   }
 
-  UIEngine.renderScene();
+  window.CharRig?.settle?.(players);
+  if (window.CutScenes?.current) CutScenes.render(); else UIEngine.renderScene();
 }
 
 (async function bootstrapGame() {

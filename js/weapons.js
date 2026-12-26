@@ -28,7 +28,7 @@
 window.WeaponEngine = (() => {
   const FILE = 'weapons.json';
   const KINDS = ['weapon', 'gunSkin', 'bulletSkin', 'shieldSkin'];
-  const TYPES = ['gun', 'bow', 'sword', 'melee', 'bomb', 'tool', 'boomerang', 'shield', 'ball', 'grapple', 'controlrocket', 'wand', 'flute', 'ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net'];
+  const TYPES = ['gun', 'bow', 'sword', 'melee', 'bomb', 'tool', 'boomerang', 'shield', 'ball', 'grapple', 'controlrocket', 'wand', 'flute', 'ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net', 'matches', 'bucket', 'thrower', 'remote', 'possess', 'clone'];
   const DEFAULT_ENERGY = { max: 100, regenPerSec: 14, regenDelay: 1.2, resumeAt: 0.2 };
   const hooks = { liveCount: null }; // gameplay sets liveCount(player, weaponId) -> number of that player's live projectiles / bombs
   const clone = (o) => (window.CharRig ? CharRig.clone(o) : JSON.parse(JSON.stringify(o)));

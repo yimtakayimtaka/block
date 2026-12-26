@@ -27,8 +27,10 @@
       .map(r => (r && typeof r === 'object' ? { check: String(r.check || '').trim(), text: String(r.text || '').trim() } : { check: String(r || '').trim(), text: '' })).filter(r => r.check);
     const rw = q.reward || {}, items = {};
     for (const [k, v] of Object.entries(rw.items || {})) { const n = Math.floor(toNum(v)); if (k && n > 0) items[k] = n; }
+    const bp = q.blueprint && String(q.blueprint.object || '').trim() ? { object: String(q.blueprint.object).trim(), x: Math.round(toNum(q.blueprint.x)), y: Math.round(toNum(q.blueprint.y)), z: Math.round(toNum(q.blueprint.z)), level: String(q.blueprint.level || '').trim() } : null;
+    if (bp && !reqs.length) reqs.push({ check: 'blueprintdone', text: 'Build the ' + bp.object });
     return {
-      id: slug(q.id || name), name, description: String(q.description || ''), level: Math.max(1, Math.floor(toNum(q.level) || 1)), giver: String(q.giver || '').trim(),
+      id: slug(q.id || name), name, blueprint: bp, description: String(q.description || ''), level: Math.max(1, Math.floor(toNum(q.level) || 1)), giver: String(q.giver || '').trim(),
       timeLimit: Math.max(0, Math.floor(toNum(q.timeLimit))), autoStart: q.autoStart !== false, addOnTalk: !!q.addOnTalk, startWhen: String(q.startWhen || '').trim(),
       requirements: reqs, rewardMode: REWARD_MODES.includes(q.rewardMode) ? q.rewardMode : 'log',
       reward: { items, xp: Math.max(0, Math.floor(toNum(rw.xp))), script: String(rw.script || '').trim() }, next: list(q.next).map(slug)
@@ -88,7 +90,7 @@
     const changed = () => env.save && env.save();
 
     // ---- script access
-    const ctxFor = (p, r) => ({ p, roles: { hro: { p } }, qbase: r ? r.base : null, toast: (m) => say(p, m, '💬'), log: (m) => say(p, m, '💬') });
+    const ctxFor = (p, r, d) => ({ p, roles: { hro: { p } }, qbase: r ? r.base : null, qdef: d || null, toast: (m) => say(p, m, '💬'), log: (m) => say(p, m, '💬') });
     const astCache = new Map();
     function ast(code) { let a = astCache.get(code); if (a === undefined) { try { a = Q.parse(code, { expr: true }); } catch (e) { a = null; } astCache.set(code, a); } return a; }
     function value(node, ctx) { try { return { ok: true, v: Q.evalAst(node, ctx, { depth: 0 }) }; } catch (e) { return { ok: false, v: 0, error: e.message }; } }
@@ -99,6 +101,7 @@
     function measure(code, ctx) {
       const a = ast(code), out = { done: test(code, ctx), cur: null, need: null };
       if (!a) return out;
+      if (a.t === 'ns' && a.name === 'blueprintdone' && !a.args.length && ctx.qdef && ctx.qdef.blueprint && env.blueprint) { const b = ctx.qdef.blueprint, pr = env.blueprint.builtAt(b.object, b.x, b.y, b.z); if (pr) { out.cur = pr.done; out.need = pr.total; } return out; }
       if (a.t === 'ns' && COUNTING.includes(a.name) && a.args.length && a.args[a.args.length - 1].t === 'num') {
         const need = a.args[a.args.length - 1].v, r = value(Object.assign({}, a, { args: a.args.slice(0, -1) }), ctx);
         if (r.ok) { out.need = need; out.cur = Math.min(need, Math.floor(toNum(r.v))); }
@@ -112,7 +115,7 @@
       return d.requirements.map(q => {
         if (!r || r.status === 'waiting') return { label: q.text || q.check, done: false, cur: null, need: null };
         if (r.status !== 'active') return { label: q.text || q.check, done: !r.failed, cur: null, need: null };
-        return Object.assign({ label: q.text || q.check }, measure(q.check, ctxFor(p, r)));
+        return Object.assign({ label: q.text || q.check }, measure(q.check, ctxFor(p, r, d)));
       });
     }
 
@@ -146,6 +149,7 @@
     function collect(p, id) {
       const d = def(id), r = rec(p, id); if (!d || !r || r.status !== 'completed') return false;
       r.status = 'closed';   // closed first: a reward script that asks about this quest sees it finished
+      unbuild(p, d.id);
       for (const [item, n] of Object.entries(d.reward.items)) { env.give(p, item, n); say(p, 'Reward: ' + n + ' × ' + env.itemName(item), '🎁'); }
       if (d.reward.xp) { env.addXp(p, d.reward.xp); say(p, 'Reward: ' + d.reward.xp + ' XP', '🎁'); }
       if (d.reward.script) { const res = Q.run(d.reward.script, ctxFor(p, null)); if (!res.ok) say(p, 'Reward script error: ' + res.error, '⚠️'); }
@@ -154,19 +158,32 @@
     }
     function fail(p, id, why) {
       const d = def(id), r = rec(p, id); if (!r || r.status === 'closed') return false;
-      r.status = 'closed'; r.failed = true; r.why = why || 'failed'; delete r.left; delete r.base;
+      r.status = 'closed'; r.failed = true; r.why = why || 'failed'; delete r.left; delete r.base; unbuild(p, id);
       say(p, 'Quest failed: ' + (d ? d.name : id) + ' (' + r.why + ')', '❌'); fill(p); changed(); return true;
     }
-    const remove = (p, id) => { delete ps(p).q[lc(id)]; changed(); };
+    const remove = (p, id) => { unbuild(p, id); delete ps(p).q[lc(id)]; changed(); };
 
     function check(p) {
       for (const [id, r] of Object.entries(ps(p).q)) {
         if (r.status !== 'active') continue; const d = def(id); if (!d) continue;
-        const c = ctxFor(p, r); if (d.requirements.every(q => test(q.check, c))) complete(p, id);
+        if (!onLevel(p, d)) continue; const c = ctxFor(p, r, d); if (d.requirements.every(q => test(q.check, c))) complete(p, id);
       }
     }
     function offer(p) { for (const d of env.defs()) if (d.startWhen && !rec(p, d.id) && test(d.startWhen, ctxFor(p, null))) add(p, d.id); }
-    const step = (p) => { offer(p); fill(p); check(p); };
+    // a quest with a blueprint keeps it on the map while the quest is running (and until the reward is collected)
+    const bpKey = (p, id) => env.pid(p) + ':' + id;
+    const onLevel = (p, d) => !(d.blueprint && d.blueprint.level) || !env.levelName || lc(env.levelName(p)) === lc(d.blueprint.level);
+    function build(p) {
+      if (!env.blueprint) return;
+      for (const [id, r] of Object.entries(ps(p).q)) {
+        const d = def(id); if (!d || !d.blueprint || (r.status !== 'active' && r.status !== 'completed') || !onLevel(p, d)) continue;
+        const b = d.blueprint, res = env.blueprint.placeAt(b.object, b.x, b.y, b.z, bpKey(p, id), p.id || 0);
+        if (res === 'placed') { say(p, 'Blueprint placed: ' + b.object, '📐'); r.bpWarned = false; }
+        else if ((res === 'blocked' || res === 'noobject') && !r.bpWarned && r.status === 'active') { r.bpWarned = true; say(p, res === 'blocked' ? 'The blueprint spot for "' + d.name + '" is blocked' : 'No saved object called "' + b.object + '"', '⚠️'); }
+      }
+    }
+    const unbuild = (p, id) => { if (env.blueprint) env.blueprint.removeQuest(bpKey(p, lc(id))); };
+    const step = (p) => { offer(p); fill(p); build(p); check(p); };
     // talking to someone: hand in finished quests that pay out at the giver, then pick up the quests they give
     function visit(p, names) {
       const who = names.map(lc).filter(Boolean), mine = (d) => d.giver && who.includes(lc(d.giver));
@@ -181,7 +198,7 @@
       for (const [id, r] of Object.entries(ps(p).q)) {
         if (r.status !== 'active' || r.left === undefined) continue; const d = def(id); if (!d) continue;
         r.left -= dt;
-        if (r.left <= 0) { const c = ctxFor(p, r); if (d.requirements.every(q => test(q.check, c))) complete(p, id); else fail(p, id, 'out of time'); }
+        if (r.left <= 0) { const c = ctxFor(p, r, d); if (d.requirements.every(q => test(q.check, c))) complete(p, id); else fail(p, id, 'out of time'); }
       }
     }
     // things that happened, counted for good (quests measure from the moment they became active)
@@ -191,7 +208,7 @@
       else if (type === 'defeat') { const k = lc(arg) || 'unknown'; c.kills[k] = (c.kills[k] || 0) + n; }
       else if (type === 'item') c.items[arg] = (c.items[arg] || 0) + n;
     }
-    const reset = () => { env.state().players = {}; changed(); };
+    const reset = () => { for (const [pid, x] of Object.entries(env.state().players || {})) for (const id of Object.keys(x.q || {})) env.blueprint && env.blueprint.removeQuest(pid + ':' + id); env.state().players = {}; changed(); };
 
     // ---- script words. With a final number they answer yes/no ("has at least n"); without it they give the count.
     const split = (a) => { const w = a.slice(); let need = null; if (w.length && typeof w[w.length - 1] === 'number') need = w.pop(); return { name: lc(w.join(' ')), need }; };
@@ -211,6 +228,15 @@
     word('collected', 'Items gained of a kind (in a quest: since it became active), even if you used them since.', ['collected <item> [n]'], ['collected apple 5'],
       (a, ctx) => { const s = split(a); const id = env.itemId ? env.itemId(s.name) : s.name; return ans(since(ctx, c => (c.items || {})[id]), s.need); });
     word('questdone', 'Has a global quest been finished and its reward collected? 1 or 0.', ['questdone <id>'], ['questdone apples_5'], (a, ctx) => { const p = me(ctx); return bool(p && status(p, a[0]) === 'closed'); });
+
+    // blueprints: "blueprintdone" alone = the blueprint of the quest being checked, otherwise <saved object> x y z
+    const spot = (a, ctx) => { if (a.length >= 4) { const [x, y, z] = a.slice(-3).map(v => Math.round(toNum(v))); return { object: a.slice(0, -3).join(' '), x, y, z }; } return ctx.qdef && ctx.qdef.blueprint; };
+    word('blueprintdone', 'Is the blueprint built (every block in place)? In a quest with a blueprint the arguments can be left out.', ['blueprintdone', 'blueprintdone <object> x y z'], ['blueprintdone house 4 1 6'],
+      (a, ctx) => { const s = spot(a, ctx), pr = s && env.blueprint && env.blueprint.builtAt(s.object, s.x, s.y, s.z); return bool(pr && pr.pct >= 100); });
+    word('blueprintexists', 'Is there a blueprint (or the finished build) of a saved object at x y z?', ['blueprintexists <object> x y z'], ['blueprintexists house 4 1 6'],
+      (a, ctx) => { const s = spot(a, ctx); return bool(s && env.blueprint && env.blueprint.existsAt(s.object, s.x, s.y, s.z)); });
+    Q.registerNamespace('blueprintplace', { category: 'quests', doc: 'Put a blueprint of a saved object at x y z if there is none yet.', usage: ['blueprintplace <object> x y z'], examples: ['blueprintplace house 4 1 6'],
+      command(a, op, v, ctx) { const s = spot(a, ctx); return bool(s && env.blueprint && ['placed', 'exists'].includes(env.blueprint.placeAt(s.object, s.x, s.y, s.z, null, 0))); } });
 
     // "quest" keeps its old simple flags for ids that are not global quests
     const old = () => Q.store.quests;
@@ -259,6 +285,8 @@
   const notices = [];   // UI takes these
   const env = {
     defs, settings, state, itemId,
+    levelName: (p) => (p && p.roomName) || 'frontier',
+    get blueprint() { return window.Blueprint15 && Blueprint15.placeAt ? Blueprint15 : null; },
     save: () => { SG() && SG().save(); },
     pid: (p) => String((p && p.id) || 0),
     first: () => players()[0] || null,
