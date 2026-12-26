@@ -768,6 +768,882 @@
     }
    ],
    "legacy": {}
+  },
+  {
+   "id": "insect",
+   "name": "Insect (winged)",
+   "playable": false,
+   "rootBone": "body",
+   "view": {
+    "y": 0.3,
+    "d": 2.4
+   },
+   "bones": [
+    {
+     "id": "body",
+     "parent": null,
+     "pos": [
+      0,
+      0.3,
+      0
+     ],
+     "label": "Thorax",
+     "tag": "torso",
+     "hit": {
+      "a": [
+       0,
+       0,
+       -0.1
+      ],
+      "b": [
+       0,
+       0,
+       0.15
+      ],
+      "r": 0.12
+     }
+    },
+    {
+     "id": "head",
+     "parent": "body",
+     "pos": [
+      0,
+      0.02,
+      0.24
+     ],
+     "label": "Head",
+     "tag": "head",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0,
+       0,
+       0.1
+      ],
+      "r": 0.1
+     }
+    },
+    {
+     "id": "abdomen",
+     "parent": "body",
+     "pos": [
+      0,
+      -0.01,
+      -0.18
+     ],
+     "label": "Abdomen",
+     "tag": "tail",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0,
+       0,
+       -0.28
+      ],
+      "r": 0.08
+     }
+    },
+    {
+     "id": "wingR",
+     "parent": "body",
+     "pos": [
+      0.06,
+      0.06,
+      0.07
+     ],
+     "label": "Front wing (right)",
+     "tag": "torso",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.45,
+       0,
+       0
+      ],
+      "r": 0.05
+     },
+     "mirror": "wingL"
+    },
+    {
+     "id": "wingL",
+     "parent": "body",
+     "pos": [
+      -0.06,
+      0.06,
+      0.07
+     ],
+     "label": "Front wing (left)",
+     "tag": "torso",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.45,
+       0,
+       0
+      ],
+      "r": 0.05
+     },
+     "mirror": "wingR"
+    },
+    {
+     "id": "wingBR",
+     "parent": "body",
+     "pos": [
+      0.06,
+      0.05,
+      -0.08
+     ],
+     "label": "Back wing (right)",
+     "tag": "torso",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.3,
+       0,
+       -0.08
+      ],
+      "r": 0.05
+     },
+     "mirror": "wingBL"
+    },
+    {
+     "id": "wingBL",
+     "parent": "body",
+     "pos": [
+      -0.06,
+      0.05,
+      -0.08
+     ],
+     "label": "Back wing (left)",
+     "tag": "torso",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.3,
+       0,
+       -0.08
+      ],
+      "r": 0.05
+     },
+     "mirror": "wingBR"
+    },
+    {
+     "id": "legsR",
+     "parent": "body",
+     "pos": [
+      0.06,
+      -0.06,
+      0
+     ],
+     "label": "Legs (right)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.04,
+       -0.16,
+       0
+      ],
+      "r": 0.04
+     },
+     "mirror": "legsL"
+    },
+    {
+     "id": "legsL",
+     "parent": "body",
+     "pos": [
+      -0.06,
+      -0.06,
+      0
+     ],
+     "label": "Legs (left)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.04,
+       -0.16,
+       0
+      ],
+      "r": 0.04
+     },
+     "mirror": "legsR"
+    }
+   ],
+   "sockets": [
+    {
+     "id": "head_top",
+     "bone": "head",
+     "pos": [
+      0,
+      0.16,
+      0
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "id": "body",
+     "label": "Thorax",
+     "bone": "body",
+     "file": "char_i_bodies.json",
+     "zoom": {
+      "y": 0.3,
+      "d": 2.4
+     }
+    },
+    {
+     "id": "head",
+     "label": "Head",
+     "bone": "head",
+     "file": "char_i_heads.json",
+     "zoom": {
+      "y": 0.4,
+      "d": 1.4
+     }
+    },
+    {
+     "id": "abdomen",
+     "label": "Abdomen",
+     "bone": "abdomen",
+     "file": "char_i_abdomens.json",
+     "zoom": {
+      "y": 0.3,
+      "d": 2.4
+     }
+    },
+    {
+     "id": "wings",
+     "label": "Wings",
+     "bone": "wingR",
+     "file": "char_i_wings.json",
+     "zoom": {
+      "y": 0.35,
+      "d": 2.8
+     }
+    },
+    {
+     "id": "legs",
+     "label": "Legs",
+     "bone": "legsR",
+     "file": "char_i_legs.json",
+     "zoom": {
+      "y": 0.2,
+      "d": 1.6
+     }
+    }
+   ],
+   "legacy": {}
+  },
+  {
+   "id": "spider",
+   "name": "Spider / crawler",
+   "playable": false,
+   "rootBone": "body",
+   "view": {
+    "y": 0.3,
+    "d": 2.8
+   },
+   "bones": [
+    {
+     "id": "body",
+     "parent": null,
+     "pos": [
+      0,
+      0.32,
+      0
+     ],
+     "label": "Cephalothorax",
+     "tag": "torso",
+     "hit": {
+      "a": [
+       0,
+       0,
+       -0.1
+      ],
+      "b": [
+       0,
+       0,
+       0.16
+      ],
+      "r": 0.16
+     }
+    },
+    {
+     "id": "head",
+     "parent": "body",
+     "pos": [
+      0,
+      0.02,
+      0.22
+     ],
+     "label": "Head",
+     "tag": "head",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0,
+       0,
+       0.1
+      ],
+      "r": 0.1
+     }
+    },
+    {
+     "id": "abdomen",
+     "parent": "body",
+     "pos": [
+      0,
+      0.06,
+      -0.2
+     ],
+     "label": "Abdomen",
+     "tag": "tail",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0,
+       0,
+       -0.3
+      ],
+      "r": 0.2
+     }
+    },
+    {
+     "id": "leg1R",
+     "parent": "body",
+     "pos": [
+      0.13,
+      0,
+      0.19
+     ],
+     "label": "Leg 1 upper (right)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.28,
+       0.14,
+       0
+      ],
+      "r": 0.04
+     },
+     "mirror": "leg1L",
+     "rot": [
+      0,
+      -40,
+      0
+     ]
+    },
+    {
+     "id": "leg1L",
+     "parent": "body",
+     "pos": [
+      -0.13,
+      0,
+      0.19
+     ],
+     "label": "Leg 1 upper (left)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.28,
+       0.14,
+       0
+      ],
+      "r": 0.04
+     },
+     "mirror": "leg1R",
+     "rot": [
+      0,
+      40,
+      0
+     ]
+    },
+    {
+     "id": "knee1R",
+     "parent": "leg1R",
+     "pos": [
+      0.28,
+      0.14,
+      0
+     ],
+     "label": "Leg 1 lower (right)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.16,
+       -0.45,
+       0
+      ],
+      "r": 0.035
+     },
+     "mirror": "knee1L"
+    },
+    {
+     "id": "knee1L",
+     "parent": "leg1L",
+     "pos": [
+      -0.28,
+      0.14,
+      0
+     ],
+     "label": "Leg 1 lower (left)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.16,
+       -0.45,
+       0
+      ],
+      "r": 0.035
+     },
+     "mirror": "knee1R"
+    },
+    {
+     "id": "leg2R",
+     "parent": "body",
+     "pos": [
+      0.13,
+      0,
+      0.07
+     ],
+     "label": "Leg 2 upper (right)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.28,
+       0.14,
+       0
+      ],
+      "r": 0.04
+     },
+     "mirror": "leg2L",
+     "rot": [
+      0,
+      -14,
+      0
+     ]
+    },
+    {
+     "id": "leg2L",
+     "parent": "body",
+     "pos": [
+      -0.13,
+      0,
+      0.07
+     ],
+     "label": "Leg 2 upper (left)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.28,
+       0.14,
+       0
+      ],
+      "r": 0.04
+     },
+     "mirror": "leg2R",
+     "rot": [
+      0,
+      14,
+      0
+     ]
+    },
+    {
+     "id": "knee2R",
+     "parent": "leg2R",
+     "pos": [
+      0.28,
+      0.14,
+      0
+     ],
+     "label": "Leg 2 lower (right)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.16,
+       -0.45,
+       0
+      ],
+      "r": 0.035
+     },
+     "mirror": "knee2L"
+    },
+    {
+     "id": "knee2L",
+     "parent": "leg2L",
+     "pos": [
+      -0.28,
+      0.14,
+      0
+     ],
+     "label": "Leg 2 lower (left)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.16,
+       -0.45,
+       0
+      ],
+      "r": 0.035
+     },
+     "mirror": "knee2R"
+    },
+    {
+     "id": "leg3R",
+     "parent": "body",
+     "pos": [
+      0.13,
+      0,
+      -0.05
+     ],
+     "label": "Leg 3 upper (right)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.28,
+       0.14,
+       0
+      ],
+      "r": 0.04
+     },
+     "mirror": "leg3L",
+     "rot": [
+      0,
+      14,
+      0
+     ]
+    },
+    {
+     "id": "leg3L",
+     "parent": "body",
+     "pos": [
+      -0.13,
+      0,
+      -0.05
+     ],
+     "label": "Leg 3 upper (left)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.28,
+       0.14,
+       0
+      ],
+      "r": 0.04
+     },
+     "mirror": "leg3R",
+     "rot": [
+      0,
+      -14,
+      0
+     ]
+    },
+    {
+     "id": "knee3R",
+     "parent": "leg3R",
+     "pos": [
+      0.28,
+      0.14,
+      0
+     ],
+     "label": "Leg 3 lower (right)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.16,
+       -0.45,
+       0
+      ],
+      "r": 0.035
+     },
+     "mirror": "knee3L"
+    },
+    {
+     "id": "knee3L",
+     "parent": "leg3L",
+     "pos": [
+      -0.28,
+      0.14,
+      0
+     ],
+     "label": "Leg 3 lower (left)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.16,
+       -0.45,
+       0
+      ],
+      "r": 0.035
+     },
+     "mirror": "knee3R"
+    },
+    {
+     "id": "leg4R",
+     "parent": "body",
+     "pos": [
+      0.13,
+      0,
+      -0.17
+     ],
+     "label": "Leg 4 upper (right)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.28,
+       0.14,
+       0
+      ],
+      "r": 0.04
+     },
+     "mirror": "leg4L",
+     "rot": [
+      0,
+      40,
+      0
+     ]
+    },
+    {
+     "id": "leg4L",
+     "parent": "body",
+     "pos": [
+      -0.13,
+      0,
+      -0.17
+     ],
+     "label": "Leg 4 upper (left)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.28,
+       0.14,
+       0
+      ],
+      "r": 0.04
+     },
+     "mirror": "leg4R",
+     "rot": [
+      0,
+      -40,
+      0
+     ]
+    },
+    {
+     "id": "knee4R",
+     "parent": "leg4R",
+     "pos": [
+      0.28,
+      0.14,
+      0
+     ],
+     "label": "Leg 4 lower (right)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0.16,
+       -0.45,
+       0
+      ],
+      "r": 0.035
+     },
+     "mirror": "knee4L"
+    },
+    {
+     "id": "knee4L",
+     "parent": "leg4L",
+     "pos": [
+      -0.28,
+      0.14,
+      0
+     ],
+     "label": "Leg 4 lower (left)",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       -0.16,
+       -0.45,
+       0
+      ],
+      "r": 0.035
+     },
+     "mirror": "knee4R"
+    }
+   ],
+   "sockets": [
+    {
+     "id": "head_top",
+     "bone": "head",
+     "pos": [
+      0,
+      0.18,
+      0
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "id": "body",
+     "label": "Cephalothorax",
+     "bone": "body",
+     "file": "char_s_bodies.json",
+     "zoom": {
+      "y": 0.3,
+      "d": 2.4
+     }
+    },
+    {
+     "id": "head",
+     "label": "Head",
+     "bone": "head",
+     "file": "char_s_heads.json",
+     "zoom": {
+      "y": 0.35,
+      "d": 1.4
+     }
+    },
+    {
+     "id": "abdomen",
+     "label": "Abdomen",
+     "bone": "abdomen",
+     "file": "char_s_abdomens.json",
+     "zoom": {
+      "y": 0.3,
+      "d": 2.4
+     }
+    },
+    {
+     "id": "legs",
+     "label": "Legs",
+     "bone": "leg1R",
+     "file": "char_s_legs.json",
+     "zoom": {
+      "y": 0.25,
+      "d": 3.0
+     }
+    }
+   ],
+   "legacy": {}
   }
  ]
 }

@@ -1,0 +1,43 @@
+{
+ "version": 1,
+ "slot": "abdomen",
+ "parts": [
+  {
+   "id": "spider_abdomen",
+   "name": "Spider Abdomen",
+   "prims": [
+    {
+     "id": "bulb",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.02,
+      -0.18
+     ],
+     "size": [
+      0.46,
+      0.38,
+      0.52
+     ],
+     "color": "@skin",
+     "seg": 10
+    },
+    {
+     "id": "mark",
+     "type": "box",
+     "pos": [
+      0,
+      0.205,
+      -0.18
+     ],
+     "size": [
+      0.1,
+      0.03,
+      0.2
+     ],
+     "color": "@accent"
+    }
+   ]
+  }
+ ]
+}

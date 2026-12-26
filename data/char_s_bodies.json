@@ -1,0 +1,27 @@
+{
+ "version": 1,
+ "slot": "body",
+ "parts": [
+  {
+   "id": "spider_body",
+   "name": "Spider Thorax",
+   "prims": [
+    {
+     "id": "thorax",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.32,
+      0.2,
+      0.36
+     ],
+     "color": "@skin"
+    }
+   ]
+  }
+ ]
+}

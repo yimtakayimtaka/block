@@ -1,0 +1,64 @@
+{
+ "version": 1,
+ "slot": "body",
+ "parts": [
+  {
+   "id": "butterfly_body",
+   "name": "Butterfly Thorax",
+   "prims": [
+    {
+     "id": "thorax",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.12,
+      0.12,
+      0.28
+     ],
+     "color": "@pants"
+    },
+    {
+     "id": "fuzz",
+     "type": "box",
+     "pos": [
+      0,
+      0.06,
+      0
+     ],
+     "size": [
+      0.08,
+      0.03,
+      0.2
+     ],
+     "color": "@shoe"
+    }
+   ]
+  },
+  {
+   "id": "ladybird_body",
+   "name": "Ladybird Base",
+   "prims": [
+    {
+     "id": "under",
+     "type": "sphere",
+     "pos": [
+      0,
+      -0.02,
+      -0.08
+     ],
+     "size": [
+      0.4,
+      0.14,
+      0.48
+     ],
+     "color": "@pants",
+     "seg": 10
+    }
+   ]
+  }
+ ]
+}

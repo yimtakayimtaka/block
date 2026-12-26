@@ -1,0 +1,57 @@
+{
+ "version": 1,
+ "slot": "abdomen",
+ "parts": [
+  {
+   "id": "butterfly_abdomen",
+   "name": "Butterfly Abdomen",
+   "prims": [
+    {
+     "id": "belly",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      -0.1
+     ],
+     "size": [
+      0.1,
+      0.09,
+      0.3
+     ],
+     "color": "@pants"
+    },
+    {
+     "id": "band",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      -0.08
+     ],
+     "size": [
+      0.11,
+      0.1,
+      0.05
+     ],
+     "color": "@shoe"
+    },
+    {
+     "id": "end",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      -0.27
+     ],
+     "size": [
+      0.06,
+      0.06,
+      0.06
+     ],
+     "color": "@shoe"
+    }
+   ]
+  }
+ ]
+}

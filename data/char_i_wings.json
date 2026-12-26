@@ -1,0 +1,231 @@
+{
+ "version": 1,
+ "slot": "wings",
+ "parts": [
+  {
+   "id": "butterfly_wings",
+   "name": "Butterfly Wings",
+   "prims": [
+    {
+     "id": "fore",
+     "type": "box",
+     "pos": [
+      0.24,
+      0,
+      0.07
+     ],
+     "size": [
+      0.4,
+      0.014,
+      0.28
+     ],
+     "color": "@skin",
+     "bone": "wingR",
+     "mirror": true
+    },
+    {
+     "id": "foretip",
+     "type": "box",
+     "pos": [
+      0.5,
+      0,
+      0.12
+     ],
+     "size": [
+      0.14,
+      0.015,
+      0.24
+     ],
+     "color": "@pants",
+     "bone": "wingR",
+     "mirror": true
+    },
+    {
+     "id": "foreroot",
+     "type": "box",
+     "pos": [
+      0.09,
+      0,
+      0.04
+     ],
+     "size": [
+      0.14,
+      0.016,
+      0.14
+     ],
+     "color": "@pants",
+     "bone": "wingR",
+     "mirror": true
+    },
+    {
+     "id": "forespot",
+     "type": "box",
+     "pos": [
+      0.34,
+      0,
+      0.09
+     ],
+     "size": [
+      0.09,
+      0.018,
+      0.09
+     ],
+     "color": "@accent",
+     "bone": "wingR",
+     "mirror": true
+    },
+    {
+     "id": "hind",
+     "type": "box",
+     "pos": [
+      0.19,
+      -0.006,
+      -0.08
+     ],
+     "size": [
+      0.32,
+      0.012,
+      0.3
+     ],
+     "color": "@skin",
+     "bone": "wingBR",
+     "mirror": true
+    },
+    {
+     "id": "hindedge",
+     "type": "box",
+     "pos": [
+      0.19,
+      -0.006,
+      -0.25
+     ],
+     "size": [
+      0.24,
+      0.013,
+      0.05
+     ],
+     "color": "@pants",
+     "bone": "wingBR",
+     "mirror": true
+    },
+    {
+     "id": "hindspot",
+     "type": "box",
+     "pos": [
+      0.23,
+      -0.006,
+      -0.11
+     ],
+     "size": [
+      0.08,
+      0.016,
+      0.08
+     ],
+     "color": "@accent",
+     "bone": "wingBR",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "ladybird_shell",
+   "name": "Ladybird Shell",
+   "prims": [
+    {
+     "id": "elytron",
+     "type": "sphere",
+     "pos": [
+      0.065,
+      0.03,
+      -0.16
+     ],
+     "size": [
+      0.26,
+      0.26,
+      0.5
+     ],
+     "color": "@skin",
+     "seg": 10,
+     "bone": "wingR",
+     "mirror": true
+    },
+    {
+     "id": "spot1",
+     "type": "box",
+     "pos": [
+      0.1,
+      0.157,
+      -0.08
+     ],
+     "size": [
+      0.07,
+      0.015,
+      0.07
+     ],
+     "color": "@pants",
+     "bone": "wingR",
+     "mirror": true
+    },
+    {
+     "id": "spot2",
+     "type": "box",
+     "pos": [
+      0.13,
+      0.142,
+      -0.24
+     ],
+     "size": [
+      0.06,
+      0.015,
+      0.06
+     ],
+     "color": "@pants",
+     "bone": "wingR",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "clear_wings",
+   "name": "Clear Wings (bee, fly)",
+   "prims": [
+    {
+     "id": "fore",
+     "type": "box",
+     "pos": [
+      0.22,
+      0,
+      0.02
+     ],
+     "size": [
+      0.38,
+      0.01,
+      0.16
+     ],
+     "color": "#e0f2fe",
+     "opacity": 0.6,
+     "bone": "wingR",
+     "mirror": true
+    },
+    {
+     "id": "hind",
+     "type": "box",
+     "pos": [
+      0.15,
+      0,
+      -0.03
+     ],
+     "size": [
+      0.24,
+      0.01,
+      0.11
+     ],
+     "color": "#e0f2fe",
+     "opacity": 0.6,
+     "bone": "wingBR",
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

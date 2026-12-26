@@ -15,7 +15,7 @@
       "kind": "weapon",
       "name": "Punch",
       "description": "Bare knuckles.",
-      "icon": "👊",
+      "icon": "\ud83d\udc4a",
       "color": "#f43f5e",
       "type": "melee",
       "location": "hand",
@@ -54,7 +54,7 @@
       "kind": "weapon",
       "name": "Sword",
       "description": "Fast slash.",
-      "icon": "⚔️",
+      "icon": "\u2694\ufe0f",
       "color": "#e2e8f0",
       "type": "sword",
       "location": "hand",
@@ -144,7 +144,7 @@
       "kind": "weapon",
       "name": "Stick",
       "description": "A stick.",
-      "icon": "🪵",
+      "icon": "\ud83e\udeb5",
       "color": "#92400e",
       "type": "sword",
       "location": "hand",
@@ -183,7 +183,7 @@
       "kind": "weapon",
       "name": "Hammer",
       "description": "Heavy hammer.",
-      "icon": "🔨",
+      "icon": "\ud83d\udd28",
       "color": "#94a3b8",
       "type": "sword",
       "location": "hand",
@@ -237,7 +237,7 @@
       "kind": "weapon",
       "name": "Wood Axe",
       "description": "Gathering tool.",
-      "icon": "🪓",
+      "icon": "\ud83e\ude93",
       "color": "#a8a29e",
       "type": "tool",
       "location": "hand",
@@ -291,7 +291,7 @@
       "kind": "weapon",
       "name": "PickAxe",
       "description": "Gathering tool.",
-      "icon": "⛏️",
+      "icon": "\u26cf\ufe0f",
       "color": "#a8a29e",
       "type": "tool",
       "location": "hand",
@@ -345,7 +345,7 @@
       "kind": "weapon",
       "name": "Scythe",
       "description": "Gathering tool.",
-      "icon": "🌾",
+      "icon": "\ud83c\udf3e",
       "color": "#a8a29e",
       "type": "tool",
       "location": "hand",
@@ -399,7 +399,7 @@
       "kind": "weapon",
       "name": "Blaster Gun",
       "description": "The standard blaster. Other guns can inherit from it.",
-      "icon": "⚡",
+      "icon": "\u26a1",
       "color": "#38bdf8",
       "type": "gun",
       "location": "hand",
@@ -431,7 +431,7 @@
       "kind": "weapon",
       "name": "Simple Gun",
       "description": "Standard pistol.",
-      "icon": "🔫",
+      "icon": "\ud83d\udd2b",
       "color": "#fb923c",
       "type": "gun",
       "base": "gun",
@@ -450,7 +450,7 @@
       "kind": "weapon",
       "name": "Sniper Rifle",
       "description": "Scope zoom, heavy damage. Limited rounds, then a recovery time.",
-      "icon": "🎯",
+      "icon": "\ud83c\udfaf",
       "color": "#7dd3fc",
       "type": "gun",
       "base": "gun",
@@ -478,7 +478,7 @@
       "kind": "weapon",
       "name": "Bazooka",
       "description": "Radius blast. One rocket at a time. Uses the shared energy pool.",
-      "icon": "🚀",
+      "icon": "\ud83d\ude80",
       "color": "#84cc16",
       "type": "gun",
       "base": "gun",
@@ -507,7 +507,7 @@
       "kind": "weapon",
       "name": "Heavy Bazooka",
       "description": "A bigger bazooka found on the map. Pickup only, wears out after 20 shots.",
-      "icon": "🧨",
+      "icon": "\ud83e\udde8",
       "color": "#f97316",
       "type": "gun",
       "base": "bazooka",
@@ -525,7 +525,7 @@
       "kind": "weapon",
       "name": "Slime Gun",
       "description": "Example custom gun: inherits the generic gun, swaps the skin + bullet and changes the numbers.",
-      "icon": "🟢",
+      "icon": "\ud83d\udfe2",
       "color": "#22c55e",
       "type": "gun",
       "base": "gun",
@@ -550,8 +550,8 @@
       "id": "bow",
       "kind": "weapon",
       "name": "Bow & Arrow",
-      "description": "Arrows arc and stick in what they hit. Collect arrows to refill.",
-      "icon": "🏹",
+      "description": "Hold to draw (a marker shows where it will land), release to shoot. Wooden arrows burn up in fire.",
+      "icon": "\ud83c\udff9",
       "color": "#fbbf24",
       "type": "bow",
       "location": "hand",
@@ -611,14 +611,20 @@
       "projectile": {
         "behaviour": "arrow",
         "gravity": 6.5
-      }
+      },
+      "charge": {
+        "time": 1.0,
+        "minMul": 0.45,
+        "maxMul": 1.25
+      },
+      "flammable": true
     },
     {
       "id": "boomerang",
       "kind": "weapon",
       "name": "Boomerang",
       "description": "Charge throw, recall, collects items.",
-      "icon": "🪃",
+      "icon": "\ud83e\ude83",
       "color": "#d97706",
       "type": "boomerang",
       "location": "hand",
@@ -683,7 +689,7 @@
       "kind": "weapon",
       "name": "Fart Gun",
       "description": "Lingering green gas.",
-      "icon": "💨",
+      "icon": "\ud83d\udca8",
       "color": "#22c55e",
       "type": "gun",
       "location": "hand",
@@ -744,7 +750,7 @@
       "kind": "weapon",
       "name": "Trip Wire",
       "description": "Anchor to two surfaces, explodes on touch.",
-      "icon": "🧵",
+      "icon": "\ud83e\uddf5",
       "color": "#facc15",
       "type": "bomb",
       "location": "hand",
@@ -807,7 +813,7 @@
       "kind": "weapon",
       "name": "Remote Bomb",
       "description": "Sticky bomb, detonate with a second press.",
-      "icon": "📡",
+      "icon": "\ud83d\udce1",
       "color": "#94a3b8",
       "type": "bomb",
       "location": "hand",
@@ -866,7 +872,7 @@
       "kind": "weapon",
       "name": "Mine",
       "description": "Proximity mine.",
-      "icon": "💣",
+      "icon": "\ud83d\udca3",
       "color": "#64748b",
       "type": "bomb",
       "location": "hand",
@@ -926,7 +932,7 @@
       "kind": "weapon",
       "name": "Time Bomb 5s",
       "description": "Explodes after the fuse.",
-      "icon": "⏱️",
+      "icon": "\u23f1\ufe0f",
       "color": "#eab308",
       "type": "bomb",
       "location": "hand",
@@ -986,7 +992,7 @@
       "kind": "weapon",
       "name": "Ball Mode",
       "description": "Fire to curl into a ball and aim. Hold Fire to charge (listen and feel the pitch rise), release to roll. Circle cancels.",
-      "icon": "⚽",
+      "icon": "\u26bd",
       "color": "#38bdf8",
       "type": "ball",
       "location": "hand",
@@ -1066,7 +1072,7 @@
       "kind": "weapon",
       "name": "Grapple Gun",
       "description": "Aim at a tile and Fire to hook it. Hold Fire to reel yourself in. Circle lets go.",
-      "icon": "🪝",
+      "icon": "\ud83e\ude9d",
       "color": "#f59e0b",
       "type": "grapple",
       "location": "hand",
@@ -1155,7 +1161,7 @@
       "kind": "weapon",
       "name": "Control Rocket",
       "description": "Fire a rocket and steer it yourself. You stand still while it flies. Fuel, time or distance ends the control.",
-      "icon": "🛰️",
+      "icon": "\ud83d\udef0\ufe0f",
       "color": "#a855f7",
       "type": "controlrocket",
       "location": "hand",
@@ -1192,7 +1198,7 @@
       "kind": "weapon",
       "name": "Magic Wand",
       "description": "Aim, hold Fire and draw a pattern with both sticks (WASD + arrows on keyboard). Release Fire to cast. Spells are listed in data/spells.json.",
-      "icon": "🪄",
+      "icon": "\ud83e\ude84",
       "color": "#c084fc",
       "type": "wand",
       "location": "hand",
@@ -1256,7 +1262,7 @@
       "kind": "weapon",
       "name": "Flute",
       "description": "Aim, hold Fire and play notes with both sticks. Release Fire to cast the song you played.",
-      "icon": "🎶",
+      "icon": "\ud83c\udfb6",
       "color": "#22d3ee",
       "type": "flute",
       "location": "hand",
@@ -1373,7 +1379,7 @@
       "kind": "weapon",
       "name": "Shield",
       "description": "Blocks and deflects bullets. Pick your design.",
-      "icon": "🛡️",
+      "icon": "\ud83d\udee1\ufe0f",
       "color": "#2563eb",
       "type": "shield",
       "location": "hand",
@@ -1394,7 +1400,7 @@
       "id": "ghost_gun",
       "name": "Ghost Gun",
       "description": "Fire: you turn semi-transparent for 30s, then a 3 minute cooldown.",
-      "icon": "👻",
+      "icon": "\ud83d\udc7b",
       "color": "#a5b4fc",
       "type": "ghost",
       "prims": [
@@ -1452,7 +1458,7 @@
       "id": "invis_gun",
       "name": "InvisGun",
       "description": "Fire: you turn invisible for 30s (only your weapon shows), then a 4 minute cooldown.",
-      "icon": "🫥",
+      "icon": "\ud83e\udee5",
       "color": "#94a3b8",
       "type": "invis",
       "prims": [
@@ -1510,7 +1516,7 @@
       "id": "thermal_goggles",
       "name": "Thermal Goggles",
       "description": "Fire (Square) toggles thermal vision: players and animals within the radius show as heat shapes.",
-      "icon": "🌡️",
+      "icon": "\ud83c\udf21\ufe0f",
       "color": "#fb923c",
       "type": "thermal",
       "prims": [
@@ -1594,7 +1600,7 @@
       "id": "hands",
       "name": "Hands",
       "description": "Tap: scoop a tile (mud, grass, snow...), grab a player/animal (5s, 5s cooldown), or throw what you hold. Hold and release: fast push that damages whatever it hits.",
-      "icon": "✋",
+      "icon": "\u270b",
       "color": "#fcd34d",
       "type": "hands",
       "prims": [
@@ -1661,7 +1667,7 @@
       "id": "slap",
       "name": "Slap",
       "description": "Hold Fire to charge, release to slap sideways (alternates right-to-left / left-to-right). Victims fly in the slap direction and hurt what they hit.",
-      "icon": "🖐️",
+      "icon": "\ud83d\udd90\ufe0f",
       "color": "#f472b6",
       "type": "slap",
       "prims": [
@@ -1708,7 +1714,7 @@
       "id": "kick",
       "name": "Kick",
       "description": "Hold Fire to charge, release to kick. Victims are launched in an arc and hurt what they hit.",
-      "icon": "🦵",
+      "icon": "\ud83e\uddb5",
       "color": "#fb7185",
       "type": "kick",
       "prims": [
@@ -1771,7 +1777,7 @@
       "id": "map_tool",
       "name": "Map",
       "description": "Fire toggles a map of the current level. Also lets the Tracker show targets on the map.",
-      "icon": "🗺️",
+      "icon": "\ud83d\uddfa\ufe0f",
       "color": "#22c55e",
       "type": "map",
       "prims": [
@@ -1826,7 +1832,7 @@
       "id": "tracker",
       "name": "Tracker",
       "description": "Shoot a player/animal to tag it. With a Map you see it on the map, otherwise an arrow points to it.",
-      "icon": "📡",
+      "icon": "\ud83d\udce1",
       "color": "#facc15",
       "type": "tracker",
       "prims": [
@@ -1891,7 +1897,7 @@
       "id": "signal_jammer",
       "name": "Signal Jammer",
       "description": "Aim at a target: tap jams its inputs for 0.5s (5 signal); hold jams while held (10 signal/s). 10 signal, 5s recharge when empty, 3s cooldown.",
-      "icon": "📵",
+      "icon": "\ud83d\udcf5",
       "color": "#38bdf8",
       "type": "signal",
       "prims": [
@@ -1963,7 +1969,7 @@
       "id": "signal_mixer",
       "name": "Signal Mixer",
       "description": "Like the Signal Jammer, but the target's inputs are reversed.",
-      "icon": "🔀",
+      "icon": "\ud83d\udd00",
       "color": "#a78bfa",
       "type": "signal",
       "prims": [
@@ -2035,7 +2041,7 @@
       "id": "brain_jammer",
       "name": "Brain Jammer",
       "description": "Aim at a target: their screen goes black while you tap (0.5s) or hold fire. Uses the signal meter.",
-      "icon": "🧠",
+      "icon": "\ud83e\udde0",
       "color": "#f87171",
       "type": "signal",
       "prims": [
@@ -2101,7 +2107,7 @@
       "id": "brain_mixer",
       "name": "Brain Mixer",
       "description": "Aim at a target: their screen shakes and shows interference lines while you tap or hold fire.",
-      "icon": "📺",
+      "icon": "\ud83d\udcfa",
       "color": "#fb923c",
       "type": "signal",
       "prims": [
@@ -2167,7 +2173,7 @@
       "id": "mug",
       "name": "Mug",
       "description": "From behind a player, Fire steals a random weapon from them. 5s cooldown.",
-      "icon": "🧤",
+      "icon": "\ud83e\udde4",
       "color": "#78716c",
       "type": "mug",
       "prims": [
@@ -2210,7 +2216,7 @@
       "id": "handcuffs",
       "name": "Handcuffs",
       "description": "From behind a player, Fire cuffs them: no weapons. They break free by standing still and repeating button patterns (4 correct rounds); another player behind them can free them with Fire.",
-      "icon": "⛓️",
+      "icon": "\u26d3\ufe0f",
       "color": "#cbd5e1",
       "type": "cuffs",
       "prims": [
@@ -2269,7 +2275,7 @@
       "id": "torch",
       "name": "Torch",
       "description": "Triangle toggles the light, which follows your aim and lights the area. Fire swings it as a melee weapon.",
-      "icon": "🔦",
+      "icon": "\ud83d\udd26",
       "color": "#fde047",
       "type": "torch",
       "prims": [
@@ -2339,6 +2345,609 @@
         "intensity": 2.2,
         "color": "#ffe9b0",
         "angle": 0.5
+      }
+    },
+    {
+      "id": "matches",
+      "kind": "weapon",
+      "name": "Matches",
+      "description": "Lights the burnable tile in front of you.",
+      "icon": "\ud83d\udd25",
+      "color": "#f97316",
+      "type": "matches",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "stick",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.03,
+            0.03,
+            0.24
+          ],
+          "color": "#fde68a"
+        },
+        {
+          "id": "tip",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.34
+          ],
+          "size": [
+            0.06,
+            0.06,
+            0.06
+          ],
+          "color": "#ef4444"
+        }
+      ],
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.25
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "fire_bow",
+      "kind": "weapon",
+      "name": "Fire Arrows",
+      "description": "Long range fire: burning arrows light burnable tiles. Hold to draw, release to shoot.",
+      "icon": "\ud83c\udff9",
+      "color": "#f97316",
+      "type": "bow",
+      "location": "hand",
+      "customisable": [
+        "bullet"
+      ],
+      "prims": [
+        {
+          "id": "limb",
+          "type": "box",
+          "pos": [
+            0,
+            0.05,
+            0.36
+          ],
+          "size": [
+            0.07,
+            0.68,
+            0.08
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "string",
+          "type": "box",
+          "pos": [
+            0,
+            0.05,
+            0.24
+          ],
+          "size": [
+            0.02,
+            0.64,
+            0.02
+          ],
+          "color": "#facc15"
+        }
+      ],
+      "bullet": "arrow",
+      "damage": 18,
+      "range": 28,
+      "knockback": 0,
+      "speed": 24,
+      "life": 1.6,
+      "fireInterval": 0.5,
+      "maxLiveBullets": 8,
+      "animation": {
+        "type": "shoot",
+        "time": 0.28
+      },
+      "sound": {
+        "preset": "bow"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "ammoType": "arrow",
+      "projectile": {
+        "behaviour": "arrow",
+        "gravity": 6.5
+      },
+      "charge": {
+        "time": 1.0,
+        "minMul": 0.45,
+        "maxMul": 1.25
+      },
+      "flammable": false,
+      "element": "fire"
+    },
+    {
+      "id": "water_bow",
+      "kind": "weapon",
+      "name": "Water Arrows",
+      "description": "Puts out fire where it lands. Hold to draw, release to shoot.",
+      "icon": "\ud83d\udca7",
+      "color": "#38bdf8",
+      "type": "bow",
+      "location": "hand",
+      "customisable": [
+        "bullet"
+      ],
+      "prims": [
+        {
+          "id": "limb",
+          "type": "box",
+          "pos": [
+            0,
+            0.05,
+            0.36
+          ],
+          "size": [
+            0.07,
+            0.68,
+            0.08
+          ],
+          "color": "#92400e"
+        },
+        {
+          "id": "string",
+          "type": "box",
+          "pos": [
+            0,
+            0.05,
+            0.24
+          ],
+          "size": [
+            0.02,
+            0.64,
+            0.02
+          ],
+          "color": "#facc15"
+        }
+      ],
+      "bullet": "arrow",
+      "damage": 18,
+      "range": 28,
+      "knockback": 0,
+      "speed": 24,
+      "life": 1.6,
+      "fireInterval": 0.5,
+      "maxLiveBullets": 8,
+      "animation": {
+        "type": "shoot",
+        "time": 0.28
+      },
+      "sound": {
+        "preset": "bow"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "ammoType": "arrow",
+      "projectile": {
+        "behaviour": "arrow",
+        "gravity": 6.5
+      },
+      "charge": {
+        "time": 1.0,
+        "minMul": 0.45,
+        "maxMul": 1.25
+      },
+      "flammable": false,
+      "element": "water"
+    },
+    {
+      "id": "bucket",
+      "kind": "weapon",
+      "name": "Bucket",
+      "description": "Use at water to fill it, then near fire to put it out.",
+      "icon": "\ud83e\udea3",
+      "color": "#94a3b8",
+      "type": "bucket",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "pail",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.22
+          ],
+          "size": [
+            0.26,
+            0.26,
+            0.26
+          ],
+          "color": "#94a3b8"
+        }
+      ],
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.25
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "bucket": {
+        "splash": 1.2
+      }
+    },
+    {
+      "id": "watering_can",
+      "kind": "weapon",
+      "name": "Watering Can",
+      "description": "Waters the tiles shown in blue. Upgrades widen the area.",
+      "icon": "\ud83d\udebf",
+      "color": "#22c55e",
+      "type": "wateringcan",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "can",
+          "type": "cylinder",
+          "pos": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.24,
+            0.22,
+            0.24
+          ],
+          "color": "#22c55e"
+        },
+        {
+          "id": "spout",
+          "type": "box",
+          "pos": [
+            0,
+            0.04,
+            0.4
+          ],
+          "size": [
+            0.06,
+            0.06,
+            0.2
+          ],
+          "color": "#16a34a"
+        }
+      ],
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.25
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "water_balloon",
+      "kind": "weapon",
+      "name": "Water Balloon",
+      "description": "Aim with the left stick, hold to charge, release to throw. Soaks what it hits.",
+      "icon": "\ud83c\udf88",
+      "color": "#38bdf8",
+      "type": "thrower",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "b",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.18
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.2
+          ],
+          "color": "#38bdf8"
+        }
+      ],
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.25
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "throw": {
+        "element": "water",
+        "minSpeed": 6,
+        "maxSpeed": 19,
+        "chargeTime": 1.1,
+        "time": 1.1,
+        "gravity": 14,
+        "splash": 1.2,
+        "damage": 2,
+        "color": "#38bdf8",
+        "size": 0.2,
+        "fx": "floor_splash"
+      }
+    },
+    {
+      "id": "snowball",
+      "kind": "weapon",
+      "name": "Snowball",
+      "description": "Like a water balloon: aim, charge, throw. Melts into water on impact.",
+      "icon": "\u26c4",
+      "color": "#f8fafc",
+      "type": "thrower",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "b",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.18
+          ],
+          "size": [
+            0.18,
+            0.18,
+            0.18
+          ],
+          "color": "#f8fafc"
+        }
+      ],
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.25
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "throw": {
+        "element": "water",
+        "minSpeed": 7,
+        "maxSpeed": 22,
+        "time": 0.9,
+        "gravity": 14,
+        "splash": 0.8,
+        "damage": 5,
+        "color": "#f8fafc",
+        "size": 0.18,
+        "fx": "floor_splash"
+      }
+    },
+    {
+      "id": "ball_gun",
+      "kind": "weapon",
+      "name": "Ball Gun",
+      "description": "Small balls fly straight and bounce off surfaces at the angle they hit. They trigger hit switches.",
+      "icon": "\ud83d\udfe3",
+      "color": "#f472b6",
+      "type": "gun",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "body",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.14,
+            0.18,
+            0.36
+          ],
+          "color": "#db2777"
+        },
+        {
+          "id": "tip",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.02,
+            0.44
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.12
+          ],
+          "color": "#f9a8d4"
+        }
+      ],
+      "damage": 6,
+      "range": 40,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.25
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "speed": 16,
+      "life": 6,
+      "fireInterval": 0.35,
+      "maxLiveBullets": 8,
+      "projectile": {
+        "behaviour": "ricochet"
+      },
+      "ricochet": {
+        "max": 6,
+        "life": 6,
+        "radius": 0.14,
+        "bounce": 1
+      }
+    },
+    {
+      "id": "turret_remote",
+      "kind": "weapon",
+      "name": "Turret Remote",
+      "description": "Fires every turret set to Manual.",
+      "icon": "\ud83d\udce1",
+      "color": "#f43f5e",
+      "type": "remote",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "box",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.16,
+            0.08,
+            0.24
+          ],
+          "color": "#334155"
+        },
+        {
+          "id": "btn",
+          "type": "sphere",
+          "pos": [
+            0,
+            0.06,
+            0.22
+          ],
+          "size": [
+            0.07,
+            0.07,
+            0.07
+          ],
+          "color": "#ef4444"
+        }
+      ],
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.25
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "possess_tool",
+      "kind": "weapon",
+      "name": "Possess",
+      "description": "Take over a nearby creature.",
+      "icon": "\ud83d\udc7b",
+      "color": "#a78bfa",
+      "type": "possess",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "orb",
+          "type": "sphere",
+          "pos": [
+            0,
+            0,
+            0.22
+          ],
+          "size": [
+            0.18,
+            0.18,
+            0.18
+          ],
+          "color": "#a78bfa"
+        }
+      ],
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.25
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited"
+    },
+    {
+      "id": "clone_tool",
+      "kind": "weapon",
+      "name": "Clone",
+      "description": "Square records / stops, Triangle plays your clone.",
+      "icon": "\ud83d\udc65",
+      "color": "#22d3ee",
+      "type": "clone",
+      "location": "hand",
+      "prims": [
+        {
+          "id": "d",
+          "type": "box",
+          "pos": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.18,
+            0.18,
+            0.18
+          ],
+          "color": "#22d3ee"
+        }
+      ],
+      "damage": 0,
+      "range": 2,
+      "knockback": 0,
+      "animation": {
+        "type": "swing",
+        "time": 0.25
+      },
+      "sound": {
+        "preset": "none"
+      },
+      "ownership": "owned",
+      "resourceModel": "unlimited",
+      "clone": {
+        "maxTime": 20
       }
     },
     {
@@ -3143,7 +3752,7 @@
       "id": "xray_goggles",
       "name": "X-Ray Goggles",
       "description": "Fire (Square) toggles X-ray vision: black and white, see through walls; players, enemies and animals glow bright white.",
-      "icon": "🩻",
+      "icon": "\ud83e\ude7b",
       "color": "#e5e7eb",
       "type": "xray",
       "prims": [
@@ -3228,7 +3837,7 @@
       "id": "turtle",
       "name": "Turtle",
       "description": "Square: start recording moves (you cannot move). Hold a direction to record it and how long you held it, press Jump to record a jump. Square again: run the moves. Circle cancels recording.",
-      "icon": "🐢",
+      "icon": "\ud83d\udc22",
       "color": "#22c55e",
       "type": "turtle",
       "prims": [
@@ -3286,7 +3895,7 @@
       "id": "tennis_ball",
       "name": "Tennis Ball",
       "description": "Hold Square to charge, release to throw. It bounces off every surface by the angle it hits.",
-      "icon": "🎾",
+      "icon": "\ud83c\udfbe",
       "color": "#d9f99d",
       "type": "tennis",
       "prims": [
@@ -3334,7 +3943,7 @@
       "id": "mop",
       "name": "Mop",
       "description": "Square: mop the floor stain in front of you (the selected tile within the tool radius).",
-      "icon": "🧹",
+      "icon": "\ud83e\uddf9",
       "color": "#93c5fd",
       "type": "mop",
       "prims": [
@@ -3399,7 +4008,7 @@
       "id": "towel",
       "name": "Towel",
       "description": "Square: wipe a wall stain near you (the selected tile within the tool radius).",
-      "icon": "🧻",
+      "icon": "\ud83e\uddfb",
       "color": "#fde68a",
       "type": "towel",
       "prims": [
@@ -3458,7 +4067,7 @@
       "id": "vacuum",
       "name": "Vacuum Cleaner",
       "description": "Hold Square: sucks in rubbish ahead of you (slow at first, faster when close). It has a capacity; Circle (or tap Square when full) empties it where you stand. In first person you aim it freely.",
-      "icon": "🧽",
+      "icon": "\ud83e\uddfd",
       "color": "#a78bfa",
       "type": "vacuum",
       "prims": [
@@ -3539,7 +4148,7 @@
       "id": "beach_ball",
       "name": "Beach Ball",
       "description": "Square: throw it. It damages whoever it hits, then rolls to a stop. Anyone can kick it; each kick makes it hit harder.",
-      "icon": "🏐",
+      "icon": "\ud83c\udfd0",
       "color": "#f472b6",
       "type": "beachball",
       "prims": [
@@ -3601,7 +4210,7 @@
       "id": "fishing_rod",
       "name": "Fishing Rod",
       "description": "Aim at water. Hold Square to charge, release to cast. Square when the float dips for real to hook, then play the fish.",
-      "icon": "🎣",
+      "icon": "\ud83c\udfa3",
       "color": "#38bdf8",
       "type": "fishing",
       "prims": [
@@ -3674,7 +4283,7 @@
       "id": "blueprint_plan",
       "name": "Blueprint",
       "description": "Pick a saved object in its properties. Aim: green = it fits, red = blocked. Fire to place the shadow blocks, then fill them with the right tiles (easy mode: stand inside with the materials and press B / Triangle to Build).",
-      "icon": "📐",
+      "icon": "\ud83d\udcd0",
       "color": "#38bdf8",
       "type": "blueprint",
       "prims": [
@@ -3745,7 +4354,7 @@
       "id": "camera_basic",
       "name": "Camera",
       "description": "Square: open the viewfinder, Square again: shutter. Pictures are saved as level data - browse them in the Pictures tab of the user menu.",
-      "icon": "📷",
+      "icon": "\ud83d\udcf7",
       "color": "#94a3b8",
       "type": "camera",
       "prims": [
@@ -3839,7 +4448,7 @@
       "id": "camera_pro",
       "name": "Pro Camera",
       "description": "Zoom x8, 40 pictures, night vision, object and motion detection, waterproof.",
-      "icon": "📷",
+      "icon": "\ud83d\udcf7",
       "color": "#f59e0b",
       "type": "camera",
       "prims": [
@@ -3933,7 +4542,7 @@
       "id": "camera_retro",
       "name": "Retro Camera",
       "description": "Black and white, 6 pictures, no zoom.",
-      "icon": "📷",
+      "icon": "\ud83d\udcf7",
       "color": "#78716c",
       "type": "camera",
       "prims": [
@@ -4027,7 +4636,7 @@
       "id": "bug_net",
       "name": "Net",
       "description": "Square: swipe right to left. Catches anything smaller than the net head, length away from you.",
-      "icon": "🥅",
+      "icon": "\ud83e\udd45",
       "color": "#84cc16",
       "type": "net",
       "prims": [

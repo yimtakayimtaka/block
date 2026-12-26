@@ -1,0 +1,154 @@
+{
+ "version": 1,
+ "slot": "head",
+ "parts": [
+  {
+   "id": "butterfly_head",
+   "name": "Butterfly Head",
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.15,
+      0.14,
+      0.14
+     ],
+     "color": "@pants"
+    },
+    {
+     "id": "eye",
+     "type": "box",
+     "pos": [
+      0.065,
+      0.02,
+      0.05
+     ],
+     "size": [
+      0.05,
+      0.06,
+      0.05
+     ],
+     "color": "#111827",
+     "mirror": true
+    },
+    {
+     "id": "feeler",
+     "type": "box",
+     "pos": [
+      0.07,
+      0.13,
+      0.1
+     ],
+     "size": [
+      0.015,
+      0.2,
+      0.015
+     ],
+     "color": "@pants",
+     "mirror": true,
+     "rot": [
+      35,
+      0,
+      -20
+     ]
+    },
+    {
+     "id": "tip",
+     "type": "box",
+     "pos": [
+      0.105,
+      0.215,
+      0.16
+     ],
+     "size": [
+      0.045,
+      0.045,
+      0.045
+     ],
+     "color": "@accent",
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "id": "ladybird_head",
+   "name": "Ladybird Head",
+   "prims": [
+    {
+     "id": "skull",
+     "type": "box",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.2,
+      0.13,
+      0.13
+     ],
+     "color": "@pants"
+    },
+    {
+     "id": "eye",
+     "type": "box",
+     "pos": [
+      0.06,
+      0.02,
+      0.068
+     ],
+     "size": [
+      0.05,
+      0.04,
+      0.01
+     ],
+     "color": "#f8fafc",
+     "mirror": true
+    },
+    {
+     "id": "feeler",
+     "type": "box",
+     "pos": [
+      0.07,
+      0.13,
+      0.1
+     ],
+     "size": [
+      0.015,
+      0.2,
+      0.015
+     ],
+     "color": "@pants",
+     "mirror": true,
+     "rot": [
+      35,
+      0,
+      -20
+     ]
+    },
+    {
+     "id": "tip",
+     "type": "box",
+     "pos": [
+      0.105,
+      0.215,
+      0.16
+     ],
+     "size": [
+      0.045,
+      0.045,
+      0.045
+     ],
+     "color": "@accent",
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

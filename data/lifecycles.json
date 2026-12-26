@@ -1,0 +1,371 @@
+{
+ "version": 1,
+ "cycles": [
+  {
+   "id": "butterfly",
+   "name": "Butterfly",
+   "desc": "Egg, caterpillar, chrysalis and one of three butterflies. Better care reaches rarer colours.",
+   "type": "animal",
+   "start": "egg",
+   "stages": [
+    {
+     "id": "egg",
+     "name": "Egg",
+     "desc": "A tiny egg.",
+     "model": "shape:egg",
+     "scale": 1,
+     "duration": {
+      "n": 2,
+      "unit": "hours"
+     },
+     "every": {
+      "n": 1,
+      "unit": "hours"
+     },
+     "food": "",
+     "amount": 0,
+     "water": 0,
+     "temp": null,
+     "pass": 50,
+     "next": [
+      {
+       "to": "caterpillar",
+       "need": 0
+      }
+     ],
+     "harvest": null
+    },
+    {
+     "id": "caterpillar",
+     "name": "Caterpillar",
+     "desc": "Always hungry.",
+     "model": "shape:caterpillar",
+     "scale": 1,
+     "duration": {
+      "n": 1,
+      "unit": "days"
+     },
+     "every": {
+      "n": 6,
+      "unit": "hours"
+     },
+     "food": "apple",
+     "amount": 1,
+     "water": 0,
+     "temp": null,
+     "pass": 50,
+     "next": [
+      {
+       "to": "chrysalis",
+       "need": 0
+      }
+     ],
+     "harvest": null
+    },
+    {
+     "id": "chrysalis",
+     "name": "Chrysalis",
+     "desc": "Changing inside.",
+     "model": "shape:cocoon",
+     "scale": 1,
+     "duration": {
+      "n": 12,
+      "unit": "hours"
+     },
+     "every": {
+      "n": 1,
+      "unit": "hours"
+     },
+     "food": "",
+     "amount": 0,
+     "water": 0,
+     "temp": null,
+     "pass": 50,
+     "next": [
+      {
+       "to": "yellow",
+       "need": 70
+      },
+      {
+       "to": "blue",
+       "need": 80
+      },
+      {
+       "to": "red",
+       "need": 90
+      }
+     ],
+     "harvest": null
+    },
+    {
+     "id": "yellow",
+     "name": "Yellow butterfly",
+     "desc": "A cheerful butterfly.",
+     "model": "yellow_butterfly",
+     "scale": 1,
+     "duration": {
+      "n": 10,
+      "unit": "days"
+     },
+     "every": {
+      "n": 1,
+      "unit": "days"
+     },
+     "food": "apple",
+     "amount": 1,
+     "water": 0,
+     "temp": null,
+     "pass": 50,
+     "next": [],
+     "harvest": null
+    },
+    {
+     "id": "blue",
+     "name": "Blue butterfly",
+     "desc": "A rarer butterfly.",
+     "model": "blue_butterfly",
+     "scale": 1,
+     "duration": {
+      "n": 20,
+      "unit": "days"
+     },
+     "every": {
+      "n": 1,
+      "unit": "days"
+     },
+     "food": "apple",
+     "amount": 1,
+     "water": 0,
+     "temp": null,
+     "pass": 50,
+     "next": [],
+     "harvest": null
+    },
+    {
+     "id": "red",
+     "name": "Red butterfly",
+     "desc": "The rarest. It lives forever.",
+     "model": "red_butterfly",
+     "scale": 1,
+     "duration": null,
+     "every": {
+      "n": 1,
+      "unit": "days"
+     },
+     "food": "apple",
+     "amount": 1,
+     "water": 0,
+     "temp": null,
+     "pass": 50,
+     "next": [],
+     "harvest": null
+    }
+   ]
+  },
+  {
+   "id": "bear",
+   "name": "Bear",
+   "desc": "A cub grows into a bear.",
+   "type": "animal",
+   "start": "cub",
+   "stages": [
+    {
+     "id": "cub",
+     "name": "Baby bear",
+     "desc": "Small and playful.",
+     "model": "baby_bear",
+     "scale": 1,
+     "duration": {
+      "n": 3,
+      "unit": "days"
+     },
+     "every": {
+      "n": 8,
+      "unit": "hours"
+     },
+     "food": "apple",
+     "amount": 2,
+     "water": 0,
+     "temp": null,
+     "pass": 50,
+     "next": [
+      {
+       "to": "grown",
+       "need": 0
+      }
+     ],
+     "harvest": null
+    },
+    {
+     "id": "grown",
+     "name": "Bear",
+     "desc": "Big and strong.",
+     "model": "bear",
+     "scale": 1,
+     "duration": null,
+     "every": {
+      "n": 1,
+      "unit": "days"
+     },
+     "food": "bread",
+     "amount": 2,
+     "water": 0,
+     "temp": null,
+     "pass": 50,
+     "next": [],
+     "harvest": null
+    }
+   ]
+  },
+  {
+   "id": "tomato",
+   "name": "Tomato plant",
+   "desc": "Seed to harvest. Water it and keep it warm.",
+   "type": "plant",
+   "start": "seed",
+   "stages": [
+    {
+     "id": "seed",
+     "name": "Seed",
+     "desc": "Just sown.",
+     "model": "shape:seed",
+     "scale": 1,
+     "duration": {
+      "n": 6,
+      "unit": "hours"
+     },
+     "every": {
+      "n": 3,
+      "unit": "hours"
+     },
+     "food": "",
+     "amount": 0,
+     "water": 1,
+     "temp": null,
+     "pass": 50,
+     "next": [
+      {
+       "to": "sprout",
+       "need": 0
+      }
+     ],
+     "harvest": null
+    },
+    {
+     "id": "sprout",
+     "name": "Sprout",
+     "desc": "First leaves.",
+     "model": "shape:sprout",
+     "scale": 1,
+     "duration": {
+      "n": 1,
+      "unit": "days"
+     },
+     "every": {
+      "n": 12,
+      "unit": "hours"
+     },
+     "food": "",
+     "amount": 0,
+     "water": 1,
+     "temp": {
+      "min": 10,
+      "max": 32
+     },
+     "pass": 50,
+     "next": [
+      {
+       "to": "bush",
+       "need": 0
+      }
+     ],
+     "harvest": null
+    },
+    {
+     "id": "bush",
+     "name": "Young plant",
+     "desc": "Growing tall.",
+     "model": "shape:bush",
+     "scale": 1,
+     "duration": {
+      "n": 2,
+      "unit": "days"
+     },
+     "every": {
+      "n": 12,
+      "unit": "hours"
+     },
+     "food": "",
+     "amount": 0,
+     "water": 2,
+     "temp": {
+      "min": 12,
+      "max": 30
+     },
+     "pass": 50,
+     "next": [
+      {
+       "to": "fruit",
+       "need": 0
+      },
+      {
+       "to": "bumper",
+       "need": 85
+      }
+     ],
+     "harvest": null
+    },
+    {
+     "id": "fruit",
+     "name": "Ripe",
+     "desc": "Ready to pick.",
+     "model": "shape:fruit",
+     "scale": 1,
+     "duration": {
+      "n": 3,
+      "unit": "days"
+     },
+     "every": {
+      "n": 1,
+      "unit": "days"
+     },
+     "food": "",
+     "amount": 0,
+     "water": 1,
+     "temp": null,
+     "pass": 50,
+     "next": [],
+     "harvest": {
+      "item": "tomato",
+      "count": 3
+     }
+    },
+    {
+     "id": "bumper",
+     "name": "Bumper crop",
+     "desc": "Heavy with tomatoes.",
+     "model": "shape:fruit",
+     "scale": 1.35,
+     "duration": {
+      "n": 3,
+      "unit": "days"
+     },
+     "every": {
+      "n": 1,
+      "unit": "days"
+     },
+     "food": "",
+     "amount": 0,
+     "water": 1,
+     "temp": null,
+     "pass": 50,
+     "next": [],
+     "harvest": {
+      "item": "tomato",
+      "count": 6
+     }
+    }
+   ]
+  }
+ ]
+}

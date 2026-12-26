@@ -226,6 +226,76 @@
       }
     },
     {
+      "name": "story_rock",
+      "group": "map",
+      "data": {
+        "label": "Story Rock",
+        "color": 5722958,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "sphere",
+            "x": 1.04,
+            "y": 0.86,
+            "z": 1.04,
+            "px": 0,
+            "py": -0.06,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 5722958
+          },
+          {
+            "shape": "sphere",
+            "x": 0.6,
+            "y": 0.55,
+            "z": 0.6,
+            "px": -0.18,
+            "py": 0.24,
+            "pz": 0.1,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 7893356
+          },
+          {
+            "shape": "sphere",
+            "x": 0.5,
+            "y": 0.46,
+            "z": 0.5,
+            "px": 0.22,
+            "py": 0.2,
+            "pz": -0.14,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4472892
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "story_rock",
+          "animation": {
+            "animated": false
+          },
+          "group": "rocks"
+        },
+        "hex": "#57534e"
+      }
+    },
+    {
       "name": "building",
       "group": "map",
       "data": {
@@ -4277,7 +4347,7 @@
       "name": "trap_grass",
       "group": "surface",
       "data": {
-        "label": "🪤 Grass (Normal)",
+        "label": "\ud83e\udea4 Grass (Normal)",
         "color": 4906624,
         "isCollectible": false,
         "dimensions3d": {
@@ -4314,7 +4384,7 @@
       "name": "trap_dirt",
       "group": "surface",
       "data": {
-        "label": "🪤 Dirt (Normal)",
+        "label": "\ud83e\udea4 Dirt (Normal)",
         "color": 8736014,
         "isCollectible": false,
         "dimensions3d": {
@@ -4351,7 +4421,7 @@
       "name": "trap_ice",
       "group": "surface",
       "data": {
-        "label": "🪤 Ice Floor",
+        "label": "\ud83e\udea4 Ice Floor",
         "color": 8246268,
         "isCollectible": false,
         "dimensions3d": {
@@ -4388,7 +4458,7 @@
       "name": "trap_mud",
       "group": "surface",
       "data": {
-        "label": "🪤 Mud Floor",
+        "label": "\ud83e\udea4 Mud Floor",
         "color": 4528643,
         "isCollectible": false,
         "dimensions3d": {
@@ -4425,7 +4495,7 @@
       "name": "trap_stone",
       "group": "surface",
       "data": {
-        "label": "🪤 Stone",
+        "label": "\ud83e\udea4 Stone",
         "color": 6583435,
         "isCollectible": false,
         "dimensions3d": {
@@ -4462,7 +4532,7 @@
       "name": "trap_building",
       "group": "surface",
       "data": {
-        "label": "🪤 Building Wall",
+        "label": "\ud83e\udea4 Building Wall",
         "color": 13358561,
         "isCollectible": false,
         "dimensions3d": {
@@ -4499,7 +4569,7 @@
       "name": "trap_wood",
       "group": "surface",
       "data": {
-        "label": "🪤 Wood Log",
+        "label": "\ud83e\udea4 Wood Log",
         "color": 10576391,
         "isCollectible": false,
         "dimensions3d": {
@@ -4536,7 +4606,7 @@
       "name": "trap_leaves",
       "group": "surface",
       "data": {
-        "label": "🪤 Leaves",
+        "label": "\ud83e\udea4 Leaves",
         "color": 1409085,
         "isCollectible": false,
         "dimensions3d": {
@@ -4573,7 +4643,7 @@
       "name": "trap_ladder",
       "group": "surface",
       "data": {
-        "label": "🪤 Climb Wall",
+        "label": "\ud83e\udea4 Climb Wall",
         "color": 14251782,
         "isCollectible": false,
         "dimensions3d": {
@@ -4610,7 +4680,7 @@
       "name": "trap_water",
       "group": "surface",
       "data": {
-        "label": "🪤 Water",
+        "label": "\ud83e\udea4 Water",
         "color": 959977,
         "isCollectible": false,
         "dimensions3d": {
@@ -4647,7 +4717,7 @@
       "name": "trap_crate",
       "group": "surface",
       "data": {
-        "label": "🪤 Push Crate",
+        "label": "\ud83e\udea4 Push Crate",
         "color": 14251782,
         "isCollectible": false,
         "dimensions3d": {
@@ -4684,7 +4754,7 @@
       "name": "trap_bin",
       "group": "surface",
       "data": {
-        "label": "🪤 Crouch Bin",
+        "label": "\ud83e\udea4 Crouch Bin",
         "color": 4674921,
         "isCollectible": false,
         "dimensions3d": {
@@ -4721,7 +4791,7 @@
       "name": "trap_iron",
       "group": "surface",
       "data": {
-        "label": "🪤 Scrap Ore",
+        "label": "\ud83e\udea4 Scrap Ore",
         "color": 9741240,
         "isCollectible": false,
         "dimensions3d": {
@@ -4758,7 +4828,7 @@
       "name": "trap_spawn",
       "group": "surface",
       "data": {
-        "label": "🪤 Spawn Point",
+        "label": "\ud83e\udea4 Spawn Point",
         "color": 1096065,
         "isCollectible": false,
         "dimensions3d": {
@@ -4795,7 +4865,7 @@
       "name": "trap_fire",
       "group": "surface",
       "data": {
-        "label": "🪤 Fire Tile",
+        "label": "\ud83e\udea4 Fire Tile",
         "color": 16347926,
         "isCollectible": false,
         "dimensions3d": {
@@ -4832,7 +4902,7 @@
       "name": "trap_spikes",
       "group": "surface",
       "data": {
-        "label": "🪤 Spike Tile",
+        "label": "\ud83e\udea4 Spike Tile",
         "color": 9741240,
         "isCollectible": false,
         "dimensions3d": {
@@ -4869,7 +4939,7 @@
       "name": "trap_lava",
       "group": "surface",
       "data": {
-        "label": "🪤 Lava Hazard",
+        "label": "\ud83e\udea4 Lava Hazard",
         "color": 14427686,
         "isCollectible": false,
         "dimensions3d": {
@@ -4906,7 +4976,7 @@
       "name": "trap_arrow_trap",
       "group": "surface",
       "data": {
-        "label": "🪤 Arrow Trap Blk",
+        "label": "\ud83e\udea4 Arrow Trap Blk",
         "color": 3359061,
         "isCollectible": false,
         "dimensions3d": {
@@ -4943,7 +5013,7 @@
       "name": "trap_jump_tile",
       "group": "surface",
       "data": {
-        "label": "🪤 Jump Tile (2x)",
+        "label": "\ud83e\udea4 Jump Tile (2x)",
         "color": 11032055,
         "isCollectible": false,
         "dimensions3d": {
@@ -4980,7 +5050,7 @@
       "name": "trap_sticky_tile",
       "group": "surface",
       "data": {
-        "label": "🪤 Sticky Tile (3s)",
+        "label": "\ud83e\udea4 Sticky Tile (3s)",
         "color": 8702998,
         "isCollectible": false,
         "dimensions3d": {
@@ -5017,7 +5087,7 @@
       "name": "trap_teleport_tile",
       "group": "surface",
       "data": {
-        "label": "🪤 Teleport Tile",
+        "label": "\ud83e\udea4 Teleport Tile",
         "color": 440020,
         "isCollectible": false,
         "dimensions3d": {
@@ -5054,7 +5124,7 @@
       "name": "trap_teleportA",
       "group": "surface",
       "data": {
-        "label": "🪤 Teleport A",
+        "label": "\ud83e\udea4 Teleport A",
         "color": 440020,
         "isCollectible": false,
         "dimensions3d": {
@@ -5091,7 +5161,7 @@
       "name": "trap_teleportB",
       "group": "surface",
       "data": {
-        "label": "🪤 Teleport B",
+        "label": "\ud83e\udea4 Teleport B",
         "color": 1096065,
         "isCollectible": false,
         "dimensions3d": {
@@ -5128,7 +5198,7 @@
       "name": "trap_teleportC",
       "group": "surface",
       "data": {
-        "label": "🪤 Teleport C",
+        "label": "\ud83e\udea4 Teleport C",
         "color": 16096779,
         "isCollectible": false,
         "dimensions3d": {
@@ -5165,7 +5235,7 @@
       "name": "trap_teleportD",
       "group": "surface",
       "data": {
-        "label": "🪤 Teleport D",
+        "label": "\ud83e\udea4 Teleport D",
         "color": 11032055,
         "isCollectible": false,
         "dimensions3d": {
@@ -5202,7 +5272,7 @@
       "name": "trap_teleportE",
       "group": "surface",
       "data": {
-        "label": "🪤 Teleport E",
+        "label": "\ud83e\udea4 Teleport E",
         "color": 16007006,
         "isCollectible": false,
         "dimensions3d": {
@@ -5239,7 +5309,7 @@
       "name": "trap_zip1",
       "group": "surface",
       "data": {
-        "label": "🪤 Zip Wire 1",
+        "label": "\ud83e\udea4 Zip Wire 1",
         "color": 16436245,
         "isCollectible": false,
         "dimensions3d": {
@@ -5276,7 +5346,7 @@
       "name": "trap_zip2",
       "group": "surface",
       "data": {
-        "label": "🪤 Zip Wire 2",
+        "label": "\ud83e\udea4 Zip Wire 2",
         "color": 15381256,
         "isCollectible": false,
         "dimensions3d": {
@@ -5313,7 +5383,7 @@
       "name": "trap_zip3",
       "group": "surface",
       "data": {
-        "label": "🪤 Zip Wire 3",
+        "label": "\ud83e\udea4 Zip Wire 3",
         "color": 16638023,
         "isCollectible": false,
         "dimensions3d": {
@@ -5350,7 +5420,7 @@
       "name": "trap_zip4",
       "group": "surface",
       "data": {
-        "label": "🪤 Zip Wire 4",
+        "label": "\ud83e\udea4 Zip Wire 4",
         "color": 16498468,
         "isCollectible": false,
         "dimensions3d": {
@@ -5387,7 +5457,7 @@
       "name": "trap_zip5",
       "group": "surface",
       "data": {
-        "label": "🪤 Zip Wire 5",
+        "label": "\ud83e\udea4 Zip Wire 5",
         "color": 16096779,
         "isCollectible": false,
         "dimensions3d": {
@@ -5424,7 +5494,7 @@
       "name": "trap_zip6",
       "group": "surface",
       "data": {
-        "label": "🪤 Zip Wire 6",
+        "label": "\ud83e\udea4 Zip Wire 6",
         "color": 15357964,
         "isCollectible": false,
         "dimensions3d": {
@@ -5461,7 +5531,7 @@
       "name": "trap_zip7",
       "group": "surface",
       "data": {
-        "label": "🪤 Zip Wire 7",
+        "label": "\ud83e\udea4 Zip Wire 7",
         "color": 14251782,
         "isCollectible": false,
         "dimensions3d": {
@@ -5498,7 +5568,7 @@
       "name": "trap_zip8",
       "group": "surface",
       "data": {
-        "label": "🪤 Zip Wire 8",
+        "label": "\ud83e\udea4 Zip Wire 8",
         "color": 13273604,
         "isCollectible": false,
         "dimensions3d": {
@@ -5535,7 +5605,7 @@
       "name": "trap_moving_lr",
       "group": "surface",
       "data": {
-        "label": "🪤 Mover L/R",
+        "label": "\ud83e\udea4 Mover L/R",
         "color": 959977,
         "isCollectible": false,
         "dimensions3d": {
@@ -5572,7 +5642,7 @@
       "name": "trap_moving_ud",
       "group": "surface",
       "data": {
-        "label": "🪤 Lift U/D",
+        "label": "\ud83e\udea4 Lift U/D",
         "color": 1357990,
         "isCollectible": false,
         "dimensions3d": {
@@ -5609,7 +5679,7 @@
       "name": "trap_moving_rot",
       "group": "surface",
       "data": {
-        "label": "🪤 Spinner Bar",
+        "label": "\ud83e\udea4 Spinner Bar",
         "color": 16347926,
         "isCollectible": false,
         "dimensions3d": {
@@ -5646,7 +5716,7 @@
       "name": "trap_bamboo_stalk",
       "group": "surface",
       "data": {
-        "label": "🪤 Bamboo Stalk",
+        "label": "\ud83e\udea4 Bamboo Stalk",
         "color": 2278750,
         "isCollectible": false,
         "dimensions3d": {
@@ -5683,7 +5753,7 @@
       "name": "trap_short_grass",
       "group": "surface",
       "data": {
-        "label": "🪤 Short Grass (1 Tile)",
+        "label": "\ud83e\udea4 Short Grass (1 Tile)",
         "color": 2278750,
         "isCollectible": false,
         "dimensions3d": {
@@ -5720,7 +5790,7 @@
       "name": "trap_tall_grass",
       "group": "surface",
       "data": {
-        "label": "🪤 Tall Grass (2 Tiles)",
+        "label": "\ud83e\udea4 Tall Grass (2 Tiles)",
         "color": 4906624,
         "isCollectible": false,
         "dimensions3d": {
@@ -5757,7 +5827,7 @@
       "name": "trap_scenery_pot",
       "group": "surface",
       "data": {
-        "label": "🪤 Clay Pot",
+        "label": "\ud83e\udea4 Clay Pot",
         "color": 12730636,
         "isCollectible": false,
         "dimensions3d": {
@@ -5794,7 +5864,7 @@
       "name": "trap_scenery_vase",
       "group": "surface",
       "data": {
-        "label": "🪤 Decor Vase",
+        "label": "\ud83e\udea4 Decor Vase",
         "color": 165063,
         "isCollectible": false,
         "dimensions3d": {
@@ -5831,7 +5901,7 @@
       "name": "trap_scenery_sign",
       "group": "surface",
       "data": {
-        "label": "🪤 Wood Sign",
+        "label": "\ud83e\udea4 Wood Sign",
         "color": 11817737,
         "isCollectible": false,
         "dimensions3d": {
@@ -5868,7 +5938,7 @@
       "name": "trap_scenery_crate",
       "group": "surface",
       "data": {
-        "label": "🪤 Decor Crate",
+        "label": "\ud83e\udea4 Decor Crate",
         "color": 14251782,
         "isCollectible": false,
         "dimensions3d": {
@@ -5905,7 +5975,7 @@
       "name": "trap_scenery_chest",
       "group": "surface",
       "data": {
-        "label": "🪤 Decor Chest",
+        "label": "\ud83e\udea4 Decor Chest",
         "color": 10576391,
         "isCollectible": false,
         "dimensions3d": {
@@ -5942,7 +6012,7 @@
       "name": "trap_chair",
       "group": "surface",
       "data": {
-        "label": "🪤 Wood Chair",
+        "label": "\ud83e\udea4 Wood Chair",
         "color": 11817737,
         "isCollectible": false,
         "dimensions3d": {
@@ -5979,7 +6049,7 @@
       "name": "trap_bench",
       "group": "surface",
       "data": {
-        "label": "🪤 Park Bench",
+        "label": "\ud83e\udea4 Park Bench",
         "color": 9584654,
         "isCollectible": false,
         "dimensions3d": {
@@ -6016,7 +6086,7 @@
       "name": "trap_stool",
       "group": "surface",
       "data": {
-        "label": "🪤 Round Stool",
+        "label": "\ud83e\udea4 Round Stool",
         "color": 14251782,
         "isCollectible": false,
         "dimensions3d": {
@@ -6053,7 +6123,7 @@
       "name": "trap_door",
       "group": "surface",
       "data": {
-        "label": "🪤 Room Door",
+        "label": "\ud83e\udea4 Room Door",
         "color": 9584654,
         "isCollectible": false,
         "dimensions3d": {
@@ -6090,7 +6160,7 @@
       "name": "trap_simple_door",
       "group": "surface",
       "data": {
-        "label": "🪤 Simple Door",
+        "label": "\ud83e\udea4 Simple Door",
         "color": 2450411,
         "isCollectible": false,
         "dimensions3d": {
@@ -6127,7 +6197,7 @@
       "name": "trap_gate",
       "group": "surface",
       "data": {
-        "label": "🪤 Gate (2x2)",
+        "label": "\ud83e\udea4 Gate (2x2)",
         "color": 7877903,
         "isCollectible": false,
         "dimensions3d": {
@@ -6164,7 +6234,7 @@
       "name": "trap_window",
       "group": "surface",
       "data": {
-        "label": "🪤 Window (2x1)",
+        "label": "\ud83e\udea4 Window (2x1)",
         "color": 3718648,
         "isCollectible": false,
         "dimensions3d": {
@@ -6201,7 +6271,7 @@
       "name": "trap_bed",
       "group": "surface",
       "data": {
-        "label": "🪤 Cozy Bed",
+        "label": "\ud83e\udea4 Cozy Bed",
         "color": 3900150,
         "isCollectible": false,
         "dimensions3d": {
@@ -6238,7 +6308,7 @@
       "name": "trap_glass_clear",
       "group": "surface",
       "data": {
-        "label": "🪤 Clear Glass Tile",
+        "label": "\ud83e\udea4 Clear Glass Tile",
         "color": 14870768,
         "isCollectible": false,
         "dimensions3d": {
@@ -6275,7 +6345,7 @@
       "name": "trap_glass_red",
       "group": "surface",
       "data": {
-        "label": "🪤 Red Glass Tile",
+        "label": "\ud83e\udea4 Red Glass Tile",
         "color": 15680580,
         "isCollectible": false,
         "dimensions3d": {
@@ -6312,7 +6382,7 @@
       "name": "trap_glass_blue",
       "group": "surface",
       "data": {
-        "label": "🪤 Blue Glass Tile",
+        "label": "\ud83e\udea4 Blue Glass Tile",
         "color": 3900150,
         "isCollectible": false,
         "dimensions3d": {
@@ -6349,7 +6419,7 @@
       "name": "trap_glass_green",
       "group": "surface",
       "data": {
-        "label": "🪤 Green Glass Tile",
+        "label": "\ud83e\udea4 Green Glass Tile",
         "color": 2278750,
         "isCollectible": false,
         "dimensions3d": {
@@ -6386,7 +6456,7 @@
       "name": "trap_glass_yellow",
       "group": "surface",
       "data": {
-        "label": "🪤 Yellow Glass Tile",
+        "label": "\ud83e\udea4 Yellow Glass Tile",
         "color": 15381256,
         "isCollectible": false,
         "dimensions3d": {
@@ -6423,7 +6493,7 @@
       "name": "trap_glass_purple",
       "group": "surface",
       "data": {
-        "label": "🪤 Purple Glass Tile",
+        "label": "\ud83e\udea4 Purple Glass Tile",
         "color": 11032055,
         "isCollectible": false,
         "dimensions3d": {
@@ -6460,7 +6530,7 @@
       "name": "trap_glass_orange",
       "group": "surface",
       "data": {
-        "label": "🪤 Orange Glass Tile",
+        "label": "\ud83e\udea4 Orange Glass Tile",
         "color": 16347926,
         "isCollectible": false,
         "dimensions3d": {
@@ -6497,7 +6567,7 @@
       "name": "trap_glass_pink",
       "group": "surface",
       "data": {
-        "label": "🪤 Pink Glass Tile",
+        "label": "\ud83e\udea4 Pink Glass Tile",
         "color": 15485081,
         "isCollectible": false,
         "dimensions3d": {
@@ -6534,7 +6604,7 @@
       "name": "trap_slip",
       "group": "surface",
       "data": {
-        "label": "🪤 Slip Trap",
+        "label": "\ud83e\udea4 Slip Trap",
         "color": 3718648,
         "isCollectible": false,
         "dimensions3d": {
@@ -6571,7 +6641,7 @@
       "name": "trap_stick",
       "group": "surface",
       "data": {
-        "label": "🪤 Stick Trap",
+        "label": "\ud83e\udea4 Stick Trap",
         "color": 13273604,
         "isCollectible": false,
         "dimensions3d": {
@@ -6608,7 +6678,7 @@
       "name": "trap_hole",
       "group": "surface",
       "data": {
-        "label": "🪤 Hole Trap",
+        "label": "\ud83e\udea4 Hole Trap",
         "color": 1973067,
         "isCollectible": false,
         "dimensions3d": {
@@ -6645,7 +6715,7 @@
       "name": "trap_clamp",
       "group": "surface",
       "data": {
-        "label": "🪤 Clamp Trap",
+        "label": "\ud83e\udea4 Clamp Trap",
         "color": 16007006,
         "isCollectible": false,
         "dimensions3d": {
@@ -6682,7 +6752,7 @@
       "name": "trap_noose",
       "group": "surface",
       "data": {
-        "label": "🪤 Noose Trap",
+        "label": "\ud83e\udea4 Noose Trap",
         "color": 15381256,
         "isCollectible": false,
         "dimensions3d": {
@@ -6719,7 +6789,7 @@
       "name": "spawn_car_red",
       "group": "action",
       "data": {
-        "label": "🚗 Car (Crimson)",
+        "label": "\ud83d\ude97 Car (Crimson)",
         "color": 14753096,
         "isCollectible": false,
         "dimensions3d": {
@@ -6928,7 +6998,7 @@
       "name": "spawn_car_amber",
       "group": "action",
       "data": {
-        "label": "🚕 Car (Amber)",
+        "label": "\ud83d\ude95 Car (Amber)",
         "color": 16096779,
         "isCollectible": false,
         "dimensions3d": {
@@ -7137,7 +7207,7 @@
       "name": "spawn_swing",
       "group": "action",
       "data": {
-        "label": "🎢 Swing Set",
+        "label": "\ud83c\udfa2 Swing Set",
         "color": 15680580,
         "isCollectible": false,
         "dimensions3d": {
@@ -7236,10 +7306,73 @@
       }
     },
     {
+      "name": "spawn_enemy",
+      "group": "action",
+      "data": {
+        "label": "\ud83d\udc7e Enemy",
+        "color": 8141549,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 0.8,
+          "y": 1.0,
+          "z": 0.8
+        },
+        "parts": [
+          {
+            "shape": "sphere",
+            "x": 0.8,
+            "y": 0.8,
+            "z": 0.8,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 8141549
+          },
+          {
+            "shape": "cone",
+            "x": 0.24,
+            "y": 0.4,
+            "z": 0.24,
+            "px": -0.24,
+            "py": 0.45,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0.35,
+            "color": 16436245
+          },
+          {
+            "shape": "cone",
+            "x": 0.24,
+            "y": 0.4,
+            "z": 0.24,
+            "px": 0.24,
+            "py": 0.45,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": -0.35,
+            "color": 16436245
+          }
+        ],
+        "metadata": {
+          "kind": "spawn",
+          "spawn": "enemy",
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#7c3aed"
+      }
+    },
+    {
       "name": "spawn_slide",
       "group": "action",
       "data": {
-        "label": "🛝 Slide & Ladder",
+        "label": "\ud83d\udedd Slide & Ladder",
         "color": 3718648,
         "isCollectible": false,
         "dimensions3d": {
@@ -7380,7 +7513,7 @@
       "name": "collect_coin",
       "group": "collectable",
       "data": {
-        "label": "🪙 Gold Coin",
+        "label": "\ud83e\ude99 Gold Coin",
         "color": 16436245,
         "isCollectible": true,
         "dimensions3d": {
@@ -7436,7 +7569,7 @@
       "name": "collect_apple",
       "group": "collectable",
       "data": {
-        "label": "🍎 Crisp Apple",
+        "label": "\ud83c\udf4e Crisp Apple",
         "color": 15680580,
         "isCollectible": true,
         "dimensions3d": {
@@ -7655,7 +7788,7 @@
       "name": "animal_cow",
       "group": "animal",
       "data": {
-        "label": "🐄 Cow",
+        "label": "\ud83d\udc04 Cow",
         "color": 16317180,
         "isCollectible": false,
         "dimensions3d": {
@@ -7723,7 +7856,7 @@
       "name": "animal_sheep",
       "group": "animal",
       "data": {
-        "label": "🐑 Sheep",
+        "label": "\ud83d\udc11 Sheep",
         "color": 14870768,
         "isCollectible": false,
         "dimensions3d": {
@@ -7791,7 +7924,7 @@
       "name": "animal_chicken",
       "group": "animal",
       "data": {
-        "label": "🐔 Chicken",
+        "label": "\ud83d\udc14 Chicken",
         "color": 16707722,
         "isCollectible": false,
         "dimensions3d": {
@@ -7859,7 +7992,7 @@
       "name": "drop_egg",
       "group": "collectable",
       "data": {
-        "label": "🥚 Egg",
+        "label": "\ud83e\udd5a Egg",
         "color": 16710083,
         "isCollectible": true,
         "dimensions3d": {
@@ -7906,7 +8039,7 @@
       "name": "drop_fiber",
       "group": "collectable",
       "data": {
-        "label": "🌿 Fiber",
+        "label": "\ud83c\udf3f Fiber",
         "color": 8702998,
         "isCollectible": true,
         "dimensions3d": {
@@ -7953,7 +8086,7 @@
       "name": "drop_leather",
       "group": "collectable",
       "data": {
-        "label": "🟫 Leather",
+        "label": "\ud83d\udfeb Leather",
         "color": 10105874,
         "isCollectible": true,
         "dimensions3d": {
@@ -8000,7 +8133,7 @@
       "name": "drop_meat",
       "group": "collectable",
       "data": {
-        "label": "🥩 Meat",
+        "label": "\ud83e\udd69 Meat",
         "color": 16007006,
         "isCollectible": true,
         "dimensions3d": {
@@ -8047,7 +8180,7 @@
       "name": "drop_wood",
       "group": "collectable",
       "data": {
-        "label": "🪵 Wood Scrap",
+        "label": "\ud83e\udeb5 Wood Scrap",
         "color": 11817737,
         "isCollectible": true,
         "dimensions3d": {
@@ -8094,7 +8227,7 @@
       "name": "drop_stone",
       "group": "collectable",
       "data": {
-        "label": "🪨 Stone Chunk",
+        "label": "\ud83e\udea8 Stone Chunk",
         "color": 9741240,
         "isCollectible": true,
         "dimensions3d": {
@@ -8141,7 +8274,7 @@
       "name": "drop_scrap",
       "group": "collectable",
       "data": {
-        "label": "⚙️ Metal Scrap",
+        "label": "\u2699\ufe0f Metal Scrap",
         "color": 3718648,
         "isCollectible": true,
         "dimensions3d": {
@@ -10435,7 +10568,7 @@
       "name": "collect_bread",
       "group": "collectable",
       "data": {
-        "label": "🍞 Bread",
+        "label": "\ud83c\udf5e Bread",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10474,7 +10607,7 @@
       "name": "collect_cake",
       "group": "collectable",
       "data": {
-        "label": "🍰 Cake",
+        "label": "\ud83c\udf70 Cake",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10513,7 +10646,7 @@
       "name": "collect_burnt_cake",
       "group": "collectable",
       "data": {
-        "label": "🟤 Burnt Cake",
+        "label": "\ud83d\udfe4 Burnt Cake",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10552,7 +10685,7 @@
       "name": "collect_apple_pie",
       "group": "collectable",
       "data": {
-        "label": "🥧 Apple Pie",
+        "label": "\ud83e\udd67 Apple Pie",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10591,7 +10724,7 @@
       "name": "collect_roast_meat",
       "group": "collectable",
       "data": {
-        "label": "🍖 Roast Meat",
+        "label": "\ud83c\udf56 Roast Meat",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10630,7 +10763,7 @@
       "name": "collect_steak",
       "group": "collectable",
       "data": {
-        "label": "🥩 Perfect Steak",
+        "label": "\ud83e\udd69 Perfect Steak",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10669,7 +10802,7 @@
       "name": "collect_tough_steak",
       "group": "collectable",
       "data": {
-        "label": "🍖 Tough Steak",
+        "label": "\ud83c\udf56 Tough Steak",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10708,7 +10841,7 @@
       "name": "collect_smoothie",
       "group": "collectable",
       "data": {
-        "label": "🥤 Apple Smoothie",
+        "label": "\ud83e\udd64 Apple Smoothie",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10747,7 +10880,7 @@
       "name": "collect_juice",
       "group": "collectable",
       "data": {
-        "label": "🧃 Apple Juice",
+        "label": "\ud83e\uddc3 Apple Juice",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10786,7 +10919,7 @@
       "name": "collect_stew",
       "group": "collectable",
       "data": {
-        "label": "🍲 Hearty Stew",
+        "label": "\ud83c\udf72 Hearty Stew",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10825,7 +10958,7 @@
       "name": "collect_fish_minnow",
       "group": "collectable",
       "data": {
-        "label": "🐟 Minnow",
+        "label": "\ud83d\udc1f Minnow",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10864,7 +10997,7 @@
       "name": "collect_fish_carp",
       "group": "collectable",
       "data": {
-        "label": "🐠 Carp",
+        "label": "\ud83d\udc20 Carp",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10903,7 +11036,7 @@
       "name": "collect_fish_trout",
       "group": "collectable",
       "data": {
-        "label": "🐟 Trout",
+        "label": "\ud83d\udc1f Trout",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10942,7 +11075,7 @@
       "name": "collect_fish_koi",
       "group": "collectable",
       "data": {
-        "label": "🎏 Golden Koi",
+        "label": "\ud83c\udf8f Golden Koi",
         "color": 14251782,
         "isCollectible": true,
         "dimensions3d": {
@@ -10975,6 +11108,639 @@
           }
         },
         "hex": "#d97706"
+      }
+    },
+    {
+      "name": "thorns",
+      "group": "action",
+      "data": {
+        "label": "Thorns (burn to clear)",
+        "color": 4153874,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.9,
+            "y": 0.9,
+            "z": 0.9,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4153874
+          },
+          {
+            "shape": "cone",
+            "x": 0.1,
+            "y": 0.45,
+            "z": 0.1,
+            "px": -0.3,
+            "py": 0.45,
+            "pz": -0.3,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14285213
+          },
+          {
+            "shape": "cone",
+            "x": 0.1,
+            "y": 0.45,
+            "z": 0.1,
+            "px": 0.3,
+            "py": 0.45,
+            "pz": 0.3,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14285213
+          },
+          {
+            "shape": "cone",
+            "x": 0.1,
+            "y": 0.45,
+            "z": 0.1,
+            "px": 0.3,
+            "py": 0.45,
+            "pz": -0.3,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14285213
+          },
+          {
+            "shape": "cone",
+            "x": 0.1,
+            "y": 0.45,
+            "z": 0.1,
+            "px": -0.3,
+            "py": 0.45,
+            "pz": 0.3,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14285213
+          },
+          {
+            "shape": "cone",
+            "x": 0.1,
+            "y": 0.45,
+            "z": 0.1,
+            "px": 0,
+            "py": 0.45,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14285213
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "thorns",
+          "animation": {
+            "animated": false
+          },
+          "burnable": true,
+          "effects": {
+            "damage": {
+              "amount": 6,
+              "interval": 0.8,
+              "knockback": 7,
+              "label": "Thorns"
+            }
+          }
+        },
+        "hex": "#3f6212"
+      }
+    },
+    {
+      "name": "vines",
+      "group": "action",
+      "data": {
+        "label": "Vines (burnable)",
+        "color": 1483594,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": true,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 1467700
+          },
+          {
+            "shape": "box",
+            "x": 0.08,
+            "y": 1.02,
+            "z": 1.02,
+            "px": -0.3,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4906624
+          },
+          {
+            "shape": "box",
+            "x": 0.08,
+            "y": 1.02,
+            "z": 1.02,
+            "px": 0.05,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4906624
+          },
+          {
+            "shape": "box",
+            "x": 0.08,
+            "y": 1.02,
+            "z": 1.02,
+            "px": 0.38,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4906624
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "vines",
+          "animation": {
+            "animated": false
+          },
+          "burnable": true
+        },
+        "hex": "#16a34a"
+      }
+    },
+    {
+      "name": "dry_wood",
+      "group": "action",
+      "data": {
+        "label": "Dry Wood (burnable)",
+        "color": 14065754,
+        "isCollectible": false,
+        "solid": true,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14065754
+          },
+          {
+            "shape": "box",
+            "x": 1.01,
+            "y": 0.08,
+            "z": 1.01,
+            "px": 0,
+            "py": 0.2,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9584654
+          },
+          {
+            "shape": "box",
+            "x": 1.01,
+            "y": 0.08,
+            "z": 1.01,
+            "px": 0,
+            "py": -0.25,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9584654
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "dry_wood",
+          "animation": {
+            "animated": false
+          },
+          "burnable": true,
+          "burn": {
+            "into": "ash",
+            "time": 4
+          }
+        },
+        "hex": "#d6a05a"
+      }
+    },
+    {
+      "name": "ash",
+      "group": "surface",
+      "data": {
+        "label": "Ash",
+        "color": 5722958,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": false,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.96,
+            "y": 0.14,
+            "z": 0.96,
+            "px": 0,
+            "py": -0.43,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 5722958
+          }
+        ],
+        "metadata": {
+          "kind": "block",
+          "blockId": "ash",
+          "animation": {
+            "animated": false
+          },
+          "burnable": false
+        },
+        "hex": "#57534e"
+      }
+    },
+    {
+      "name": "animal_frog",
+      "group": "animal",
+      "data": {
+        "label": "\ud83d\udc38 Frog",
+        "color": 2278750,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 0.9,
+          "y": 0.9,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.6,
+            "y": 0.35,
+            "z": 0.6,
+            "px": 0,
+            "py": -0.25,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 2278750
+          },
+          {
+            "shape": "box",
+            "x": 0.18,
+            "y": 0.18,
+            "z": 0.18,
+            "px": -0.18,
+            "py": 0.0,
+            "pz": 0.25,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16317180
+          },
+          {
+            "shape": "box",
+            "x": 0.18,
+            "y": 0.18,
+            "z": 0.18,
+            "px": 0.18,
+            "py": 0.0,
+            "pz": 0.25,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16317180
+          }
+        ],
+        "metadata": {
+          "kind": "animal",
+          "species": "frog",
+          "hp": 25,
+          "speed": 1.6,
+          "animation": {
+            "animated": true,
+            "type": "animal_roam",
+            "species": "frog",
+            "speed": 1.6
+          }
+        },
+        "hex": "#22c55e"
+      }
+    },
+    {
+      "name": "animal_fish",
+      "group": "animal",
+      "data": {
+        "label": "\ud83d\udc1f Fish",
+        "color": 16486972,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 0.9,
+          "y": 0.9,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.24,
+            "y": 0.3,
+            "z": 0.6,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16486972
+          },
+          {
+            "shape": "box",
+            "x": 0.06,
+            "y": 0.34,
+            "z": 0.22,
+            "px": 0,
+            "py": 0,
+            "pz": -0.4,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 16628340
+          }
+        ],
+        "metadata": {
+          "kind": "animal",
+          "species": "fish",
+          "hp": 15,
+          "speed": 1.8,
+          "animation": {
+            "animated": true,
+            "type": "animal_roam",
+            "species": "fish",
+            "speed": 1.8
+          }
+        },
+        "hex": "#fb923c"
+      }
+    },
+    {
+      "name": "animal_monkey",
+      "group": "animal",
+      "data": {
+        "label": "\ud83d\udc12 Monkey",
+        "color": 9584654,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 0.9,
+          "y": 0.9,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.4,
+            "y": 0.5,
+            "z": 0.3,
+            "px": 0,
+            "py": 0,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9584654
+          },
+          {
+            "shape": "box",
+            "x": 0.36,
+            "y": 0.34,
+            "z": 0.34,
+            "px": 0,
+            "py": 0.42,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 14065754
+          }
+        ],
+        "metadata": {
+          "kind": "animal",
+          "species": "monkey",
+          "hp": 40,
+          "speed": 2.8,
+          "animation": {
+            "animated": true,
+            "type": "animal_roam",
+            "species": "monkey",
+            "speed": 2.8
+          }
+        },
+        "hex": "#92400e"
+      }
+    },
+    {
+      "name": "animal_elephant",
+      "group": "animal",
+      "data": {
+        "label": "\ud83d\udc18 Elephant",
+        "color": 9741240,
+        "isCollectible": false,
+        "dimensions3d": {
+          "x": 0.9,
+          "y": 0.9,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 1.0,
+            "y": 0.8,
+            "z": 1.3,
+            "px": 0,
+            "py": 0.3,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9741240
+          },
+          {
+            "shape": "box",
+            "x": 0.6,
+            "y": 0.6,
+            "z": 0.5,
+            "px": 0,
+            "py": 0.6,
+            "pz": 0.8,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9741240
+          },
+          {
+            "shape": "box",
+            "x": 0.16,
+            "y": 0.7,
+            "z": 0.16,
+            "px": 0,
+            "py": 0.2,
+            "pz": 1.1,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 9741240
+          }
+        ],
+        "metadata": {
+          "kind": "animal",
+          "species": "elephant",
+          "hp": 160,
+          "speed": 1.2,
+          "animation": {
+            "animated": true,
+            "type": "animal_roam",
+            "species": "elephant",
+            "speed": 1.2
+          }
+        },
+        "hex": "#94a3b8"
+      }
+    },
+    {
+      "name": "life_plot",
+      "group": "game",
+      "data": {
+        "label": "Grow Plot",
+        "color": 7029286,
+        "isCollectible": false,
+        "solid": false,
+        "climbable": false,
+        "liquid": false,
+        "scenery": true,
+        "door": false,
+        "glass": false,
+        "dimensions3d": {
+          "x": 1.0,
+          "y": 0.2,
+          "z": 1.0
+        },
+        "parts": [
+          {
+            "shape": "box",
+            "x": 0.96,
+            "y": 0.12,
+            "z": 0.96,
+            "px": 0,
+            "py": -0.44,
+            "pz": 0,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 7029286
+          },
+          {
+            "shape": "box",
+            "x": 0.8,
+            "y": 0.04,
+            "z": 0.14,
+            "px": 0,
+            "py": -0.36,
+            "pz": -0.22,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4860951
+          },
+          {
+            "shape": "box",
+            "x": 0.8,
+            "y": 0.04,
+            "z": 0.14,
+            "px": 0,
+            "py": -0.36,
+            "pz": 0.22,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "color": 4860951
+          }
+        ],
+        "metadata": {
+          "kind": "nature",
+          "lifeplot": true,
+          "animation": {
+            "animated": false
+          }
+        },
+        "hex": "#6b4226"
       }
     }
   ]

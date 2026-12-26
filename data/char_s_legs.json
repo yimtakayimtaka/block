@@ -1,0 +1,188 @@
+{
+ "version": 1,
+ "slot": "legs",
+ "parts": [
+  {
+   "id": "spider_legs",
+   "name": "Eight Jointed Legs",
+   "prims": [
+    {
+     "id": "upper1",
+     "type": "box",
+     "pos": [
+      0.14,
+      0.07,
+      0
+     ],
+     "size": [
+      0.313,
+      0.06,
+      0.06
+     ],
+     "color": "@skin",
+     "bone": "leg1R",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      26.6
+     ]
+    },
+    {
+     "id": "lower1",
+     "type": "box",
+     "pos": [
+      0.08,
+      -0.225,
+      0
+     ],
+     "size": [
+      0.045,
+      0.478,
+      0.045
+     ],
+     "color": "@pants",
+     "bone": "knee1R",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      19.6
+     ]
+    },
+    {
+     "id": "upper2",
+     "type": "box",
+     "pos": [
+      0.14,
+      0.07,
+      0
+     ],
+     "size": [
+      0.313,
+      0.06,
+      0.06
+     ],
+     "color": "@skin",
+     "bone": "leg2R",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      26.6
+     ]
+    },
+    {
+     "id": "lower2",
+     "type": "box",
+     "pos": [
+      0.08,
+      -0.225,
+      0
+     ],
+     "size": [
+      0.045,
+      0.478,
+      0.045
+     ],
+     "color": "@pants",
+     "bone": "knee2R",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      19.6
+     ]
+    },
+    {
+     "id": "upper3",
+     "type": "box",
+     "pos": [
+      0.14,
+      0.07,
+      0
+     ],
+     "size": [
+      0.313,
+      0.06,
+      0.06
+     ],
+     "color": "@skin",
+     "bone": "leg3R",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      26.6
+     ]
+    },
+    {
+     "id": "lower3",
+     "type": "box",
+     "pos": [
+      0.08,
+      -0.225,
+      0
+     ],
+     "size": [
+      0.045,
+      0.478,
+      0.045
+     ],
+     "color": "@pants",
+     "bone": "knee3R",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      19.6
+     ]
+    },
+    {
+     "id": "upper4",
+     "type": "box",
+     "pos": [
+      0.14,
+      0.07,
+      0
+     ],
+     "size": [
+      0.313,
+      0.06,
+      0.06
+     ],
+     "color": "@skin",
+     "bone": "leg4R",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      26.6
+     ]
+    },
+    {
+     "id": "lower4",
+     "type": "box",
+     "pos": [
+      0.08,
+      -0.225,
+      0
+     ],
+     "size": [
+      0.045,
+      0.478,
+      0.045
+     ],
+     "color": "@pants",
+     "bone": "knee4R",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      19.6
+     ]
+    }
+   ]
+  }
+ ]
+}

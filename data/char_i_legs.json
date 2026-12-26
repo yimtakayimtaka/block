@@ -1,0 +1,78 @@
+{
+ "version": 1,
+ "slot": "legs",
+ "parts": [
+  {
+   "id": "insect_legs",
+   "name": "Six Thin Legs",
+   "prims": [
+    {
+     "id": "leg1",
+     "type": "box",
+     "pos": [
+      0.035,
+      -0.08,
+      0.09
+     ],
+     "size": [
+      0.022,
+      0.17,
+      0.022
+     ],
+     "color": "@pants",
+     "bone": "legsR",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      28
+     ]
+    },
+    {
+     "id": "leg2",
+     "type": "box",
+     "pos": [
+      0.035,
+      -0.08,
+      0
+     ],
+     "size": [
+      0.022,
+      0.17,
+      0.022
+     ],
+     "color": "@pants",
+     "bone": "legsR",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      28
+     ]
+    },
+    {
+     "id": "leg3",
+     "type": "box",
+     "pos": [
+      0.035,
+      -0.08,
+      -0.09
+     ],
+     "size": [
+      0.022,
+      0.17,
+      0.022
+     ],
+     "color": "@pants",
+     "bone": "legsR",
+     "mirror": true,
+     "rot": [
+      0,
+      0,
+      28
+     ]
+    }
+   ]
+  }
+ ]
+}
