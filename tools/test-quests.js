@@ -9,7 +9,7 @@ function world(defs, settings) {
   const inv = {}, st = {}, notes = [], p = { id: 0, level: 1, xp: 0 };
   const env = { defs: () => defs.map(G.normalize), settings: () => settings || {}, state: () => st, save: () => {}, pid: (q) => String(q.id), first: () => p, level: (q) => q.level, xp: (q) => q.xp,
     count: (q, id) => inv[id.replace(/ /g, '_')] || 0, itemId: (n) => n.replace(/ /g, '_'), give: (q, id, n) => { inv[id] = (inv[id] || 0) + n; }, addXp: (q, n) => { q.xp += n; }, itemName: (i) => i, notify: (q, t) => notes.push(t) };
-  return { e: G.create(env), inv, st, notes, p };
+  return { e: G.create(env), inv, st, notes, p, setBlueprint: (b) => { env.blueprint = b; } };
 }
 const q = (id, reqs, more) => Object.assign({ id, name: id, requirements: reqs }, more || {});
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
@@ -71,5 +71,14 @@ t('export / import: add as new, overwrite by name, chains kept', () => {
   assert.strictEqual(b.defs.find(d => d.id === 'apples_5').description, 'changed');
   assert(!G.importText('nope', 'new', cur).ok); assert(!G.importText('{"a":1}', 'new', cur).ok);
   assert.deepStrictEqual(G.parseItems('apple 3, wooden axe, coin 10'), { apple: 3, wooden_axe: 1, coin: 10 });
+});
+t('blueprint quest: placed when active, kept when built, removed with the reward', () => {
+  const sites = new Map(); let built = 0;
+  const w = world([q('h', [], { blueprint: { object: 'hut', x: 1, y: 1, z: 2 } })]);
+  const env = { placeAt: (o, x, y, z, key) => (sites.has(key) ? 'exists' : (sites.set(key, o), 'placed')), removeQuest: (k) => sites.delete(k), builtAt: () => ({ done: built, total: 4, pct: built * 25 }), existsAt: () => true };
+  w.setBlueprint(env);
+  w.e.add(w.p, 'h'); w.e.step(w.p); assert(sites.has('0:h')); assert.deepStrictEqual(w.e.progress(w.p, 'h').map(r => [r.cur, r.need]), [[0, 4]]);
+  built = 4; w.e.step(w.p); assert.strictEqual(w.e.status(w.p, 'h'), 'completed'); assert(sites.has('0:h'), 'still there before the reward');
+  w.e.collect(w.p, 'h'); assert(!sites.has('0:h'));
 });
 console.log(n + ' quest tests passed');

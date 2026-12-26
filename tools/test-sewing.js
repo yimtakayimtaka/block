@@ -8,15 +8,18 @@ ok(g.insideAt(250, 180) && !g.insideAt(400, 300), 'mask');
 g.step(0.016, inp({ sq: true })); ok(g.sew, 'sew on');
 g.step(0.016, inp({ mx: 1 })); // moving needle blocked
 const x0 = g.needle.x; g.step(0.1, inp({ mx: 0.5 })); ok(g.needle.x === x0, 'cannot move in sewing mode');
-function go(ang, len) { g.ang = ang; g.len = len; g.step(0.016, inp({ x: true })); }
+function go(ang, len) { g.step(0.016, inp({ x: true, mx: Math.sin(ang) * len / 120, my: -Math.cos(ang) * len / 120 })); }
 for (let i = 0; i < 3; i++) go(Math.PI / 2, 100);
 go(Math.PI / 2, 0);
 ok(g.stitches.length >= 10 && g.accuracy > 0.99, 'on-line stitches accurate ' + g.accuracy);
-const before = g.score; g.ang = 0; g.len = 120; g.step(0.016, inp({ x: true }));  // up off the line
+const before = g.score; go(0, 120);  // up off the line
 ok(g.accuracy < 1, 'outside stitches deducted'); 
 g.step(0.016, inp({ sq: true })); ok(!g.sew, 'sew off');
 const y0 = g.needle.y; g.step(0.2, inp({ my: 1 })); ok(g.needle.y > y0, 'moves when up');
 g.step(0.016, inp({ circle: true })); ok(g.status === 'done' && g.final.score >= 0, 'finish');
+g = new SewingGame(pat, 'manual', { stitchLength: 12 }); g.step(0.016, inp({ sq: true }));
+g.step(0.016, inp({ mx: 0.5, my: 0.5 })); ok(Math.abs(g.ang - Math.PI * 0.75) < 1e-9 && Math.abs(g.len - g.maxLen * Math.hypot(0.5, 0.5)) < 1e-9, 'arrow matches the stick');
+g.step(0.016, inp({ x: true })); ok(g.len === 0 && g.stitches.length === 0, 'stick let go: no arrow, no stitch');
 // AUTOMATIC: rotate and sew
 g = new SewingGame(pat, 'auto', { stitchLength: 12 });
 g.step(0.016, inp({ sq: true }));

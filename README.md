@@ -295,3 +295,182 @@ New words go in `js/quests.js` (`word(...)`).
 
 **Limits**: inventory, level and XP still reset when the page is reloaded (as before). Quest status and the jump / walk / defeat counts are saved.
 Tests: `node tools/test-quests.js`.
+
+## Update 38
+- **Joypad and settings screens**: while a settings screen, menu or the F3 bar is open, the pad no longer moves or acts in the game. A button still held when you close it is ignored until released.
+- **Camera pictures**: right stick (or mouse drag) pans, L2 / R2, up / down or the wheel zooms. Pictures now also show the zoom they were taken with.
+- **Sewing**: stitches are drawn as separate stitches, each one only after a full stitch length. Set the length with left / right on the Manual / Automatic choice screen
+  (default in `data/sewing.json`). The choice screen is no longer skipped by the button that opened the machine. In Manual the arrow follows the stick's angle and tilt, and is hidden when the stick is let go.
+- **Textures and speed**: a plain textured cube is now drawn in the same fast batch as an untextured one; a tile returns to the batch as soon as its texture is removed.
+  Studio: "Remove all textures" and "Turn edited meshes into plain boxes" (tile editor and shape editor). Level Properties: "Show textures on tiles" (level tiles and placed objects; characters keep theirs).
+
+## Update 39
+- **Quest blueprints**: the quest editor has "Blueprint to build" (a saved object, x y z, level, "Where I stand"). It is placed while the quest is active, turns gold when built and is removed when the reward is collected. Script words: `blueprintexists <object> x y z`, `blueprintplace <object> x y z`, `blueprintdone [<object> x y z]`.
+- **Animal foods**: hold a liked item and the animal follows and eats it; a disliked one makes it run away, attack or grow weak. Set them in Studio > Animals. Defaults: cow likes apple and bread, sheep fibre and apple, chicken worm and flour. Move materials to a hold slot in Bag & Hold.
+- **Insects**: new Studio tab. Butterflies and ladybird use the new "insect" skeleton; a spider (new "spider" skeleton) is there for later use and is not placed on any map. Parts and animations are edited under the Parts / Animations tabs.
+- **Trees and rocks**: outside edit mode, an axe fells a whole tree and a pickaxe breaks a whole rock. Objects pasted or built from a blueprint remember their blocks. Obj menu > Triangle > Tag: auto, tree, log, rock, not harvestable. Built-in trees are recognised by their trunk and leaves.
+- Tests: `tools/test-harvest.js`, `tools/test-animalfood.js`, `tools/test-quests.js`.
+
+## Update 40 - fire, water, throwing, turrets, possession, clone, code regions
+
+**New tools** (weapon list): Matches, Fire Bow, Water Bow, Bucket, Water Balloon, Snowball, Ball Gun, Turret Remote, Possess, Clone. **New edit tool:** Code Region.
+**New tiles:** thorns, vines, dry wood, ash, and animal tiles for frog, fish, monkey, elephant.
+
+**Fire and water**
+- Every block can be burnable or not: L3 / V menu on the block > Fire (burnable, burn time, leaves ash or nothing).
+- Fire spreads to dry flammable neighbours. Burnt thorns and vines disappear; dry wood turns to ash. Returning to edit mode restores burnt blocks.
+- Water puts fire out and keeps the block wet for 10s. A splashed player takes no fire damage for 3s.
+- Bucket: Square at water fills it, Square near fire empties it.
+- Wooden arrows burn up in flames; bullets pass through. A turret bullet burns only if its studio name contains "arrow" or "wood".
+
+**Throwing and aiming**
+- Balloon / snowball: Square for aim mode, left stick aims, hold Square to charge, release to throw, Circle cancels.
+- A landing marker shows while charging: bow, balloon, snowball, fishing (red = no water there), tennis ball, ball mode.
+- **Changed:** the normal bow is now hold-to-draw, release to shoot.
+- Ball Gun balls fly straight, bounce at the angle they hit (turned blocks too) and trigger hit switches.
+- Pushed blocks glide. Crouch and walk away from a crate to pull it.
+
+**Turrets:** L3 / V menu on any block > "This block is a turret": auto or manual, bullet speed, cooldown, range, angle arc, power, defence,
+energy (the turret's health), bullet, strong against (x2), weak against (x0.5). Auto fires at things that move. Turret Remote fires the manual ones,
+never at the person holding it.
+
+**Possession:** Square shows the ring, move it onto a creature (green), Square again (range 7 tiles). Square then does the creature's action,
+Triangle returns. Your body stays behind: if it is destroyed you respawn; if the creature is destroyed you return to your body.
+Abilities per creature: walk, jump, climb, swim, shoot, push, switch, door, items. Change them for one creature with L3 on its path point.
+
+**Clone:** Square records, Square again stops (max 20s), Triangle plays. Replays movement and weapon actions, but not ball mode, tennis,
+fishing, grapple, control rocket, wand, flute, boomerang, map or camera.
+
+**Code regions:** with the Code Region tool, Square adds corners, press on the first corner to close; Circle removes a corner; Square inside a
+region edits it (mouse and keyboard needed to type). Flip-flop or continuous, cooldown, block movement, on / off.
+Script words: `hurt 5`, `savepoint`, `switches reset`, `region on|off|toggle <name>`, `warp x y z`, `warp level <name> x y z`.
+
+Tests: `node tools/test-elements.js`.
+
+## Update 41 - life cycles and pets
+
+**Life cycles** (Studio > Life cycles): name, description, animal or plant, and stages. Each stage has a 3D model (animal, studio character, tile or
+built-in shape), a duration (minutes, hours, days, months, years), food and amount every interval, water, and for plants a temperature range and harvest.
+- Rating out of 100 = how well each interval's needs were met. Below the stage's pass mark (50 by default), or below every branch, the stage starts again.
+- Branches have a required rating. Among those reached, the closer the rating the likelier: rating 80 with branches 70 / 80 / 90 gives 1/3, 2/3, none.
+- A last stage with a duration ends in death; with duration 0 it lives forever.
+- Time is the game clock (Settings > Profiles sets its speed), so it only passes while playing. A month is 30 game days, a year 120.
+- Samples: Butterfly (three colours), Bear (baby bear to bear), Tomato plant. Data: `data/lifecycles.json`.
+
+**Pets**
+- Offered after you operate on a hurt animal (on the map or in the ward) or catch something with the net. Name it; up to 5 each.
+- A pet starts at the stage that uses its animal type (bear at Bear, baby bear at Baby bear). Animals with no cycle can still be pets.
+- It follows you. Face it and press Square: stage, needs, feed, give a gift, rename, release.
+- Gifts: after 2 to 4 of an item the pet decides to like or dislike it, and each further one strengthens that. The same item counts once per
+  10 game minutes. A liked gift adds up to 5 to the current stage rating, a disliked one takes it away (10 at most per stage).
+
+**Grow plots:** place the "Grow Plot" tile, face it in play, press Square and sow. Water with the bucket, water balloon or water arrow;
+a plot beside water waters itself. Fire nearby warms it by 10 degrees.
+
+Tests: `node tools/test-life.js`.
+
+## Update 42 - enemies
+
+**Where to find them**
+- Edit mode: the **👾 Enemy** entry (palette, next to the swing and slide) places an enemy like a sheep. Move its path points with the Path Gun. **L3 on a path point** swaps which enemy it is.
+- Switches: **L3 on a switch > Enemies > Spawns enemy** (how many, where, only once).
+- Query code (talk files, code regions): `enemy spawn <id> <x> <z>`, `enemy clear`, `enemy count [id]`.
+- Character Studio: tabs **Enemies**, **Behaviours** and **Enemy moves**. Data is `data/enemies.json` (also saved in the level: which enemy stands where).
+
+**What an enemy has**: name, description, type, level, XP, loot with chances, model (animal, studio character or `tile:<name>`), size, element, weak to (x1.5), resists (x0.5), HP, MP, speed, attack, defence, evasion, moves, carried cure items, sight, respawn time, path, and animations for standing / moving / hurt / dying.
+
+**Turns**: after each action the enemy waits `20 / speed` seconds (0.5 - 12). Its behaviours are tried from the top until one action works.
+
+**Behaviour scripts** (one line each, reusable by many enemies):
+```
+if hero level - self level > 10 then flee
+if self hppct < 50 and self has item potion then use item potion
+if self hppct < 50 then cure spell
+find nearest
+cast random
+attack
+```
+- Actions (end the turn if they work): `attack [move]`, `attack now`, `cast random|<move>`, `move <move>`, `cure [spell|item]`, `use item <id>`, `flee`, `approach`, `wander`, `wait <s>`.
+- Flow: `:label`, `jump label`, `skip n`, `next`, `exit`, `use <behaviour>` (run it now), `become <behaviour>` (replace this one for good), `if ... then ... else ...`.
+- Queries: `self hp|hppct|mp|level|turns`, `self has cure`, `self can attack|cast|cure`, `hero level|hppct|distance`, `target distance|level|hppct`, `rand 100 < 30`.
+
+**Moves**: a list of animations (times 0 = repeat until the action has finished), then the action (close attack, spell from the spell list, or heal). A spell's damage is applied and shown when its effect ends.
+
+Tests: `node tools/test-enemies.js`.
+
+## Update 43: story progression, battles, statuses
+
+### Gating the story
+- **Locked doors and chests** use a key item, as before. Put the key (for example `magic_key`) in a quest's reward items.
+- **Locked switches** (new): L3 on a switch > *Locked: needs this item*.
+- **Blocked paths**: place **Story Rock** tiles and set *Belongs to* (L3) to `rocks`. In the quest editor set the reward script to
+  `scene play open_the_pass`. The scene points the camera at the rocks, blows them up and stores the change in the save,
+  so they stay gone after loading. Edit mode shows them again.
+- **Scenes**: Character Studio > Scenes (`data/scenes.json`). A switch can also play one.
+
+### Area patterns
+`single, line2, line3, line5, wide3, cross1, cross2, cone, square1, square2, diamond2`. The **Watering Can** waters the blue
+tiles: level 1 one tile, level 2 that tile and two ahead, level 3 that tile and all eight around it (`upgrade watering_can`).
+Spells take an area pattern, or one per level, in the spell editor (`upgrade <spell id>`).
+
+### Statuses
+Character Studio > Statuses (`data/statuses.json`). Each has a duration in turns (0 = until removed), a visual from the
+spell studio and code run every turn, such as `hp -10` or `modstr -50%`. In real time a turn lasts the status's own seconds.
+Spells, enemy moves and items can give or remove them. A spell plays its animation, then applies damage, statuses and code,
+then shows the numbers. New items: Antidote, Wake Herb, Holy Water.
+
+### Battles
+Enemy editor > *Fights*: in real time (default), turn based, or tactics. Or in code: `battle start grumpy_ram ember_cow turns`.
+- **Turn based**: two sides, speed fills the wait meter, full meters queue in order.
+- **Tactics**: move on the blue tiles (by pathfinding), then act.
+- Menu: Move, Attack, Magic, Item, Defend, Auto, Flee. Arrows + Enter / Esc, or D-pad + Cross / Circle.
+- `battle ally <enemy id>` adds a computer-controlled ally. `learn <spell id>` teaches a spell for battles.
+- A results screen shows items, EXP and stat changes.
+
+## Update 44 - Scenes (timeline cut scenes)
+
+Open the editor with **Scenes** on the main menu or the HUD button. The demo scene "Dark Shadow" is already there: press **Preview**.
+
+**Start a scene from code** (quests, talk, switches, scripts): `scene play dark_shadow`, or `CutScenes.play('dark_shadow')` in JavaScript. The id is shown in Scene settings. The switch "Plays scene" list includes these scenes. The older text-script scenes still work.
+
+### Editor
+- **Add** puts characters, cameras, dialogue, titles, screen effects, lighting, sound, music, doors, blocks, spells, level loads, player control and scripts on the timeline at the red line.
+- **Timeline**: click the ruler to move in time; drag dots to retime; Delete, copy/paste, Insert 1s / Remove 1s, undo.
+- **Cameras**: click a camera dot to look through it, then drag in the picture (right-drag slides, wheel zooms, WASD/QE flies) to overwrite that frame. Types: free, orbit, follow, character's head, path. A new camera starts from your current view.
+- **Characters**: "Walk to..." then click the ground; paths are drawn in Free view and the dots can be dragged (Shift = height).
+- **Conditions**: "Only if" on a track or a dot takes the same queries as talk and quests. Dialogue can use a talk script or talk file, with choices.
+- **Keys**: Space scrub, K key here, Ctrl+Z/Y undo/redo, Ctrl+S save.
+
+### In a scene
+- Dialogue is per line: wait for a button press, or advance by itself.
+- Control: locked, walk only, or full. It can change part way through. If the scene is set in another level, the player walks about in that level and is returned afterwards.
+- Broken/placed blocks and opened doors are undone at the end unless "Keep changes" is ticked.
+- Hold Esc / Start to skip (can be turned off).
+
+### Files
+- Scenes live in `data/cutscenes.json`. Run the game with `python3 tools/devserver.py` for Save to write that file; otherwise scenes are saved in the browser. Export / Import moves them as `.json`.
+- Imported sound files are stored inside the scene, as are small custom levels (`levels`).
+- After editing `data/cutscenes.json`, run `node tools/sync-cutscenes-fallback.js`. Tests: `node tools/test-cutscenes.js`.
+- Code: `js/scenes/` (model, director, editor, overlay, audio, store).
+
+## Update 45 - Multiplayer party
+
+Main menu → **🎉 Multiplayer party**. (The older Multiplayer button still works as before.)
+
+1. **Join**: press START on a controller or ENTER on the keyboard. The keyboard player is always Player 1. Up to four players get full-height strips; five or more split into two rows (8 maximum). Each player picks a saved character (or a remembered player, marked ★), edits it, types a name, then chooses Ready.
+2. **Games**: tick the games to include; they play in the order picked. Left / right changes the level of an arena game, and sets Teams (off, 2, 3 or 4).
+3. **Teams** (if on): each player moves left / right onto a team. Shirts take the team colour.
+4. **Briefing → countdown → play**, for each game: preview, rules and controls; everyone confirms.
+5. **Scores** after each game, then the **final scoreboard** with the winner: Play again (same players and settings) or Back to menu.
+
+- **Arena games** are the modes from data/modes.json, played at once in split screen. START / Esc pauses.
+- **Take-turns games** (Milking Race, Stitch Perfect, Vet Surgery) pass from player to player; only that player's controller steers. Everyone gets the same settings.
+- **Scoring**: 1st gets as many points as there are competitors, 2nd one fewer, and so on; ties share; a score of zero all round gives nothing. In take-turns games, teams compete on their average.
+- Players, names and looks are remembered in the browser (localStorage). A controller is offered the player who last used it.
+
+Files: js/party/model.js (rules, tested by `node tools/test-party.js`), js/party/party.js (screens).
+
+### Fixes in this update
+- `players is not defined` on key presses (js/input.js).
+- Characters and animals stood about half a block above the ground.
+- On the built-in levels, coins were drawn and collected as apples, so Coin Rush could not be scored.

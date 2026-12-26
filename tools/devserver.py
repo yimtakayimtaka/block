@@ -6,7 +6,7 @@ Only binds to 127.0.0.1 and only accepts PUT to the whitelisted data files."""
 import http.server, json, os, re, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-ALLOWED = re.compile(r'^data/(char_[a-z0-9_]+\.json|characters\.json|weapons\.json|tiles\.json|spells\.json|items\.json|foods\.json|shops\.json|crafts\.json|quests\.json|craft_[a-z0-9_]+\.json)$')
+ALLOWED = re.compile(r'^data/(char_[a-z0-9_]+\.json|characters\.json|weapons\.json|tiles\.json|spells\.json|items\.json|foods\.json|shops\.json|crafts\.json|quests\.json|lifecycles\.json|enemies\.json|statuses\.json|scenes\.json|cutscenes\.json|craft_[a-z0-9_]+\.json)$')
 
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
@@ -29,6 +29,8 @@ class H(http.server.SimpleHTTPRequestHandler):
         if not ALLOWED.match(rel):
             self.send_error(403, 'file not writable'); return
         n = int(self.headers.get('Content-Length', 0))
+        if n > 64 * 1024 * 1024:
+            self.send_error(413, 'too large'); return
         raw = self.rfile.read(n)
         try:
             json.loads(raw.decode('utf-8'))

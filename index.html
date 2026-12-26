@@ -136,6 +136,11 @@
     body.mouse-mode-active #key-hints-drawer select {
       pointer-events: auto !important;
     }
+
+    body.scene-running #hud-top, body.scene-running #hud-bottom, body.scene-running #edit-palette, body.scene-running #split-grid-overlay, body.scene-running #same-screen-roster,
+    body.scene-running #crosshair-container, body.scene-running #split-crosshairs-container, body.scene-running .crosshair, body.scene-running #hud-center-timer, body.scene-running #key-hints-drawer,
+    body.scene-editing #hud-top, body.scene-editing #hud-bottom, body.scene-editing #edit-palette, body.scene-editing #split-grid-overlay, body.scene-editing #same-screen-roster,
+    body.scene-editing #crosshair-container, body.scene-editing #split-crosshairs-container, body.scene-editing .crosshair, body.scene-editing #hud-center-timer, body.scene-editing #key-hints-drawer, body.scene-editing #start-menu, body.scene-editing #edit-gun-helper-card, body.scene-running #edit-gun-helper-card, body.scene-editing #pointer-lock-hint, body.scene-running #pointer-lock-hint, body.scene-running #poly-budget-hud, body.scene-editing #poly-budget-hud { display: none !important; }
   </style>
 </head>
 <body>
@@ -289,6 +294,7 @@
         <button id="btn-open-plants" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-lime-200 hover:bg-slate-800" title="Plant pruner: grow, prune and harvest a potted plant" onclick="window.Plants && Plants.open()">
           &#127793; Plants
         </button>
+        <button id="btn-open-scenes" type="button" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-fuchsia-200 hover:bg-slate-800" title="Scene editor: cut scenes on a timeline" onclick="this.blur(); window.SceneEditor &amp;&amp; SceneEditor.open()">🎬 Scenes</button>
         <button id="btn-open-talkedit" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-200 hover:bg-slate-800" title="Talk &amp; Query editor: write, test and save talk files and query code" onclick="window.TalkEditor &amp;&amp; TalkEditor.open()">
           &#128172; Talk &amp; Query
         </button>
@@ -441,6 +447,14 @@
           <div class="text-xs text-slate-300 mt-0.5">Shadows, draw distance, resolution, particles, textures &amp; fog on/off for speed</div>
         </button>
 
+        <button id="menu-btn-scenes" type="button" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white" onclick="this.blur(); window.SceneEditor &amp;&amp; SceneEditor.open()">
+          <div class="font-extrabold">🎬 Scene Editor</div>
+          <div class="text-xs text-slate-400">Cut scenes on a timeline: cameras, characters, talk, effects</div>
+        </button>
+        <button id="menu-btn-party" class="voxel-btn text-left p-4 rounded-xl bg-purple-500 hover:bg-purple-400 text-white sm:col-span-2 lg:col-span-2">
+          <div class="text-lg font-black">&#127881; MULTIPLAYER PARTY</div>
+          <div class="text-xs font-semibold opacity-90 mt-0.5">Join with a controller or keyboard, make your player, pick teams and games, and find a winner</div>
+        </button>
         <button id="menu-btn-multiplayer" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white sm:col-span-2 lg:col-span-2">
           <div class="flex items-center justify-between">
             <div class="text-base font-extrabold text-purple-300">&#128101; MULTIPLAYER, SAME-SCREEN &amp; UP TO 8P SPLIT-SCREEN</div>
@@ -937,6 +951,9 @@
   <script src="js/charrig.js"></script>
   <script src="js/weapons.js"></script>
   <script src="js/spells_fallback.js"></script>
+  <script src="js/animalfood.js"></script>
+  <script src="js/harvest.js"></script>
+  <script src="js/insects.js"></script>
   <script src="js/animals.js"></script>
   <script src="js/particles_fallback.js"></script>
   <script src="js/perfstats.js"></script>
@@ -957,6 +974,7 @@
   <script src="js/spells.js"></script>
   <script src="js/invdata_fallback.js"></script>
   <script src="js/inventory.js"></script>
+  <script src="js/perftools.js"></script>
   <script src="js/tilestore.js"></script>
   <script src="js/character.js"></script>
   <script src="js/fishing_fallback.js"></script>
@@ -995,6 +1013,28 @@
   <script src="js/charmenu15.js"></script>
   <script src="js/bodyparts_fallback.js"></script>
   <script src="js/bodyparts.js"></script>
+  <script src="js/powers/elements.js"></script>
+  <script src="js/powers/ballistics.js"></script>
+  <script src="js/powers/turret.js"></script>
+  <script src="js/powers/powers.js"></script>
+  <script src="js/powers/possess.js"></script>
+  <script src="js/powers/clone.js"></script>
+  <script src="js/powers/coderegions.js"></script>
+  <script src="js/life/lifecycle.js"></script>
+  <script src="js/life/pets.js"></script>
+  <script src="js/life/lifecycles_fallback.js"></script>
+  <script src="js/life/life_game.js"></script>
+  <script src="js/enemies/enemy_logic.js"></script>
+  <script src="js/story/patterns.js"></script>
+  <script src="js/story/path.js"></script>
+  <script src="js/story/effects.js"></script>
+  <script src="js/story/statuses_fallback.js"></script>
+  <script src="js/story/scenes_fallback.js"></script>
+  <script src="js/story/battle_logic.js"></script>
+  <script src="js/story/story_game.js"></script>
+  <script src="js/story/battle_game.js"></script>
+  <script src="js/enemies/enemies_fallback.js"></script>
+  <script src="js/enemies/enemy_game.js"></script>
   <script src="js/gameplay.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/input.js"></script>
@@ -1006,12 +1046,24 @@
   <script src="js/charstudio_weapons.js"></script>
   <script src="js/partsources.js"></script>
   <script src="js/charstudio_world.js"></script>
+  <script src="js/life/life_studio.js"></script>
+  <script src="js/enemies/enemy_studio.js"></script>
+  <script src="js/story/story_studio.js"></script>
   <script src="js/charstudio_particles.js"></script>
   <script src="js/charstudio_voxel.js"></script>
   <script src="js/charstudio_views.js"></script>
   <script src="js/charstudio_modes.js"></script>
   <script src="js/charstudio_fishing.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/party/model.js"></script>
+  <script src="js/party/party.js"></script>
+  <script src="js/scenes/model.js"></script>
+  <script src="js/scenes/fallback.js"></script>
+  <script src="js/scenes/store.js"></script>
+  <script src="js/scenes/audio.js"></script>
+  <script src="js/scenes/overlay.js"></script>
+  <script src="js/scenes/director.js"></script>
+  <script src="js/scenes/editor.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
