@@ -411,6 +411,7 @@ window.GameplayEngine = (() => {
       const a = animals[i];
       const dist = a.pos.distanceTo(center);
       if (dist <= radius) {
+        if (a.boss) a.lastHitBy = getPlayerById(ownerId);
         a.hp -= damage;
         a.hitFlash = 0.25;
         if (a.hp <= 0) {
@@ -1374,7 +1375,7 @@ window.GameplayEngine = (() => {
       rebuildZipWireVisuals();
     }
 
-    const pads = (typeof window.InputEngine?.pollJoypads === 'function') ? window.InputEngine.pollJoypads(dt) : [];
+    const pads = window.InputEngine?.currentPads?.() || [];   // already polled this frame; polling again would turn the view again
     const ctrl = state.controls;
     const keysDown = window.InputEngine?.keysDown || new Set();
 
@@ -2579,11 +2580,7 @@ window.GameplayEngine = (() => {
     if (down(kb('right'))) steer -= 1;
     if (btn(14)) steer += 1;
     if (btn(15)) steer -= 1;
-    const ax = pad?.axes?.[0];
-    if (typeof ax === 'number' && Math.abs(ax) > 0.14) {
-      const m = Math.min(1, (Math.abs(ax) - 0.14) / 0.86);
-      steer -= Math.sign(ax) * Math.pow(m, 1.25);
-    }
+    if (window.Sticks) steer -= Sticks.read(pad, 'left').x;
     steer = CAR_CLAMP(steer, -1, 1);
 
     const hornKey = isP1 ? 'KeyB' : (isP2 ? 'Numpad1' : null);
@@ -2606,7 +2603,7 @@ window.GameplayEngine = (() => {
   function updateDriveableCarsSystem(dtRaw, playersList) {
     if (!mapClearedFlag) ensureCarSpawned();
     const dt = Math.max(0, Math.min(0.1, dtRaw || 0));
-    const pads = (typeof window.InputEngine?.pollJoypads === 'function') ? window.InputEngine.pollJoypads(dt) : [];
+    const pads = window.InputEngine?.currentPads?.() || [];   // already polled this frame; polling again would turn the view again
     const ctrl = state.controls;
     const keysDown = window.InputEngine?.keysDown || new Set();
 
@@ -3043,7 +3040,7 @@ window.GameplayEngine = (() => {
     if (!mapClearedFlag) ensureSwingSpawned();
     if (!mapClearedFlag) ensureSlideSpawned();
 
-    const pads = (typeof window.InputEngine?.pollJoypads === 'function') ? window.InputEngine.pollJoypads(dt) : [];
+    const pads = window.InputEngine?.currentPads?.() || [];   // already polled this frame; polling again would turn the view again
     const ctrl = state.controls;
     const keysDown = window.InputEngine?.keysDown || new Set();
 
@@ -4589,6 +4586,7 @@ window.GameplayEngine = (() => {
   }
 
   function swHurtAnimal(a, dmg, owner, dir, kb) {
+    if (a.boss) a.lastHitBy = owner;   // bosses care which side they are hit from
     a.hp = (a.hp || 30) - dmg;
     a.hitFlash = 0.25;
     if (a.hp > 0) return;
@@ -4673,7 +4671,7 @@ window.GameplayEngine = (() => {
         if (same) swApplySwitchTarget(d, active);
       }
     }
-    if (active) window.EnemyGame?.onSwitch(sw, p);
+    if (active) { window.EnemyGame?.onSwitch(sw, p); window.BossGame?.onSwitch(sw, p); }
     if (active && pr.scene) window.StoryGame?.play(pr.scene, p);
     swToast(p, n > 2 ? `Switch ${sw.meta.state + 1}/${n}${active ? ' - ACTIVE' : ''}` : (active ? 'Switch ON' : 'Switch OFF'));
     return true;
@@ -6087,6 +6085,7 @@ window.GameplayEngine = (() => {
     animals.forEach(a => scene.remove(a.mesh));
     window.Insects?.clear(scene);
     window.EnemyGame?.clear();
+    window.BossGame?.cleared();
     window.Harvest?.clearFx(scene);
     animals.length = 0;
 
@@ -10037,7 +10036,7 @@ window.GameplayEngine = (() => {
   }
   function pathMenuCycleModel(player, dir) {
     const i = pathMenuInfo(player);
-    if (!i || i.a.enemy) return false;
+    if (!i || i.a.enemy || i.a.boss) return false;
     const choices = window.AnimalEngine?.modelChoices?.() || [];
     if (!choices.length) return true;
     const cur = choices.findIndex(c => c.ref === (i.a.model || i.a.kind));
@@ -10190,7 +10189,7 @@ window.GameplayEngine = (() => {
     else if (kind === 'teleport') build = () => teleportPropRows(b);
     else if (md.interact === 'shop') build = () => shopPropRows(b, md);
     else if (md.interact === 'quest') build = () => questPropRows(b, md);
-    else if (md.switch || md.interact === 'switch') build = () => switchPropRows(player, b).concat(window.EnemyGame ? EnemyGame.switchRows(b) : [], window.StoryGame ? StoryGame.switchRows(b) : []);
+    else if (md.switch || md.interact === 'switch') build = () => switchPropRows(player, b).concat(window.EnemyGame ? EnemyGame.switchRows(b) : [], window.BossGame ? BossGame.switchRows(b) : [], window.StoryGame ? StoryGame.switchRows(b) : []);
     // every other changeable property of the tile (doors, emitters, base-tile numbers ...) is appended / offered too
     const specific = build;
     const more = () => tilePropRows(player, b, md, label);
@@ -10787,7 +10786,7 @@ window.GameplayEngine = (() => {
   // ---------------------------------------------------------------------------------------------------------------
   // Square next to an animal / another player: 1st curing, surgery, helping   2nd caring (milking, shearing)   3rd the tool in your hand.
   // contextTarget() says what Square would do right now; performPrimaryAction runs it before anything else.
-  const nearestAnimal = (player, pred, maxD) => { let best = null, bd = maxD || 2.4; for (const a of animals) { if (!a || a.enemy || !(a.hp > 0) || !a.pos || (pred && !pred(a))) continue; const d = Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z); if (d < bd) { bd = d; best = a; } } return best; };
+  const nearestAnimal = (player, pred, maxD) => { let best = null, bd = maxD || 2.4; for (const a of animals) { if (!a || a.enemy || a.boss || !(a.hp > 0) || !a.pos || (pred && !pred(a))) continue; const d = Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z); if (d < bd) { bd = d; best = a; } } return best; };
   function healingFoodFor(player) {
     if (!window.InventoryEngine || !window.CharMenu15) return null;
     for (const it of InventoryEngine.list(player)) if (CharMenu15.isConsumable(it.id) && !it.id.startsWith('edit_') && (InventoryEngine.info(it.id).kind === 'food')) return it.id;
@@ -11150,6 +11149,8 @@ window.GameplayEngine = (() => {
       }
     }
 
+    const boss = !player.isBot && animals.find(x => x.boss && x.pos.distanceTo(player.pos) <= meleeReach + x.boss.radius);
+    if (boss && item.id === 'sword') { boss.lastHitBy = player; boss.hp -= window.StoryGame ? StoryGame.statOf(player, 'str', item.damage || 15) : item.damage || 15; return; }
     if (item.id === 'sword') {
       const grassTarget = findNearbyMeleeBlock(player, meleeReach, null);
       if (grassTarget && (grassTarget.type === 'short_grass' || grassTarget.type === 'tall_grass')) {
@@ -11162,7 +11163,8 @@ window.GameplayEngine = (() => {
     for (let i = animals.length - 1; i >= 0; i--) {
       const a = animals[i];
       const dist = a.pos.distanceTo(player.pos);
-      if (dist <= meleeReach) {
+      if (dist <= meleeReach + (a.boss ? a.boss.radius : 0)) {
+        if (a.boss) a.lastHitBy = player;
         a.hp -= window.StoryGame ? StoryGame.statOf(player, 'str', item.damage || 15) : item.damage || 15;
         a.hitFlash = 0.2;
         if (a.hp <= 0) {
@@ -11906,6 +11908,7 @@ window.GameplayEngine = (() => {
 
     let moveForward = 0;
     let moveRight = 0;
+    let walkScale = 1;   // below 1 when the left stick is only pushed part of the way
     let wantJump = false;
 
     if (isP1) {
@@ -12009,8 +12012,13 @@ window.GameplayEngine = (() => {
     }
 
     if (pad && !objUiOpen) {
-      const axX = shapeStickAxis(pad.axes[0], 0.16);
-      const axY = -shapeStickAxis(pad.axes[1], 0.16);
+      const ls = window.Sticks ? Sticks.read(pad, 'left') : { x: shapeStickAxis(pad.axes[0], 0.16), y: shapeStickAxis(pad.axes[1], 0.16) };
+      const axX = ls.x;
+      const axY = -ls.y;
+      // Walk slowly on a small push, as long as no key or D-pad is also asking to move.
+      if (window.Sticks && Sticks.get().analogWalk && !moveForward && !moveRight && (axX || axY)) {
+        walkScale = Math.max(0.08, Math.min(1, Math.hypot(axX, axY)));
+      }
       if (isFpsShieldSquareCombo) {
         if (axX !== 0 || axY !== 0) {
           const shieldStickYawSpeed = 2.65;
@@ -12034,6 +12042,7 @@ window.GameplayEngine = (() => {
       if (isMoveBtnPressed(ctrl.backward.padBtn)) moveForward -= 1;
       if (isMoveBtnPressed(ctrl.right.padBtn)) moveRight += 1;
       if (isMoveBtnPressed(ctrl.left.padBtn)) moveRight -= 1;
+      if ([ctrl.forward, ctrl.backward, ctrl.left, ctrl.right].some((a) => isMoveBtnPressed(a.padBtn))) walkScale = 1;
       if (pad.buttons[ctrl.jump.padBtn]?.pressed) wantJump = true;
     }
 
@@ -12109,8 +12118,9 @@ window.GameplayEngine = (() => {
         let aimF = moveForward;
         let aimR = moveRight;
         if (pad) {
-          const lsX = shapeStickAxis(pad.axes?.[0], 0.14);
-          const lsY = shapeStickAxis(pad.axes?.[1], 0.14);
+          const aimStick = window.Sticks ? Sticks.read(pad, 'left') : { x: shapeStickAxis(pad.axes?.[0], 0.14), y: shapeStickAxis(pad.axes?.[1], 0.14) };
+          const lsX = aimStick.x;
+          const lsY = aimStick.y;
           if (Math.hypot(lsX, lsY) > 0.15) {
             aimF = -lsY;
             aimR = lsX;
@@ -12736,6 +12746,8 @@ window.GameplayEngine = (() => {
           player.yaw += diff * Math.min(1, turnRate * dt);
         }
       }
+
+      if (walkScale < 1) { dirX *= walkScale; dirZ *= walkScale; }
 
       const hasMoveInput = (Math.abs(dirX) > 0.05 || Math.abs(dirZ) > 0.05);
       updateSprintEnergyForPlayer(player, dt, hasMoveInput);
@@ -14043,6 +14055,7 @@ window.GameplayEngine = (() => {
     window.LifeGame?.tick(dt);
     try { const on = state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit); window.BattleGame?.tick(dt, on); window.StoryGame?.tick(dt, on); } catch (e) { console.warn('story / battle', e); }
     try { window.EnemyGame?.tick(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('enemies', e); }
+    try { window.BossGame?.tick(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('boss', e); }
     if (typeof updateActiveEditDrags === 'function') updateActiveEditDrags(dt, players);
     if (typeof updateActiveObjBuilders === 'function') updateActiveObjBuilders(players);
     if (typeof updatePathGizmos === 'function') updatePathGizmos(players);
@@ -14156,7 +14169,7 @@ window.GameplayEngine = (() => {
     for (const a of animals) {
       if (a.hitFlash > 0) a.hitFlash -= dt;
       if (a.isBody) continue;   // the body left behind by possession
-      if (a.enemy) continue;    // enemies move themselves (js/enemies/enemy_game.js)
+      if (a.enemy || a.boss) continue;    // enemies and bosses move themselves (js/enemies/enemy_game.js, js/boss/engine.js)
       const gf = a.gxFx;   // gadget effects: carried / flung / jammed animals do not walk their path
       if (gf && (gf.held || gf.fling || gf.jam > 0)) { if (a.actor) a.actor.update(dt, 0); continue; }
       if (window.AnimalFood && AnimalFood.step(a, dt, animalFoodEnv)) { if (a.mesh) { a.mesh.rotation.x = 0; a.mesh.rotation.z = 0; } continue; }
@@ -14300,6 +14313,7 @@ window.GameplayEngine = (() => {
             if (proj.kind === 'rocket') {
               detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
             } else {
+              if (a.boss) a.lastHitBy = getPlayerById(proj.ownerId);
               a.hp -= partDamage(proj.damage, aHit).amount * (window.StoryGame ? StoryGame.mult(getPlayerById(proj.ownerId), 'str') : 1);
               if (isBullet) {
                 spawnBulletImpactEffect(pos.clone(), 'animal');
@@ -15010,6 +15024,9 @@ window.GameplayEngine = (() => {
     window.BattleGame?.init({ scene: () => scene, players: () => players, isEdit: isInActiveEditMode, equipped: getEquippedItemForPlayer, toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 2600) });
     window.EnemyGame?.init({ scene: () => scene, players: () => players, animals: () => animals, ground: (x, z) => findSurfaceY(x, z), damagePlayer,
       drop: (item, x, y, z, qty) => spawnDroppedMaterial(item, x, y, z, qty), hitText: spawnHitText, tileModel: (id, size) => itemModelMesh(id, size), toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 2600) });
+    window.BossGame?.init({ scene: () => scene, players: () => players, animals: () => animals, ground: (x, z) => findSurfaceY(x, z), damagePlayer, getBlock,
+      removeBlock: (x, y, z) => removeBlock(x, y, z, true), hitText: spawnHitText, tileModel: (id, size) => itemModelMesh(id, size), explosion: (pos, r) => spawnExplosionEffect(new THREE.Vector3(pos.x, pos.y, pos.z), r),
+      levelName: () => WorldEngine.getActiveContext().name, toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 3000) });
     window.LifeGame?.init({
       scene: () => scene, ctxName: () => WorldEngine.getActiveContext().name, players: () => players, blocks: () => blocksMap, isEdit: isInActiveEditMode,
       getBlock, isLiquidAt, equipped: getEquippedItemForPlayer, itemModel: itemModelMesh, toast: (p, m) => window.UIEngine?.showPlayerToast?.(p.id, m, 3200)

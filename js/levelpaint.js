@@ -466,7 +466,7 @@
     zoomAt(ev.deltaY < 0 ? 1.15 : 1 / 1.15, (ev.clientX - r.left) * canvas.width / r.width, (ev.clientY - r.top) * canvas.height / r.height);
   }
   function onKey(ev) {
-    if (!open_) return;
+    if (!open_ || (window.MusicEditor && MusicEditor.isOpen())) return;
     if (ev.target && /INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) && ev.key !== 'Escape') return;
     if (ev.code === 'Escape') { const m = document.getElementById('lpprops'); if (m) closeOverlay(m); else close(); ev.preventDefault(); ev.stopPropagation(); }
     else if (ev.code === 'KeyZ') { undo(); ev.preventDefault(); ev.stopPropagation(); }
@@ -481,11 +481,11 @@
   }
   // gamepad: left stick cursor / pan, X paint
   function padTick(dt) {
-    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+    const pads = navigator.getGamepads && !(window.MusicEditor && MusicEditor.isOpen()) ? [...navigator.getGamepads()].filter(Boolean) : [];
     const pad = pads[0]; if (!pad) return;
     const b = (i) => !!(pad.buttons[i] && pad.buttons[i].pressed), prev = S.pad.prev, edge = (i) => b(i) && !prev[i];
-    const dz = (v) => (Math.abs(v) < 0.25 ? 0 : v);
-    const lx = dz(pad.axes[0] || 0), ly = dz(pad.axes[1] || 0), rx = dz(pad.axes[2] || 0), ry = dz(pad.axes[3] || 0);
+    const ls = Sticks.read(pad, 'left'), rs = Sticks.read(pad, 'right');
+    const lx = ls.x, ly = ls.y, rx = rs.x, ry = rs.y;
     S.padCur = S.padCur || [0, 0];
     S.padCur[0] += lx * dt * 18; S.padCur[1] += ly * dt * 18;
     S.panX += rx * dt * 30; S.panZ += ry * dt * 30;

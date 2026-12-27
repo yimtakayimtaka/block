@@ -45,8 +45,8 @@
       let sq = keys.has('Space'), x = keys.has('Enter') || keys.has('KeyX'), ci = keys.has('KeyC'), r2 = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyR') ? 1 : 0, quit = keys.has('Escape');
       const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
       for (const pd of pads) {
-        const ax = pd.axes[0] || 0, ay = pd.axes[1] || 0, m = Math.hypot(ax, ay);
-        if (m > 0.15) { mx = ax; my = ay; }
+        const { x: ax, y: ay } = Sticks.read(pd, 'left');
+        if (ax || ay) { mx = ax; my = ay; }
         const b = (i) => !!(pd.buttons[i] && pd.buttons[i].pressed);
         sq = sq || b(2); x = x || b(0); ci = ci || b(1); quit = quit || b(9); r2 = Math.max(r2, pd.buttons[7] ? pd.buttons[7].value || (pd.buttons[7].pressed ? 1 : 0) : 0);
       }

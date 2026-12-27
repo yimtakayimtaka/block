@@ -731,7 +731,7 @@ function updatePlayerCamera(cam, player, aspect) {
   function renderScene() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const isSplit = state.screen !== 'menu' && state.playerCount > 1 && state.localLayout === 'split';
+    const isSplit = state.screen !== 'menu' && state.playerCount > 1 && state.localLayout === 'split' && !window.VRView?.presenting();   // VR shows player 1
 
     if (!isSplit) {
       renderer.setScissorTest(false);
@@ -815,7 +815,7 @@ function updatePlayerCamera(cam, player, aspect) {
       // Draw only the primary player's level; every other level's group is hidden.
       const primaryLevel = WorldEngine.getPlayerContext(players[0]);
       WorldEngine.showOnlyContext(primaryLevel);
-      renderer.render(scene, camera);
+      if (!window.VRView?.presenting()) renderer.render(scene, camera);   // in VR every extra pass costs frame rate
 	  renderForPlayerView(camera, players[0]);
     } else {
       renderer.setScissorTest(true);
@@ -989,6 +989,7 @@ function updatePlayerCamera(cam, player, aspect) {
     const idx = typeof playerIdx === 'number' ? playerIdx : 0;
     const p = players[idx];
     const cleanText = String(msg || '');
+    if (idx === 0) window.VRView?.toast(cleanText, durationMs);
     if (p) {
       const expiresAt = Date.now() + durationMs;
       p._actionBanner = {
@@ -1032,6 +1033,7 @@ function updatePlayerCamera(cam, player, aspect) {
 
   function showToast(msg, playerOrId = null) {
     const cleanText = String(msg || '');
+    window.VRView?.toast(cleanText);
     const splitNow = isSplitScreenActive();
     const maxIdx = (Array.isArray(players) ? players.length : 1) - 1;
     if (playerOrId !== null && playerOrId !== undefined) {
@@ -1901,7 +1903,7 @@ function updatePlayerCamera(cam, player, aspect) {
     el.classList.add('flex');
     if (id === 'modal-character') initCharacterCustomiserModal();
     if (id === 'modal-craft') renderCraftingModal();
-    if (id === 'modal-controls') renderControlsTable();
+    if (id === 'modal-controls') { renderControlsTable(); window.Sticks?.renderPanel(document.getElementById('stick-settings')); window.VRView?.renderPanel(document.getElementById('vr-settings')); }
     if (id === 'modal-world') renderWorldModal();
     if (id === 'modal-modes') window.ModeEngine?.renderModal?.();
     if (id === 'modal-bench') window.BenchUI?.render?.();
@@ -4567,6 +4569,8 @@ function updatePlayerCamera(cam, player, aspect) {
       state.controls = structuredClone(GameConfig.DEFAULT_CONTROLS);
       saveAllSettings();
       renderControlsTable();
+      window.Sticks?.reset();
+      window.Sticks?.renderPanel(document.getElementById('stick-settings'));
       showToast('Controls reset to defaults');
     });
 
@@ -4586,6 +4590,7 @@ function updatePlayerCamera(cam, player, aspect) {
     });
 
     document.getElementById('setting-camera-mode').addEventListener('change', (e) => {
+      if (e.target.value === 'vr') { e.target.value = state.cameraMode; window.VRView?.enter(); return; }
       state.cameraMode = e.target.value;
       const labels = { third: '3rd Person', fps: '1st Person (FPS)', overhead: 'Overhead', mouse: 'MouseMode' };
       document.getElementById('hud-cam-label').textContent = labels[state.cameraMode] || state.cameraMode;

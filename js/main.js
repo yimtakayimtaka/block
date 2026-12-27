@@ -11,6 +11,11 @@ let fpsSmooth = 60;
 
 function animate(now) {
   requestAnimationFrame(animate);
+  if (window.VRView && VRView.presenting()) return;   // the headset drives the loop while VR is running
+  stepFrame(now);
+}
+
+function stepFrame(now) {
   const PS = window.PerfStats;
   if (PS) PS.begin();
   const dtBench = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
@@ -21,11 +26,12 @@ function animate(now) {
 
 function frameBody(now) {
   const rawMs = now - lastTime;
-  const dt = Math.min(0.05, rawMs / 1000);
+  const dt = Math.max(0, Math.min(0.05, rawMs / 1000));   // the first headset frame can be stamped slightly early
   lastTime = now;
 
   // the Level Painter covers the whole screen: no need to simulate or draw the 3D game underneath (it made the tool crawl)
   if (window.LevelPaint && LevelPaint.isOpen()) return;
+  if (window.MusicEditor && MusicEditor.isOpen()) return;   // the composer covers the screen too
 
   if (rawMs > 0) {
     const instFps = 1000 / rawMs;
@@ -121,6 +127,8 @@ function frameBody(now) {
   window.CharRig?.settle?.(players);
   if (window.CutScenes?.current) CutScenes.render(); else UIEngine.renderScene();
 }
+
+window.GameLoop = { step: stepFrame };
 
 (async function bootstrapGame() {
   await GameConfig.loadExternalData();

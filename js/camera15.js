@@ -252,7 +252,7 @@
   // every frame the menu is open: right stick pans, R2 zooms in, L2 zooms out
   function analog(p, M, g, dt) {
     const s = ms(M), ax = (i) => { const v = g.axes[i] || 0; return Math.abs(v) < 0.18 ? 0 : v; }, tr = (i) => { const b = g.buttons[i]; return b ? b.value || (b.pressed ? 1 : 0) : 0; };
-    const x = ax(2), y = ax(3), zin = tr(7), zout = tr(6), dz = (zin > 0.05 ? zin : 0) - (zout > 0.05 ? zout : 0);
+    const rs = window.Sticks ? Sticks.read(g, 'right') : { x: ax(2), y: ax(3) }, x = rs.x, y = rs.y, zin = tr(7), zout = tr(6), dz = (zin > 0.05 ? zin : 0) - (zout > 0.05 ? zout : 0);
     if (!x && !y && !dz) return;
     const before = s.zoom + ',' + s.px + ',' + s.py;
     if (dz) s.zoom *= Math.exp(dz * 1.6 * dt);

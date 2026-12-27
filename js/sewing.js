@@ -143,9 +143,9 @@
       let sq = keys.has('Space'), x = keys.has('Enter') || keys.has('KeyX'), c = keys.has('KeyC'), q = keys.has('Escape'), k1 = keys.has('Digit1'), k2 = keys.has('Digit2');
       const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
       for (const pd0 of pads) { if (pd0.buttons[14] && pd0.buttons[14].pressed) mx = -1; if (pd0.buttons[15] && pd0.buttons[15].pressed) mx = 1; }
-      for (const pd of pads) { const ax = pd.axes[0] || 0, ay = pd.axes[1] || 0; if (Math.hypot(ax, ay) > 0.15) { mx = ax; my = ay; } const b = (i) => !!(pd.buttons[i] && pd.buttons[i].pressed); sq = sq || b(2); x = x || b(0); c = c || b(1); q = q || b(9); }
+      for (const pd of pads) { const st = Sticks.read(pd, 'left'); if (st.x || st.y) { mx = st.x; my = st.y; } const b = (i) => !!(pd.buttons[i] && pd.buttons[i].pressed); sq = sq || b(2); x = x || b(0); c = c || b(1); q = q || b(9); }
       const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
-      return { mx, my, xHeld: x, lf: edge('lf', mx < -0.6), rt: edge('rt', mx > 0.6), x: edge('x', x), sq: edge('sq', sq), circle: edge('c', c), quit: edge('q', q), k1: edge('k1', k1), k2: edge('k2', k2) };
+      return { mx, my, xHeld: x, lf: edge('lf', mx < -0.6 || pads.some(g => g.axes[0] < -0.6)), rt: edge('rt', mx > 0.6 || pads.some(g => g.axes[0] > 0.6)), x: edge('x', x), sq: edge('sq', sq), circle: edge('c', c), quit: edge('q', q), k1: edge('k1', k1), k2: edge('k2', k2) };
     }
     function finish(res) { if (closed) return; closed = true; cancelAnimationFrame(raf); window.removeEventListener('keydown', onDown, true); window.removeEventListener('keyup', onUp, true); root.remove(); activeFlag = false; if (done) done(res); }
     const text = (t, x, y, size, col, al) => { ctx.font = '700 ' + size + 'px system-ui,sans-serif'; ctx.fillStyle = col || '#fff'; ctx.textAlign = al || 'left'; ctx.fillText(t, x, y); ctx.textAlign = 'left'; };

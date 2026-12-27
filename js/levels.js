@@ -472,6 +472,7 @@ window.LevelEngine = (() => {
   // and the players in them are left alone.
   function prepareLevelContext(name, replaceWorld) {
     const ctx = WorldEngine.createLevelContext(name);
+    ctx.music = null;
     WorldEngine.activateContext(ctx);
     if (replaceWorld) {
       WorldEngine.disposeAllContexts(name);

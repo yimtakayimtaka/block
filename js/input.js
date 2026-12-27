@@ -102,14 +102,14 @@ window.InputEngine = (() => {
 
   function isAnyModalOpen() {
     if (isObjMenuBlockingWorld()) return true;
-    return ['modal-character', 'modal-craft', 'modal-controls', 'modal-world', 'modal-modes', 'modal-bench', 'modal-surgery', 'modal-surgery-ward', 'modal-sewing', 'modal-milking', 'modal-plants', 'modal-talk', 'modal-talkedit', 'modal-nameentry', 'modal-quests', 'modal-surgery-ward'].some(id => {
+    return ['modal-character', 'modal-craft', 'modal-controls', 'modal-world', 'modal-modes', 'modal-bench', 'modal-surgery', 'modal-surgery-ward', 'modal-sewing', 'modal-milking', 'modal-plants', 'modal-talk', 'modal-talkedit', 'modal-musicedit', 'modal-nameentry', 'modal-quests', 'modal-surgery-ward'].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });
   }
 
   // ---- a settings screen owns the pad: the game behind it must not see it (movement is read from the pad list by gameplay.js)
-  const SCREEN_MODALS = ['modal-world', 'modal-controls', 'modal-character', 'modal-craft', 'modal-modes', 'modal-bench', 'modal-match-summary', 'modal-talkedit', 'modal-quests', 'modal-nameentry'];
+  const SCREEN_MODALS = ['modal-world', 'modal-controls', 'modal-character', 'modal-craft', 'modal-modes', 'modal-bench', 'modal-match-summary', 'modal-talkedit', 'modal-musicedit', 'modal-quests', 'modal-nameentry'];
   function uiCaptured(player) {
     if (player && player.uiOpen) return true;
     if (state.screen === 'menu' || (state.showPerfMetrics && (!player || !player.id))) return true;
@@ -790,6 +790,10 @@ window.InputEngine = (() => {
     return Math.sign(raw) * (norm * norm);
   }
 
+  // this frame's pads, for systems that only need to read them (same UI masking as pollJoypads returns)
+  let framePads = [];
+  function currentPads() { return gamePads(framePads); }
+
   function pollJoypads(dt) {
     const rawPads = navigator.getGamepads ? navigator.getGamepads() : [];
     const seated = window.Party?.seatPads();   // party games: pad N is player N
@@ -798,6 +802,7 @@ window.InputEngine = (() => {
       if (rawPads[i]) activePads.push(rawPads[i]);
     }
     setLatestActivePads(activePads);
+    framePads = activePads;
 
     const statusEl = document.getElementById('gamepad-status-text');
     if (!activePads.some(Boolean)) {
@@ -1332,8 +1337,9 @@ window.InputEngine = (() => {
       }
 
       // Right analogue stick camera movement (slower when zoomed in with scope gun)
-      const lookX = shapeStickAxis(pad.axes[2], 0.14);
-      const lookY = shapeStickAxis(pad.axes[3], 0.14);
+      const look = window.Sticks ? Sticks.read(pad, 'right') : { x: shapeStickAxis(pad.axes[2], 0.14), y: shapeStickAxis(pad.axes[3], 0.14) };
+      const lookX = look.x;
+      const lookY = look.y;
       if ((lookX !== 0 || lookY !== 0) && !player.castInputActive && !(player.sw && player.sw.ball && player.sw.ball.phase === 'aim')) {
         const item = getEquippedItemForPlayer(player);
         const isZoomed = !!(player.sniperZoomActive && item?.id === 'sniper');
@@ -1526,6 +1532,7 @@ window.InputEngine = (() => {
     getAimedPlacePosition,
     shapeStickAxis,
     pollJoypads,
+    currentPads,
     setTouchMoveVector,
     setTouchLookVector,
     addTouchLookDelta,
