@@ -63,6 +63,7 @@
   .se-menu{position:fixed;z-index:99999;background:#111c33;border:1px solid #475569;border-radius:8px;padding:5px;max-height:70vh;overflow:auto;box-shadow:0 10px 30px #000c;display:flex;flex-direction:column;gap:2px;min-width:230px}
   .se-menu button{text-align:left}
   .se-menu .se-h{margin:6px 4px 2px}
+  #scene-editor .se-hide{display:none}
   `;
 
   // ---------------------------------------------------------------- open / close
@@ -335,7 +336,8 @@
       { l: '🌓 Change shot with a transition', f: () => addKey('transition', { type: 'cubes', mode: 'cross', dur: 1 }, 'Screen effect') },
       { l: '💡 Lighting / sky', f: () => { const b = window.LevelProps ? LevelProps.get() : {}; addKey('env', { light: b.light === undefined ? 1 : b.light, skyColor: b.skyColor || '#7dd3fc', fogDensity: b.fogDensity === undefined ? 0.01 : b.fogDensity }, 'Lighting'); } },
       { l: '🔊 Sound effect', f: () => addKey('sound', { sound: 'chime', vol: 1 }, 'Sounds') },
-      { l: '🎵 Background music', f: () => addKey('music', { music: 'mystery', vol: 0.8, fade: 1.5, loop: true }, 'Music') },
+      { l: '🎵 Background music…', f: () => musicMenu(at) },
+      { l: '🎼 Compose new music for this moment', f: () => composeForScene(null) },
       { h: 'World' },
       { l: '🚪 Open a door (click it)', f: () => worldPick('open') },
       { l: '🚪 Close a door (click it)', f: () => worldPick('close') },
@@ -348,6 +350,38 @@
       { l: '🎮 Give / take player control', f: () => addKey('control', { control: 'move' }, 'Player control') },
       { l: '⌨ Script / query', f: () => addKey('code', { code: '' }, 'Scripts') }
     ]);
+  }
+  // ---- music made in the composer (js/music/editor.js)
+  // music already starting at the red line is changed rather than doubled up
+  function addMusicKey(ref) {
+    for (const tr of E.scene.tracks) if (tr.type === 'music') {
+      const k = tr.keys.find(x => Math.abs(x.t - E.t) <= 0.049);
+      if (k) { edit(() => { const x = findKey(k.id).k; x.music = ref; delete x.query; }); E.sel = { track: tr.id, keys: new Set([k.id]) }; E.settings = false; return refresh(); }   // same music again: nothing changes, but still show it
+    }
+    addKey('music', { music: ref, vol: 0.8, fade: 1.5, loop: true }, 'Music');
+  }
+  function musicMenu(at) {
+    const songs = window.MusicStore ? MusicStore.list() : [];
+    menu(at, [{ h: 'Your music' }]
+      .concat(songs.map(s => ({ l: '🎼 ' + s.name + (s.desc ? ' - ' + s.desc.slice(0, 40) : ''), f: () => addMusicKey('song:' + s.name) })))
+      .concat([{ l: '＋ None of these: compose new music…', f: () => composeForScene(null) }, { h: 'Built-in loops' }])
+      .concat(Object.entries(A.MUSIC).map(([n, v]) => ({ l: '🎵 ' + v.label, f: () => addMusicKey(n) }))));
+  }
+  // open the composer over the scene editor; "Use in scene" comes back with the song on the key (a new key at the red line when keyId is null)
+  function composeForScene(keyId, name) {
+    if (!window.MusicEditor) return;
+    A.stopAll(0); E.playing = false; E.keys.clear();
+    MusicEditor.open({
+      name, isNew: !name || !MusicStore.find(name), newName: name || (E.scene.name + ' music'), newDesc: 'Music for the scene "' + E.scene.name + '"',
+      returnLabel: 'Use in scene',
+      onUse: (song) => {
+        if (!E) return;
+        if (keyId && findKey(keyId)) edit(() => { const k = findKey(keyId).k; k.music = 'song:' + song; delete k.query; });
+        else addMusicKey('song:' + song);
+        status('Music "' + song + '" is in the scene');
+      },
+      onClose: () => { if (E) refresh(); }
+    });
   }
   function menu(at, items) {
     E.menu && E.menu.remove();
@@ -508,7 +542,7 @@
     if (tr.type === 'world') return k.action + (k.action === 'level' ? ' ' + k.level : '');
     if (tr.type === 'spell') return k.spell || '';
     if (tr.type === 'sound') return k.sound && k.sound.startsWith('asset:') ? (E.scene.assets[k.sound.slice(6)] || {}).name || 'file' : k.sound || '';
-    if (tr.type === 'music') return !k.music ? 'stop' : k.music.startsWith('asset:') ? (E.scene.assets[k.music.slice(6)] || {}).name || 'file' : k.music;
+    if (tr.type === 'music') return k.query ? '? ' + k.query : !k.music ? 'stop' : k.music.startsWith('song:') ? k.music.slice(5) : k.music.startsWith('asset:') ? (E.scene.assets[k.music.slice(6)] || {}).name || 'file' : k.music;
     if (tr.type === 'control') return k.control === 'none' ? 'locked' : k.control === 'move' ? 'can walk' : 'full control';
     if (tr.type === 'code') return k.code || '';
     return '';
@@ -835,10 +869,18 @@
       num('Volume', 'vol', { min: 0, max: 1 }, '1');
       line(btn('🔊 Hear it', () => A.sfx(k.sound, { vol: k.vol, asset: E.scene.assets[String(k.sound).slice(6)] })), btn('⬆ Import audio file', () => assetPick('audio/*', (ref) => { findKey(id).k.sound = ref; })));
     } else if (tr.type === 'music') {
-      pick('Music', 'music', soundOptions([['', '(stop the music)']].concat(Object.entries(A.MUSIC).map(([n, v]) => [n, v.label]))), '');
+      const songs = window.MusicStore ? MusicStore.list() : [];
+      const chosen = String(k.music || ''), hit = chosen.startsWith('song:') && window.MusicStore ? MusicStore.find(chosen.slice(5)) : null;
+      const options = [['', '(stop the music)']].concat(songs.map(x => ['song:' + x.name, '🎼 ' + x.name]), Object.entries(A.MUSIC).map(([n, v]) => [n, v.label]));
+      if (chosen.startsWith('song:') && !(hit && hit.name === chosen.slice(5))) options.push([chosen, hit ? '🎼 ' + hit.name + ' (was ' + chosen.slice(5) + ')' : '⚠ ' + chosen.slice(5) + ' (not found)']);
+      pick('Music', 'music', soundOptions(options), '');
+      if (hit && hit.desc) help(hit.desc);
+      if (chosen.startsWith('song:') && !hit) help('⚠ There is no music called "' + chosen.slice(5) + '". Compose it below, or pick another.');
+      row('Or by query', input('text', k.query, (v) => { setK(id, 'query')(v); const c = v && window.QLang ? QLang.check(v, true) : { ok: true }; status(c.ok ? '' : 'Query error: ' + c.error); }, { placeholder: 'e.g. music find battle', title: 'Gives a music name when the scene plays. If it gives nothing, the choice above is used.' }));
       num('Volume', 'vol', { min: 0, max: 1 }, '0.8'); num('Fade (s)', 'fade', { min: 0 }, '0');
       check('Loop', 'loop', true);
       line(btn('🔊 Hear it', () => setTimeout(() => A.music(k.music, { vol: k.vol, asset: E.scene.assets[String(k.music).slice(6)] }), 50), 'Click anywhere to stop'), btn('⬆ Import music file', () => assetPick('audio/*', (ref) => { findKey(id).k.music = ref; })));
+      line(btn('🎼 Compose new…', () => composeForScene(id)), btn(chosen.startsWith('song:') && !hit ? '🎼 Compose "' + chosen.slice(5) + '"' : '✎ Edit this music', () => composeForScene(id, chosen.slice(5)), '', hit || (chosen.startsWith('song:') && !hit) ? '' : 'se-hide'));
     } else if (tr.type === 'control') {
       pick('Player', 'control', [['none', 'Locked: just watch'], ['move', 'Can walk and jump'], ['full', 'Full control']], 'none');
       help('While the player has control, their own character is used, and a scene camera can still move.');
@@ -1016,7 +1058,7 @@
 
   function typing() { const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && !['checkbox', 'range', 'button', 'color'].includes(a.type))); }
   function onKeyDown(e) {
-    if (!E || E.previewing) return;
+    if (!E || E.previewing || (window.MusicEditor && MusicEditor.isOpen())) return;
     e.stopImmediatePropagation();
     if (typing()) { if (e.code === 'Escape' || (e.code === 'Enter' && document.activeElement.tagName === 'INPUT')) document.activeElement.blur(); return; }
     const c = e.ctrlKey || e.metaKey, k = e.code;

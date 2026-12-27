@@ -31,9 +31,10 @@
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   function ctx() { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; if (!ac) ac = new A(); if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; }
   function note(freq, at, len, wave, gain) { const o = ac.createOscillator(), g = ac.createGain(); o.type = wave; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(gain, at + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(g); g.connect(master); o.start(at); o.stop(at + len + 0.05); }
-  function schedule() {
+  function schedule() { playPreset(cur); }
+  function playPreset(cur) {
     if (!cur || !cur.preset || cur.paused || !ac) return;
-    const m = cur.preset, beat = 60 / m.bpm / 2;
+    const m = cur.preset, beat = 60 / m.bpm / 2; master = cur.gain;
     while (cur.next < ac.currentTime + 0.4) {
       const bar = m.chords[Math.floor(cur.step / 8) % m.chords.length], p = m.pat[cur.step % m.pat.length];
       if (p >= 0) note(hz(bar[p] + 12), cur.next, beat * 1.8, m.wave, m.gain);
@@ -44,6 +45,7 @@
   function stopMusic(fade) {
     const c = cur; if (!c) return; cur = null; const f = Math.max(0.05, fade == null ? 0.5 : fade);
     if (c.gain && ac) { const g = c.gain.gain; g.cancelScheduledValues(ac.currentTime); g.setValueAtTime(g.value, ac.currentTime); g.linearRampToValueAtTime(0, ac.currentTime + f); setTimeout(() => { try { c.gain.disconnect(); } catch (e) { /* gone */ } }, f * 1000 + 600); }
+    if (c.song) c.song.stop(f);
     if (c.el) { const v0 = c.el.volume, t0 = performance.now(), iv = setInterval(() => { const k = (performance.now() - t0) / (f * 1000); if (k >= 1) { clearInterval(iv); c.el.pause(); } else c.el.volume = v0 * (1 - k); }, 40); }
     if (!cur) { clearInterval(timer); timer = 0; }
   }
@@ -51,7 +53,10 @@
   function music(name, o) {
     o = o || {}; stopMusic(o.fade); if (!name) return;
     const vol = o.vol == null ? 0.8 : o.vol, fade = o.fade || 0;
-    if (MUSIC[name]) {
+    if (name.startsWith('song:')) {   // a song made in the composer, looked up by name
+      const h = window.MusicEngine && MusicEngine.create(name.slice(5), { vol, fade, loop: o.loop !== false, offset: o.offset });
+      if (h) cur = { name, song: h }; else if (window.MusicStore && !MusicStore.find(name.slice(5))) window.UIEngine?.showToast?.('No music called "' + name.slice(5) + '"');
+    } else if (MUSIC[name]) {
       if (!ctx()) return; const gain = ac.createGain(); gain.gain.setValueAtTime(fade ? 0.0001 : vol, ac.currentTime); if (fade) gain.gain.linearRampToValueAtTime(vol, ac.currentTime + fade); gain.connect(ac.destination);
       master = gain; cur = { name, preset: MUSIC[name], gain, next: ac.currentTime + 0.05, step: 0 }; schedule(); if (!timer) timer = setInterval(schedule, 100);
     } else if (o.asset && o.asset.data) {
@@ -68,9 +73,21 @@
     if (o.asset && o.asset.data) { const el = new Audio(o.asset.data); el.volume = Math.min(1, o.vol == null ? 1 : o.vol); effects.add(el); el.onended = () => effects.delete(el); el.play().catch(() => {}); }
   }
   function pause(on) {
-    if (cur) { cur.paused = on; if (cur.el) { if (on) cur.el.pause(); else cur.el.play().catch(() => {}); } if (cur.gain && ac) { cur.gain.gain.value = on ? 0 : (cur.vol == null ? cur.gain.gain.value || 0.8 : cur.vol); if (!on) cur.next = ac.currentTime + 0.05; } }
+    if (cur) { cur.paused = on; if (cur.song) cur.song.pause(on); if (cur.el) { if (on) cur.el.pause(); else cur.el.play().catch(() => {}); } if (cur.gain && ac) { cur.gain.gain.value = on ? 0 : (cur.vol == null ? cur.gain.gain.value || 0.8 : cur.vol); if (!on) cur.next = ac.currentTime + 0.05; } }
     for (const e of effects) if (on) e.pause(); else e.play().catch(() => {});
   }
   function stopAll(fade) { stopMusic(fade == null ? 0.4 : fade); for (const e of effects) e.pause(); effects.clear(); }
-  window.SceneAudio = { SFX, MUSIC, sfx, music, stopMusic, stopAll, pause, current: () => (cur ? cur.name : '') };
+  // a built-in loop with its own handle, so a level can use one without touching the scene's music
+  function presetHandle(name, o) {
+    if (!MUSIC[name] || !ctx()) return null; o = o || {};
+    const vol = o.vol == null ? 0.8 : o.vol, gain = ac.createGain(), fade = o.fade || 0;
+    gain.gain.setValueAtTime(fade ? 0.0001 : vol, ac.currentTime); if (fade) gain.gain.linearRampToValueAtTime(vol, ac.currentTime + fade); gain.connect(ac.destination);
+    const c = { preset: MUSIC[name], gain, next: ac.currentTime + 0.05, step: 0 }, iv = setInterval(() => playPreset(c), 100); playPreset(c);
+    return {
+      vol,
+      setVolume(v) { this.vol = v; gain.gain.setTargetAtTime(v, ac.currentTime, 0.05); },
+      stop(f) { clearInterval(iv); const s = Math.max(0.05, f == null ? 0.4 : f), g = gain.gain; g.cancelScheduledValues(ac.currentTime); g.setValueAtTime(g.value, ac.currentTime); g.linearRampToValueAtTime(0, ac.currentTime + s); setTimeout(() => { try { gain.disconnect(); } catch (e) { /* gone */ } }, s * 1000 + 600); }
+    };
+  }
+  window.SceneAudio = { presetHandle, SFX, MUSIC, sfx, music, stopMusic, stopAll, pause, current: () => (cur ? cur.name : '') };
 })();

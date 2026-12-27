@@ -509,7 +509,7 @@
       this.fired = new Set();
       // events before the start point are not replayed, except the music that should be running
       for (const { k } of this.list()) if (k.t < this.t - 1e-9) this.fired.add(k.id);
-      if (this.t > 0) { let m = null; for (const { k } of stage.events('music')) if (k.t < this.t) m = k; if (m && m.music) this.music(m, this.t - m.t); }
+      if (this.t > 0) { let m = null; for (const { k } of stage.events('music')) if (k.t < this.t) m = k; if (m && (m.music || m.query)) this.music(m, this.t - m.t); }
       document.body.classList.add('scene-running');
       if (document.pointerLockElement) document.exitPointerLock?.();
       this.onDown = (e) => this.key(e, true); this.onUp = (e) => this.key(e, false);
@@ -533,7 +533,11 @@
       for (const g of (navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [])) { const b = (i) => !!(g.buttons[i] && g.buttons[i].pressed); o.a = o.a || b(0) || (!this.live && b(2)); o.skip = o.skip || b(9) || b(8); o.up = o.up || b(12); o.down = o.down || b(13); }
       return o;
     }
-    music(k, offset) { A.music(k.music, { vol: k.vol, fade: k.fade, loop: k.loop, offset, asset: k.music && k.music.startsWith('asset:') ? this.scene.assets[k.music.slice(6)] : null }); }
+    music(k, offset) {
+      let name = k.music;
+      if (k.query && window.QLang) { const r = QLang.run(k.query, { p: this.stage.p, roles: { hro: { p: this.stage.p } } }, { expr: true }); if (r.ok && r.value && r.value !== '0') name = 'song:' + r.value; else if (!r.ok) toast('Music query: ' + r.error); }
+      A.music(name, { vol: k.vol, fade: k.fade, loop: k.loop, offset, asset: name && name.startsWith('asset:') ? this.scene.assets[name.slice(6)] : null });
+    }
     fire() {
       for (const { k, tr } of this.list()) {
         if (k.t > this.t + 1e-9 || this.fired.has(k.id)) continue;
