@@ -474,3 +474,81 @@ Files: js/party/model.js (rules, tested by `node tools/test-party.js`), js/party
 - `players is not defined` on key presses (js/input.js).
 - Characters and animals stood about half a block above the ground.
 - On the built-in levels, coins were drawn and collected as apples, so Coin Rush could not be scored.
+
+## Update 46 - Boss battles
+
+**Boss Editor** (rose button on the start menu). Three tabs: Patterns (moves strung together, with a timeline), Stages (which patterns, how fast and hard, when to move on, model change, scene), Boss and story (model, health, how the battle ends, talk, scenes, code). **Test fight** has live sliders (boss speed, warning time, tired time, damage, health), "I cannot be hurt", stage buttons and Restart.
+
+- **Moves**: charge, spin, blast, ground ripple, chase, throw, lob, marked spell, fall and get stuck, tired, guard, wait, smash a block, pick up and throw a block, set something alight.
+- **Damage windows**: each move has its own rule for its warning, attack and recovery: never, from anywhere, back, front, top, back or top, jumping on.
+- **Start a fight**: a switch (L3 > Starts boss), or query code `boss start <id> [x z]` / `boss stop` / `boss won <id>`.
+- **Sample bosses**: Training Boar, Ember Bull (3 stages, turns into a horse, talks first), Stone Warden (uses the arena's blocks). Test arena: `data/boss_arena.json`.
+- **Saving**: with `tools/devserver.py` the editor writes `data/bosses.json`; otherwise it saves in the browser. After editing the file by hand run `node tools/sync-bosses-fallback.js`.
+- The sword now damages bosses (it still does not damage ordinary animals).
+
+Files: `js/boss/`, `data/bosses.json`, `tools/test-boss.js`.
+
+## Update 47 - Music composer
+
+**Open it:** 🎼 Music (main menu or edit HUD), from a Music key in the Scene editor, or from Level options.
+
+**Composer** (`js/music/`)
+- **Tracks:** piano, electric piano, organ, guitar, bass, synth bass, strings, trumpet, saxophone, flute, synth lead, 8-bit, soft pad, bells, marimba, drum kit. Volume, pan, mute, solo.
+- **Notes:** click = add, drag = longer / move, right-click = delete, Select box, copy / paste / duplicate, loudness bars.
+- **Beats:** drum grid (click squares) plus ready-made beats.
+- **Patterns:** several per song; the *Song order* strip places them, drag a block's dark edge to repeat it.
+- **Zoom:** - / + / Fit, Ctrl+wheel, row height, drag the ruler to mark a section then *Zoom to section* (This pattern / Whole song play loops the section).
+- **Own instruments:** Instrument designer (waveforms or 8 harmonics, envelope, filter, vibrato...), per-drum tuning, or from a sound file (under 2 MB).
+- **Files:** name + description, autosave to `data/music.json` with `tools/devserver.py` (else in the browser), ⬇ .json / ⬇ All / ⬆ Load .json. After editing the json by hand: `node tools/sync-music-fallback.js`.
+- **Keys:** Space play/stop, Ctrl+Z/Y/S/C/V/D/A, Delete, arrows (Shift = octave), + / -, 1-4 tools.
+
+**Scenes:** a Music key lists your songs; *Compose new…* / *Edit this music* open the composer and *Use in scene* returns. *Or by query* picks a name when the scene plays.
+
+**Levels:** Level options has *Level music*, *Or pick by query*, volume, fade, loop. Saved as `levelProps.music / musicQuery / musicVolume / musicFade / musicLoop`. It plays in play mode, not while editing, and steps aside for scenes with their own music.
+
+**Query words:** `music play "Name"`, `music stop`, `music level`, `? music current`, `? music playing`, `? music exists "Name"`, `? music find battle`, `? music count`.
+Level query example: `if time night then "Night Watch" else "Village Morning"`.
+
+Songs are found by name; a renamed song is still found by its old name. Each song carries its own copy of the custom instruments it uses.
+
+Tests: `node tools/test-music.js`.
+
+## Update 48 - VR view and analogue stick settings
+
+### VR view (Meta Quest 3S)
+The VR view is the first person view with your head on top: the left stick walks (relative to where you face), the right stick turns and looks, and moving your head looks and aims on top of that. Start it with **PLAY IN VR** on the main menu, the **VR** button in the top bar, or Camera Perspective > VR Headset. It shows player 1.
+
+**Opening it on the headset.** Browsers only allow VR on `https://` or `localhost`. The simplest way from a computer:
+1. Turn on Developer Mode for the headset (Meta Horizon phone app) and connect it to the computer by USB. Accept the debugging prompt in the headset.
+2. `python3 tools/devserver.py` (serves port 8080)
+3. `adb reverse tcp:8080 tcp:8080` (adb is part of Android platform-tools)
+4. In the headset browser open `http://localhost:8080`, then press PLAY IN VR.
+
+Alternatively put the folder on any https web host. The headset needs internet access either way (three.js and styles load from a CDN).
+
+| Touch controller | Does |
+|---|---|
+| Left stick | walk |
+| Right stick | turn, look up / down |
+| Right trigger / left trigger | use, attack / place |
+| A / B | jump / climb, back |
+| Left grip / right grip | previous / next item |
+| X / Y | kick / pick up, drop |
+| Left stick click | crouch |
+| Right stick click (hold) | re-centre |
+| Both stick clicks (hold) | leave VR |
+
+Trigger, button and grip actions follow your joypad bindings in the Controls window.
+
+Controls window > VR headset: smooth or snap turning, snap step, picture sharpness, right stick look up/down (turn off if it feels uncomfortable), in-headset HP and messages.
+
+Flat screens (inventory, shops, talk, editors) cannot be seen inside the headset; a note appears, and holding both stick clicks returns you to the normal screen.
+
+### Analogue stick settings
+Controls window > Analogue sticks, separately for left and right: sensitivity, centre and outer dead zones, linear or curved response with adjustable strength, flick boost (a fast push moves faster and further), invert up/down (right), and walking speed following the stick (left). The graph shows the result live. Reset Defaults restores these too. Saved in this browser. Code: `js/sticks.js`.
+
+They apply to walking, looking, aiming, car steering, the Level Painter cursor, the camera album, surgery and sewing. Menu navigation and spell gestures keep their own fixed thresholds.
+
+**Changed feel:** the controller used to be read several times per frame, so the right stick turned about four times faster than designed. That is fixed. For the old speed set right stick Sensitivity to 400%.
+
+Code: `js/vrview.js`. Test: `node tools/test-vr.js`.
