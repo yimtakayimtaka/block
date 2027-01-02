@@ -1,0 +1,247 @@
+{
+ "blockforgePack": 1,
+ "name": "Snow Owl",
+ "mode": "animations",
+ "roots": [
+  {
+   "type": "animal",
+   "id": "snow_owl"
+  },
+  {
+   "type": "tile",
+   "id": "owl_post"
+  }
+ ],
+ "entries": [
+  {
+   "type": "part",
+   "id": "char_q_heads.json::owl_head",
+   "data": {
+    "id": "owl_head",
+    "name": "Owl head",
+    "prims": [
+     {
+      "id": "skull",
+      "type": "sphere",
+      "pos": [
+       0,
+       0.05,
+       0.08
+      ],
+      "size": [
+       0.36,
+       0.34,
+       0.3
+      ],
+      "color": "#f8fafc"
+     },
+     {
+      "id": "eye",
+      "type": "sphere",
+      "pos": [
+       0.08,
+       0.09,
+       0.22
+      ],
+      "size": [
+       0.08,
+       0.08,
+       0.05
+      ],
+      "color": "#facc15",
+      "mirror": true
+     },
+     {
+      "id": "beak",
+      "type": "cone",
+      "pos": [
+       0,
+       0.01,
+       0.25
+      ],
+      "rot": [
+       90,
+       0,
+       0
+      ],
+      "size": [
+       0.07,
+       0.1,
+       0.07
+      ],
+      "color": "#334155"
+     }
+    ]
+   }
+  },
+  {
+   "type": "character",
+   "id": "Snow Owl",
+   "data": {
+    "name": "Snow Owl",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "pig_body",
+     "head": "owl_head",
+     "legs": "short_legs",
+     "tail": null,
+     "back": null
+    },
+    "skinColor": "#f8fafc",
+    "shirtColor": "#f8fafc",
+    "pantsColor": "#e2e8f0",
+    "accentColor": "#94a3b8",
+    "anims": {}
+   }
+  },
+  {
+   "type": "item",
+   "id": "owl_feather",
+   "data": {
+    "id": "owl_feather",
+    "name": "Owl feather",
+    "description": "Soft and white.",
+    "icon": "🪶",
+    "value": 6,
+    "kind": "item",
+    "prims": [
+     {
+      "id": "quill",
+      "type": "box",
+      "pos": [
+       0,
+       0.1,
+       0
+      ],
+      "size": [
+       0.04,
+       0.4,
+       0.02
+      ],
+      "color": "#f8fafc"
+     }
+    ]
+   }
+  },
+  {
+   "type": "animal",
+   "id": "snow_owl",
+   "data": {
+    "kind": "snow_owl",
+    "name": "Snow Owl",
+    "hp": 20,
+    "speed": 2.4,
+    "scale": 0.7,
+    "drops": [
+     "owl_feather"
+    ],
+    "characterName": "Snow Owl"
+   }
+  },
+  {
+   "type": "talk",
+   "id": "owl_talk",
+   "data": {
+    "id": "owl_talk",
+    "name": "The owl post",
+    "speed": 40,
+    "script": "<talk n\\Hoo. Bring me 2 apples.\\<t>\n<talk n\\Have you got them?\\<ic\\<ig apple 2\n<if\\? inventory contains apple 2\n<if true\\<talk n\\Thank you!\\<ir apple 2\\<ia owl_feather 1\\<t>\n<jump <done\n<if false\\<talk n\\Come back with two apples.\\<t>\n<done\n<E>"
+   }
+  },
+  {
+   "type": "tile",
+   "id": "owl_post",
+   "data": {
+    "name": "owl_post",
+    "group": "interact",
+    "data": {
+     "label": "Owl post",
+     "color": 8673303,
+     "solid": true,
+     "climbable": false,
+     "liquid": false,
+     "scenery": false,
+     "door": false,
+     "glass": false,
+     "isCollectible": false,
+     "dimensions3d": {
+      "x": 1,
+      "y": 1,
+      "z": 1
+     },
+     "hex": "#845817",
+     "parts": [
+      {
+       "shape": "cylinder",
+       "x": 0.18,
+       "y": 0.8,
+       "z": 0.18,
+       "px": 0,
+       "py": -0.1,
+       "pz": 0,
+       "rx": 0,
+       "ry": 0,
+       "rz": 0,
+       "color": 8673303
+      },
+      {
+       "shape": "box",
+       "x": 0.6,
+       "y": 0.2,
+       "z": 0.4,
+       "px": 0,
+       "py": 0.38,
+       "pz": 0,
+       "rx": 0,
+       "ry": 0,
+       "rz": 0,
+       "color": 14251782
+      }
+     ],
+     "metadata": {
+      "kind": "interactable",
+      "talk": "owl_talk",
+      "label": "Owl post",
+      "tags": [
+       "npc",
+       "talk"
+      ],
+      "animation": {
+       "animated": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "type": "quest",
+   "id": "owl_errand",
+   "data": {
+    "id": "owl_errand",
+    "name": "The owl's errand",
+    "description": "The owl is hungry.",
+    "level": 1,
+    "giver": "",
+    "timeLimit": 0,
+    "autoStart": true,
+    "addOnTalk": false,
+    "startWhen": "1",
+    "requirements": [
+     {
+      "check": "hasinventory apple 2",
+      "text": "Carry 2 apples"
+     }
+    ],
+    "rewardMode": "log",
+    "reward": {
+     "items": {
+      "owl_feather": 1
+     },
+     "xp": 10,
+     "script": "say \"Hoo!\""
+    },
+    "next": []
+   }
+  }
+ ]
+}
