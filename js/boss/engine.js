@@ -4,7 +4,10 @@
 (function () {
   'use strict';
   const M = window.BossModel, OV = 'bf_bosses_v1';
-  let data = M.normData(window.BOSS_DATA_FALLBACK), E = null, F = null, loading = null;
+  let data = M.normData(window.BOSS_DATA_FALLBACK), E = null, F = null, G = null, loading = null;
+  // G is the whole fight: the main boss and its parts, one member each.  F is the member being worked on (the main one between frames).
+  const as = (f, fn) => { const prev = F; F = f; try { return fn(); } finally { F = prev; } };
+  const main = () => G && G.members[0];
 
   // ------------------------------------------------------------------ data
   function load() {
@@ -78,6 +81,7 @@
   const sound = (freq, endFreq, duration, type) => window.SoundEngine?.playTone?.({ freq, endFreq, duration, type: type || 'sawtooth', gain: 0.08 });
   const power = () => (F.brain.stage ? F.brain.stage.power : 1) * F.tune.damage;
   const stepTo = (x, z) => {   // false when a wall (or the edge of the map) is in the way
+    if (F.def.stationary) return false;
     const a = F.a; x = clampMap(x); z = clampMap(z);
     const y = E.ground(x, z); if (y - a.pos.y > 1.1 || (x === a.pos.x && z === a.pos.z)) return false;
     a.pos.set(x, y, z); return true;
@@ -103,10 +107,13 @@
   const boom = (pos, r) => { if (E.explosion) E.explosion(pos, r); };
 
   // ------------------------------------------------------------------ hurting heroes
-  function hurt(p, amount, from, key, again) {
+  // kind decides which dodges get past it: body, high, low, blast, wall
+  function hurt(p, amount, from, key, again, kind) {
     const k = key + ':' + p.id, now = F.clock;
     if (F.hitAt[k] !== undefined && now - F.hitAt[k] < (again || 99)) return false;
-    F.hitAt[k] = now; F.hitsOnHeroes++;
+    F.hitAt[k] = now;
+    if (window.Moves && Moves.evades(p, kind || 'blast')) { E.hitText && E.hitText({ x: p.pos.x, y: p.pos.y + 1.5, z: p.pos.z }, 'dodged', '#67e8f9'); return false; }
+    main().hitsOnHeroes++;
     const n = Math.round(amount * power());
     if (n <= 0) return false;
     if (F.opts.invincible) { E.hitText && E.hitText({ x: p.pos.x, y: p.pos.y + 1.5, z: p.pos.z }, 'hit ' + n, '#fb923c'); return true; }
@@ -115,7 +122,7 @@
     E.hitText && E.hitText({ x: p.pos.x, y: p.pos.y + 1.5, z: p.pos.z }, '-' + n, '#f87171');
     return true;
   }
-  const hurtCircle = (c, r, amount, key) => { for (const p of heroes()) if (flat(p.pos, c) <= r && Math.abs(p.pos.y - c.y) < 3) hurt(p, amount, c, key); };
+  const hurtCircle = (c, r, amount, key) => { for (const p of heroes()) if (flat(p.pos, c) <= r && Math.abs(p.pos.y - c.y) < 3) hurt(p, amount, c, key, 0, 'blast'); };
   const height = (p) => p.pos.y - E.ground(p.pos.x, p.pos.z);   // how far off the floor (jumping)
 
   // ------------------------------------------------------------------ blocks in the level
@@ -165,11 +172,85 @@
       } else {
         s.mesh.position.addScaledVector(s.dir, s.speed * dt);
         const q = s.mesh.position;
-        for (const p of heroes()) if (flat(p.pos, q) < 0.75 && height(p) < 0.7 && Math.abs(p.pos.y - (q.y - 0.1)) < 2) { if (hurt(p, s.damage, s.from, s.key)) gone = true; }
+        for (const p of heroes()) if (flat(p.pos, q) < 0.75 && height(p) < 0.7 && Math.abs(p.pos.y - (q.y - 0.1)) < 2) { if (hurt(p, s.damage, s.from, s.key, 0, 'high')) gone = true; }
         if (s.t * s.speed > 28 || E.ground(q.x, q.z) > q.y + 0.6) gone = true;
       }
       if (gone) { E.scene().remove(s.mesh); F.shots.splice(i, 1); }
     }
+  }
+
+  // ------------------------------------------------------------------ speech bubble (stays up by itself, nothing to press)
+  function say(line) {
+    if (!line) return;
+    dropBubble(F);
+    try {
+      const words = String(line).split(/\s+/), rows = [''];
+      for (const w of words) { const t = rows[rows.length - 1]; if (t && (t + ' ' + w).length > 26) rows.push(w); else rows[rows.length - 1] = t ? t + ' ' + w : w; }
+      const cv = document.createElement('canvas'), W = 512, lh = 44, H = rows.length * lh + 56; cv.width = W; cv.height = H;
+      const g = cv.getContext('2d'), r = 26, b = H - 22;
+      g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(r + 4, 4); g.arcTo(W - 4, 4, W - 4, b, r); g.arcTo(W - 4, b, 4, b, r); g.lineTo(W / 2 + 22, b); g.lineTo(W / 2, H - 3); g.lineTo(W / 2 - 22, b); g.arcTo(4, b, 4, 4, r); g.arcTo(4, 4, W - 4, 4, r); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#111'; g.font = '700 32px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      rows.forEach((t, i) => g.fillText(t, W / 2, 24 + lh * i + lh / 2 - 4));
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+      spr.renderOrder = 1001; spr.scale.set(3.4, 3.4 * H / W, 1); E.scene().add(spr);
+      F.bubble = { spr, text: String(line), t: 0, life: Math.min(8, 2.2 + String(line).length * 0.06), h: 3.4 * H / W };
+      moveBubble(F, 0);
+    } catch (e) { console.warn('bubble', e); }
+  }
+  function dropBubble(f) { if (!f.bubble) return; E.scene().remove(f.bubble.spr); f.bubble.spr.material.map?.dispose?.(); f.bubble.spr.material.dispose?.(); f.bubble = null; }
+  function moveBubble(f, dt) {
+    const b = f.bubble; if (!b) return;
+    b.t += dt; if (b.t >= b.life) return dropBubble(f);
+    b.spr.position.set(f.a.pos.x, f.a.pos.y + f.height + 0.3 + b.h / 2, f.a.pos.z);
+  }
+
+  // ------------------------------------------------------------------ hiding, fainting, orders between parts
+  function hide() {
+    if (F.hidden || F.ending) return;
+    F.hidden = true; F.hideT = 0; clearWarnings(); F.brain.move = null; F.pendingMove = null; F.faintT = 0; dropBubble(F);
+    const list = E.animals(), i = list.indexOf(F.a); if (i >= 0) list.splice(i, 1);   // nothing can hit what is not there
+  }
+  function show() {
+    if (!F.hidden || F.ending) return;
+    F.hidden = false; F.a.mesh.visible = true; E.animals().push(F.a); boom(F.a.pos, 0.8);
+  }
+  function faint(secs) {
+    if (F.ending || !(secs > 0)) return;
+    show(); F.faintT = Math.max(F.faintT, secs); F.animT = 0; clearWarnings(); F.brain.move = null; F.pendingMove = null;
+    text('💫 Fainted!', '#fde047', 0.6); sound(500, 120, 0.6, 'triangle');
+  }
+  function order(f, what, pattern, secs) {
+    as(f, () => {
+      if (F.ending) return;
+      if (what === 'hide') hide();
+      else if (what === 'show') show();
+      else if (what === 'faint') faint(secs || 3);
+      else if (!(F.faintT > 0)) { show(); clearWarnings(); F.pendingMove = null; F.brain.interrupt(pattern); }
+    });
+  }
+  const others = (id) => G.members.filter((o) => o !== F && !o.ending && (!id || o.def.id === id));
+  // something happened to this member: does it react?  Reactions run at the start of its next frame.
+  function react(on) {
+    F.def.reactions.forEach((r, i) => {
+      if (r.on !== on || F.clock < (F.reactReady[i] || 0)) return;
+      const t = (F.reactTimes[i] || []).filter((x) => F.clock - x <= r.within); t.push(F.clock); F.reactTimes[i] = t;
+      if (t.length < r.count) return;
+      F.reactTimes[i] = []; F.reactReady[i] = F.clock + r.cooldown + r.faint; F.todo.push(r);
+    });
+  }
+  function reactNow(r) {
+    if (r.say) say(r.say);
+    if (r.faint > 0) faint(r.faint);
+    else if (r.run) { clearWarnings(); F.pendingMove = null; F.brain.interrupt(r.run); }
+    if (r.parts) for (const o of others('')) order(o, ['hide', 'show', 'faint'].includes(r.parts) ? r.parts : 'run', r.parts, r.faint || 3);
+  }
+
+  // a ring wall with a gap: a tall open cylinder, the gap being the part left out
+  function wall(origin, r, open, h, color, opacity) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, h, 64, 1, true, open.size / 2, Math.PI * 2 - open.size), mat(color, opacity));
+    m.position.set(origin.x, floor(origin.x, origin.z) + h / 2, origin.z); m.scale.set(r, 1, r); m.rotation.y = open.at;
+    return addMesh(m);
   }
 
   // ------------------------------------------------------------------ the moves
@@ -182,7 +263,13 @@
     if (m.type === 'burn') st.block = findBlock(m.reach, burnable);
     if ((m.type === 'smash' || m.type === 'grab' || m.type === 'burn') && !st.block) return false;
     if (st.block) { faceTo(st.block); warn(disc(st.block.x, st.block.z, m.type === 'burn' ? m.radius : m.type === 'smash' ? m.size + 0.7 : 0.9, 0xf59e0b)); }
-    else if (st.target && m.type !== 'fall' && m.type !== 'tired') faceTo(st.target.pos);
+    else if (st.target && !['fall', 'tired', 'home', 'signal'].includes(m.type)) faceTo(st.target.pos);
+    if (m.type === 'blowback') warn(disc(a.pos.x, a.pos.z, m.radius, 0x67e8f9));
+    if (m.type === 'rings') {
+      const base = m.from === 'world' ? 0 : m.from === 'boss' || !st.target ? a.mesh.rotation.y : Math.atan2(st.target.pos.x - a.pos.x, st.target.pos.z - a.pos.z);
+      st.open = M.ringOpenings(m, base); st.origin = a.pos.clone();
+      st.open.forEach((o, i) => warn(wall(st.origin, F.radius + 0.7 + i * 0.7, o, 0.25, i ? 0xc084fc : 0xf472b6, 0.85)));   // where the gaps will be, first ring inside
+    }
     if (m.type === 'blast' || m.type === 'spin') warn(disc(a.pos.x, a.pos.z, m.radius, 0xef4444));
     if (m.type === 'ripple') warn(disc(a.pos.x, a.pos.z, 1.6, 0x38bdf8));
     if (m.type === 'zone') {
@@ -198,7 +285,7 @@
       }
     }
     sound(220, 440, Math.min(0.5, m.warn || 0.2));
-    if (m.say) toastAll(F.def.name + ': ' + m.say);
+    say(m.say);
     return true;
   }
   function begin(m) {
@@ -212,6 +299,26 @@
       st.ring = warn(addMesh(ring)); boom(a.pos, 1.2); sound(160, 50, 0.7);
     }
     if (m.type === 'throw' || m.type === 'lob') { st.sent = 0; st.next = 0; }
+    if (m.type === 'rings') { st.spawned = 0; st.rings = []; st.speed = m.speed * F.brain.speed(); }
+    if (m.type === 'blowback') {
+      const home = F.home;
+      for (const p of heroes()) {
+        const d = flat(p.pos, a.pos); if (d > m.radius) continue;
+        const nx = d > 0.1 ? (p.pos.x - a.pos.x) / d : heading().x, nz = d > 0.1 ? (p.pos.z - a.pos.z) / d : heading().z;
+        let x = p.pos.x + nx * m.distance, z = p.pos.z + nz * m.distance;
+        if (m.mode === 'toward') { const go = Math.min(m.distance, Math.max(0, d - F.radius - 0.8)); x = p.pos.x - nx * go; z = p.pos.z - nz * go; }
+        else if (m.mode === 'spot') { x = home.x + m.x; z = home.z + m.z; }
+        window.Moves?.push(p, clampMap(x), clampMap(z), m.speed);
+      }
+      st.gusts = [0, 1, 2].map((i) => warn(wall(a.pos, F.radius + i * 0.5, { at: i * 2.1, size: 2.4 }, 0.5 + i * 0.3, 0xa5f3fc, 0.5)));
+      sound(150, 900, 0.7, 'triangle');
+    }
+    if (m.type === 'seal') {
+      const list = window.MoveModel ? MoveModel.parseList(m.abilities, MoveModel.SEALABLE) : [];
+      for (const k of list) G.seals[k] = G.clock + m.lasts;
+      if (list.length) { toastAll('🔒 ' + F.def.name + ' blocked: ' + list.join(', ')); sound(800, 100, 0.5, 'square'); }
+    }
+    if (m.type === 'signal') for (const o of others(m.part)) order(o, m.order, M.slug(m.pattern), 3);
     if (m.type === 'zone') {
       const spell = window.SpellEngine && SpellEngine.get && SpellEngine.get(m.spell);
       for (const pt of st.points) {
@@ -244,22 +351,43 @@
     if (m.type === 'charge') {
       const d = Math.min(st.left, st.speed * dt); st.left -= d;
       if (d > 0 && !stepTo(a.pos.x + st.dir.x * d, a.pos.z + st.dir.z * d)) { st.left = 0; boom(a.pos, 1.2); text('Crash!', '#fde047'); br.finishPhase(); }
-      for (const p of heroes()) if (flat(p.pos, a.pos) < Math.max(m.width / 2, F.radius) + 0.3 && Math.abs(p.pos.y - a.pos.y) < F.height) hurt(p, m.damage, a.pos, st.key);
+      for (const p of heroes()) if (flat(p.pos, a.pos) < Math.max(m.width / 2, F.radius) + 0.3 && Math.abs(p.pos.y - a.pos.y) < F.height) hurt(p, m.damage, a.pos, st.key, 0, 'body');
     } else if (m.type === 'spin') {
-      for (const p of heroes()) if (!p.crouching && flat(p.pos, a.pos) <= m.radius + 0.3 && p.pos.y - a.pos.y < Math.max(1.4, F.height)) hurt(p, m.damage, a.pos, st.key, 0.8);
+      for (const p of heroes()) if (!p.crouching && flat(p.pos, a.pos) <= m.radius + 0.3 && p.pos.y - a.pos.y < Math.max(1.4, F.height)) hurt(p, m.damage, a.pos, st.key, 0.8, 'high');
       if (!st.disc) st.disc = warn(disc(a.pos.x, a.pos.z, m.radius, 0xf97316));
       st.disc.rotation.y += dt * 9;
     } else if (m.type === 'ripple') {
       const before = st.r; st.r = Math.min(m.radius, st.r + st.speed * dt);
       st.ring.scale.set(st.r, st.r, 1);
-      for (const p of heroes()) { const d = flat(p.pos, st.origin); if (d >= before - 0.45 && d <= st.r + 0.45 && height(p) < 0.55) hurt(p, m.damage, st.origin, st.key); }
+      for (const p of heroes()) { const d = flat(p.pos, st.origin); if (d >= before - 0.45 && d <= st.r + 0.45 && height(p) < 0.55) hurt(p, m.damage, st.origin, st.key, 0, 'low'); }
+    } else if (m.type === 'rings') {
+      while (st.spawned < m.count && br.t >= st.spawned * m.gap / br.speed()) {
+        const o = st.open[st.spawned], i = st.spawned++, r = F.radius + 0.3;
+        st.rings.push({ i, r, at: o.at, size: o.size, side: {}, mesh: warn(wall(st.origin, r, o, 2.4, i % 2 ? 0xc084fc : 0xf472b6, 0.6)) });
+        sound(300, 120, 0.3);
+      }
+      for (let n = st.rings.length - 1; n >= 0; n--) {
+        const g = st.rings[n];
+        g.r += st.speed * dt; g.at += m.spin * Math.PI / 180 * dt;
+        g.mesh.scale.set(g.r, 1, g.r); g.mesh.rotation.y = g.at;
+        for (const p of heroes()) {   // hit on touching or crossing the wall anywhere but the gap, however high the jump
+          const d = flat(p.pos, st.origin), side = d - g.r, was = g.side[p.id]; g.side[p.id] = side;
+          if ((Math.abs(side) < 0.3 || (was !== undefined && was * side < 0)) && !M.inOpening(Math.atan2(p.pos.x - st.origin.x, p.pos.z - st.origin.z), g.at, g.size, 0.3 / Math.max(0.8, d))) hurt(p, m.damage, st.origin, st.key + '_' + g.i, 0, 'wall');
+        }
+        if (g.r >= m.radius) { killMesh(g.mesh); F.warns.splice(F.warns.indexOf(g.mesh), 1); st.rings.splice(n, 1); }
+      }
+    } else if (m.type === 'blowback') {
+      for (const g of st.gusts) { g.rotation.y += dt * 14; const s = g.scale.x + dt * m.radius * 1.4; g.scale.set(s, 1, s); }
+    } else if (m.type === 'home') {
+      const d = flat(F.home, a.pos), go = Math.min(d, m.speed * br.speed() * dt);
+      if (d < 0.15 || !stepTo(a.pos.x + (F.home.x - a.pos.x) / d * go, a.pos.z + (F.home.z - a.pos.z) / d * go)) br.finishPhase();
     } else if (m.type === 'chase') {
       const p = nearest(a.pos);
       if (p) {
         faceTo(p.pos);
         const d = flat(p.pos, a.pos), reach = F.radius + 0.45, go = Math.min(Math.max(0, d - reach * 0.6), m.speed * br.speed() * dt);
         if (go > 0 && !stepTo(a.pos.x + (p.pos.x - a.pos.x) / d * go, a.pos.z + (p.pos.z - a.pos.z) / d * go)) stepTo(a.pos.x + (p.pos.z - a.pos.z) / d * go, a.pos.z - (p.pos.x - a.pos.x) / d * go);
-        for (const q of heroes()) if (flat(q.pos, a.pos) < reach && Math.abs(q.pos.y - a.pos.y) < F.height) hurt(q, m.damage, a.pos, st.key, 1.2);
+        for (const q of heroes()) if (flat(q.pos, a.pos) < reach && Math.abs(q.pos.y - a.pos.y) < F.height) hurt(q, m.damage, a.pos, st.key, 1.2, 'body');
       }
     } else if (m.type === 'throw' || m.type === 'lob') {
       if (st.sent < m.count && br.t >= st.next) {
@@ -286,13 +414,16 @@
       }
     }
   }
-  const ACT_ANIM = { charge: 'run', chase: 'run', spin: 'spin', tired: 'tired', fall: 'stuck', guard: 'idle', wait: 'nod', throw: 'lunge', lob: 'lunge', zone: 'flash', burn: 'flash', smash: 'lunge', grab: 'lunge', blast: 'flash', ripple: 'hop' };
+  const ACT_ANIM = { charge: 'run', chase: 'run', spin: 'spin', tired: 'tired', fall: 'stuck', guard: 'idle', wait: 'nod', throw: 'lunge', lob: 'lunge', zone: 'flash', burn: 'flash', smash: 'lunge', grab: 'lunge', blast: 'flash', ripple: 'hop', rings: 'flash', blowback: 'spin', home: 'run', seal: 'flash', signal: 'nod' };
 
   // ------------------------------------------------------------------ being hit
   function onHit(amount, how) {
-    const rule = F.brain.hurtRule(), a = F.a;
+    const a = F.a, rule = F.faintT > 0 ? 'any' : F.brain.hurtRule(), element = a.hitElement, pounded = a.hitStomp;
+    a.hitElement = '';
+    if (F.hidden) return false;
+    if (element && !F.paused && !F.ending) react(element);   // e.g. fire makes it faint, whether or not the hit itself counts
     const who = how && how.stomp ? how.stomp : a.lastHitBy || nearest(a.pos); a.lastHitBy = null;
-    let ctx = { stomp: !!(how && how.stomp), dot: 0, above: false };
+    let ctx = { stomp: !!(how && how.stomp) || !!pounded, dot: 0, above: false };
     if (who) { const h = heading(), d = flat(who.pos, a.pos) || 1; ctx.dot = ((who.pos.x - a.pos.x) * h.x + (who.pos.z - a.pos.z) * h.z) / d; ctx.above = who.pos.y > a.pos.y + F.height * 0.6; }
     if (F.paused || F.ending || !M.canHurt(rule, ctx)) {
       if (F.clock - F.blockedAt > 0.5) { F.blockedAt = F.clock; text(rule === 'none' ? 'Blocked!' : M.HURT[rule], '#94a3b8'); sound(900, 700, 0.06, 'square'); }
@@ -302,7 +433,8 @@
     const before = F.hp;
     F.hp = Math.max(F.floorHp(), F.hp - n);
     if (F.hp === before) { text('Blocked!', '#94a3b8'); return false; }
-    F.damaged += before - F.hp; a.hitFlash = 0.2; F.flinch = 0.18;
+    main().damaged += before - F.hp; a.hitFlash = 0.2; F.flinch = 0.18;
+    react('hit'); if (pounded) react('pound');
     text('-' + Math.round(before - F.hp), '#fca5a5'); sound(260, 120, 0.12, 'square');
     return true;
   }
@@ -316,11 +448,11 @@
         onHit(F.def.stompDamage, { stomp: p });
         p.vel.y = 9; p.peakAirY = p.pos.y;   // bounce off
         if (d > 0.05) { p.vel.x += (p.pos.x - a.pos.x) / d * 4; p.vel.z += (p.pos.z - a.pos.z) / d * 4; }
-      } else if (d < F.radius + 0.3 && p.pos.y < a.pos.y + F.height * 0.5 && p.pos.y > a.pos.y - 1 && F.brain.move?.type !== 'charge') {
+      } else if (d < F.radius + 0.3 && p.pos.y < a.pos.y + F.height * 0.5 && p.pos.y > a.pos.y - 1 && F.brain.move?.type !== 'charge' && !(window.Moves && Moves.evades(p, 'body'))) {
         // the boss is solid
         const nx = d > 0.05 ? (p.pos.x - a.pos.x) / d : 1, nz = d > 0.05 ? (p.pos.z - a.pos.z) / d : 0, out = F.radius + 0.3;
         p.pos.x = a.pos.x + nx * out; p.pos.z = a.pos.z + nz * out;
-        if (F.def.contact > 0) hurt(p, F.def.contact, a.pos, 'touch', 1);
+        if (F.def.contact > 0) hurt(p, F.def.contact, a.pos, 'touch', 1, 'body');
       }
     }
   }
@@ -334,9 +466,12 @@
       F.hud.innerHTML = '<div class="bh-name"></div><div style="position:relative;height:14px;background:#450a0acc;border:2px solid #000;border-radius:8px;overflow:hidden"><i style="display:block;height:100%;background:linear-gradient(#f87171,#dc2626);transition:width .2s"></i><span class="bh-marks"></span></div><div class="bh-hint" style="font-size:16px;min-height:22px;margin-top:2px"></div>';
       document.body.appendChild(F.hud);
     }
-    const m = F.brain.move, rule = F.brain.hurtRule(), st = F.brain.stage;
+    F.hud.style.top = (54 + G.members.indexOf(F) * 58) + 'px';
+    const m = F.brain.move, rule = F.faintT > 0 ? 'any' : F.brain.hurtRule(), st = F.brain.stage;
     let hint = '', col = '#fff';
     if (F.ending) { hint = F.ending === 'lose' ? 'You were defeated' : F.ending === 'win' ? F.def.name + ' is defeated!' : 'The battle is over'; col = F.ending === 'lose' ? '#f87171' : '#4ade80'; }
+    else if (F.hidden) { hint = 'Hiding'; col = '#94a3b8'; }
+    else if (F.faintT > 0) { hint = '💫 Fainted: attack now!'; col = '#4ade80'; }
     else if (rule !== 'none') { hint = '⚔ Attack now! ' + (rule === 'any' ? '' : '(' + M.HURT[rule].replace('Only ', '') + ')'); col = '#4ade80'; }
     else if (m && M.MOVES[m.type].dodge) { hint = '⚠ ' + M.MOVES[m.type].label + ': ' + M.MOVES[m.type].dodge; col = F.brain.phase === 'warn' ? '#fde047' : '#fdba74'; }
     else if (m && m.type === 'guard') { hint = '🛡 It is guarding'; col = '#cbd5e1'; }
@@ -362,6 +497,20 @@
     const s = F.brain.stage;
     return s && s.until.hpBelow > 0 && F.brain.stageIndex < F.def.stages.length - 1 ? F.maxHp * s.until.hpBelow / 100 : 0;
   }
+  // one member of the fight (the boss itself, or one of its parts)
+  function spawn(def, x, z, tune, opts, p) {
+    const maxHp = Math.max(1, Math.round(def.hp * tune.hp));
+    F = { def, tune, opts, maxHp, hp: maxHp, brain: new M.Brain(def, tune), fx: [], warns: [], shots: [], hitAt: {}, stompAt: {}, st: {}, serial: 0, clock: 0, blockedAt: -9, flinch: 0, damaged: 0, hitsOnHeroes: 0, deaths: 0, wasDying: {}, ending: '', endT: 0, paused: false, animT: 0, log: [], faintT: 0, hidden: false, reactReady: [], reactTimes: [], todo: [], home: { x, z } };
+    F.floorHp = floorHp;
+    const a = F.a = { kind: 'boss:' + def.id, maxHp, speed: 0, speedMul: 1, waypoints: [{ x, z }], wpIndex: 0, pos: new THREE.Vector3(x, E.ground(x, z), z), hover: 0, size: def.scale, bob: 0, vel: new THREE.Vector3(), mesh: null, actor: null, model: null, act: null, actQueue: [], hitFlash: 0, boss: F };
+    // every weapon and spell does "a.hp -= n": here is where it is decided whether that counts.  Never reads 0, so only the fight removes it.
+    Object.defineProperty(a, 'hp', { enumerable: true, configurable: true, get: () => Math.max(1, Math.ceil(a.boss.hp)), set: (v) => { const now = a.hp; v = Number(v); if (isFinite(v) && v < now && G && G.members.includes(a.boss)) as(a.boss, () => onHit(now - v)); } });
+    setModel(def.model, def.scale);
+    if (p) faceTo(p.pos);
+    E.animals().push(a);
+    G.members.push(F);
+    return F;
+  }
   // opts: { x, z, player, tune: {speed, warn, damage, hp, tired}, invincible, noTalk, stage, onEnd }
   function start(ref, opts) {
     if (!E) return false;
@@ -374,17 +523,12 @@
     let x = opts.x, z = opts.z;
     if (x === undefined || z === undefined) { x = p ? p.pos.x : 0; z = p ? p.pos.z - 8 : 0; }
     x = clampMap(x); z = clampMap(z);
-    const maxHp = Math.max(1, Math.round(def.hp * tune.hp));
-    F = { def, tune, opts, maxHp, hp: maxHp, brain: new M.Brain(def, tune), fx: [], warns: [], shots: [], hitAt: {}, stompAt: {}, st: {}, serial: 0, clock: 0, blockedAt: -9, flinch: 0, damaged: 0, hitsOnHeroes: 0, deaths: 0, wasDying: {}, ending: '', endT: 0, paused: false, animT: 0, log: [] };
-    F.floorHp = floorHp;
-    const a = F.a = { kind: 'boss:' + def.id, maxHp, speed: 0, speedMul: 1, waypoints: [{ x, z }], wpIndex: 0, pos: new THREE.Vector3(x, E.ground(x, z), z), hover: 0, size: def.scale, bob: 0, vel: new THREE.Vector3(), mesh: null, actor: null, model: null, act: null, actQueue: [], hitFlash: 0, boss: F };
-    // every weapon and spell does "a.hp -= n": here is where it is decided whether that counts.  Never reads 0, so only the fight removes it.
-    Object.defineProperty(a, 'hp', { enumerable: true, configurable: true, get: () => Math.max(1, Math.ceil(a.boss.hp)), set: (v) => { const now = a.hp; v = Number(v); if (isFinite(v) && v < now && F === a.boss) onHit(now - v); } });
-    setModel(def.model, def.scale);
-    if (p) faceTo(p.pos);
-    E.animals().push(a);
+    G = { members: [], seals: {}, clock: 0 };
+    const top = spawn(def, x, z, tune, opts, p);
+    for (const part of def.parts) { const d = get(part.id); if (d && d.id !== def.id) spawn(d, clampMap(x + part.x), clampMap(z + part.z), tune, opts, p).isPart = true; }
+    F = top;
     if (opts.stage > 0) { F.hp = stageHp(Math.min(opts.stage, def.stages.length - 1)); handle(F.brain.skipTo(opts.stage)); }
-    hud();
+    for (const f of G.members) as(f, hud);
     const intro = () => { if (def.introScene) playScene(def.introScene); };
     if (def.talk && !opts.noTalk && window.Talk && Talk.open) {   // the fight waits until the talk box is closed
       F.talking = true; const me = F, done = () => { if (F === me && F.talking) { F.talking = false; F.introNext = intro; } };
@@ -399,8 +543,8 @@
     let model = F.def.model, scale = F.def.scale;   // a change lasts until a later stage changes it again
     for (const x of F.def.stages.slice(0, ev.index + 1)) { model = x.model || model; scale = x.scale || scale; }
     if (model !== F.modelName || scale !== F.scale) { setModel(model, scale); boom(F.a.pos, 2.5); }
-    if (ev.index > 0) { toastAll(F.def.name + ': ' + (s.say || s.name + '!')); sound(60, 400, 1); }
-    else if (s.say) toastAll(F.def.name + ': ' + s.say);
+    if (ev.index > 0) { say(s.say || s.name + '!'); sound(60, 400, 1); }
+    else say(s.say);
     if (s.scene) playScene(s.scene);
   }
   function handle(events) {
@@ -419,13 +563,14 @@
         F.animT = 0;
         if (ev.phase === 'act') begin(m);
         if (ev.phase === 'recover') clearWarnings();
-      } else if (ev.e === 'end') finish(ev.result);
+      } else if (ev.e === 'end' && !F.isPart) finish(ev.result);
     }
   }
   function finish(result) {
     if (!F || F.ending) return;
-    F.ending = result; F.endT = 0; F.animT = 0; clearWarnings(); F.brain.done = true; F.brain.move = null;
-    for (const s of F.shots.splice(0)) { E.scene().remove(s.mesh); if (s.mark) killMesh(s.mark); }
+    F.ending = result; F.endT = 0; F.animT = 0;
+    for (const f of G.members) as(f, () => { F.ending = result; F.endT = 0; F.animT = 0; F.faintT = 0; clearWarnings(); F.brain.done = true; F.brain.move = null; dropBubble(F); for (const s of F.shots.splice(0)) { E.scene().remove(s.mesh); if (s.mark) killMesh(s.mark); } });
+    G.seals = {};
     if (result === 'win') { sound(400, 60, 1.4); if (!F.opts.test) for (const p of heroes()) if (window.CharMenu15 && CharMenu15.S) CharMenu15.S(p).exp += F.def.exp; }
     else if (result === 'condition') sound(300, 600, 0.8, 'triangle');
     else sound(200, 50, 1.2);
@@ -443,60 +588,98 @@
     f.opts.onEnd && f.opts.onEnd({ result, time: f.brain.time, damaged: f.damaged, hits: f.hitsOnHeroes, deaths: f.deaths });
   }
   const won = new Set();
+  function remove(f) {
+    as(f, () => {
+      for (const x of F.fx.slice()) killMesh(x.mesh);
+      for (const x of F.shots) E.scene().remove(x.mesh);
+      dropBubble(F);
+      const list = E.animals(), i = list.indexOf(F.a); if (i >= 0) list.splice(i, 1);
+      E.scene().remove(F.a.mesh); F.hud?.remove(); F.hud = null;
+    });
+  }
   function stop() {
-    if (!F) return;
-    if (F.talking) { F.talking = false; window.Talk?.close?.(); }
-    for (const f of F.fx.slice()) killMesh(f.mesh);
-    for (const s of F.shots) E.scene().remove(s.mesh);
-    const list = E.animals(), i = list.indexOf(F.a); if (i >= 0) list.splice(i, 1);
-    E.scene().remove(F.a.mesh); F.hud?.remove(); F = null;
+    if (!G) return;
+    const top = main();
+    if (top.talking) { top.talking = false; window.Talk?.close?.(); }
+    for (const f of G.members) remove(f);
+    G = null; F = null;
   }
 
   // ------------------------------------------------------------------ every frame
   function tick(dt, fighting) {
-    if (!E || !F) return;
-    const a = F.a;
-    if (!E.animals().includes(a)) { if (F.levelName === E.levelName()) stop(); else if (F.hud) F.hud.style.display = 'none'; return; }   // level reloaded, or this is another level
+    if (!E || !G) return;
+    F = main();
+    if (!E.animals().includes(F.a) && !F.hidden) { if (F.levelName === E.levelName()) stop(); else for (const f of G.members) if (f.hud) f.hud.style.display = 'none'; return; }   // level reloaded, or this is another level
     F.levelName = E.levelName();
     if (!fighting) { stop(); return; }
-    if (F.hud) F.hud.style.display = '';
-    F.dt = dt;
     F.paused = F.talking || busy();
-    if (F.paused) { if (F.hud) F.hud.style.display = 'none'; return; }
+    for (const f of G.members) if (f.hud) f.hud.style.display = F.paused ? 'none' : '';
+    if (F.paused) return;
     if (F.introNext) { const f = F.introNext; F.introNext = null; f(); return; }
-    F.clock += dt; F.animT += dt; a.pos.y = E.ground(a.pos.x, a.pos.z);
+    G.clock += dt;
     // deaths
     for (const p of E.players()) { if (!p || p.isBot) continue; const d = !!p.dying || p.hp <= 0; if (d && !F.wasDying[p.id]) F.deaths++; F.wasDying[p.id] = d; }
     if (!F.ending && F.def.lives > 0 && F.deaths >= F.def.lives) finish('lose');
     if (!F.ending && F.hp <= 0) finish('win');
     if (F.ending) {
-      F.endT += dt;
-      if (F.ending === 'win') animate('sink', F.endT); else animate('nod', F.endT);
-      a.mesh.position.copy(a.pos); hud();
-      if (F.endT > 2.4) afterEnd();
+      const top = F;
+      for (const f of G.members) as(f, () => { F.endT += dt; if (top.ending === 'win') animate('sink', F.endT); else animate('nod', F.endT); F.a.mesh.position.copy(F.a.pos); hud(); });
+      if (top.endT > 2.4) afterEnd();
       return;
     }
-    handle(F.brain.tick(dt, 100 * F.hp / F.maxHp));
-    if (!F || F.ending) return;
-    const m = F.brain.move, phase = F.brain.phase;
-    if (m && phase === 'act') during(m, dt);
-    if (m && phase === 'warn' && m.type === 'charge') {   // follow the target, then lock the lane so it can be side-stepped
-      const t = F.st.target;
-      if (t && F.brain.t < F.brain.len * 0.6) faceTo(t.pos);
-      if (F.st.lane) { killMesh(F.st.lane); F.warns.splice(F.warns.indexOf(F.st.lane), 1); }
-      F.st.lane = warn(lane(a.pos, heading(), m.distance, Math.max(m.width, F.radius * 2), F.brain.t < F.brain.len * 0.6 ? 0xfbbf24 : 0xef4444));
+    for (const f of G.members.slice()) {
+      if (!G || main().ending) break;
+      F = f;
+      step(dt);
+    }
+    if (G) F = main();
+  }
+  // one member's frame
+  function step(dt) {
+    const a = F.a;
+    F.clock += dt; F.animT += dt; a.pos.y = E.ground(a.pos.x, a.pos.z);
+    moveBubble(F, dt);
+    if (F.isPart && F.hp <= 0) {   // a part that has been beaten sinks away; the fight goes on
+      if (F.ending !== 'dead') { F.ending = 'dead'; F.endT = 0; clearWarnings(); F.brain.done = true; F.brain.move = null; sound(300, 60, 0.8); }
+      F.endT += dt; if (F.endT < 1.4) { animate('sink', F.endT); a.mesh.position.copy(a.pos); hud(); } else { const gone = F; remove(gone); G.members.splice(G.members.indexOf(gone), 1); }
+      return;
+    }
+    if (F.hidden) {
+      F.hideT += dt;
+      if (F.hideT < 0.4) animate('sink', F.hideT * 2); else a.mesh.visible = false;
+      a.mesh.position.copy(a.pos); hud(); return;
+    }
+    for (const r of F.todo.splice(0)) reactNow(r);
+    if (F.faintT > 0) { F.faintT -= dt; animate('tired', F.animT); }
+    else {
+      handle(F.brain.tick(dt, 100 * F.hp / F.maxHp));
+      if (!G || F.ending || main().ending) return;
+      const m = F.brain.move, phase = F.brain.phase;
+      if (m && phase === 'act') during(m, dt);
+      if (m && phase === 'warn' && m.type === 'charge') {   // follow the target, then lock the lane so it can be side-stepped
+        const t = F.st.target;
+        if (t && F.brain.t < F.brain.len * 0.6) faceTo(t.pos);
+        if (F.st.lane) { killMesh(F.st.lane); F.warns.splice(F.warns.indexOf(F.st.lane), 1); }
+        F.st.lane = warn(lane(a.pos, heading(), m.distance, Math.max(m.width, F.radius * 2), F.brain.t < F.brain.len * 0.6 ? 0xfbbf24 : 0xef4444));
+      }
+      if (F.hidden) return;
+      // pose
+      let anim = 'idle';
+      if (m) anim = phase === 'warn' ? (m.warnAnim === 'none' ? 'idle' : m.warnAnim) : phase === 'act' ? ACT_ANIM[m.type] || 'idle' : 'idle';
+      animate(anim, F.animT);
     }
     updateShots(dt);
     stomps();
-    // pose
-    let anim = 'idle';
-    if (m) anim = phase === 'warn' ? (m.warnAnim === 'none' ? 'idle' : m.warnAnim) : phase === 'act' ? ACT_ANIM[m.type] || 'idle' : 'idle';
-    animate(anim, F.animT);
     if (F.flinch > 0) { F.flinch -= dt; F.pivot.position.x += Math.sin(F.clock * 60) * 0.1; }
     for (const f of F.fx.slice()) { f.t += dt; if (f.t >= f.life) killMesh(f.mesh); else if (f.mesh.userData.warn) { const o = 0.75 + 0.25 * Math.sin(F.clock * 12); f.mesh.children.forEach((c) => { if (c.material) { c.userData.o = c.userData.o || c.material.opacity; c.material.opacity = c.userData.o * o; } }); } }
     a.mesh.position.copy(a.pos);
     hud();
   }
+  const sealed = (k) => {
+    const top = main(); if (!top || top.ending) return false;
+    if ((G.seals[k] || 0) > G.clock) return true;
+    return G.members.some((f) => !f.hidden && !f.ending && f.def.blocks && window.MoveModel && MoveModel.parseList(f.def.blocks, MoveModel.SEALABLE).includes(k));
+  };
 
   // ------------------------------------------------------------------ switches and query code
   function onSwitch(sw, p) {
@@ -523,11 +706,11 @@
 
   window.BossGame = {
     init(env) { E = env; }, load, save, data: () => data, setData: (d) => { data = M.normData(d); }, get, body,
-    start, stop, tick, onSwitch, switchRows, state: () => F, active: () => !!F,
-    cleared() { if (F && E.animals().includes(F.a)) stop(); },   // the level's creatures are being wiped
+    start, stop, tick, onSwitch, switchRows, state: () => main(), members: () => (G ? G.members : []), active: () => !!G, sealed,
+    cleared() { const f = main(); if (f && (E.animals().includes(f.a) || f.hidden)) stop(); },   // the level's creatures are being wiped
     tune(k, v) {   // live, from the editor's test panel
-      if (!F) return; F.tune[k] = F.brain.tune[k] = v;
-      if (k === 'hp') { const left = F.hp / F.maxHp; F.maxHp = F.a.maxHp = Math.max(1, Math.round(F.def.hp * v)); F.hp = F.maxHp * left; }
+      if (!G) return;
+      for (const f of G.members) { f.tune[k] = f.brain.tune[k] = v; if (k === 'hp') { const left = f.hp / f.maxHp; f.maxHp = f.a.maxHp = Math.max(1, Math.round(f.def.hp * v)); f.hp = f.maxHp * left; } }
     },
     skipTo(i) { if (F && !F.ending) { F.hp = stageHp(Math.max(0, Math.min(i, F.def.stages.length - 1))); clearWarnings(); F.pendingMove = null; handle(F.brain.skipTo(i)); } }
   };

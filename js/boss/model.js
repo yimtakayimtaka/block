@@ -40,9 +40,38 @@
       fields: { radius: ['Looks within', 6, 1, 30, 1], size: ['Smashes radius', 1, 0, 4, 1], damage: dmg(15) }, text: { tile: ['Tile name (empty = anything breakable)', ''] } },
     grab: { label: 'Pick up and throw a block', icon: '📦', dodge: 'Leave the red circle', warn: 1.0, warnAnim: 'lunge', recover: 0.6,
       fields: { reach: ['Looks within', 10, 1, 30, 1], flight: ['Time in the air (s)', 1.2, 0.4, 5, 0.1], radius: ['Blast radius', 2, 0.5, 8, 0.5], damage: dmg(30) }, text: { tile: ['Tile name', 'crate'] } },
+    rings: { label: 'Wall rings (find the gap)', icon: '⭕', dodge: 'Go through the gap (no jumping or ducking)', warn: 1.4, warnAnim: 'flash', recover: 0.8, actHurt: 'any',
+      fields: { count: ['How many rings', 3, 1, 8, 1], gap: ['Time between rings (s)', 1.4, 0.3, 6, 0.1], radius: ['Reaches (tiles)', 13, 3, 30, 1], speed: ['Ring speed', 3.5, 1, 14, 0.5], opening: ['Opening size (degrees)', 70, 12, 180, 2], turn: ['Next opening is turned by (degrees)', 130, -180, 180, 5], spin: ['Openings rotate (degrees / s)', 0, -90, 90, 5], start: ['First opening (degrees)', 90, -180, 180, 5], damage: dmg(20) },
+      text: { angles: ['Or list each opening (degrees, e.g. 0, 140, -100)', ''], sizes: ['Each opening size (optional, e.g. 80, 60, 40)', ''] }, choices: { from: ['0 degrees is', 'player', { player: 'towards the player', boss: 'the way the boss faces', world: 'fixed on the map' }] } },
+    blowback: { label: 'Blow the player away (no damage)', icon: '🌪️', warn: 0.6, warnAnim: 'spin', recover: 0.4,
+      fields: { radius: ['Catches within', 8, 1, 30, 1], distance: ['Moves them (tiles)', 7, 1, 25, 1], speed: ['Push speed', 14, 4, 30, 1], x: ['Spot X from the boss start', 0, -30, 30, 1], z: ['Spot Z from the boss start', 8, -30, 30, 1] }, choices: { mode: ['Move them', 'away', { away: 'Away from the boss', toward: 'Towards the boss', spot: 'To a set spot' }] } },
+    home: { label: 'Go back to its spot', icon: '↩️', warn: 0, warnAnim: 'nod', recover: 0.2,
+      fields: { speed: ['Speed', 7, 1, 30, 1], duration: ['At most (s)', 3, 0.3, 20, 0.5] } },
+    seal: { label: 'Block the player\'s abilities', icon: '🔒', warn: 0.6, warnAnim: 'flash', recover: 0.3,
+      fields: { lasts: ['Blocked for (s)', 8, 1, 120, 1] }, text: { abilities: ['Abilities (jump doublejump dodge groundpound dive sprint climb swim lockon)', 'doublejump'] } },
+    signal: { label: 'Command the other parts', icon: '📣', warn: 0, warnAnim: 'nod', recover: 0.2,
+      fields: { duration: ['Lasts (s)', 0.5, 0.1, 30, 0.1] }, text: { part: ['Which part (boss id, empty = all)', ''], pattern: ['Pattern for them to run (with "run")', ''] }, choices: { order: ['Order', 'run', { run: 'Run a pattern', hide: 'Hide (cannot be hit)', show: 'Come out again', faint: 'Faint' }] } },
     burn: { label: 'Set something alight', icon: '🔥', dodge: 'Keep away from it', warn: 1.2, warnAnim: 'flash', recover: 0.5,
       fields: { reach: ['Looks within', 12, 1, 30, 1], radius: ['Fire radius', 2, 0.5, 8, 0.5], damage: dmg(20) }, text: { spell: ['Spell', 'fire'] } }
   };
+  const ELEMENTS = ['fire', 'water', 'ice', 'wind', 'earth'];
+  // what sets a reaction off
+  const REACT_ON = { hit: 'Damaged', fire: 'Hit by fire', water: 'Hit by water', ice: 'Hit by ice', wind: 'Hit by wind', earth: 'Hit by earth', pound: 'Ground pounded' };
+  function normReaction(r) {
+    r = r || {};
+    return { on: REACT_ON[r.on] ? r.on : 'hit', count: Math.round(num(r.count, 1, 1, 50)), within: num(r.within, 8, 0.5, 120), faint: num(r.faint, 0, 0, 60), run: slug(r.run), parts: String(r.parts || ''), cooldown: num(r.cooldown, 3, 0, 120), say: String(r.say || '') };
+  }
+  const normPart = (p) => ({ id: slug(p && p.id), x: num(p && p.x, 0, -40, 40), z: num(p && p.z, 0, -40, 40) });
+  // ring openings, as bearings in radians (0 = +z). base = where 0 degrees points
+  function ringOpenings(m, base) {
+    const list = (s) => String(s || '').split(/[\s,;]+/).map(Number).filter((v) => isFinite(v)), angles = String(m.angles || '').trim() ? list(m.angles) : [], sizes = String(m.sizes || '').trim() ? list(m.sizes) : [];
+    const out = [];
+    for (let i = 0; i < m.count; i++) out.push({ at: base + (angles.length ? angles[i % angles.length] : m.start + m.turn * i) * Math.PI / 180, size: Math.max(12, Math.min(180, sizes.length ? sizes[i % sizes.length] : m.opening)) * Math.PI / 180 });
+    return out;
+  }
+  // is bearing a inside the opening?  margin (radians) allows for the player's own width
+  function inOpening(a, at, size, margin) { const d = a - at; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) <= Math.max(0, size / 2 - (margin || 0)); }
+
   const WARN_ANIMS = ['shake', 'flash', 'hop', 'spin', 'nod', 'lunge', 'turn', 'none'];
 
   function normMove(m) {
@@ -80,6 +109,7 @@
       id: slug(b.id) || 'boss', name: b.name || 'Boss', model: b.model || 'sheep', scale: num(b.scale, 2, 0.3, 8), hp: num(b.hp, 200, 1, 100000),
       stompDamage: num(b.stompDamage, 20, 0, 1000), contact: num(b.contact, 0, 0, 200), arena: b.arena === undefined ? 'boss_arena' : String(b.arena),
       talk: b.talk || '', introScene: b.introScene || '', winScene: b.winScene || '', loseScene: b.loseScene || '', winCode: b.winCode || '', loseCode: b.loseCode || '',
+      stationary: !!b.stationary, blocks: String(b.blocks || ''), reactions: (b.reactions || []).map(normReaction), parts: (b.parts || []).map(normPart).filter((p) => p.id),
       lives: Math.round(num(b.lives, 0, 0, 99)), end: { hpPct: num(e.hpPct, 0, 0, 99), time: num(e.time, 0, 0, 3600) },
       exp: Math.round(num(b.exp, 100, 0, 99999)), patterns, stages
     };
@@ -96,6 +126,13 @@
     });
     const can = b.patterns.some(p => p.steps.some(m => m.type !== 'pattern' && (m.hurtWarn !== 'none' || m.hurtAct !== 'none' || m.hurtRecover !== 'none')));
     if (!can) out.push('No move lets the boss be damaged, so it cannot be defeated');
+    return out;
+  }
+
+  // problems that need the other bosses to see
+  function partProblems(b, all) {
+    const out = [];
+    for (const p of b.parts) { const d = all.find((x) => x.id === p.id); if (!d) out.push('Part "' + p.id + '" is not a saved boss'); else if (d.id === b.id) out.push('A boss cannot be a part of itself'); }
     return out;
   }
 
@@ -134,6 +171,9 @@
     if (m.type === 'throw') return (m.count - 1) * m.gap + 1.6;
     if (m.type === 'lob') return (m.count - 1) * m.gap + m.flight + 0.2;
     if (m.type === 'grab') return m.flight + 0.2;
+    if (m.type === 'rings') return (m.count - 1) * m.gap + m.radius / m.speed;
+    if (m.type === 'blowback') return Math.min(2.5, m.distance / m.speed + 0.3);
+    if (m.type === 'seal') return 0.4;
     return m.duration || 0.5;
   }
 
@@ -181,6 +221,12 @@
         this.setPhase(this.move.warn > 0 ? 'warn' : 'act', out); return;
       }
     }
+    // drop what it is doing and run a pattern next (a reaction, or an order from another part)
+    interrupt(id) {
+      const list = expand(this.b, id); if (!list.length) return false;
+      if (this.stageIndex < 0) this.enter(0, []);
+      this.move = null; this.queue = list.concat(this.queue); return true;
+    }
     // end the current move now (a charge that hit a wall, a chase that is over)
     finishPhase() { this.t = this.len; }
     tick(dt, hpPct) {
@@ -202,6 +248,6 @@
     skipTo(i) { const out = []; this.done = false; this.enter(Math.max(0, Math.min(this.b.stages.length - 1, i)), out); return out; }
   }
 
-  const api = { HURT, MOVES, WARN_ANIMS, normMove, normPattern, normStage, normBoss, normData, problems, expand, canHurt, actTime, Brain, slug, clone };
+  const api = { ELEMENTS, REACT_ON, normReaction, normPart, partProblems, ringOpenings, inOpening, HURT, MOVES, WARN_ANIMS, normMove, normPattern, normStage, normBoss, normData, problems, expand, canHurt, actTime, Brain, slug, clone };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else window.BossModel = api;
 })();

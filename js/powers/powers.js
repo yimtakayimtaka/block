@@ -66,6 +66,7 @@
     const n = world().splash(pos.x, pos.y, pos.z, radius);
     wetEntities(pos, radius);
     window.LifeGame?.splash(pos, radius);
+    window.Farm?.splash(pos, radius);
     E.burst(fx || 'floor_splash', pos);
     return n;
   }
@@ -85,12 +86,12 @@
     };
     if (w.burning.size === 0) { for (const e of E.players().concat(E.animals())) if (e && e.dampT > 0) e.dampT -= dt; return; }
     for (const p of E.players()) if (p && p.pos && p.hp > 0) hurt(p, (d) => E.damagePlayer(p, d, null, 0, 'Fire', -1));
-    for (const a of E.animals()) if (a && a.pos && a.hp > 0) hurt(a, (d) => E.hurtAnimal(a, d, null));
+    for (const a of E.animals()) if (a && a.pos && a.hp > 0) hurt(a, (d) => { if (a.boss) a.hitElement = 'fire'; E.hurtAnimal(a, d, null); });
   }
 
   // ------------------------------------------------------------------ aiming helpers
   function throwVelocity(yaw, pitch, speed) { const cp = Math.cos(pitch); return V(Math.sin(yaw) * cp * speed, Math.sin(pitch) * speed, Math.cos(yaw) * cp * speed); }
-  const originOf = (p, dir) => V(p.pos.x + dir.x * 0.95, p.pos.y + 1.15 + dir.y * 0.4, p.pos.z + dir.z * 0.95);
+  const originOf = (p, dir) => E.muzzle ? E.muzzle(p) : V(p.pos.x + dir.x * 0.95, p.pos.y + 1.15 + dir.y * 0.4, p.pos.z + dir.z * 0.95);
   function preview(st, pts, hit) {
     if (!st.vis) {
       const g = new THREE.Group(), geo = new THREE.SphereGeometry(0.07, 6, 6), mat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
@@ -151,7 +152,7 @@
     }
     if (st.phase === 'charge') st.t += dt;
     const spec = chargeSpec(st);
-    let dir = st.kind === 'throw' ? throwVelocity(st.yaw, st.pitch, 1) : E.aimDir(p, true).clone().normalize();
+    let dir = st.kind === 'throw' ? throwVelocity(st.yaw, st.pitch, 1) : (E.muzzleShot ? E.muzzleShot(p, true).dir : E.aimDir(p, true)).clone().normalize();
     const o = originOf(p, dir);
     const sim = Ballistics.path(o, { x: dir.x * spec.speed, y: dir.y * spec.speed, z: dir.z * spec.speed }, spec.gravity, E.isSolidAt, { time: 2.5 });
     preview(st, sim.pts, sim.hit);
@@ -214,7 +215,7 @@
       if (s.hitCd <= 0) {
         const q = s.mesh.position;
         const v = E.players().concat(E.animals()).find(e => e && e.pos && e.id !== s.owner && e.hp > 0 && Math.hypot(e.pos.x - q.x, e.pos.y + 0.8 - q.y, e.pos.z - q.z) < 0.7);
-        if (v) { s.hitCd = 0.5; if (v.inventory) E.damagePlayer(v, s.damage, null, 0, s.label, s.owner); else E.hurtAnimal(v, s.damage, E.playerById(s.owner)); }
+        if (v) { s.hitCd = 0.5; if (v.inventory) E.damagePlayer(v, s.damage, null, 0, s.label, s.owner); else { if (v.boss) v.hitElement = (s.c && s.c.element) || ''; E.hurtAnimal(v, s.damage, E.playerById(s.owner)); } }
       }
       if (s.life <= 0 || s.mesh.position.y < -6) removeBall(i);
     }
@@ -250,18 +251,7 @@
     for (const [x, y, z] of frontCells(p)) if (world().igniteAt(x, y, z)) { E.animate(p, 'swing', 0.25); toast(p, '🔥 Lit'); return; }
     toast(p, 'Nothing flammable in reach (or it is still wet)');
   }
-  function bucket(p, wd) {
-    const full = p.bucketFull;
-    const cells = frontCells(p, 2.4);
-    if (!full) {
-      if (cells.some(([x, y, z]) => E.isLiquidAt(x, y, z)) || E.isLiquidAt(Math.round(p.pos.x), Math.round(p.pos.y), Math.round(p.pos.z))) { p.bucketFull = true; toast(p, '🪣 Bucket filled'); }
-      else toast(p, '🪣 Empty - use it at water to fill it');
-      return;
-    }
-    const hot = cells.find(([x, y, z]) => world().flameAt(x, y, z)) || cells[3];
-    splashAt({ x: hot[0], y: hot[1], z: hot[2] }, (wd.bucket && wd.bucket.splash) || 1.2);
-    p.bucketFull = false; E.animate(p, 'swing', 0.3); toast(p, '💦 Water thrown - bucket empty');
-  }
+  function bucket(p, wd) { window.Fuel?.bucket(p, wd); }
 
   // Square with one of the new tools
   function press(p, wd) {
@@ -414,7 +404,7 @@
     for (const s of slides) s.b.sliding = false; slides.length = 0;
     updateAims(true);
     for (const b of E.blocks().values()) { turretState.delete(b); b.wetUntil = 0; }
-    for (const p of E.players()) { p.bucketFull = false; p.dampT = 0; }
+    for (const p of E.players()) { window.Fuel?.reset(p); p.dampT = 0; }
   }
   // once per frame for each level that has players
   function tick(dt) {
@@ -445,5 +435,5 @@
     window.PowerClone && PowerClone.init(env);
     window.CodeRegions && CodeRegions.init(env);
   }
-  window.Powers = { init, tick, press, showAim, aimOf, beginCharge, release, spawnBall, projectile, impact, propRows, slide, tryPull, locksMovement, isDamp, splashAt, turretHit, world: () => world(), charging: (p) => charges.has(p.id), ready: () => !!E };
+  window.Powers = { flameAt: (x, y, z) => !!world().flameAt(x, y, z), igniteAt: (x, y, z) => !!world().igniteAt(x, y, z), init, tick, press, showAim, aimOf, beginCharge, release, spawnBall, projectile, impact, propRows, slide, tryPull, locksMovement, isDamp, splashAt, turretHit, world: () => world(), charging: (p) => charges.has(p.id), ready: () => !!E };
 })();

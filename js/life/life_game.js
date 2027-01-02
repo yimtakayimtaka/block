@@ -192,6 +192,15 @@
       if (plot && water(plot, 1) > 0) { toast(plot.owner, '💧 Watered'); persist(); }
     }
   }
+  // fuel poured on a plot kills what grows there
+  function poison(pos, radius) {
+    if (!E) return;
+    for (const b of E.blocks().values()) {
+      if (!isPlot(b) || Math.hypot(b.x - pos.x, b.z - pos.z) > (radius || 1) + 0.6 || Math.abs(b.y - pos.y) > 1.6) continue;
+      const key = plotKey(b), plot = store().plots[key]; if (!plot) continue;
+      delete store().plots[key]; drop(plotViews, key); persist(); toast(plot.owner, '🥀 The fuel killed the plant');
+    }
+  }
   function harvest(p, key) {
     const plot = store().plots[key]; if (!plot) return '';
     const { s } = stageFor(plot); if (!s || !s.harvest) return 'Nothing to harvest yet';
@@ -325,7 +334,7 @@
   }
   function init(env) { E = env; load(); }
   window.LifeGame = {
-    init, tick, context, offer, offerFirst, adopt, release, give, feed: feedThing, sow, water, splash, harvest, petMenu, plotMenu, grow, store, petsOf, temperature,
+    init, tick, context, offer, offerFirst, adopt, release, give, feed: feedThing, sow, water, splash, poison, harvest, petMenu, plotMenu, grow, store, petsOf, temperature,
     buildModel, modelChoices, save, load, exportFile, cycles: () => cycles, cycleOf, setCycles: (l) => { cycles = l; }, petPos: (id) => (petViews.get(id) || {}).pos || null, offers: () => offers.length
   };
 })();

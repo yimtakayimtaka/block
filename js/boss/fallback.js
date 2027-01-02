@@ -17,6 +17,10 @@ window.BOSS_DATA_FALLBACK = {
    "loseScene": "",
    "winCode": "",
    "loseCode": "",
+   "stationary": false,
+   "blocks": "",
+   "reactions": [],
+   "parts": [],
    "lives": 0,
    "end": {
     "hpPct": 0,
@@ -165,6 +169,10 @@ window.BOSS_DATA_FALLBACK = {
    "loseScene": "",
    "winCode": "",
    "loseCode": "",
+   "stationary": false,
+   "blocks": "",
+   "reactions": [],
+   "parts": [],
    "lives": 3,
    "end": {
     "hpPct": 0,
@@ -489,6 +497,10 @@ window.BOSS_DATA_FALLBACK = {
    "loseScene": "",
    "winCode": "",
    "loseCode": "",
+   "stationary": false,
+   "blocks": "",
+   "reactions": [],
+   "parts": [],
    "lives": 0,
    "end": {
     "hpPct": 0,
@@ -620,6 +632,429 @@ window.BOSS_DATA_FALLBACK = {
       },
       {
        "id": "quarry",
+       "times": 1
+      }
+     ],
+     "until": {
+      "hpBelow": 0,
+      "time": 0,
+      "loops": 0
+     },
+     "speed": 1,
+     "power": 1,
+     "model": "",
+     "scale": 0,
+     "scene": "",
+     "say": ""
+    }
+   ]
+  },
+  {
+   "id": "thorn_queen",
+   "name": "Thorn Queen",
+   "model": "tile:leaves",
+   "scale": 2.4,
+   "hp": 260,
+   "stompDamage": 20,
+   "contact": 8,
+   "arena": "boss_arena",
+   "talk": "",
+   "introScene": "",
+   "winScene": "",
+   "loseScene": "",
+   "winCode": "",
+   "loseCode": "",
+   "stationary": false,
+   "blocks": "",
+   "reactions": [
+    {
+     "on": "fire",
+     "count": 3,
+     "within": 10,
+     "faint": 3,
+     "run": "",
+     "parts": "faint",
+     "cooldown": 6,
+     "say": "Hot! Too hot..."
+    },
+    {
+     "on": "hit",
+     "count": 2,
+     "within": 6,
+     "faint": 0,
+     "run": "gust",
+     "parts": "",
+     "cooldown": 9,
+     "say": ""
+    }
+   ],
+   "parts": [
+    {
+     "id": "thorn_vine",
+     "x": -6,
+     "z": 1
+    },
+    {
+     "id": "thorn_vine",
+     "x": 6,
+     "z": 1
+    }
+   ],
+   "lives": 0,
+   "end": {
+    "hpPct": 0,
+    "time": 0
+   },
+   "exp": 250,
+   "patterns": [
+    {
+     "id": "vines",
+     "name": "Vines attack",
+     "steps": [
+      {
+       "type": "signal",
+       "times": 1,
+       "warn": 0,
+       "recover": 0.2,
+       "warnAnim": "nod",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "none",
+       "say": "",
+       "duration": 0.5,
+       "part": "",
+       "pattern": "",
+       "order": "show"
+      },
+      {
+       "type": "signal",
+       "times": 1,
+       "warn": 0,
+       "recover": 0.2,
+       "warnAnim": "nod",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "none",
+       "say": "Get them, my vines!",
+       "duration": 0.5,
+       "part": "",
+       "pattern": "lash",
+       "order": "run"
+      },
+      {
+       "type": "wait",
+       "times": 1,
+       "warn": 0,
+       "recover": 0,
+       "warnAnim": "nod",
+       "hurtWarn": "none",
+       "hurtAct": "any",
+       "hurtRecover": "none",
+       "say": "",
+       "duration": 5
+      }
+     ]
+    },
+    {
+     "id": "lunge",
+     "name": "Head lunges in and out",
+     "steps": [
+      {
+       "type": "signal",
+       "times": 1,
+       "warn": 0,
+       "recover": 0.2,
+       "warnAnim": "nod",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "none",
+       "say": "",
+       "duration": 0.5,
+       "part": "",
+       "pattern": "",
+       "order": "hide"
+      },
+      {
+       "type": "charge",
+       "times": 1,
+       "warn": 1.2,
+       "recover": 0.6,
+       "warnAnim": "shake",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "none",
+       "say": "My turn!",
+       "distance": 7,
+       "speed": 9,
+       "width": 1.6,
+       "damage": 18
+      },
+      {
+       "type": "tired",
+       "times": 1,
+       "warn": 0,
+       "recover": 0.3,
+       "warnAnim": "nod",
+       "hurtWarn": "none",
+       "hurtAct": "any",
+       "hurtRecover": "none",
+       "say": "",
+       "duration": 3
+      },
+      {
+       "type": "home",
+       "times": 1,
+       "warn": 0,
+       "recover": 0.2,
+       "warnAnim": "nod",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "none",
+       "say": "",
+       "speed": 7,
+       "duration": 3
+      }
+     ]
+    },
+    {
+     "id": "pollen",
+     "name": "Pollen rings",
+     "steps": [
+      {
+       "type": "home",
+       "times": 1,
+       "warn": 0,
+       "recover": 0.2,
+       "warnAnim": "nod",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "none",
+       "say": "",
+       "speed": 7,
+       "duration": 3
+      },
+      {
+       "type": "signal",
+       "times": 1,
+       "warn": 0,
+       "recover": 0.2,
+       "warnAnim": "nod",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "none",
+       "say": "",
+       "duration": 0.5,
+       "part": "",
+       "pattern": "",
+       "order": "hide"
+      },
+      {
+       "type": "rings",
+       "times": 1,
+       "warn": 1.4,
+       "recover": 3,
+       "warnAnim": "flash",
+       "hurtWarn": "none",
+       "hurtAct": "any",
+       "hurtRecover": "any",
+       "say": "Find your way through!",
+       "count": 3,
+       "gap": 1.6,
+       "radius": 13,
+       "speed": 3.2,
+       "opening": 75,
+       "turn": 120,
+       "spin": 0,
+       "start": 90,
+       "damage": 18,
+       "angles": "",
+       "sizes": "",
+       "from": "player"
+      },
+      {
+       "type": "signal",
+       "times": 1,
+       "warn": 0,
+       "recover": 0.2,
+       "warnAnim": "nod",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "none",
+       "say": "",
+       "duration": 0.5,
+       "part": "",
+       "pattern": "",
+       "order": "show"
+      }
+     ]
+    },
+    {
+     "id": "gust",
+     "name": "Wind spin",
+     "steps": [
+      {
+       "type": "blowback",
+       "times": 1,
+       "warn": 0.6,
+       "recover": 0.4,
+       "warnAnim": "spin",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "none",
+       "say": "Stay back!",
+       "radius": 9,
+       "distance": 8,
+       "speed": 14,
+       "x": 0,
+       "z": 8,
+       "mode": "away"
+      }
+     ]
+    }
+   ],
+   "stages": [
+    {
+     "name": "In bloom",
+     "order": "sequence",
+     "patterns": [
+      {
+       "id": "vines",
+       "times": 1
+      },
+      {
+       "id": "lunge",
+       "times": 1
+      }
+     ],
+     "until": {
+      "hpBelow": 60,
+      "time": 0,
+      "loops": 0
+     },
+     "speed": 1,
+     "power": 1,
+     "model": "",
+     "scale": 0,
+     "scene": "",
+     "say": ""
+    },
+    {
+     "name": "Furious",
+     "order": "sequence",
+     "patterns": [
+      {
+       "id": "pollen",
+       "times": 1
+      },
+      {
+       "id": "vines",
+       "times": 1
+      },
+      {
+       "id": "lunge",
+       "times": 1
+      }
+     ],
+     "until": {
+      "hpBelow": 0,
+      "time": 0,
+      "loops": 0
+     },
+     "speed": 1.15,
+     "power": 1,
+     "model": "",
+     "scale": 0,
+     "scene": "",
+     "say": "Now you have made me angry!"
+    }
+   ]
+  },
+  {
+   "id": "thorn_vine",
+   "name": "Thorn Vine",
+   "model": "tile:vines",
+   "scale": 1.8,
+   "hp": 80,
+   "stompDamage": 10,
+   "contact": 6,
+   "arena": "boss_arena",
+   "talk": "",
+   "introScene": "",
+   "winScene": "",
+   "loseScene": "",
+   "winCode": "",
+   "loseCode": "",
+   "stationary": true,
+   "blocks": "",
+   "reactions": [],
+   "parts": [],
+   "lives": 0,
+   "end": {
+    "hpPct": 0,
+    "time": 0
+   },
+   "exp": 0,
+   "patterns": [
+    {
+     "id": "rest",
+     "name": "Sway",
+     "steps": [
+      {
+       "type": "guard",
+       "times": 1,
+       "warn": 0,
+       "recover": 0,
+       "warnAnim": "shake",
+       "hurtWarn": "none",
+       "hurtAct": "any",
+       "hurtRecover": "none",
+       "say": "",
+       "duration": 2,
+       "turn": 4
+      }
+     ]
+    },
+    {
+     "id": "lash",
+     "name": "Lash",
+     "steps": [
+      {
+       "type": "blast",
+       "times": 1,
+       "warn": 1.1,
+       "recover": 2,
+       "warnAnim": "flash",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "any",
+       "say": "",
+       "radius": 3.2,
+       "damage": 14
+      },
+      {
+       "type": "spin",
+       "times": 1,
+       "warn": 0.8,
+       "recover": 1.5,
+       "warnAnim": "shake",
+       "hurtWarn": "none",
+       "hurtAct": "none",
+       "hurtRecover": "any",
+       "say": "",
+       "radius": 3,
+       "duration": 1,
+       "damage": 12
+      }
+     ]
+    }
+   ],
+   "stages": [
+    {
+     "name": "Stage 1",
+     "order": "sequence",
+     "patterns": [
+      {
+       "id": "rest",
        "times": 1
       }
      ],

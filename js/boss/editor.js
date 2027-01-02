@@ -82,6 +82,13 @@
   function bossTab(b) {
     return '<section><h4>The boss</h4><div class="bx-grid">' + txtF('Name', b, 'name') + selF('Model', b, 'model', models()) + numF('Size', b, 'scale', 0.3, 8, 0.1) + numF('Health', b, 'hp', 1, 100000, 10) +
       numF('Damage from being jumped on', b, 'stompDamage', 0, 1000, 5) + numF('Damage for touching it', b, 'contact', 0, 200, 1) + numF('XP reward', b, 'exp', 0, 99999, 10) + selF('Arena for test fights', b, 'arena', levels()) + '</div>' +
+      '<h4>Moving and abilities</h4><div class="bx-grid">' + wrap('Stays on its spot', btn(b.stationary ? '☑ Yes' : '☐ No', () => { b.stationary = !b.stationary; touched(); })) +
+      txtF('Player abilities blocked during the fight (' + (window.MoveModel ? MoveModel.SEALABLE.join(' ') : '') + ')', b, 'blocks', true) + '</div>' +
+      '<h4>Parts (other bosses that fight beside this one)</h4>' + (b.parts = b.parts || []).map((p, i) => '<div class="bx-mh">' + selF('Boss', p, 'id', draft.bosses.filter(x => x.id !== b.id).map(x => ({ v: x.id, l: x.name }))) + numF('X from the main boss', p, 'x', -40, 40, 1) + numF('Z', p, 'z', -40, 40, 1) + btn('✕', () => { b.parts.splice(i, 1); touched(); }, 'red') + '</div>').join('') +
+      btn('+ Add part', () => { const o = draft.bosses.find(x => x.id !== b.id); if (o) { b.parts.push(M.normPart({ id: o.id, x: 5 })); touched(); } }, 'green') +
+      '<h4>Reactions</h4>' + (b.reactions = b.reactions || []).map((r, i) => '<div class="bx-grid">' + selF('When', r, 'on', Object.entries(M.REACT_ON).map(([v, l]) => ({ v, l }))) + numF('This many times', r, 'count', 1, 50, 1) + numF('Within (s)', r, 'within', 0.5, 120, 0.5) +
+        numF('Faint for (s, 0 = no)', r, 'faint', 0, 60, 0.5) + selF('Or run its pattern', r, 'run', [{ v: '', l: '(none)' }].concat(b.patterns.map(p => ({ v: p.id, l: p.name })))) + txtF('Parts: faint, hide, show or a pattern id', r, 'parts') + numF('Not again for (s)', r, 'cooldown', 0, 120, 1) + txtF('Says', r, 'say') + btn('✕ Remove reaction', () => { b.reactions.splice(i, 1); touched(); }, 'red') + '</div>').join('<hr>') +
+      btn('+ Add reaction', () => { b.reactions.push(M.normReaction({})); touched(); }, 'green') +
       '<h4>How the battle ends (0 = not used)</h4><div class="bx-grid">' + numF('Player deaths before losing', b, 'lives', 0, 99, 1) + numF('Ends at boss health %', b.end, 'hpPct', 0, 99, 1) + numF('Ends after seconds', b.end, 'time', 0, 3600, 10) + '</div>' +
       '<h4>Story</h4><div class="bx-grid">' + selF('Scene before the fight', b, 'introScene', scenes()) + selF('Scene on victory', b, 'winScene', scenes()) + selF('Scene on defeat', b, 'loseScene', scenes()) +
       areaF('Talk before the fight (talk file lines)', b, 'talk', '<talk n\\So you want to fight?\\<t>') + areaF('Code to run on victory', b, 'winCode', 'one query command per line') + areaF('Code to run on defeat', b, 'loseCode', '') + '</div>' +
@@ -102,7 +109,7 @@
       '<div class="bx-add">' + btn('💾 Save' + (dirty ? ' •' : ''), save, 'green') + btn('⬆ Import', importFile) + btn('⬇ Export', () => exportFile(b)) + btn('✕ Close', close) + '</div><small>' + esc(note) + '</small></aside>';
     let body = '<p>No bosses yet. Press + New.</p>';
     if (b) {
-      const probs = M.problems(M.normBoss(b));
+      const probs = M.problems(M.normBoss(b)).concat(M.partProblems(M.normBoss(b), draft.bosses));
       body = '<div class="bx-tabs">' + [['patterns', '1. Patterns'], ['stages', '2. Stages'], ['boss', '3. Boss and story']].map(([k, l]) => btn(l, () => { tab = k; render(); }, tab === k ? 'on' : '')).join('') +
         '<span class="bx-sp"></span>' + selF('Start at', startAt, 'stage', b.stages.map((s, i) => ({ v: String(i), l: s.name }))) + btn('▶ Test fight', test, 'go') + '</div>' +
         (probs.length ? '<div class="bx-warn">⚠ ' + probs.map(esc).join('<br>⚠ ') + '</div>' : '') +
@@ -147,6 +154,7 @@
   // ------------------------------------------------------------------ test fight
   async function test() {
     const b = M.normBoss(boss()); if (!b) return;
+    G().setData(M.normData(draft));   // so that parts being edited are the ones that turn up
     testOpts.stage = Math.min(b.stages.length - 1, Number(startAt.stage) || 0);
     hide();
     document.getElementById('start-menu')?.classList.add('hidden');
