@@ -722,6 +722,7 @@ window.CharStudio = (() => {
     ui.toast = h('div', { class: 'cs-toast' });
     ui.main = h('div', { class: 'cs-body' }, ui.leftCol, ui.center, ui.rightCol);
     S.root = h('div', { id: 'cs-root' }, top, ui.main, ui.hints, ui.toast);
+    if (window.PackStudio) PackStudio.wireDrop(S.root, () => S.screen);
     document.body.appendChild(S.root);
     ui.left.parentElement.style.position = 'relative';
     document.addEventListener('keydown', onKey, true);
@@ -944,13 +945,15 @@ window.CharStudio = (() => {
       CharRig.removeItem(file, card.id).then(() => { S.undo = { kind: 'item', file, item }; toast('Deleted "' + (item.name || item.id) + '"  —  press Select / Z to undo', 4000); CharRig.clearThumbs(); refresh(true); });
     }
     function submenu(card) {
-      if (!card || card.isNew || card.slotCard || card.skelCard) return;
+      const pk = window.PackStudio ? PackStudio.menuButtons(card, scr) : [];
+      if (!card || card.isNew || card.slotCard || card.skelCard || card.run) return menuModal((card && card.label) || TAB_LABEL[scr.tab], pk.concat([{ key: 'circle', label: 'Cancel' }]));
       const isChar = scr.tab === 'chars' || scr.tab === 'creatures';
-      if (tabHooks[scr.tab] && tabHooks[scr.tab].menu) return menuModal(card.label, tabHooks[scr.tab].menu(card, scr));
+      if (tabHooks[scr.tab] && tabHooks[scr.tab].menu) return menuModal(card.label, tabHooks[scr.tab].menu(card, scr).concat(pk));
       menuModal(card.label, [
         { key: 'square', label: 'Copy', run: () => copyItem(card) },
         { key: 'triangle', label: isChar ? 'Edit this character' : 'Edit', run: () => editCard(card) },
         { key: 'r1', label: 'Delete', danger: true, run: () => deleteItem(card) },
+        ...pk,
         { key: 'circle', label: 'Cancel' },
       ]);
     }

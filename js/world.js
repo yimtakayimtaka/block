@@ -1750,6 +1750,7 @@ window.WorldEngine = (() => {
   }
 
   function setBlock(x, y, z, type, recordGroupLog = true, customFacing = null, extraMeta = null) {
+    if (window.StudioPicker && window.TilesetEngine?.lookup && !TilesetEngine.lookup(type)) StudioPicker.ensure(type);   // a studio thing placed for the first time
     x = Math.round(x);
     y = Math.round(y);
     z = Math.round(z);
@@ -1907,6 +1908,7 @@ window.WorldEngine = (() => {
     if (!existing) return false;
     if (recordGroupLog && window.LevelProps && LevelProps.get().breakable === false && (StateStore.state.screen === 'play' || StateStore.state.isPreviewingEdit)) return false;   // level property: nothing can be destroyed
     if (recordGroupLog && existing.meta && existing.meta.chest && StateStore.state.screen === 'play' && !StateStore.state.isPreviewingEdit) { try { window.InventoryEngine?.onChestBroken?.(existing); } catch (e) { console.warn(e); } }
+    if (recordGroupLog && existing.meta && existing.meta.hidden && (StateStore.state.screen === 'play' || StateStore.state.isPreviewingEdit)) { try { window.Finds?.onBreak(existing); } catch (e) { console.warn(e); } }
     if (window.ParticleEngine && StateStore.state.screen === 'play') {   // chunks fly when a block breaks
       const bd = GameConfig.BLOCK_DEFS[existing.type], c = bd && typeof bd.color === 'number' ? '#' + bd.color.toString(16).padStart(6, '0') : '#a8a29e';
       window.ModeEngine && ModeEngine.note && ModeEngine.note('break'); ParticleEngine.burst('block_break', { x, y: y + 0.5, z }, { color: [c, c], scene: worldGroup.parent || undefined });

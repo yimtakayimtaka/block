@@ -32,6 +32,9 @@ function frameBody(now) {
   // the Level Painter covers the whole screen: no need to simulate or draw the 3D game underneath (it made the tool crawl)
   if (window.LevelPaint && LevelPaint.isOpen()) return;
   if (window.MusicEditor && MusicEditor.isOpen()) return;   // the composer covers the screen too
+  if (window.Cooking && Cooking.active()) return;           // and so does the kitchen
+  if (window.Washing && Washing.active()) return;           // and the washing up
+  if (window.Minis && Minis.own()) { Minis.frame(dt); return; }   // these mini games draw their own view
 
   if (rawMs > 0) {
     const instFps = 1000 / rawMs;
@@ -53,6 +56,8 @@ function frameBody(now) {
   }
 
   if (state.screen === 'menu') {
+    window.Jobs?.tick(dt);   // gives the job up
+    window.Minis?.tick(dt);
     InputEngine.pollJoypads(dt);
     const t = now * 0.00025;
     WorldEngine.camera.position.set(Math.cos(t) * 28, 18, Math.sin(t) * 28);
@@ -97,6 +102,7 @@ function frameBody(now) {
           window.ViewModes?.preStep(p, dt);
           GameplayEngine.updatePlayerPhysics(p, dt, activePads);
           window.ViewModes?.postStep(p, dt);
+          window.Moves?.after(p, dt);
         }
         UIEngine.setToastActor?.(null);
         GameplayEngine.updateWorldEntities(dt);
@@ -114,6 +120,10 @@ function frameBody(now) {
     LevelEngine.activatePrimaryLevel();
   }
 
+  window.Moves?.tick(dt);
+  window.Finds?.tick(dt);
+  window.Jobs?.tick(dt);
+  window.Minis?.tick(dt);
   WorldEngine.rebuildDirtyBatches();
 
   hudSyncTimer += dt;
@@ -125,6 +135,7 @@ function frameBody(now) {
   }
 
   window.CharRig?.settle?.(players);
+  window.GameplayEngine?.settleProps?.();
   if (window.CutScenes?.current) CutScenes.render(); else UIEngine.renderScene();
 }
 

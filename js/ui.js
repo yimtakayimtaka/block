@@ -870,6 +870,7 @@ function updatePlayerCamera(cam, player, aspect) {
 
   // Tabs come from the unique groups in tiles.json; fall back to the first tab if a stored id no longer exists.
   function resolveEditTabId(tabId) {
+    window.StudioPicker?.syncTabs(EDIT_TILE_TABS);   // the studio's own lists (insects, fish, birds, weapons ...)
     if (tabId && EDIT_TILE_TABS.some(t => t.id === tabId)) return tabId;
     return EDIT_TILE_TABS[0]?.id || 'map';
   }
@@ -907,12 +908,19 @@ function updatePlayerCamera(cam, player, aspect) {
 
   function getTabForEditTileId(tileId) {
     if (!tileId) return resolveEditTabId('map');
+    if (!window.TilesetEngine?.lookup?.(tileId)) { const e = window.StudioPicker?.find(tileId); if (e) return resolveEditTabId(e.tab); }
     return resolveEditTabId(window.TilesetEngine?.getGroupForTile?.(tileId));
   }
 
   function getEditTilesForTab(tabId) {
-    const list = window.TilesetEngine?.getTilesForGroup?.(resolveEditTabId(tabId)) || [];
-    return list.map(toPickerTileItem).filter(Boolean);
+    const id = resolveEditTabId(tabId);
+    const out = (window.TilesetEngine?.getTilesForGroup?.(id) || []).map(toPickerTileItem).filter(Boolean);
+    for (const e of window.StudioPicker?.entries(id) || []) {
+      // the Animals tab keeps its own tiles; the other studio tabs may re-list a tile made earlier
+      if (out.some(o => o.id === e.id)) continue;
+      out.push({ id: e.id, group: id, label: e.label, hex: e.hex || '#94a3b8', isCollectible: /^collect_/.test(e.id), data: window.TilesetEngine?.lookup?.(e.id)?.data || { label: e.label, hex: e.hex } });
+    }
+    return out;
   }
 
   function getAllEditSelectableTiles() {
@@ -973,6 +981,8 @@ function updatePlayerCamera(cam, player, aspect) {
     if (player.sittingChair) {
       return `P${player.id + 1} Seated: Press Square (or Jump) to stand`;
     }
+    const vehicleText = window.Vehicles?.promptFor(player);
+    if (vehicleText && !player.swingId && !player.slideState) return vehicleText;
     const nearSeat = window.GameplayEngine?.findNearbySittableBlock?.(player, 2.2);
     if (nearSeat && !player.drivingCarId && !player.swingId && !player.slideState) {
       const seatLabel = GameConfig.BLOCK_DEFS[nearSeat.type]?.label || nearSeat.type;
@@ -1194,6 +1204,7 @@ function updatePlayerCamera(cam, player, aspect) {
     const featuredProps = [
       { id: 'spawn_car_red', label: '🚗 Car (Crimson)', hex: '#e11d48' },
       { id: 'spawn_car_amber', label: '🚕 Car (Amber)', hex: '#f59e0b' },
+      ...(window.Vehicles ? Vehicles.list().filter(v => !v.builtIn).map(v => ({ id: 'spawn_vehicle_' + v.id, label: v.icon + ' ' + v.name, hex: '#0ea5e9' })) : []),
       { id: 'spawn_swing', label: '🎢 Swing Set', hex: '#ef4444' },
       { id: 'spawn_slide', label: '🛝 Slide & Ladder', hex: '#38bdf8' },
       { id: 'spawn_enemy', label: '👾 Enemy', hex: '#7c3aed' }
@@ -4023,7 +4034,7 @@ function updatePlayerCamera(cam, player, aspect) {
     if (typeof window.InputEngine?.isAnyModalOpen === 'function') {
       return !!window.InputEngine.isAnyModalOpen();
     }
-    return ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-modes', 'modal-bench', 'modal-match-summary']
+    return ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-modes', 'modal-bench', 'modal-jobs', 'modal-minis', 'modal-farm', 'modal-gameedit', 'modal-match-summary']
       .some(id => {
         const el = document.getElementById(id);
         return !!(el && !el.classList.contains('hidden'));
@@ -4031,7 +4042,7 @@ function updatePlayerCamera(cam, player, aspect) {
   }
 
   function getActiveUiRoot() {
-    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-modes', 'modal-bench', 'modal-match-summary']
+    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-modes', 'modal-bench', 'modal-jobs', 'modal-minis', 'modal-farm', 'modal-gameedit', 'modal-match-summary']
       .map(id => document.getElementById(id))
       .find(el => el && !el.classList.contains('hidden'));
     if (openModal) return openModal;
@@ -4145,7 +4156,7 @@ function updatePlayerCamera(cam, player, aspect) {
 
   function cancelOrCloseActiveUi() {
     if (matchSummaryButtonsLocked) return false;
-    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-modes', 'modal-bench', 'modal-match-summary']
+    const openModal = ['modal-world', 'modal-craft', 'modal-controls', 'modal-character', 'modal-modes', 'modal-bench', 'modal-jobs', 'modal-minis', 'modal-farm', 'modal-gameedit', 'modal-match-summary']
       .map(id => document.getElementById(id))
       .find(el => el && !el.classList.contains('hidden'));
     if (openModal) {
@@ -4459,6 +4470,9 @@ function updatePlayerCamera(cam, player, aspect) {
       setScreenMode(state.screen);
       showToast(`Local Display: ${state.localLayout === 'split' ? 'Split Screen' : 'Same Screen'}`);
     });
+    document.getElementById('modal-gameedit')?.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (b && (/^btn-(open-|enter-vr)/.test(b.id))) closeModal('modal-gameedit');
+    }, true);
     document.getElementById('btn-open-craft').addEventListener('click', () => openModal('modal-craft'));
     document.getElementById('btn-open-level-io').addEventListener('click', () => openModal('modal-world'));
     document.getElementById('btn-open-controls-hud').addEventListener('click', () => openModal('modal-controls'));
@@ -4629,6 +4643,13 @@ function updatePlayerCamera(cam, player, aspect) {
       showToast(`Saved world "${name}"`);
     });
 
+    document.getElementById('btn-export-level-pack')?.addEventListener('click', async () => {
+      const name = document.getElementById('level-slot-name')?.value.trim() || 'my_level';
+      try {
+        const r = await PackGame.exportLevel(name, serializeWorldSnapshot(name));
+        showToast(`Saved ${r.file} (${r.pack.entries.length} records)${r.missing.length ? ` - ${r.missing.length} referred-to records were not found` : ''}`);
+      } catch (e) { console.warn(e); showToast('Export failed: ' + e.message); }
+    });
     document.getElementById('btn-export-level-json').addEventListener('click', () => {
       const slotName = document.getElementById('level-slot-name')?.value.trim() || '';
       const fileBase = LevelEngine.sanitizeLevelFileName(slotName) || `blockforge-world-${Date.now()}`;
@@ -4755,6 +4776,7 @@ function updatePlayerCamera(cam, player, aspect) {
     document.getElementById('btn-match-rematch')?.addEventListener('click', () => {
       closeMatchSummaryModal();
       GameplayEngine.resetPlayers();
+      window.InventoryEngine?.restoreRound?.();
       GameplayEngine.resetMatchStatsAndTimer();
       setScreenMode('play');
       if (state.cameraMode === 'fps') requestCanvasPointerLock();
@@ -4762,6 +4784,7 @@ function updatePlayerCamera(cam, player, aspect) {
 
     document.getElementById('btn-match-menu')?.addEventListener('click', () => {
       closeMatchSummaryModal();
+      window.InventoryEngine?.restoreRound?.();
       GameplayEngine.resetMatchStatsAndTimer();
       updateMenuSummary();
       setScreenMode('menu');

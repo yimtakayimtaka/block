@@ -57,7 +57,7 @@ window.InputEngine = (() => {
           }
           performPrimaryAction(p1);
         } else if (actionKey === 'placeItem') {
-          performPlaceAction(p1);
+          performPlaceAction(p1, true);
         } else if (actionKey === 'nextItem') {
           cycleEquippedItem(p1, 1);
         } else if (actionKey === 'prevItem') {
@@ -96,20 +96,26 @@ window.InputEngine = (() => {
     return false;
   }
 
+  // the Character menu / Character Studio sit on top of everything: while one is up (and for a moment after it closes,
+  // so the closing press is not read twice) nothing behind it may react to keys or to menu navigation on the pad
+  let studioSeenAt = -1e9, charMenuSeenAt = -1e9;
+  function studioOnTop() { if (document.querySelector('#cs-root.open')) studioSeenAt = performance.now(); return performance.now() - studioSeenAt < 200; }
+  function charMenuOnTop() { if (document.getElementById('cm15')) charMenuSeenAt = performance.now(); return performance.now() - charMenuSeenAt < 200; }
+
   function resetPadEdgeState() {
     prevPadButtons.clear();
   }
 
   function isAnyModalOpen() {
     if (isObjMenuBlockingWorld()) return true;
-    return ['modal-character', 'modal-craft', 'modal-controls', 'modal-world', 'modal-modes', 'modal-bench', 'modal-surgery', 'modal-surgery-ward', 'modal-sewing', 'modal-milking', 'modal-plants', 'modal-talk', 'modal-talkedit', 'modal-musicedit', 'modal-nameentry', 'modal-quests', 'modal-surgery-ward'].some(id => {
+    return ['modal-character', 'modal-craft', 'modal-controls', 'modal-world', 'modal-modes', 'modal-bench', 'modal-surgery', 'modal-surgery-ward', 'modal-sewing', 'modal-milking', 'modal-plants', 'modal-cooking', 'modal-washing', 'modal-jobs', 'modal-minis', 'modal-farm', 'modal-gameedit', 'modal-talk', 'modal-talkedit', 'modal-musicedit', 'modal-nameentry', 'modal-quests', 'modal-surgery-ward'].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });
   }
 
   // ---- a settings screen owns the pad: the game behind it must not see it (movement is read from the pad list by gameplay.js)
-  const SCREEN_MODALS = ['modal-world', 'modal-controls', 'modal-character', 'modal-craft', 'modal-modes', 'modal-bench', 'modal-match-summary', 'modal-talkedit', 'modal-musicedit', 'modal-quests', 'modal-nameentry'];
+  const SCREEN_MODALS = ['modal-world', 'modal-controls', 'modal-character', 'modal-craft', 'modal-modes', 'modal-bench', 'modal-match-summary', 'modal-talkedit', 'modal-musicedit', 'modal-cooking', 'modal-washing', 'modal-jobs', 'modal-minis', 'modal-farm', 'modal-gameedit', 'modal-quests', 'modal-nameentry'];
   function uiCaptured(player) {
     if (player && player.uiOpen) return true;
     if (state.screen === 'menu' || (state.showPerfMetrics && (!player || !player.id))) return true;
@@ -148,7 +154,12 @@ window.InputEngine = (() => {
 
   window.addEventListener('keydown', (e) => {
     window.SoundEngine?.unlock?.();
+    if (document.querySelector('#cs-root.open, #cm15')) return;   // the screen on top has the keyboard
+    if (window.Cooking?.active()) return;   // the kitchen has the keyboard
+    if (window.Washing?.active()) return;   // so does the sink
+    if (window.Minis?.own()) return;   // and the mini games that own the screen
     if (isObjMenuBlockingWorld()) return;
+    const isRepeat = e.repeat || keysDown.has(e.code);
     if (listeningBinding && listeningBinding.field !== 'padBtn') {
       e.preventDefault();
       state.controls[listeningBinding.actionKey][listeningBinding.field] = e.code;
@@ -203,7 +214,6 @@ window.InputEngine = (() => {
       e.preventDefault();
     }
 
-    const isRepeat = e.repeat || keysDown.has(e.code);
     keysDown.add(e.code);
 
     if ((e.code === 'KeyX' || e.code === 'Slash') && state.screen !== 'menu') {
@@ -296,7 +306,7 @@ window.InputEngine = (() => {
       } else if (state.controls.viewMode && (e.code === state.controls.viewMode.p1Key || (state.playerCount > 1 && e.code === state.controls.viewMode.p2Key))) {
         window.UIEngine?.cycleViewMode();
       } else if (e.code === state.controls.climb?.p1Key) {
-        window.GameplayEngine?.performPriorityAction?.(p1);
+        if (!window.Moves?.dodge(p1)) window.GameplayEngine?.performPriorityAction?.(p1);
       } else if (e.code === state.controls.crouch?.p1Key || e.code === 'ControlLeft') {
         toggleCrouchMode(p1);
       } else if (e.code === state.controls.prevItem?.p1Key) {
@@ -316,14 +326,14 @@ window.InputEngine = (() => {
         performPlaceAction(p1);
       } else if (e.code === state.controls.kickBlock.p1Key) {
         performKickBlock(p1);
-      } else if (e.code === state.controls.pickupDrop.p1Key) {
+      } else if (e.code === state.controls.pickupDrop.p1Key && !window.Fuel?.capturesR2(window.GameplayEngine?.players?.[0])) {
         performPickupOrDropBlock(p1);
       }
     }
 
     if (p2) {
       if (e.code === state.controls.climb?.p2Key) {
-        window.GameplayEngine?.performPriorityAction?.(p2);
+        if (!window.Moves?.dodge(p2)) window.GameplayEngine?.performPriorityAction?.(p2);
       }
       if (e.code === state.controls.crouch?.p2Key) toggleCrouchMode(p2);
       if (e.code === state.controls.prevItem?.p2Key) cycleEquippedItem(p2, -1);
@@ -336,7 +346,7 @@ window.InputEngine = (() => {
       }
       if (e.code === state.controls.placeItem.p2Key) performPlaceAction(p2);
       if (e.code === state.controls.kickBlock.p2Key) performKickBlock(p2);
-      if (e.code === state.controls.pickupDrop.p2Key) performPickupOrDropBlock(p2);
+      if (e.code === state.controls.pickupDrop.p2Key && !window.Fuel?.capturesR2(p2)) performPickupOrDropBlock(p2);
     }
   });
 
@@ -793,6 +803,7 @@ window.InputEngine = (() => {
   // this frame's pads, for systems that only need to read them (same UI masking as pollJoypads returns)
   let framePads = [];
   function currentPads() { return gamePads(framePads); }
+  const rawFramePads = () => framePads;   // unmasked: for a question asked of a player while their controls are held
 
   function pollJoypads(dt) {
     const rawPads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -859,9 +870,17 @@ window.InputEngine = (() => {
         return;
       }
 
+      const studioNow = studioOnTop(), charNow = charMenuOnTop() || studioNow;
+      if (studioNow) {
+        const st = pad.buttons.map(b => !!(b && b.pressed));
+        st._stickX = pad.axes[0] || 0; st._stickY = pad.axes[1] || 0; st._rStickX = pad.axes[2] || 0; st._rStickY = pad.axes[3] || 0;
+        prevPadButtons[idx] = st;
+        return;
+      }
+
       const modalOpenNow = isAnyModalOpen();
       const rematchOpenNow = !!(state.matchEnded || state.matchSummaryOpen);
-      const menuUiActive = (idx === 0) && (state.screen === 'menu' || modalOpenNow || rematchOpenNow || !!state.showPerfMetrics);
+      const menuUiActive = (idx === 0) && !charNow && (state.screen === 'menu' || modalOpenNow || rematchOpenNow || !!state.showPerfMetrics);
       if (menuUiActive) {
         const firePadBtn = typeof state.controls?.fire?.padBtn === 'number' ? state.controls.fire.padBtn : 0;
         const usePadBtn = typeof state.controls?.useAction?.padBtn === 'number' ? state.controls.useAction.padBtn : null;
@@ -911,6 +930,7 @@ window.InputEngine = (() => {
 
       const player = players[idx];
       window.UIEngine?.setToastActor?.(player);
+      if (charNow && idx === 0 && (state.showPerfMetrics || isAnyModalOpen())) { if (player) player.uiSuppressUntil = performance.now() + 250; }
       if (!player || state.screen === 'menu' || uiCaptured(player) || player.uiOpen || (player.uiSuppressUntil && performance.now() < player.uiSuppressUntil)) {   // a craft / shop / chest / properties screen owns every button
         const nextState = pad.buttons.map(b => !!(b && b.pressed));
         nextState._stickX = pad.axes && typeof pad.axes[0] === 'number' ? pad.axes[0] : 0;
@@ -1125,11 +1145,11 @@ window.InputEngine = (() => {
           GameplayEngine.toggleSniperZoom(player);
         } else if (isCloneWand) {
           window.GameplayEngine?.togglePlayerDisguise?.(player);
-        } else {
+        } else if (!window.Moves?.dodge(player)) {
           window.GameplayEngine?.performPriorityAction?.(player);
         }
       } else if (justPressed(state.controls.climb?.padBtn)) {
-        window.GameplayEngine?.performPriorityAction?.(player);
+        if (!window.Moves?.dodge(player)) window.GameplayEngine?.performPriorityAction?.(player);
       }
       const l3Btn = 10;
       const r3Btn = 11;
@@ -1277,7 +1297,7 @@ window.InputEngine = (() => {
         performPrimaryAction(player);
       }
       if (!suppressPlaceActionForEditGun && !player.drivingCarId && justPressed(state.controls.placeItem.padBtn)) {
-        performPlaceAction(player);
+        performPlaceAction(player, true);
       }
       if (isSniper && player.sniperZoomActive) {
         const zoomRate = 45;
@@ -1293,7 +1313,7 @@ window.InputEngine = (() => {
         if (justPressed(state.controls.kickBlock.padBtn)) performKickBlock(player);
         const eqForR2 = getEquippedItemForPlayer(player);
         const fluteOut = window.WeaponEngine?.get?.(eqForR2?.id)?.type === 'flute';   // R2 plays the flute
-        if (!fluteOut && justPressed(state.controls.pickupDrop.padBtn)) performPickupOrDropBlock(player);
+        if (!fluteOut && !window.Fuel?.capturesR2(player) && justPressed(state.controls.pickupDrop.padBtn)) performPickupOrDropBlock(player);
       }
       if (idx === 0 && justPressed(state.controls.cameraMode.padBtn)) window.UIEngine?.cycleCameraMode();
       // (R3 is crouch; Start above now cycles the screen modes too)
@@ -1533,6 +1553,7 @@ window.InputEngine = (() => {
     shapeStickAxis,
     pollJoypads,
     currentPads,
+    rawFramePads,
     setTouchMoveVector,
     setTouchLookVector,
     addTouchLookDelta,
@@ -1545,7 +1566,7 @@ window.InputEngine = (() => {
     window.addEventListener('keydown', (e) => {
       const players = window.WorldEngine?.players || [];
       const p1 = players[0];
-      if (!p1 || !p1.blockPickerOpen || state.screen !== 'edit' || state.isPreviewingEdit) return;
+      if (!p1 || !p1.blockPickerOpen || state.screen !== 'edit' || state.isPreviewingEdit || document.querySelector('#cs-root.open, #cm15')) return;
       const pickerTiles = window.UIEngine?.getEditTilesForTab?.(p1.blockPickerTab) || [];
       if (!pickerTiles.length) return;
       const cols = (typeof window.UIEngine?.getTilePickerColumns === 'function')

@@ -71,7 +71,7 @@
     put(bind('pickupDrop', 7), 'left', 5);   // Y
     put(10, 'left', 3);                      // left stick click (crouch)
     put(11, 'right', 3);                     // right stick click
-    const axis = (hand, i) => hands[hand]?.axes?.[i] || 0;
+    const axis = (hand, i) => { const a = hands[hand]?.axes; return (a && a[a.length >= 4 ? i : i - 2]) || 0; };   // some report only the two stick axes
     const axes = [axis('left', 2), axis('left', 3), axis('right', 2), axis('right', 3)];
     if (opts.snap) axes[2] = 0;
     if (opts.stickPitch === false) axes[3] = 0;
@@ -82,6 +82,13 @@
       vibrationActuator: { playEffect: (type, p = {}) => pulse(Math.max(p.strongMagnitude || 0, p.weakMagnitude || 0), p.duration || 100) },
       hapticActuators: [{ pulse }]
     };
+  }
+
+  // whichever stick is pushed further wins, and a button counts from either pad
+  function joinPads(vr, usb) {
+    const axes = vr.axes.map((v, i) => (Math.abs(usb.axes[i] || 0) > Math.abs(v) ? usb.axes[i] : v));
+    const buttons = vr.buttons.map((b, i) => (usb.buttons[i] && (usb.buttons[i].pressed || usb.buttons[i].value > b.value) ? usb.buttons[i] : b));
+    return Object.assign({}, vr, { axes, buttons });
   }
 
   // ---------------------------------------------------------------- session
@@ -157,7 +164,10 @@
       configurable: true, writable: true,
       value: () => {
         const p = session && buildPad(session.inputSources, state().controls, { snap: cfg.turn === 'snap', stickPitch: cfg.stickPitch, now: performance.now() });
-        return p ? [p] : [];
+        // an ordinary pad plugged into the headset works alongside the controllers
+        const extra = Array.from(realPads.call(navigator) || []).find((g) => g && g.id !== 'VR Touch controllers' && g.mapping !== 'xr-standard');
+        if (p && extra) return [joinPads(p, extra)];
+        return p ? [p] : extra ? [extra] : [];
       }
     });
     restore.push(() => { if (hadOwn) navigator.getGamepads = realPads; else delete navigator.getGamepads; });
@@ -257,7 +267,7 @@
       try { const it = window.GameplayEngine?.getEquippedItemForPlayer?.(p); if (it) item = `${it.icon || ''} ${it.name}`; } catch (e) { /* none */ }
       lines.push(`HP ${Math.round(p.hp)}    ${item}    Points ${p.points || 0}`);
     }
-    const blocked = window.InputEngine?.isAnyModalOpen?.() || p?.uiOpen || window.LevelPaint?.isOpen?.() || window.MusicEditor?.isOpen?.() || window.SceneEditor?.isOpen?.();
+    const blocked = window.InputEngine?.isAnyModalOpen?.() || p?.uiOpen || window.LevelPaint?.isOpen?.() || window.MusicEditor?.isOpen?.() || window.SceneEditor?.isOpen?.() || window.Cooking?.active?.() || window.Washing?.active?.();
     if (blocked) lines.push('A menu is open on the flat screen. Press B, or hold both sticks to leave VR.');
     if (message.text && now < message.until) lines.push(message.text);
     return lines;
@@ -364,7 +374,7 @@
     });
   }
 
-  const api = { enter, exit, supported, toast, renderPanel, presenting: () => !!session, settings: () => cfg, headAngles, applyHead, buildPad };
+  const api = { enter, exit, supported, toast, renderPanel, presenting: () => !!session, settings: () => cfg, headAngles, applyHead, buildPad, joinPads };
   if (typeof window !== 'undefined') window.VRView = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

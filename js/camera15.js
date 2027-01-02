@@ -68,7 +68,7 @@
       draws.push({ z: P.z, f: () => { const s = P.s * 1.02, X = P.x + pan.x, Y = P.y + pan.y; g.fillStyle = css(filter(c, pic)); g.fillRect(X - s / 2, Y - s / 2, s + 1, s + 1); g.fillStyle = css(filter([c[0] * 0.8, c[1] * 0.8, c[2] * 0.8], pic)); g.fillRect(X - s / 2, Y + s * 0.3, s + 1, s * 0.2 + 1); } });
     }
     for (const e of pic.ents) {
-      const P = project(v, B, W, H, e.x, e.y + (e.h || 0.5) / 2, e.z); if (!P) continue; const col = e.k === 'player' ? [56, 189, 248] : e.k === 'item' ? [253, 224, 71] : e.k === 'spell' ? [244, 114, 182] : e.k === 'enemy' ? [239, 68, 68] : kindColor(e.kind);
+      const P = project(v, B, W, H, e.x, e.y + (e.h || 0.5) / 2 - (e.k === 'item' || e.k === 'spell' ? 0 : 0.5), e.z); if (!P) continue; const col = e.k === 'player' ? [56, 189, 248] : e.k === 'item' ? [253, 224, 71] : e.k === 'spell' ? [244, 114, 182] : e.k === 'enemy' ? [239, 68, 68] : kindColor(e.kind);
       draws.push({ z: P.z, f: () => { const w = Math.max(3, (e.w || 0.6) * P.s), h = Math.max(3, (e.h || 0.6) * P.s), X = P.x + pan.x, Y = P.y + pan.y; g.fillStyle = css(filter(col, pic)); g.fillRect(X - w / 2, Y - h / 2, w, h); g.fillStyle = css(filter([0, 0, 0], pic)); g.fillRect(X - w * 0.25, Y - h * 0.25, Math.max(1, w * 0.1), Math.max(1, h * 0.1)); g.fillRect(X + w * 0.15, Y - h * 0.25, Math.max(1, w * 0.1), Math.max(1, h * 0.1)); } });
     }
     draws.sort((a, b) => b.z - a.z); for (const d of draws) d.f();
@@ -78,7 +78,7 @@
 
   // ------------------------------------------------------------------ runtime
   let C = null, store = null, overlay = null, flashEl = null; const US = new Map(), prevK = new Map();
-  const ud = (p) => { let u = US.get(p.id); if (!u) { u = { on: false, zoom: 1, motT: 0, cool: 0, last: new Map(), prevCam: null, prevFov: null }; US.set(p.id, u); } return u; };
+  const ud = (p) => { let u = US.get(p.id); if (!u) { u = { on: false, nv: false, md: false, l3: false, zoom: 1, motT: 0, cool: 0, last: new Map(), prevCam: null, prevFov: null }; US.set(p.id, u); } return u; };
   function load() { if (store) return store; try { store = JSON.parse(localStorage.getItem(LS) || 'null') || {}; } catch (e) { store = {}; } return store; }
   function persist() { try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) { /* quota */ } }
   const key = (p) => 'p' + (p.id || 0);
@@ -117,11 +117,13 @@
   function entMesh(e) {
     let g = null;
     try {
-      if ((e.k === 'animal' || e.k === 'enemy') && window.AnimalEngine) { const b = AnimalEngine.build(e.kind); if (b) g = b.group; }
+      if ((e.k === 'animal' || e.k === 'enemy') && window.AnimalEngine) { const b = AnimalEngine.build(e.kind); if (b) { g = b.group; window.CharRig?.ground?.(g); } }
       else if (e.k === 'item' && C && C.itemMesh) g = C.itemMesh(e.kind, Math.max(0.3, e.w || 0.4));
     } catch (er) { g = null; }
     if (!g) { const col = e.k === 'player' ? 0x38bdf8 : e.k === 'item' ? 0xfde047 : e.k === 'spell' ? 0xf472b6 : e.k === 'enemy' ? 0xef4444 : parseInt(kindColor(e.kind).map(x => ('0' + (x | 0).toString(16)).slice(-2)).join(''), 16); g = boxMesh(e.w || 0.6, e.h || 0.6, e.w || 0.6, col); g.position.y = (e.h || 0.6) / 2; const w = new THREE.Group(); w.add(g); g = w; }
-    g.position.set(e.x, e.y, e.z); g.rotation.y = e.yaw || 0; if (e.sc) g.scale.multiplyScalar(e.sc); return g;
+    // a creature's position is half a tile above the floor it is drawn on; a plain stand-in box is centred, so lift it by half its height
+    const stands = e.k === 'player' || e.k === 'animal' || e.k === 'enemy', box = !!g.isMesh;
+    g.position.set(e.x, stands && box ? e.y - 0.5 + (e.h || 0.6) / 2 : e.y, e.z); g.rotation.y = e.yaw || 0; if (e.sc) g.scale.multiplyScalar(e.sc); return g;
   }
   function sceneOf(pic) {
     let o = SC.get(pic.id); if (o) return o;
@@ -154,7 +156,7 @@
   // ---- capture
   function capture(p, wd, auto) {
     const cfg = cfgOf(wd), u = ud(p), eye = C.eye(p), look = C.look(p), zoom = cfg.canzoom ? u.zoom : 1, night = isNight();
-    const view = { x: eye.x, y: eye.y, z: eye.z, dx: look.x, dy: look.y, dz: look.z, fov: (u.baseFov || 60), zoom, colordepth: cfg.colordepth, nv: cfg.nightvision };
+    const view = { x: eye.x, y: eye.y, z: eye.z, dx: look.x, dy: look.y, dz: look.z, fov: (u.baseFov || 60), zoom, colordepth: cfg.colordepth, nv: u.nv ? cfg.nightvision : 'none' };
     const vf = view.fov / zoom, aspect = 1.5, vv = Object.assign({}, view, { fov: vf }), R = 36, tiles = [], ents = [];
     const pic = { v: 2, id: 'pic' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), t: Date.now(), wid: wd.id, auto: !!auto, night, view, detectOn: !!cfg.objectdetection, tiles, ents, detect: null };
     const B = basis(vv), near = [], r2 = (n) => +(+n).toFixed(3);
@@ -194,7 +196,7 @@
     const cfg = cfgOf(wd), u = ud(p);
     if (!C.eye || !C.blocks) return false;
     if (p.inWater && !cfg.waterproof) { if (!auto) toast(p, '💧 This camera is not waterproof'); return false; }
-    if (isNight() && cfg.nightvision === 'none') { if (!auto) toast(p, '🌙 Too dark - this camera has no night vision'); return false; }
+    if (isNight() && !(u.nv && cfg.nightvision !== 'none')) { if (!auto) toast(p, cfg.nightvision === 'none' ? '🌙 Too dark - this camera has no night vision' : '🌙 Too dark - press Triangle for night vision'); return false; }
     const mine = list(p).filter(x => x.wid === wd.id);
     if (mine.length >= (cfg.memory | 0)) { if (!auto) toast(p, '💾 Memory full (' + cfg.memory + ') - delete pictures in the Pictures tab'); return false; }
     const pic = capture(p, wd, auto); list(p).push(pic); persist();
@@ -205,7 +207,8 @@
   // ---- per frame
   function update(p, dt, wd, pad) {
     const u = ud(p), eq = !!(wd && wd.type === 'camera'); u.eq = eq;
-    if (!eq) { if (u.on) leave(p); return; }
+    if (!eq) { if (u.on) leave(p); u.nv = false; u.md = false; u.wd = null; return; }
+    u.wd = wd;
     const cfg = cfgOf(wd), k = C.keys(), P2 = p.id === 1;
     const on = (codes, btn) => codes.some(c => k.has(c)) || !!(pad && pad.buttons && pad.buttons[btn] && pad.buttons[btn].pressed);
     if (u.on) {
@@ -213,8 +216,11 @@
       if (cfg.canzoom) { u.zoom = clamp(u.zoom * (1 + (zin - zout) * 1.2 * dt), 1, Math.max(1, cfg.zoomamount)); setFov(p, (u.baseFov || 60) / u.zoom); } else u.zoom = 1;
       const circ = on([P2 ? 'KeyN' : 'KeyV'], 1), was = prevK.get(p.id); prevK.set(p.id, circ); if (circ && !was) leave(p);
     }
+    const l3 = on([P2 ? 'KeyU' : 'KeyO'], 10);   // L3: motion detection on / off (cameras that have it)
+    if (l3 && !u.l3 && cfgOf(wd).motiondetection && !p.uiOpen) { u.md = !u.md; u.last = new Map(); toast(p, u.md ? '👁 Motion detection ON' : 'Motion detection off'); tone(u.md ? 1200 : 600, 0.06); }
+    u.l3 = l3;
     // motion detection: any animal in view that moved since the last look triggers the shutter
-    if (cfg.motiondetection) {
+    if (cfg.motiondetection && u.md) {
       u.cool -= dt; u.motT += dt;
       if (u.motT > 0.25) {
         u.motT = 0; const eye = C.eye(p), look = C.look(p), vv = { x: eye.x, y: eye.y, z: eye.z, dx: look.x, dy: look.y, dz: look.z, fov: ((u.baseFov || 60) / (u.on ? u.zoom : 1)) }; let moved = false; const seen = new Map();
@@ -225,7 +231,7 @@
   }
   function hud(p, wd) {
     const u = US.get(p.id); if (!wd || wd.type !== 'camera') return ''; const cfg = cfgOf(wd), n = list(p).filter(x => x.wid === wd.id).length;
-    let h = '<div>📷 ' + n + '/' + cfg.memory + ' pics' + (cfg.motiondetection ? ' • motion' : '') + (cfg.objectdetection ? ' • detect' : '') + (cfg.waterproof ? ' • 💧' : '') + '</div>';
+    let h = '<div>📷 ' + n + '/' + cfg.memory + ' pics' + (cfg.motiondetection ? ' • motion ' + (u && u.md ? 'ON' : 'off') : '') + (cfg.nightvision !== 'none' ? ' • night ' + (u && u.nv ? 'ON' : 'off') : '') + (cfg.objectdetection ? ' • detect' : '') + (cfg.waterproof ? ' • 💧' : '') + '</div>';
     if (!u || !u.on) h += '<div style="font-size:11px;opacity:.8">Square: open viewfinder</div>'; else h += '<div style="font-size:11px;opacity:.8">Square: shutter • Circle / V: put away' + (cfg.canzoom ? ' • zoom x' + u.zoom.toFixed(1) : '') + '</div>';
     return h;
   }
@@ -236,9 +242,19 @@
   function tick() {
     let any = false; for (const [id, u] of US) if (u.on) { any = true; const o = drawOverlay(); o.style.display = 'block'; const z = o.querySelector('#cam15-z'); if (z) z.textContent = 'x' + u.zoom.toFixed(1); }
     if (!any && overlay) overlay.style.display = 'none';
+    // night vision tints the live view while the camera is in first person
+    let nv = false; for (const u of US.values()) if (u.eq && u.nv) nv = true;
+    const cv = document.getElementById('game-canvas'), want = nv && C && C.cameraMode() === 'fps' ? 'brightness(1.9) grayscale(1) sepia(1) hue-rotate(62deg) saturate(4)' : '';
+    if (cv && cv.style && cv.style.filter !== want) cv.style.filter = want;
   }
   function wantsOverlay(p) { const u = US.get(p.id); return !!(u && (u.on || u.eq)); }
-  function clear() { for (const [id, u] of US) u.on = false; if (overlay) overlay.style.display = 'none'; }
+  const equipped = (p) => !!US.get(p.id)?.eq;
+  // Triangle with a night-vision camera in first person toggles it instead of opening the menu
+  function triangle(p) {
+    const u = US.get(p.id); if (!u || !u.eq || !u.wd || cfgOf(u.wd).nightvision === 'none' || C.cameraMode() !== 'fps') return false;
+    u.nv = !u.nv; toast(p, u.nv ? '🌙 Night vision ON' : 'Night vision off'); tone(u.nv ? 1500 : 700, 0.07); return true;
+  }
+  function clear() { const cv = document.getElementById('game-canvas'); if (cv && cv.style) cv.style.filter = ''; for (const [id, u] of US) u.on = false, u.nv = false, u.md = false, u.eq = false; if (overlay) overlay.style.display = 'none'; }
   // ---- Pictures tab (called by CharMenu15)
   function ms(M) { return M.cam = M.cam || { sel: 0, zoom: 1, info: false, px: 0, py: 0 }; }
   const MAXZOOM = 12;
@@ -292,5 +308,5 @@
   function enterKey(M) { const s = ms(M); s.info = !s.info; }
   function del(M, p) { const s = ms(M), L = list(p); if (!L[s.sel]) return; L.splice(s.sel, 1); persist(); M.msg = 'Picture deleted'; s.sel = clamp(s.sel, 0, Math.max(0, L.length - 1)); }
   function click(what, M, p) { const s = ms(M); if (what === 'prev') nav(-1, 0, M, p); else if (what === 'next') nav(1, 0, M, p); else if (what === 'zin') nav(0, -1, M, p); else if (what === 'zout') nav(0, 1, M, p); else if (what === 'info') enterKey(M); else if (what === 'del') del(M, p); else if (what === 'exp') exportPics(p, false, s.sel); else if (what === 'expall') exportPics(p, true); else if (what === 'imp') { const f = M.root && M.root.querySelector('#cam15-file'); if (f) f.click(); } }
-  window.Camera15 = Object.assign({ analog, init, press, update, hud, tick, wantsOverlay, clear, menuHtml, afterRender, nav, enter: enterKey, del, click, list, shoot, leave, pictures: (p) => list(p), count: (p, kind, n) => list(p).filter(x => contains(x, kind, n)).length }, pure);
+  window.Camera15 = Object.assign({ equipped, triangle, analog, init, press, update, hud, tick, wantsOverlay, clear, menuHtml, afterRender, nav, enter: enterKey, del, click, list, shoot, leave, pictures: (p) => list(p), count: (p, kind, n) => list(p).filter(x => contains(x, kind, n)).length }, pure);
 })();

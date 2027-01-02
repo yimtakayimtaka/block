@@ -159,6 +159,16 @@ window.GameplayEngine = (() => {
   if (window.InventoryEngine && InventoryEngine.onChange) InventoryEngine.onChange(refreshItemModels);
   if (window.VoxelEngine && VoxelEngine.onChange) VoxelEngine.onChange(() => { try { window.InventoryEngine && InventoryEngine.info && InventoryEngine.onChange && refreshItemModels(); } catch (e) { /* ignore */ } });
 
+  // one item lying in the world, ready to be picked up (after `wait` seconds, so the one who put it down does not take it straight back)
+  function addItemPickup(itemId, x, y, z, wait) {
+    const group = new THREE.Group();
+    const m = itemModelMesh(itemId, 0.5) || new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 20), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+    ring.rotation.x = Math.PI / 2; group.add(m, ring);
+    const by = findSurfaceY(x, z) <= y + 1.2 ? findSurfaceY(x, z) + 0.15 : y + 0.15; group.position.set(x, by, z); scene.add(group);
+    collectibles.push({ type: 'item', itemId, amount: 1, baseY: by, phase: Math.random() * Math.PI * 2, pos: group.position, mesh: group, wait: wait || 0 });
+  }
+
   function spawnCollectible(type, x, y, z) {
     // levels pass tile names; pickup, drawing and scoring all look for 'coin' / 'apple'
     if (type === 'collect_coin') type = 'coin'; else if (type === 'collect_apple') type = 'apple';
@@ -172,7 +182,7 @@ window.GameplayEngine = (() => {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 20), new THREE.MeshBasicMaterial({ color: pickup.type === 'ammo' ? 0xfacc15 : 0x22d3ee }));
       ring.rotation.x = Math.PI / 2; group.add(m, ring);
       const by = y + 0.55; group.position.set(x, by, z); scene.add(group);
-      collectibles.push(Object.assign({ baseY: by, phase: Math.random() * Math.PI * 2, pos: group.position, mesh: group }, pickup));
+      collectibles.push(Object.assign({ tileName: type, baseY: by, phase: Math.random() * Math.PI * 2, pos: group.position, mesh: group }, pickup));
       return;
     }
     if (type === 'coin') {
@@ -694,16 +704,10 @@ window.GameplayEngine = (() => {
       dir.set(Math.sin(player.yaw), 0.04, Math.cos(player.yaw)).normalize();
     }
 
-    const baseEyeY = player.pos.y + (player.crouching ? 0.72 : 1.32);
-    const origin = (state.cameraMode === 'fps' && WorldEngine?.camera)
-      ? WorldEngine.camera.position.clone()
-      : new THREE.Vector3(player.pos.x, baseEyeY, player.pos.z);
-
-    const startPos = new THREE.Vector3(
-      origin.x + dir.x * 1.15,
-      (state.cameraMode === 'fps' ? origin.y - 0.14 : baseEyeY) + dir.y * 0.65,
-      origin.z + dir.z * 1.15
-    );
+    // out of the gun in the hand, through the crosshair
+    const aim = muzzleShot(player, false);
+    dir.copy(aim.dir);
+    const startPos = aim.pos;
 
     const isFps = state.cameraMode === 'fps';
     const mat = new THREE.MeshBasicMaterial({
@@ -1579,6 +1583,7 @@ window.GameplayEngine = (() => {
     for (const [tag, x, y, z] of [['pelvis', 0, 0.72, -0.2], ['foot', -0.14, 0.5, 0.12], ['foot', 0.14, 0.5, 0.12], ['hand', -0.22, 1.02, 0.28], ['hand', 0.22, 1.02, 0.28]]) {
       const m = new THREE.Object3D(); m.position.set(x, y, z); m.userData.tag = tag; m.name = 'mount:' + tag; carGroup.add(m);
     }
+    window.CharRig?.ground?.(carGroup);
     return { group: carGroup, wheels, promptSprite, lamps };
   }
 
@@ -1697,10 +1702,14 @@ window.GameplayEngine = (() => {
 
   function initCarVehicle(car) {
     if (!car) return;
-    const tileId = resolveVehicleTileId(car);
+    const def = window.Vehicles?.defOf(car);
+    const own = def && car.kind && car.kind !== 'car';
+    const tileId = own ? 'kind:' + car.kind : resolveVehicleTileId(car);
     if (car.vehicle && car.vehicleTile === tileId) return;
     const first = !car.vehicle;
-    const spec = getVehicleSpecForTile(tileId);
+    const spec = own ? deepMergeSpec(DEFAULT_VEHICLE_SPEC, Object.assign({ health: def.health }, def.spec || {})) : getVehicleSpecForTile(tileId);
+    if (def) { car.dims = own ? def.dims : null; window.Vehicles.state(car); }
+    if (def) { spec.fuel = Object.assign({ enabled: false, capacity: 40, mpg: 40 }, def.fuel || {}); spec.luggage = def.luggage; spec.hasLights = def.hasLights !== false; spec.hasHorn = def.hasHorn !== false; }
     { const ov = car.meta && car.meta.vehicleOv; if (ov) for (const k of Object.keys(ov)) { const parts = k.split('.'); let o = spec; for (let i = 0; i < parts.length - 1; i++) { if (!o[parts[i]] || typeof o[parts[i]] !== 'object') o[parts[i]] = {}; o = o[parts[i]]; } o[parts[parts.length - 1]] = ov[k]; } }   // per-car values set in the L3 menu
     car.vehicleTile = tileId;
     car.vehicle = spec;
@@ -1775,9 +1784,9 @@ window.GameplayEngine = (() => {
 
   // Is the car's footprint free at this pose? Only the edge points facing the direction of travel are tested
   // (so a car that is already touching something can always back away from it).
-  function isCarPoseClear(cx, curY, cz, yaw, sc, mdx, mdz) {
-    const halfW = 0.86 * sc;
-    const halfL = 1.55 * sc;
+  function isCarPoseClear(cx, curY, cz, yaw, sc, mdx, mdz, dims) {
+    const halfW = (dims ? dims.hw : 0.86) * sc;
+    const halfL = (dims ? dims.hl : 1.55) * sc;
     const cosY = Math.cos(yaw);
     const sinY = Math.sin(yaw);
     const mlen = Math.hypot(mdx, mdz);
@@ -1888,7 +1897,7 @@ window.GameplayEngine = (() => {
       const vm = Math.hypot(wvx, wvz);
       const mdx = vm > 0.2 ? wvx : Math.sin(candYaw) * (newFwd >= 0 ? 1 : -1);
       const mdz = vm > 0.2 ? wvz : Math.cos(candYaw) * (newFwd >= 0 ? 1 : -1);
-      if (isCarPoseClear(car.pos.x, car.pos.y, car.pos.z, candYaw, sc, mdx, mdz)) {
+      if (isCarPoseClear(car.pos.x, car.pos.y, car.pos.z, candYaw, sc, mdx, mdz, car.dims)) {
         car.yaw = candYaw;
       } else {
         car.yawRate *= 0.2;
@@ -1932,7 +1941,7 @@ window.GameplayEngine = (() => {
       if (dx === 0 && dz === 0) return true;
       const nx = car.pos.x + dx;
       const nz = car.pos.z + dz;
-      if (isCarPoseClear(nx, car.pos.y, nz, car.yaw, sc, dx, dz)) {
+      if (isCarPoseClear(nx, car.pos.y, nz, car.yaw, sc, dx, dz, car.dims)) {
         car.pos.x = nx;
         car.pos.z = nz;
         return true;
@@ -1960,7 +1969,7 @@ window.GameplayEngine = (() => {
 
     // ---- vertical: follow slopes/stairs, drop off edges under gravity, bounce the suspension on landing ----
     if (!opts?.freezeY) {
-      const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw, sc);
+      const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw, sc, car.dims);
       const gap = car.pos.y - floorY;
       const climbRate = 7 + Math.abs(fwd2) * 0.6;
       if (gap < -0.001) {
@@ -2076,11 +2085,13 @@ window.GameplayEngine = (() => {
 
   function wreckCar(car, attackerId = -1, label = 'Attack') {
     const driver = (car.driverId !== null && car.driverId !== undefined) ? getPlayerById(car.driverId) : null;
-    if (driver) {
-      exitCarForPlayer(driver, 'wrecked');
-      driver.vel.y = Math.max(driver.vel.y, 5);
-      driver.grounded = false;
-      window.UIEngine?.showPlayerToast?.(driver.id, 'Your car was destroyed!');
+    for (const id of (window.Vehicles ? Vehicles.riderIds(car) : [car.driverId])) {
+      const rider = id != null ? getPlayerById(id) : null;
+      if (!rider) continue;
+      exitCarForPlayer(rider, 'wrecked');
+      rider.vel.y = Math.max(rider.vel.y, 5);
+      rider.grounded = false;
+      window.UIEngine?.showPlayerToast?.(rider.id, 'Your vehicle was destroyed!');
     }
     if (attackerId >= 0 && (!driver || attackerId !== driver.id)) awardPlayerPoints(attackerId, 50, 'Car destroyed');
     const idx = driveableCars.indexOf(car);
@@ -2105,8 +2116,60 @@ window.GameplayEngine = (() => {
     return null;
   }
 
+  function ejectRiders(car) {
+    for (const id of (window.Vehicles ? Vehicles.riderIds(car) : [car.driverId])) {
+      const rider = id != null ? getPlayerById(id) : null;
+      if (rider) exitCarForPlayer(rider, 'removed');
+    }
+    stopCarVoice(car);
+  }
+  function createVehicle(kind, x, y, z, yaw, extra = {}) {
+    const into = extra.scene || scene;
+    if (!into || !window.Vehicles) return null;
+    const def = Vehicles.get(kind);
+    const sc = Number(extra.scale) > 0 ? Number(extra.scale) : 1;
+    const gy = (y === null || y === undefined) ? Math.max(1, getCarGroundHeight(x, z, yaw, sc, def.dims)) : y;
+    const amber = extra.variant === 'amber';
+    const built = def.builtIn ? createCarMesh(amber ? 0xf59e0b : 0xe11d48, amber ? 0xa78bfa : 0x38bdf8) : Vehicles.build(def.id);
+    built.group.position.set(x, gy, z);
+    built.group.rotation.y = yaw;
+    built.group.scale.setScalar(sc);
+    into.add(built.group);
+    const car = {
+      id: nextCarId++, kind: def.id, slot: def.builtIn ? (amber ? 1 : 0) : 0, variant: extra.variant, isCustomPlaced: !!extra.custom, scale: sc,
+      meta: extra.meta || null, parkId: extra.parkId,
+      spawnPos: new THREE.Vector3(x, gy, z), pos: new THREE.Vector3(x, gy, z), yaw, speed: 0,
+      maxSpeed: 19.5, accel: 14.0, brakeDecel: 26.0, coastDecel: 5.5, driverId: null, hitCooldowns: new Map(),
+      luggage: Object.assign({}, extra.luggage || {}),
+      group: built.group, mesh: built.group, wheels: built.wheels, promptSprite: built.promptSprite, turret: built.turret, ball: built.ball
+    };
+    Vehicles.state(car);
+    return car;
+  }
+  // place a vehicle chosen in the block picker / level editor
+  function spawnVehicleAt(kind, pos, yaw) {
+    const def = window.Vehicles?.get(kind); if (!def || !scene) return false;
+    const water = def.surface === 'water' && isLiquidAt(Math.round(pos.x), Math.round(pos.y), Math.round(pos.z));
+    const car = createVehicle(def.id, pos.x, water ? Math.round(pos.y) + 1 : null, pos.z, yaw || 0, { custom: true });
+    if (car) driveableCars.push(car);
+    return !!car;
+  }
+
   function destroyAndRespawnCar(car, playersList) {
+    const fresh = destroyAndRespawnBody(car, playersList);
+    if (fresh && fresh !== car) {
+      fresh.kind = car.kind; fresh.parkId = car.parkId;
+      fresh.luggage = car.luggage || {};      // what was stored comes back with it
+    }
+    return fresh;
+  }
+  function destroyAndRespawnBody(car, playersList) {
     if (!car) return null;
+    for (const id of (car.riders || [])) {
+      const rider = id != null && id !== car.driverId && Array.isArray(playersList) ? playersList.find(p => p && p.id === id) : null;
+      if (rider) { rider.drivingCarId = null; rider.driveState = null; rider.pos.set(car.spawnPos.x, car.spawnPos.y + 0.65, car.spawnPos.z); rider.vel.set(0, 0, 0); }
+    }
+    car.riders = null;
     if (car.driverId !== null && car.driverId !== undefined) {
       const drv = Array.isArray(playersList)
         ? playersList.find(p => p && p.id === car.driverId)
@@ -2127,6 +2190,9 @@ window.GameplayEngine = (() => {
       spawnExplosionEffect(car.pos.clone(), 3.2);
     }
     window.SoundEngine?.playExplosion?.();
+    if (car.kind && car.kind !== 'car' && car.spawnPos) {
+      return createVehicle(car.kind, car.spawnPos.x, car.spawnPos.y, car.spawnPos.z, car.yaw || 0, { scale: car.scale, custom: car.isCustomPlaced, meta: car.meta && (({ fuelL, ...rest }) => rest)(car.meta) });
+    }
     if (car.isCustomPlaced && car.spawnPos && scene) {
       const cfg = CAR_SPAWN_CONFIGS[(car.slot ?? 0) % CAR_SPAWN_CONFIGS.length];
       const useAmber = (car.slot === 1) || (car.meta?.carVariant === 'amber') || (car.variant === 'amber');
@@ -2170,7 +2236,7 @@ window.GameplayEngine = (() => {
   }
 
   function ensureCarSpawned() {
-    if (mapClearedFlag || !scene) return;
+    if (mapClearedFlag || !scene || window.Jobs?.active() || window.Minis?.walking()) return;   // a job brings its own cars
     if (driveableCars.some(c => c && c.isCustomPlaced)) return;
     const presentSlots = new Set(driveableCars.map(c => c.slot));
     for (let i = 0; i < CAR_SPAWN_CONFIGS.length; i++) {
@@ -2179,18 +2245,29 @@ window.GameplayEngine = (() => {
         if (created) driveableCars.push(created);
       }
     }
+    // the other vehicles wait beside them on the open map (data/vehicles.json "park")
+    if (WorldEngine.getActiveContext().name === 'frontier') {
+      window.Vehicles?.park((kind, x, y, z, yaw) => {
+        const car = createVehicle(kind, x, y, z, yaw);
+        if (car) driveableCars.push(car);
+        return car;
+      });
+      window.Fuel?.placePumps();
+    }
   }
 
   function findNearbyCarForPlayer(player, maxDist = 3.2) {
     if (!player || !player.pos) return null;
     if (!mapClearedFlag) ensureCarSpawned();
     let best = null;
-    let bestDist = maxDist;
+    let bestDist = Infinity;
     for (const c of driveableCars) {
-      if (c.driverId !== null && c.driverId !== undefined && c.driverId !== player.id) continue;
+      const def = window.Vehicles?.defOf(c);
+      if (def) { if (!Vehicles.rides(c, player.id) && Vehicles.freeSeat(c) < 0) continue; }      // full, or nobody can ride it
+      else if (c.driverId !== null && c.driverId !== undefined && c.driverId !== player.id) continue;
       const d = Math.hypot(player.pos.x - c.pos.x, player.pos.z - c.pos.z);
       const dy = Math.abs(player.pos.y - c.pos.y);
-      if (d <= bestDist && dy <= 2.4) {
+      if (d <= maxDist + Math.max(0, (def?.radius || 1.33) - 1.33) && d < bestDist && dy <= 2.4) {
         bestDist = d;
         best = c;
       }
@@ -2200,14 +2277,19 @@ window.GameplayEngine = (() => {
 
   function enterCarForPlayer(player, car) {
     if (!player || !car) return false;
-    if (car.driverId !== null && car.driverId !== undefined && car.driverId !== player.id) return false;
+    if (!window.Vehicles && car.driverId !== null && car.driverId !== undefined && car.driverId !== player.id) return false;
+    if (window.Vehicles && Vehicles.freeSeat(car) < 0) return false;
     if (player.zipState) {
       detachPlayerFromZipWire(player, 'release');
     }
     initCarVehicle(car);
-    car.driverId = player.id;
-    car.throttleLock = true;   // the Square press that got us in must not also floor the throttle
-    car._lightsHeld = true;    // same for a held R1
+    const seat = window.Vehicles ? Vehicles.board(car, player.id) : 0;
+    if (!window.Vehicles) car.driverId = player.id;
+    if (seat === 0) {
+      car.throttleLock = true;   // the Square press that got us in must not also floor the throttle
+      car._lightsHeld = true;    // same for a held R1
+      car._prev = { square: true, cross: true, lights: true };
+    }
     player.drivingCarId = car.id;
     player.isClimbing = false;
     player.grounded = true;
@@ -2220,9 +2302,11 @@ window.GameplayEngine = (() => {
     }
     window.SoundEngine?.playUseWeapon?.();
     if (player.id < 2 || state.playerCount <= 2) {
+      const def = window.Vehicles?.defOf(car);
       window.UIEngine?.showPlayerToast?.(
         player.id,
-        '□ Accelerate • △ Brake / Reverse • ✕ Handbrake • L1 Horn • R1 Lights • ○ Exit'
+        seat > 0 ? `Passenger, seat ${seat + 1} • ○ Get out` : (def?.controls || '□ Accelerate • △ Brake / Reverse • ✕ Handbrake • L1 Horn • R1 Lights • ○ Exit'),
+        4200
       );
     }
     return true;
@@ -2235,15 +2319,27 @@ window.GameplayEngine = (() => {
       player.drivingCarId = null;
       return false;
     }
-    car.driverId = null;
-    car.throttleLock = false;
-    stopCarVoice(car);
+    const def = window.Vehicles?.defOf(car);
+    const seat = def ? Vehicles.leave(car, player.id) : 0;
+    if (!def) car.driverId = null;
+    if (seat === 0) {
+      car.throttleLock = false;
+      stopCarVoice(car);
+    }
     player.drivingCarId = null;
     player.driveState = null;
-    const rightX = Math.cos(car.yaw) * 1.65;
-    const rightZ = -Math.sin(car.yaw) * 1.65;
-    const exitX = Math.max(-43, Math.min(43, car.pos.x + rightX));
-    const exitZ = Math.max(-43, Math.min(43, car.pos.z + rightZ));
+    // get out on the side the seat is on
+    const side = (def?.seats[seat]?.at[0] || 0) < 0 ? -1 : 1;
+    const out = def ? def.radius + (def.motion === 'ball' ? 0.6 : 0.32) : 1.65;
+    let exitX = Math.max(-43, Math.min(43, car.pos.x + Math.cos(car.yaw) * out * side));
+    let exitZ = Math.max(-43, Math.min(43, car.pos.z - Math.sin(car.yaw) * out * side));
+    if (def?.surface === 'water') {       // step ashore if there is a bank within reach
+      for (let k = 0; k < 24; k++) {
+        const a = car.yaw + Math.PI / 2 + (k % 8) * Math.PI / 4, r = def.radius + 0.6 + Math.floor(k / 8) * 0.8;
+        const x = car.pos.x + Math.sin(a) * r, z = car.pos.z + Math.cos(a) * r, h = findSurfaceY(x, z);
+        if (h >= car.pos.y - 0.6 && h <= car.pos.y + 1.8 && !isLiquidAt(Math.round(x), Math.round(h) - 1, Math.round(z))) { exitX = x; exitZ = z; break; }
+      }
+    }
     const exitY = canPlayerOccupyHorizontal(exitX, car.pos.y, exitZ, player.crouching, null)
       ? car.pos.y
       : Math.max(car.pos.y, findSurfaceY(exitX, exitZ));
@@ -2256,7 +2352,7 @@ window.GameplayEngine = (() => {
       player.rig.root.rotation.y = player.yaw;
     }
     if (player.id < 2 || state.playerCount <= 2) {
-      window.UIEngine?.showPlayerToast?.(player.id, 'Exited Car');
+      window.UIEngine?.showPlayerToast?.(player.id, def ? 'Left the ' + def.name : 'Exited Car');
     }
     return true;
   }
@@ -2280,7 +2376,9 @@ window.GameplayEngine = (() => {
   }
 
   function handleCarCollisionsAndPickups(car, driverPlayer) {
-    const carRadius = 1.55;
+    const def = window.Vehicles?.defOf(car);
+    if (def?.motion === 'ball') return;      // the rolling ball pushes things instead (Vehicles.step)
+    const carRadius = def ? def.radius + 0.22 : 1.55;
 
     if (!isInActiveEditMode() && Array.isArray(collectibles)) {
       for (let i = collectibles.length - 1; i >= 0; i--) {
@@ -2318,6 +2416,7 @@ window.GameplayEngine = (() => {
 
     const absSpeed = Math.hypot(car.vx || 0, car.vz || 0);
     if (absSpeed < 0.35) return;
+    if ((def?.motion === 'board' || def?.motion === 'pedal' || def?.motion === 'oar') && absSpeed < 8) return;     // a skateboard only hurts at full tilt
 
     const fwdX = (car.vx || 0) / absSpeed;
     const fwdZ = (car.vz || 0) / absSpeed;
@@ -2457,10 +2556,10 @@ window.GameplayEngine = (() => {
     return true;
   }
 
-  function getCarGroundHeight(cx, cz, yaw, carScale = 1.0) {
+  function getCarGroundHeight(cx, cz, yaw, carScale = 1.0, dims = null) {
     const sc = (typeof carScale === 'number' && Number.isFinite(carScale) && carScale > 0) ? carScale : 1.0;
-    const halfW = 0.80 * sc;
-    const halfL = 1.40 * sc;
+    const halfW = (dims ? dims.hw * 0.93 : 0.80) * sc;
+    const halfL = (dims ? dims.hl * 0.9 : 1.40) * sc;
     const cosY = Math.cos(yaw);
     const sinY = Math.sin(yaw);
     const sampleLocals = [
@@ -2485,7 +2584,7 @@ window.GameplayEngine = (() => {
   }
 
   function resolveCarToCarCollisions(carsList, playersList) {
-    const minSep = 2.65;
+    const size = (c) => window.Vehicles?.defOf(c).radius || 1.33;
     for (let i = 0; i < carsList.length; i++) {
       for (let j = i + 1; j < carsList.length; j++) {
         const a = carsList[i];
@@ -2497,6 +2596,7 @@ window.GameplayEngine = (() => {
         let dz = b.pos.z - a.pos.z;
         const dy = Math.abs(b.pos.y - a.pos.y);
         let dist = Math.hypot(dx, dz);
+        const minSep = size(a) + size(b) - 0.01;
         if (dist < minSep && dy <= 2.5) {
           if (dist < 0.001) {
             dx = 1;
@@ -2612,6 +2712,8 @@ window.GameplayEngine = (() => {
       if (!car) continue;
       initCarVehicle(car);
       const V = car.vehicle;
+      const def = window.Vehicles?.defOf(car);
+      const ownMotion = !!def && Vehicles.ownMotion(def);
 
       for (const [k, v] of car.hitCooldowns.entries()) {
         if (v - dt <= 0) car.hitCooldowns.delete(k);
@@ -2622,8 +2724,16 @@ window.GameplayEngine = (() => {
         ? playersList.find(p => p && p.id === car.driverId) || null
         : null;
 
+      // passengers only get out; the controls belong to seat 1
+      for (const id of (car.riders || []).slice(1)) {
+        const rider = id != null ? playersList.find(p => p && p.id === id) : null;
+        if (!rider) continue;
+        const climbKey = rider.id === 0 ? ctrl?.climb?.p1Key : (rider.id === 1 ? ctrl?.climb?.p2Key : null);
+        if (pads[rider.id]?.buttons?.[1]?.pressed || (climbKey && keysDown.has(climbKey))) exitCarForPlayer(rider, 'circle');
+      }
+
       let showPrompt = false;
-      if (!driver) {
+      if (def ? Vehicles.freeSeat(car) >= 0 : !driver) {
         for (const p of playersList) {
           if (!p || !p.pos || p.drivingCarId) continue;
           const d = Math.hypot(p.pos.x - car.pos.x, p.pos.z - car.pos.z);
@@ -2638,17 +2748,22 @@ window.GameplayEngine = (() => {
       }
 
       let inp = CAR_IDLE_INPUT;
+      let own = null;
       let hornHeld = false;
       if (driver) {
         car._loadedTransformLock = false;
         const pad = pads[driver.id] || null;
-        const di = readCarDriveInputs(driver, pad, ctrl, keysDown, car);
-        if (di.exit) {
+        const di = ownMotion ? Vehicles.read(car, driver, pad) : readCarDriveInputs(driver, pad, ctrl, keysDown, car);
+        if (ownMotion ? di.circle : di.exit) {
           exitCarForPlayer(driver, 'circle');
           continue;
         }
-        inp = di;
-        hornHeld = di.horn;
+        if (ownMotion) { own = window.Fuel ? Fuel.gate(car, di, true) : di; hornHeld = def.motion === 'boat' && di.horn; }
+        else { inp = window.Fuel ? Fuel.gate(car, di, false) : di; hornHeld = di.horn; if (def?.motion === 'bike') Vehicles.wheelie(car, dt, inp); }
+        if (car.vehicle?.hasHorn === false) hornHeld = false;
+      } else if (car.wheelie) {
+        car.wheelie = Math.max(0, car.wheelie - dt * 3);
+        if (car._wheelie) { car._wheelie.angle = car.wheelie; car._wheelie.vel = 0; }
       }
 
       const isBeingDragged = !!(activeEditDrags && Array.from(activeEditDrags.values()).some(d => d && d.kind === 'car' && d.car === car));
@@ -2658,7 +2773,9 @@ window.GameplayEngine = (() => {
       }
       const idle = !driver && !car.airborne && Math.hypot(car.vx, car.vz) < 0.05 && Math.abs(car.yawRate) < 0.01;
 
-      if (idle) {
+      if (ownMotion) {
+        if (!isBeingDragged && !car._loadedTransformLock) Vehicles.step(car, dt, own, driver);
+      } else if (idle) {
         // Parked: settle pitch/roll, and keep the old "snap to the floor under it" behaviour for edited cars.
         car.vx = 0; car.vz = 0; car.speed = 0; car.slip = 0;
         car.throttle = 0; car.brakeAmt = 0; car.handbrakeAmt = 0; car.yawRate = 0;
@@ -2669,7 +2786,7 @@ window.GameplayEngine = (() => {
         car.roll += car.rollV * dt;
         car.susp *= Math.exp(-8 * dt);
         if (!isBeingDragged && !car._loadedTransformLock) {
-          const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw, car.scale);
+          const floorY = getCarGroundHeight(car.pos.x, car.pos.z, car.yaw, car.scale, car.dims);
           if (floorY <= car.pos.y + 0.35) {
             car.pos.y = floorY;
           }
@@ -2683,16 +2800,33 @@ window.GameplayEngine = (() => {
         }
       }
 
+      window.Fuel?.consume(car, dt, driver);
+      if (car.vehicle?.hasLights === false) car.lightsOn = false;
+
+      for (const id of (def ? Vehicles.riderIds(car) : [])) {
+        const rider = id !== car.driverId ? playersList.find(p => p && p.id === id) : null;
+        if (!rider) continue;
+        const at = def.seats[car.riders.indexOf(id)];
+        rider.pos.set(car.pos.x, car.pos.y + (at.tags.includes('stand') ? at.at[1] : 0.65), car.pos.z);
+        rider.yaw = car.yaw;
+        rider.vel.set(car.vx, 0, car.vz);
+        rider.driveState = { speed: car.speed, speed01: CAR_CLAMP(Math.abs(car.speed) / V.maxSpeed, 0, 1.3), vx: car.vx, vz: car.vz, slip: 0, steer: 0, yawRate: car.yawRate || 0, roll: car.roll || 0, pitch: car.pitch || 0, airborne: false, camera: V.camera };
+      }
+
       if (driver) {
-        driver.pos.set(car.pos.x, car.pos.y + 0.65, car.pos.z);
-        driver.yaw = car.yaw;
+        const stand = def && def.seats[0]?.tags.includes('stand');
+        driver.pos.set(car.pos.x, car.pos.y + (stand ? def.seats[0].at[1] : 0.65), car.pos.z);
+        const ball = def?.motion === 'ball';
+        if (!ball) driver.yaw = car.yaw;                          // on the ball you face where you like
+        else if (state.cameraMode !== 'fps' && car.speed > 0.6) driver.yaw += angleDelta(driver.yaw, car.yaw) * Math.min(1, 8 * dt);
         driver.vel.set(car.vx, 0, car.vz);
         if (driver.rig?.root) {
           driver.rig.root.position.copy(driver.pos);
           driver.rig.root.rotation.y = driver.yaw;
+          seatDriverInCar(driver);
         }
         // read by the chase / cockpit / top-down cameras in ui.js
-        driver.driveState = {
+        driver.driveState = ball ? null : {
           speed: car.speed,
           speed01: CAR_CLAMP(Math.abs(car.speed) / V.maxSpeed, 0, 1.3),
           vx: car.vx,
@@ -2709,7 +2843,7 @@ window.GameplayEngine = (() => {
       }
 
       // ---- engine / skid / horn audio, one voice per driven vehicle ----
-      if (driver) {
+      if (driver && !(def && ['board', 'ball', 'none', 'pedal', 'oar'].includes(def.motion))) {
         if ((!car._voice || car._voice.isStopped()) && performance.now() >= (car._voiceRetryAt || 0)) {
           car._voice = window.SoundEngine?.createVehicleVoice?.(V.sound) || null;
           if (!car._voice) car._voiceRetryAt = performance.now() + 2000;
@@ -2746,12 +2880,13 @@ window.GameplayEngine = (() => {
         cObj.rotation.order = 'YXZ';
         cObj.rotation.set(car.pitch || 0, car.yaw, car.roll || 0);
         cObj.scale.setScalar(typeof car.scale === 'number' ? car.scale : 1.0);
+        window.Vehicles?.dress(car, cObj);
       }
       if (car.wheels) {
         const wheelSpin = (car.speed * dt) / 0.38;
         for (let wi = 0; wi < car.wheels.length; wi++) {
           const w = car.wheels[wi];
-          const isFront = wi < 2;
+          const isFront = w.userData?.front ?? wi < 2;
           if (isFront) {
             w.rotation.order = 'YXZ';
             w.rotation.y = car.steer;
@@ -2764,6 +2899,10 @@ window.GameplayEngine = (() => {
     }
 
     resolveCarToCarCollisions(driveableCars, playersList);
+    window.Vehicles?.tickShells(dt);
+    window.Vehicles?.hud();
+    window.Fuel?.tick(dt);
+    window.HoldItems?.tick(dt);
   }
 
 
@@ -2833,7 +2972,16 @@ window.GameplayEngine = (() => {
     promptSprite.position.set(0, 3.75, 0);
     group.add(promptSprite);
 
+    window.CharRig?.ground?.(group);
     return { group, pivotGroup, promptSprite };
+  }
+
+  // a resized car / swing / slide still comes down by exactly half a tile
+  function settleProps() {
+    for (const list of [driveableCars, swingProps, slideProps]) for (const o of list) {
+      const root = o.group || o.mesh, lift = root?.userData?.lift;
+      if (lift) lift.position.y = CharRig.FOOT_DROP / (root.scale.y || 1);
+    }
   }
 
   function addSwingAt(sx, sz, sy = null) {
@@ -2859,7 +3007,7 @@ window.GameplayEngine = (() => {
   }
 
   function ensureSwingSpawned() {
-    if (mapClearedFlag || swingProps.length > 0 || !scene) return;
+    if (mapClearedFlag || swingProps.length > 0 || !scene || window.Jobs?.active() || window.Minis?.active()) return;
     addSwingAt(20, -8);
   }
 
@@ -2990,6 +3138,7 @@ window.GameplayEngine = (() => {
     promptSprite.position.set(0, 3.25, -2.2);
     group.add(promptSprite);
 
+    window.CharRig?.ground?.(group);
     return { group, promptSprite };
   }
 
@@ -3015,7 +3164,7 @@ window.GameplayEngine = (() => {
   }
 
   function ensureSlideSpawned() {
-    if (mapClearedFlag || slideProps.length > 0 || !scene) return;
+    if (mapClearedFlag || slideProps.length > 0 || !scene || window.Jobs?.active() || window.Minis?.active()) return;
     addSlideAt(20, 8);
   }
 
@@ -3793,7 +3942,7 @@ window.GameplayEngine = (() => {
   // All numbers come from data/weapons.json (ball / grapple / controlRocket / caster blocks);
   // spells come from data/spells.json through SpellEngine (js/spells.js).
   // =====================================================================================
-  const SPECIAL_TYPES = new Set(['ball', 'grapple', 'controlrocket', 'wand', 'flute', 'ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net', 'matches', 'bucket', 'thrower', 'remote', 'possess', 'clone']);
+  const SPECIAL_TYPES = new Set(['ball', 'grapple', 'controlrocket', 'wand', 'flute', 'ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net', 'matches', 'bucket', 'fuelcan', 'thrower', 'remote', 'possess', 'clone', 'sonar', 'spade']);
   const swRockets = [];
   const swFx = { marker: null, markerScene: null };
   const SW_STICK_DIRS = { left: ['1', '2', '3', '4'], right: ['7', '8', '9', 'A'] };   // up, right, down, left
@@ -4388,8 +4537,7 @@ window.GameplayEngine = (() => {
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 8), new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85 }));
     flame.rotation.x = -Math.PI / 2; flame.position.z = -0.42;
     mesh.add(flame);
-    const eyeH = p.crouching ? 0.48 : 1.15;
-    const pos = new THREE.Vector3(p.pos.x + dir.x * 0.95, p.pos.y + eyeH + dir.y * 0.5, p.pos.z + dir.z * 0.95);
+    const pos = muzzlePoint(p);
     mesh.position.copy(pos);
     scene.add(mesh);
     const rk = { ownerId: p.id, owner: p, wd, cfg, pos, yaw, pitch, speed: Number(cfg.speed) || 13, fuel: Number(cfg.fuel) || 6, controlT: 0, dist: 0, controlling: true, age: 0, afterT: 0,
@@ -4705,7 +4853,7 @@ window.GameplayEngine = (() => {
         const o = t.ref;
         if (!o) return;
         if (window.StoryGame && t.kind !== 'car') StoryGame.spellHit(spell, o, p);
-        if (t.kind === 'animal') { if (base > 0) { if (o.enemy && window.EnemyGame) EnemyGame.withElement(spell.element, () => swHurtAnimal(o, Math.round(base), p)); else swHurtAnimal(o, Math.round(base), p); } return; }
+        if (t.kind === 'animal') { if (base > 0) { if (o.boss) o.hitElement = String(spell.element || ''); if (o.enemy && window.EnemyGame) EnemyGame.withElement(spell.element, () => swHurtAnimal(o, Math.round(base), p)); else swHurtAnimal(o, Math.round(base), p); } return; }
         if (t.kind === 'car') { if (base > 0) damageCar(o, Math.round(base), p.id, spell.name); return; }
         if (!(o.hp > 0)) return;
         if (base < 0) {
@@ -4811,7 +4959,7 @@ window.GameplayEngine = (() => {
     window.addEventListener('mousedown', (e) => { if (e.button === 0 && players[0] && state.cameraMode === 'fps' && e.target && e.target.tagName === 'CANVAS') players[0].mouseFireHeld = true; });
     window.addEventListener('mouseup', (e) => { if (e.button === 0 && players[0]) players[0].mouseFireHeld = false; });
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyH' && state.screen !== 'menu' && !e.repeat && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) {
+      if (e.code === 'KeyH' && state.screen !== 'menu' && !e.repeat && !document.querySelector('#cs-root.open, #cm15') && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) {
         const eq = players[0] ? getEquippedItemForPlayer(players[0]) : null;
         if (eq && (eq.weaponType === 'wand' || eq.weaponType === 'flute')) {
           swSetSpellHelp(!swSpellHelpOn());
@@ -4832,7 +4980,7 @@ window.GameplayEngine = (() => {
   // Screen effects (decals, blindness, glitch, thermal tint, map, tracker arrow, cuff prompt) are DOM layers laid over the
   // player's own viewport cell (UIEngine.playerViewPct).
   // =====================================================================================
-  const GX_TYPES = new Set(['ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net', 'matches', 'bucket', 'thrower', 'remote', 'possess', 'clone']);
+  const GX_TYPES = new Set(['ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net', 'matches', 'bucket', 'fuelcan', 'thrower', 'remote', 'possess', 'clone', 'sonar', 'spade']);
   const GX_DEFAULT_SCOOPS = {
     grass: { kind: 'stick', color: '#4ade80', count: 7, dur: 30, shape: 'leaf', label: 'Grass' },
     short_grass: { kind: 'stick', color: '#22c55e', count: 6, dur: 30, shape: 'leaf', label: 'Grass' },
@@ -4958,6 +5106,8 @@ window.GameplayEngine = (() => {
       case 'torch': gxTorchHit(p, wd); break;
       case 'signal': gxSignalBegin(p, wd); break;
       case 'xray': case 'turtle': case 'tennis': case 'mop': case 'towel': case 'vacuum': case 'beachball': case 'fishing': case 'blueprint': case 'camera': case 'net': window.Extras15?.press(p, wd); break;
+      case 'sonar': window.Finds?.sonar(p, wd); break;
+      case 'spade': window.Finds?.dig(p, wd); break;
       case 'hands': case 'slap': case 'kick':
         if (wd.type === 'hands' && window.Extras15?.handsPickup(p, wd)) break;   // rubbish within reach is picked up first
         if (!g.ch) g.ch = { wd, t: 0, type: wd.type };
@@ -6086,6 +6236,8 @@ window.GameplayEngine = (() => {
     window.Insects?.clear(scene);
     window.EnemyGame?.clear();
     window.BossGame?.cleared();
+    for (const p of players) if (p) window.Moves?.reset(p);
+    window.Finds?.clear();
     window.Harvest?.clearFx(scene);
     animals.length = 0;
 
@@ -6248,7 +6400,7 @@ window.GameplayEngine = (() => {
     const d = window.AnimalEngine?.get?.(a.kind);
     let drops = (d && Array.isArray(d.drops)) ? d.drops : (a.kind === 'chicken' ? ['egg', 'fiber'] : ['leather', 'meat']);
     if (only) drops = drops.slice(0, 1);
-    drops.forEach((m, i) => spawnDroppedMaterial(m, a.pos.x + i * 0.22, a.pos.y, a.pos.z + (i % 2) * 0.2));
+    drops.forEach((m, i) => spawnDroppedMaterial(m, a.pos.x + i * 0.22, a.pos.y - 0.5, a.pos.z + (i % 2) * 0.2));
   }
 
   // node actions stack on top of the plain "walk to the point" behaviour and run in order when the animal arrives:
@@ -6630,6 +6782,7 @@ window.GameplayEngine = (() => {
 
   function startSprintForPlayer(player) {
     if (!player) return false;
+    if (window.Moves?.sealed('sprint')) { window.UIEngine?.showPlayerToast?.(player.id, '🔒 Sprinting is blocked'); player.sprinting = false; return false; }
     ensurePlayerSprintState(player);
     if (player.sprintDepletedLock || player.sprintEnergy <= 0) {
       player.sprinting = false;
@@ -6677,6 +6830,7 @@ window.GameplayEngine = (() => {
 
   function toggleCrouchMode(player) {
     if (!player) return;
+    if (window.Moves?.crouchPressed(player)) return;   // dive in water, ground pound in the air
     const gx = Math.round(player.pos.x);
     const gz = Math.round(player.pos.z);
     const ceilBlock = getBlock(gx, Math.round(player.pos.y + 1.15), gz);
@@ -6842,6 +6996,7 @@ window.GameplayEngine = (() => {
   }
 
   function performKickBlock(player) {
+    if (window.Minis?.swallow() || window.Jobs?.swallow(player, 'drop')) return;
     const fx = Math.sin(player.yaw);
     const fz = Math.cos(player.yaw);
     const stepX = Math.abs(fx) > Math.abs(fz) ? Math.sign(fx) : 0;
@@ -6892,6 +7047,9 @@ window.GameplayEngine = (() => {
   }
 
   function performPickupOrDropBlock(player) {
+    if (window.Moves?.toggleLock(player)) return;   // in a battle R2 switches lock-on / free movement
+    if (window.Minis?.swallow() || window.Jobs?.swallow(player, 'pick')) return;
+    if (window.HoldItems?.r2(player)) return;   // an item in the current slot: hold it / put it down
     const reach = isInActiveEditMode() ? 40 : 6;
     if (state.heldBlockType) {
       // drop onto the selected tile (on the face that is highlighted); fall back to the cell in front of the player
@@ -7027,7 +7185,47 @@ window.GameplayEngine = (() => {
     }
   }
 
-  function computeProjectileAimDirection(player, isBow) {
+  // ---- where shots leave from, and which way they go --------------------------------------------------------
+  // Shots leave from the gun in the player's right hand and are turned so that they pass through whatever the
+  // crosshair is on (first person) or the auto-aimed target (other views).
+  const usesEyeAim = (p) => (state.cameraMode === 'fps' || p.sniperZoomActive) && !p.isBot;
+  function eyeOf(p) {
+    const v = window.ViewEngine ? ViewEngine.props() : {};
+    return new THREE.Vector3(p.pos.x, p.pos.y + (p.crouching ? 0.30 : (v.eyeHeight > 0 ? v.eyeHeight : 1.52)), p.pos.z);
+  }
+  function lookOf(p) { const c = Math.cos(p.pitch || 0); return new THREE.Vector3(Math.sin(p.yaw) * c, Math.sin(p.pitch || 0), Math.cos(p.yaw) * c).normalize(); }
+  function muzzlePoint(p) {
+    const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+    if (usesEyeAim(p)) {
+      const f = lookOf(p), m = eyeOf(p).addScaledVector(f, 0.75);
+      m.x += -c * 0.2; m.z += s * 0.2; m.y -= 0.18;
+      return isSolidAt(Math.round(m.x), Math.round(m.y), Math.round(m.z)) ? eyeOf(p).addScaledVector(f, 0.3) : m;
+    }
+    const y = p.pos.y + (p.crouching ? 0.25 : 0.6), m = new THREE.Vector3(p.pos.x + s * 0.75 + c * 0.38, y, p.pos.z + c * 0.75 - s * 0.38);
+    return isSolidAt(Math.round(m.x), Math.round(m.y), Math.round(m.z)) ? new THREE.Vector3(p.pos.x + s * 0.4, y, p.pos.z + c * 0.4) : m;
+  }
+  // the first thing under the crosshair
+  function crosshairPoint(p) {
+    const eye = eyeOf(p), f = lookOf(p), q = new THREE.Vector3();
+    for (let d = 0.6; d <= 60; d += 0.15) {
+      q.copy(eye).addScaledVector(f, d);
+      if (isSolidAt(Math.round(q.x), Math.round(q.y), Math.round(q.z))) return q;
+      if (players.some(o => o && o.id !== p.id && o.pos && Math.hypot(o.pos.x - q.x, o.pos.z - q.z) < 0.5 && q.y > o.pos.y - 0.5 && q.y < o.pos.y + 1.2)) return q;
+      if (animals.some(a => a && a.pos && Math.hypot(a.pos.x - q.x, a.pos.y + 0.3 - q.y, a.pos.z - q.z) < 0.55)) return q;
+    }
+    return eye.addScaledVector(f, 60);
+  }
+  // { pos, dir } for a projectile. gravity + speed: the shot is lifted so that a falling arrow still meets the crosshair
+  function muzzleShot(p, isBow, speed, gravity) {
+    const pos = muzzlePoint(p);
+    if (!usesEyeAim(p)) return { pos, dir: computeProjectileAimDirection(p, isBow, pos) };
+    const to = crosshairPoint(p).sub(pos);
+    if (gravity && speed) { const t = to.length() / speed; to.y += 0.5 * gravity * t * t; }
+    if (to.lengthSq() < 0.04) return { pos, dir: lookOf(p) };
+    return { pos, dir: to.normalize() };
+  }
+
+  function computeProjectileAimDirection(player, isBow, from) {
     if ((state.cameraMode === 'fps' || player.sniperZoomActive) && (!player.isBot)) {
       const cosP = Math.cos(player.pitch);
       const dir = new THREE.Vector3(
@@ -7039,14 +7237,14 @@ window.GameplayEngine = (() => {
     }
 
     const fwd = new THREE.Vector3(Math.sin(player.yaw), isBow ? 0.06 : 0.01, Math.cos(player.yaw)).normalize();
-    const origin = player.pos.clone().add(new THREE.Vector3(0, player.crouching ? 0.55 : 1.05, 0));
+    const origin = from ? from.clone() : player.pos.clone().add(new THREE.Vector3(0, player.crouching ? 0.55 : 1.05, 0));
 
     let bestTarget = null;
     let bestScore = Infinity;
 
     const candidates = [];
     for (const otherP of players) {
-      if (otherP.id !== player.id) candidates.push(otherP.pos.clone().add(new THREE.Vector3(0, otherP.crouching ? 0.5 : 0.95, 0)));
+      if (otherP.id !== player.id) candidates.push(otherP.pos.clone().add(new THREE.Vector3(0, otherP.crouching ? 0.3 : 0.55, 0)));
     }
     for (const a of animals) {
       candidates.push(a.pos.clone().add(new THREE.Vector3(0, 0.55, 0)));
@@ -7444,7 +7642,7 @@ window.GameplayEngine = (() => {
     });
   }
 
-  const START_WEAPONS = ['sword', 'simple_gun', 'stick'];   // the 3 weapons every player starts with
+  const START_WEAPONS = ['sword', 'simple_gun', 'stick', 'sonar_scanner', 'spade'];   // the weapons every player starts with
   function syncPlayerWeaponsForCurrentMode(player) {
     if (!player) return;
     const allowed = getModeAllowedWeaponIds();
@@ -7829,11 +8027,14 @@ window.GameplayEngine = (() => {
         if (idx >= 0) {
           if (cObj?.parent) cObj.parent.remove(cObj);
           if (target.car.promptSprite?.parent) target.car.promptSprite.parent.remove(target.car.promptSprite);
+          ejectRiders(target.car);
           driveableCars.splice(idx, 1);
         }
-        if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
+        if (String(selectedType).startsWith('spawn_vehicle_')) {
+          spawnVehicleAt(selectedType.slice(14), target.car.pos, target.car.yaw || 0);
+        } else if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
           const cType = selectedType === 'collect_coin' ? 'coin' : 'apple';
-          spawnCollectible(cType, target.car.pos.x, target.car.pos.y + 0.5, target.car.pos.z);
+          spawnCollectible(cType, target.car.pos.x, target.car.pos.y, target.car.pos.z);
           window.UIEngine?.showPlayerToast?.(player.id, `Replaced car with ${cType}`);
         } else if (selectedType === 'spawn_swing') {
           addSwingAt(target.car.pos.x, target.car.pos.z, target.car.pos.y);
@@ -7871,7 +8072,7 @@ window.GameplayEngine = (() => {
           addSlideAt(swPos.x, swPos.z, swPos.y);
           window.UIEngine?.showPlayerToast?.(player.id, 'Replaced swing set with slide');
         } else if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
-          spawnCollectible(selectedType === 'collect_coin' ? 'coin' : 'apple', swPos.x, swPos.y + 0.5, swPos.z);
+          spawnCollectible(selectedType === 'collect_coin' ? 'coin' : 'apple', swPos.x, swPos.y, swPos.z);
           window.UIEngine?.showPlayerToast?.(player.id, 'Replaced swing set with collectible');
         } else if (selectedType) {
           setBlock(Math.round(swPos.x), Math.max(0, Math.round(swPos.y)), Math.round(swPos.z), selectedType, true);
@@ -7912,7 +8113,7 @@ window.GameplayEngine = (() => {
           }
           window.UIEngine?.showPlayerToast?.(player.id, 'Replaced slide with swing set');
         } else if (selectedType === 'collect_coin' || selectedType === 'collect_apple') {
-          spawnCollectible(selectedType === 'collect_coin' ? 'coin' : 'apple', slPos.x, slPos.y + 0.5, slPos.z);
+          spawnCollectible(selectedType === 'collect_coin' ? 'coin' : 'apple', slPos.x, slPos.y, slPos.z);
           window.UIEngine?.showPlayerToast?.(player.id, 'Replaced slide with collectible');
         } else if (selectedType) {
           setBlock(Math.round(slPos.x), Math.max(0, Math.round(slPos.y)), Math.round(slPos.z), selectedType, true);
@@ -7976,6 +8177,7 @@ window.GameplayEngine = (() => {
 
   function spawnSpecialTileAtPos(player, tileType, targetPos) {
     if (!targetPos) return false;
+    if (String(tileType).startsWith('spawn_vehicle_')) return spawnVehicleAt(tileType.slice(14), targetPos, player.yaw);
     if (tileType === 'spawn_car_red' || tileType === 'spawn_car_amber') {
       const useAmber = tileType === 'spawn_car_amber';
       const built = createCarMesh(useAmber ? 0xf59e0b : 0xe11d48, useAmber ? 0xa78bfa : 0x38bdf8);
@@ -8032,13 +8234,13 @@ window.GameplayEngine = (() => {
     }
     if (tileType === 'collect_coin' || tileType === 'collect_apple') {
       const cType = tileType === 'collect_coin' ? 'coin' : 'apple';
-      spawnCollectible(cType, targetPos.x, targetPos.y + 0.5, targetPos.z);
+      spawnCollectible(cType, targetPos.x, targetPos.y, targetPos.z);
       window.SoundEngine?.playUseWeapon?.();
       window.UIEngine?.showPlayerToast?.(player.id, `Created ${cType}`);
       return true;
     }
-    if (tileType === 'spawn_enemy') {
-      const id = window.EnemyGame?.placeId();
+    if (tileType === 'spawn_enemy' || (tileType && tileType.startsWith('spawn_enemy_'))) {
+      const id = tileType.slice(12) || window.EnemyGame?.placeId();
       const e = id && EnemyGame.spawn(id, [{ x: Math.round(targetPos.x), z: Math.round(targetPos.z) }], { square: true });
       window.SoundEngine?.playUseWeapon?.();
       window.UIEngine?.showPlayerToast?.(player.id, e ? `Placed ${EnemyGame.def(id).name} - L3 on its path point to pick another enemy` : 'No enemies are defined yet (Studio > Enemies)', 4000);
@@ -8111,6 +8313,7 @@ window.GameplayEngine = (() => {
         const cObj = target.car.group || target.car.mesh;
         if (cObj?.parent) cObj.parent.remove(cObj);
         if (target.car.promptSprite?.parent) target.car.promptSprite.parent.remove(target.car.promptSprite);
+        ejectRiders(target.car);
         driveableCars.splice(idx, 1);
       }
     } else if (target.kind === 'swing') {
@@ -8295,9 +8498,10 @@ window.GameplayEngine = (() => {
       const targetPos = getAimedFaceCreatePos(player);
       if (!targetPos) return true;
       if (tileType && (
-        tileType.startsWith('animal_') || tileType === 'spawn_enemy' ||
+        tileType.startsWith('animal_') || tileType.startsWith('spawn_enemy') || collectKindOf(tileType) ||
         tileType === 'spawn_car_red' ||
         tileType === 'spawn_car_amber' ||
+        tileType.startsWith('spawn_vehicle_') ||
         tileType === 'spawn_swing' ||
         tileType === 'spawn_slide' ||
         tileType === 'collect_coin' ||
@@ -10140,8 +10344,15 @@ window.GameplayEngine = (() => {
     initCarVehicle(car);
     const get = (k) => k.split('.').reduce((o, p) => (o ? o[p] : undefined), car.vehicle);
     const set = (k, v) => { car.meta = car.meta || {}; (car.meta.vehicleOv = car.meta.vehicleOv || {})[k] = v; const parts = k.split('.'); let o = car.vehicle; for (let i = 0; i < parts.length - 1; i++) o = o[parts[i]] = o[parts[i]] || {}; o[parts[parts.length - 1]] = v; car.maxSpeed = car.vehicle.maxSpeed; car.accel = car.vehicle.acceleration; car.brakeDecel = car.vehicle.brakeForce; car.coastDecel = car.vehicle.engineBraking; car.mass = car.vehicle.mass; };
-    const rows = [{ t: 'header', label: 'Car' }];
+    const rows = [{ t: 'header', label: window.Vehicles?.defOf(car).name || 'Car' }];
     for (const [k, label, mn, mx, st] of CAR_FIELDS) if (get(k) !== undefined) rows.push({ t: 'num', label, get: () => Number(get(k)), set: (v) => set(k, v), step: st, min: mn, max: mx, dec: st < 1 ? 2 : 1 });
+    rows.push({ t: 'header', label: 'Equipment' });
+    rows.push({ t: 'num', label: 'Storage slots', get: () => Number(get('luggage') || 0), set: (v) => set('luggage', Math.round(v)), step: 1, min: 0, max: 40, dec: 0 });
+    rows.push({ t: 'toggle', label: 'Has usable lights', get: () => get('hasLights') !== false, set: (v) => set('hasLights', !!v) });
+    rows.push({ t: 'toggle', label: 'Has a horn', get: () => get('hasHorn') !== false, set: (v) => set('hasHorn', !!v) });
+    rows.push({ t: 'toggle', label: 'Limited fuel (off = unlimited)', get: () => !!get('fuel.enabled'), set: (v) => set('fuel.enabled', !!v) });
+    rows.push({ t: 'num', label: 'Fuel tank (litres)', get: () => Number(get('fuel.capacity') || 40), set: (v) => set('fuel.capacity', v), step: 5, min: 5, max: 400, dec: 0 });
+    rows.push({ t: 'num', label: 'Fuel economy (mpg)', get: () => Number(get('fuel.mpg') || 40), set: (v) => set('fuel.mpg', v), step: 1, min: 1, max: 200, dec: 0 });
     rows.push({ t: 'action', label: '↺ Back to the standard car', run: () => { if (car.meta) delete car.meta.vehicleOv; car.vehicle = null; initCarVehicle(car); } });
     return rows;
   }
@@ -10158,7 +10369,7 @@ window.GameplayEngine = (() => {
       const pp = pickPathPointForPlayer(player, collectPathPoints());
       if (pp && pp.kind === 'animal') return openAnimalProps(player, pp);
     }
-    if (!forceBlock) { const car = nearestCar(player, 3.4); if (car) { InventoryEngine.openProps(player, { title: 'Car', rows: () => carPropRows(car) }); return true; } }
+    if (!forceBlock) { const car = nearestCar(player, 3.4); if (car) { InventoryEngine.openProps(player, { title: window.Vehicles?.defOf(car).name || 'Car', rows: () => carPropRows(car) }); return true; } }
     const t = forceBlock ? { x: forceBlock.x, y: forceBlock.y, z: forceBlock.z } : (strictAimedTile(player) || resolveEditTargetBlock(player));
     const b = t && getBlock(t.x, t.y, t.z);
     if (!b) { window.UIEngine?.showPlayerToast?.(player.id, 'Aim at a tile or an animal path point, then press L3 / V'); return true; }
@@ -10179,6 +10390,7 @@ window.GameplayEngine = (() => {
       { t: 'toggle', label: 'Grows back', get: () => !!(pr().regenerate ?? md.regenerate), set: (v) => { pr().regenerate = v; } },
       { t: 'num', label: 'Grows back after (s)', get: () => Number(pr().regenDelay ?? md.regenDelay ?? 5), set: (v) => { pr().regenDelay = v; }, step: 0.5, min: 0.5, max: 120, dec: 1 }];
     else if (md.interact === 'chest') build = () => InventoryEngine.chestRows(player, b);
+    else if (md.interact === 'craft') build = () => craftPropRows(b, md);
     else if (md.interact === 'plantgame') build = () => (window.Plants && Plants.potRowsL3 ? Plants.potRowsL3(b) : []);
     else if (md.interact === 'talk') build = () => [{ t: 'header', label: 'Talk' },
       { t: 'info', label: 'Character name: ' + (pr().label || md.label || 'Villager') },
@@ -10191,7 +10403,7 @@ window.GameplayEngine = (() => {
     else if (md.interact === 'quest') build = () => questPropRows(b, md);
     else if (md.switch || md.interact === 'switch') build = () => switchPropRows(player, b).concat(window.EnemyGame ? EnemyGame.switchRows(b) : [], window.BossGame ? BossGame.switchRows(b) : [], window.StoryGame ? StoryGame.switchRows(b) : []);
     // every other changeable property of the tile (doors, emitters, base-tile numbers ...) is appended / offered too
-    const specific = build;
+    const specific = window.Finds && md.interact !== 'chest' && kind !== 'teleport' ? ((own) => () => (own ? own() : []).concat(Finds.rows(b)))(build) : build;
     const more = () => tilePropRows(player, b, md, label);
     build = () => { const a = specific ? specific() : []; const m = more(); return m.length ? (a.length ? a.concat(m) : m) : a; };
     if (!build().length) { window.UIEngine?.showPlayerToast?.(player.id, `${label}: nothing to edit on this tile`); return true; }
@@ -10283,6 +10495,31 @@ window.GameplayEngine = (() => {
     return window.Powers ? rows.concat(Powers.propRows(b)) : rows;
   }
 
+  // L3 on a craft machine: these settings belong to the one you aimed at and are saved with the level
+  function craftPropRows(b, md) {
+    const IE = window.InventoryEngine, P = propsOf(b), crafts = IE.data.crafts;
+    const id = IE.craftIdOf(b, md.craft), base = crafts[id] || {}, cur = () => IE.craftFor(id, b) || {};
+    const put = (k, v) => { P.craftOv = P.craftOv || {}; if (v === base[k] || (v === '' && base[k] === undefined)) delete P.craftOv[k]; else P.craftOv[k] = v; if (!Object.keys(P.craftOv).length) delete P.craftOv; };
+    const choice = (label, k, options, dflt) => ({ t: 'choice', label, options, get: () => (cur()[k] !== undefined ? cur()[k] : dflt), set: (v) => put(k, v) });
+    const num = (label, k, dflt, o) => Object.assign({ t: 'num', label, get: () => Number(cur()[k] !== undefined ? cur()[k] : dflt), set: (v) => put(k, v) }, o);
+    const rows = [{ t: 'header', label: 'Machine: ' + (base.name || id) },
+      { t: 'choice', label: 'What this tile is', options: () => Object.keys(crafts).map(k => ({ v: k, l: crafts[k].name || k })), get: () => IE.craftIdOf(b, md.craft), set: (v) => { if (v === md.craft) delete P.craftId; else P.craftId = v; delete P.craftOv; if (b.meta.machine && !b.meta.machine.running) b.meta.machine.progress = 0; } }];
+    if (base.minigame === 'sewing') {
+      rows.push(choice('Sewing', 'minigameMode', [{ v: 'choose', l: 'Player chooses' }, { v: 'manual', l: 'Manual' }, { v: 'auto', l: 'Automatic' }], 'choose'));
+      rows.push(choice('Stitching game', 'minigame', [{ v: 'sewing', l: 'Player sews it' }, { v: '', l: 'Off (machine sews by itself)' }], 'sewing'));
+      rows.push(choice('Pattern', 'pattern', () => [{ v: '', l: 'Random' }].concat(((window.Sewing && Sewing.data().patterns) || []).map(x => ({ v: x.id, l: x.name || x.id }))), ''));
+      rows.push(num('Score needed to pass (%)', 'passScore', 50, { step: 5, min: 0, max: 100, dec: 0 }));
+      rows.push(num('Stitch length (0 = player setting)', 'stitchLength', 0, { step: 1, min: 0, max: 40, dec: 0 }));
+    }
+    if (base.ui === 'timed') {
+      rows.push(choice('Turns off', 'mode', [{ v: 'manual', l: 'By hand (manual)' }, { v: 'auto', l: 'By itself after the set time (automatic)' }], 'manual'));
+      rows.push({ t: 'info', label: 'Automatic: the player sets the time on the machine before starting it.' });
+      rows.push(num('Speed (game minutes per second)', 'gameMinutesPerSecond', 10, { step: 1, min: 1, max: 60, dec: 0 }));
+    }
+    if (base.ui === 'animated') rows.push(num('Seconds it takes', 'animSeconds', 2.5, { step: 0.5, min: 0.5, max: 30, dec: 1 }));
+    rows.push({ t: 'action', label: '↺ Back to the standard machine', run: () => { delete P.craftOv; delete P.craftId; } });
+    return rows;
+  }
   function shopPropRows(b, md) {
     const IE = window.InventoryEngine, P = propsOf(b);
     const def = IE.data.shops[md.shop] || { items: [] };
@@ -10751,15 +10988,14 @@ window.GameplayEngine = (() => {
     const behaviour = (wd.projectile && wd.projectile.behaviour) || (wd.type === 'bow' ? 'arrow' : 'bullet');
     const isArrow = behaviour === 'arrow', isRocket = behaviour === 'rocket';
     if (!WeaponEngine.playSound(wd)) window.SoundEngine?.playShoot?.(isArrow ? 'bow' : 'gun');
-    const dir = shot ? shot.dir.clone() : computeProjectileAimDirection(player, isArrow);
-    if (behaviour === 'ricochet' && window.Powers?.ready()) { if (state.cameraMode !== 'fps') dir.setY(0).normalize(); Powers.spawnBall(player, wd, dir, new THREE.Vector3(player.pos.x + dir.x * 0.9, player.pos.y + 0.35, player.pos.z + dir.z * 0.9)); return; }   // low enough to strike one-block-high walls and switches
+    const aim = muzzleShot(player, isArrow, Number(wd.speed) || 30, isArrow && !shot ? ((wd.projectile && Number(wd.projectile.gravity)) || 6.5) : 0);
+    const dir = shot ? shot.dir.clone() : aim.dir;
+    if (behaviour === 'ricochet' && window.Powers?.ready()) { if (!usesEyeAim(player)) dir.setY(0).normalize(); Powers.spawnBall(player, wd, dir, aim.pos); return; }   // low enough to strike one-block-high walls and switches
     let mesh = WeaponEngine.buildBullet(wd, player);
     if (!mesh) {
       mesh = new THREE.Mesh(new THREE.BoxGeometry(isArrow ? 0.1 : 0.16, isArrow ? 0.1 : 0.16, isArrow ? 0.72 : 0.44), new THREE.MeshBasicMaterial({ color: isArrow ? 0xfde047 : 0x38bdf8 }));
     }
-    const useEye = state.cameraMode === 'fps' || player.sniperZoomActive;
-    const eyeH = player.crouching ? (useEye ? 0.36 : 0.48) : (useEye ? 1.45 : 1.15);
-    mesh.position.set(player.pos.x + dir.x * 0.95, player.pos.y + eyeH + dir.y * 0.4, player.pos.z + dir.z * 0.95);
+    mesh.position.copy(aim.pos);
     mesh.lookAt(mesh.position.clone().add(dir));
     scene.add(mesh);
     {
@@ -10793,7 +11029,7 @@ window.GameplayEngine = (() => {
     return null;
   }
   function contextTarget(player) {
-    if (!player || !player.pos || player.uiOpen || player.dying || player.drivingCarId || isInActiveEditMode() || state.screen === 'menu') return null;
+    if (!player || !player.pos || player.uiOpen || player.dying || player.drivingCarId || isInActiveEditMode() || state.screen === 'menu' || window.Jobs?.active() || window.Minis?.active()) return null;
     // 1st: cure / operate / help
     const hurt = nearestAnimal(player, (a) => a.maxHp && a.hp < a.maxHp * 0.5 && window.Surgery && Surgery.play);
     if (hurt) return { tier: 1, key: 'op' + hurt.kind, label: '🩺 Square: operate on the ' + hurt.kind, run: () => {
@@ -10820,7 +11056,12 @@ window.GameplayEngine = (() => {
     if (!player) return;
     if (player.uiOpen || player.sceneMoveOnly) return;
     if (player.uiSuppressUntil && performance.now() < player.uiSuppressUntil) return;   // the press that closed a menu
-    if (window.StoryGame && (StoryGame.skips(player) || StoryGame.pressTool(player, getEquippedItemForPlayer(player)))) return;
+    if (window.Minis?.swallow() || window.Jobs?.swallow(player, 'use')) return;
+    if (window.StoryGame && StoryGame.skips(player)) return;
+    if (window.HoldItems?.square(player)) return;   // throw what is in your hands
+    if (window.Fuel?.use(player)) return;   // pump nozzle and fuel can
+    if (window.Farm?.use(player)) return;   // hoe, seed bag, watering can, scythe on crops, picking
+    if (window.StoryGame && StoryGame.pressTool(player, getEquippedItemForPlayer(player))) return;
     if (player.propsPick && isInActiveEditMode()) { handlePropsPick(player); return; }       // connect mode: Fire picks the tile, no weapon fires
     if (player.dying || (player.gxFx && (player.gxFx.jam > 0 || player.gxFx.held))) return;   // dying / jammed / being carried: inputs ignored
     if (window.FightMode && FightMode.on()) { FightMode.press(player, 'punch'); return; }   // Fighter mode: Square = punch
@@ -11056,14 +11297,9 @@ window.GameplayEngine = (() => {
       tip.position.z = 0.36;
       rocketGroup.add(casing, tip);
 
-      const eyeH = player.crouching
-        ? (state.cameraMode === 'fps' ? 0.36 : 0.48)
-        : (state.cameraMode === 'fps' ? 1.45 : 1.15);
-      rocketGroup.position.set(
-        player.pos.x + dir.x * 0.95,
-        player.pos.y + eyeH + dir.y * 0.4,
-        player.pos.z + dir.z * 0.95
-      );
+      const aimR = muzzleShot(player, false);
+      dir.copy(aimR.dir);
+      rocketGroup.position.copy(aimR.pos);
       rocketGroup.lookAt(rocketGroup.position.clone().add(dir));
       scene.add(rocketGroup);
 
@@ -11090,15 +11326,9 @@ window.GameplayEngine = (() => {
         new THREE.BoxGeometry(isBow ? 0.1 : (isSniper ? 0.11 : 0.16), isBow ? 0.1 : (isSniper ? 0.11 : 0.16), isBow ? 0.72 : (isSniper ? 0.95 : 0.44)),
         new THREE.MeshBasicMaterial({ color: projColor })
       );
-      const useEye = state.cameraMode === 'fps' || player.sniperZoomActive;
-      const eyeH = player.crouching
-        ? (useEye ? 0.36 : 0.48)
-        : (useEye ? 1.45 : 1.15);
-      projMesh.position.set(
-        player.pos.x + dir.x * 0.95,
-        player.pos.y + eyeH + dir.y * 0.4,
-        player.pos.z + dir.z * 0.95
-      );
+      const aim = muzzleShot(player, isBow, isBow ? 24 : (isSniper ? 68 : (isSimple ? 30 : 36)), isBow ? 6.5 : 0);
+      dir.copy(aim.dir);
+      projMesh.position.copy(aim.pos);
       projMesh.lookAt(projMesh.position.clone().add(dir));
       scene.add(projMesh);
 
@@ -11278,17 +11508,24 @@ window.GameplayEngine = (() => {
     zipPreviewLines.push(line);
   }
 
-  function performPlaceAction(player) {
+  // △ on a pad (or the touch button) with nothing else to do opens your menu: stats, inventory, bag...
+  function openPlayerMenu(player) { if (window.CharMenu15 && !CharMenu15.isOpen()) CharMenu15.open(player, 1); }
+  function performPlaceAction(player, fromPad) {
     if (!player || player.drivingCarId || player.uiOpen) return;
     if (player.uiSuppressUntil && performance.now() < player.uiSuppressUntil) return;
+    if (window.Minis?.swallow() || window.Jobs?.swallow(player, 'place')) return;
     if (player.dying || (player.gxFx && (player.gxFx.jam > 0 || player.gxFx.held))) return;
     if (window.FightMode && FightMode.on()) { FightMode.press(player, 'kick'); return; }   // Fighter mode: Triangle = kick
     if (player.possessing && !isInActiveEditMode()) { window.PowerPossess.release(player, 'left'); return; }
+    if (!isInActiveEditMode() && window.Camera15?.triangle(player)) return;
     if (!isInActiveEditMode() && !player.isClone && getEquippedItemForPlayer(player)?.id === 'clone_tool') { window.PowerClone?.play(player); return; }
     window.PowerClone?.note(player, { type: 'place' });
+    if (window.HoldItems?.triangle(player)) return;   // give what is in your hands
+    if (!isInActiveEditMode() && window.Vehicles?.openLuggage(player)) return;
     if (gxPlace(player)) return;
     if (player.propsPick && handlePropsPick(player)) return;
     if (window.InventoryEngine && (state.screen !== 'edit' || state.isPreviewingEdit) && InventoryEngine.tryEdit(player)) return;
+    if (window.Farm?.cycle(player)) return;   // △ with a farm tool: the next tile area
     if (isInActiveEditMode()) {
       const eq = getEquippedItemForPlayer(player);
       if (eq?.editOnly || eq?.id === 'edit_create_gun' || eq?.id === 'edit_rotate_gun' || eq?.id === 'edit_scale_gun' || eq?.id === 'edit_replace_gun' || eq?.id === 'edit_delete_gun' || eq?.id === 'edit_mass_delete_gun' || eq?.id === 'edit_mass_select_gun' || eq?.id === 'edit_special_rotate_gun' || eq?.id === 'edit_special_scale_gun' || eq?.id === 'edit_special_replace_gun' || eq?.id === 'edit_drag_gun' || eq?.id === 'edit_special_drag_gun') {
@@ -11296,6 +11533,7 @@ window.GameplayEngine = (() => {
       }
     }
     if (state.screen === 'edit' && !state.isPreviewingEdit) {
+      if (fromPad) { openPlayerMenu(player); return; }
       if (player.id === 0 && state.cameraMode === 'fps') window.InputEngine?.updateRaycastTarget(null);
       let pos = getAimedFaceCreatePos(player) || getFacingBlockPos(player, 1.25);
       if (state.cameraMode !== 'fps' && pos && getBlock(pos.x, pos.y, pos.z)) {
@@ -11317,6 +11555,10 @@ window.GameplayEngine = (() => {
         const tType = sel.replace('trap_', '');
         placeTrapInWorld(tType, pos.x, Math.max(0, pos.y - 1), pos.z, player.id);
         triggerWeaponAnimation(player, 'swing', 0.22);
+        return;
+      }
+      if (sel && sel.startsWith('spawn_vehicle_')) {
+        if (spawnVehicleAt(sel.slice(14), pos, player.yaw)) triggerWeaponAnimation(player, 'swing', 0.22);
         return;
       }
       if (sel === 'spawn_car_red' || sel === 'spawn_car_amber') {
@@ -11353,8 +11595,9 @@ window.GameplayEngine = (() => {
         }
         return;
       }
-      if (sel === 'spawn_enemy') {
-        if (window.EnemyGame?.spawn(EnemyGame.placeId(), [{ x: Math.round(pos.x), z: Math.round(pos.z) }], { square: true })) triggerWeaponAnimation(player, 'swing', 0.22);
+      window.StudioPicker?.ensure(sel);
+      if (sel === 'spawn_enemy' || (sel && sel.startsWith('spawn_enemy_'))) {
+        if (window.EnemyGame?.spawn(sel.slice(12) || EnemyGame.placeId(), [{ x: Math.round(pos.x), z: Math.round(pos.z) }], { square: true })) triggerWeaponAnimation(player, 'swing', 0.22);
         return;
       }
       if (sel === 'spawn_swing') {
@@ -11415,6 +11658,7 @@ window.GameplayEngine = (() => {
       return;
     }
 
+    if (fromPad) { openPlayerMenu(player); return; }
     if (window.StateStore.matsOf(player).wood > 0) {
       window.StateStore.matsOf(player).wood--;
       setBlock(pos.x, pos.y, pos.z, 'wood', true);
@@ -11499,6 +11743,7 @@ window.GameplayEngine = (() => {
   }
 
   function resetPlayers() {
+    window.HoldItems?.reset();
     endLevelSimulation();
     rebuildZipWireVisuals();
     for (const p of allPlayers) {
@@ -11641,6 +11886,12 @@ window.GameplayEngine = (() => {
   function pushCarVolumes(out, car) {
     const sc = (typeof car.scale === 'number' && car.scale > 0) ? car.scale : 1;
     const yaw = car.yaw || 0;
+    const def = window.Vehicles?.defOf(car);
+    if (def && !def.builtIn) {
+      const h = def.height || 1.2;
+      pushPropVolume(out, car.pos.x, car.pos.z, yaw, sc, 0, 0, def.dims.hw, def.dims.hl, car.pos.y, car.pos.y + h * sc, { standable: true, car });
+      return;
+    }
     // chassis (full footprint) and the smaller cabin on top of it
     pushPropVolume(out, car.pos.x, car.pos.z, yaw, sc, 0, 0, 0.88, 1.58, car.pos.y, car.pos.y + 0.86 * sc, { standable: true, car });
     pushPropVolume(out, car.pos.x, car.pos.z, yaw, sc, 0, -0.15, 0.72, 0.78, car.pos.y + 0.86 * sc, car.pos.y + 1.3 * sc, { standable: true, car });
@@ -11650,7 +11901,7 @@ window.GameplayEngine = (() => {
     const out = [];
     for (const car of driveableCars) {
       if (!car || !car.pos) continue;
-      if (exceptPlayer && car.driverId === exceptPlayer.id) continue;
+      if (exceptPlayer && (car.driverId === exceptPlayer.id || car.riders?.includes(exceptPlayer.id))) continue;
       pushCarVolumes(out, car);
     }
     for (const sw of swingProps) {
@@ -11745,7 +11996,7 @@ window.GameplayEngine = (() => {
         if (ridingPlatform && mb === ridingPlatform) continue;
         const m = mb.motion;
         if (!m) continue;
-        const topY = m.curY - 0.5 + m.sizeY;
+        const topY = m.curY + m.sizeY;   // the height someone standing on it has
         const botY = m.curY - 0.5;
         if (py >= topY - 0.55) continue;
         if (pTop <= botY || pBot >= topY) continue;
@@ -11846,7 +12097,7 @@ window.GameplayEngine = (() => {
     if (player && player.teleportState) {
       player.vel.set(0, 0, 0);
       if (player.rig?.root) {
-        player.rig.root.visible = (state.cameraMode !== 'mouse');
+        player.rig.root.visible = (state.cameraMode !== 'mouse') && !player.possessing;
         player.rig.root.position.copy(player.pos);
       }
       return;
@@ -11855,6 +12106,7 @@ window.GameplayEngine = (() => {
       if (player.rig?.root) {
         player.rig.root.position.copy(player.pos);
         player.rig.root.rotation.y = player.yaw;
+        seatDriverInCar(player);   // back into this rider's own seat, not the middle of the vehicle
       }
       return;
     }
@@ -12103,6 +12355,8 @@ window.GameplayEngine = (() => {
     }
     const jumpJustPressed = wantJump && !player.prevJumpHeld;
     player.prevJumpHeld = wantJump;
+    window.Moves?.input(player, moveForward, moveRight);
+    if (player._push || player._pound) wantJump = false;
     if ((player.ropeState || player.poleState) && handleHangingPlayer(player, dt, moveForward, moveRight, jumpJustPressed, pad)) return;
     if (player.sw || player.ctlRocket) {
       const swr = swPhysicsHook(player, dt, moveForward, moveRight, jumpJustPressed);
@@ -12842,10 +13096,8 @@ window.GameplayEngine = (() => {
         const canSwim = !(window.Extras15 && Extras15.ready() && !Extras15.can(player, 'swim'));
         let waterTop = gy + 0.5; for (let q = 0; q < 12 && isLiquidAt(gx, Math.round(waterTop + 0.5), gz); q++) waterTop += 1;   // top of this water column
         const headUnder = isLiquidAt(gx, Math.round(player.pos.y + 1.5), gz);
-        const circ = swCircleHeld(player, pad), circEdge = circ && !player._wCircPrev; player._wCircPrev = circ;
         if (player.possessing ? PowerPossess.can(player, 'swim') : canSwim) {
-          // swimmers float half submerged on the surface; Circle dives, Jump comes back up
-          if (circEdge) player.diving = true;
+          // swimmers float half submerged on the surface; Crouch (R3) dives, Jump comes back up
           if (wantJump) player.diving = false;
           const floatY = waterTop - 0.95;                                   // feet height when half the body is out of the water
           if (player.diving) player.vel.y += (-3.2 - player.vel.y) * Math.min(1, 6 * dt);
@@ -12873,7 +13125,7 @@ window.GameplayEngine = (() => {
         const effectiveJumpJustPressed = !player.suppressJumpOnTeleport && jumpJustPressed;
         const jetpackActiveNow = !!(player.jetpackActive || player.jetpackOpen) && (player.jetpackFuel || 0) > 0;
         if (!jetpackActiveNow && effectiveJumpJustPressed) {
-          if (player.grounded) {
+          if (player.grounded && (player.possessing || !window.Moves || player.maxJumps > 0)) {
             const onJumpTile = player.floorSurface === 'jump' ||
               getBlock(Math.round(player.pos.x), Math.floor(player.pos.y - 0.15), Math.round(player.pos.z))?.type === 'jump_tile' ||
               getBlock(Math.round(player.pos.x), Math.floor(player.pos.y - 1.0), Math.round(player.pos.z))?.type === 'jump_tile';
@@ -12884,13 +13136,13 @@ window.GameplayEngine = (() => {
             player.peakAirY = player.pos.y;
             window.SoundEngine?.playJump?.(onJumpTile);
             if (onJumpTile) window.UIEngine?.showPlayerToast?.(player?.id ?? 0, '2x Jump Tile Boost!');
-          } else if (player.jumpCount < player.maxJumps) {
+          } else if (!player.grounded && player.jumpCount < player.maxJumps) {
             player.vel.y = 7.8 * Math.sqrt(window.Extras15 && Extras15.ready() ? Extras15.mult(player, 'jumpHeight') : 1);
             player.jumpCount++;
             window.GlobalQuests?.event(player, 'jump');
             player.peakAirY = player.pos.y;
             window.SoundEngine?.playJump?.(true);
-            window.UIEngine?.showPlayerToast?.(player?.id ?? 0, 'Double Jump!');
+            window.UIEngine?.showPlayerToast?.(player?.id ?? 0, player.jumpCount === 2 ? 'Double Jump!' : 'Jump ' + player.jumpCount + '!');
           }
         }
         updateJetpackFuelAndMotion(player, dt, wantJump, jumpJustPressed);
@@ -12920,6 +13172,7 @@ window.GameplayEngine = (() => {
       }
 
       applyGliderFacingMotion(player, dt);
+      window.Moves?.physics(player, dt, pad);
       const nextX = player.pos.x + player.vel.x * dt;
       if (canPlayerOccupyHorizontal(nextX, player.pos.y, player.pos.z, player.crouching, player.ridingMovingBlock) &&
           !propBlocksMove(player, nextX, player.pos.z, player.pos.y, player.crouching)) {
@@ -13022,7 +13275,7 @@ window.GameplayEngine = (() => {
               if (mb.type !== 'moving_lr' && mb.type !== 'moving_ud') continue;
               const m = mb.motion;
               if (!m) continue;
-              const topY = m.curY - 0.5 + m.sizeY;
+              const topY = m.curY + m.sizeY;
               const withinXZ = Math.abs(player.pos.x - m.curX) <= (m.sizeX * 0.5 + 0.28) &&
                 Math.abs(player.pos.z - m.curZ) <= (m.sizeZ * 0.5 + 0.28);
               const ridingThisDeck = player.ridingMovingBlock === mb;
@@ -13176,7 +13429,7 @@ window.GameplayEngine = (() => {
         if (isP1) fpsViewModel.rotation.x = -0.85 * Math.sin(t * Math.PI);
       }
     } else {
-      const aimPose = ['simple_gun', 'gun', 'sniper', 'bazooka', 'bow'].includes(equipped.id) ? -1.35 : swing * 0.8;
+      const aimPose = (['simple_gun', 'gun', 'sniper', 'bazooka', 'bow'].includes(equipped.id) || ['gun', 'bow', 'ball', 'grapple', 'ghost', 'invis'].includes(window.WeaponEngine?.get?.(equipped.id)?.type)) ? -1.35 : swing * 0.8;
       player.rig.rightArmPivot.rotation.x = player.isClimbing ? -Math.cos(player.walkCycle) * 0.9 - 1.4 : aimPose;
       if (isP1) {
         fpsViewModel.position.z = -0.58;
@@ -13220,7 +13473,7 @@ window.GameplayEngine = (() => {
     }
     const isDisguisedNow = !!(player.disguiseActive && player.clonedSceneryType);
     const showShieldInOwnFps = !!(isP1 && state.cameraMode === 'fps' && player.shieldActive);
-    player.rig.root.visible = !isDisguisedNow && (
+    player.rig.root.visible = !isDisguisedNow && !player.possessing && (   // possessing: only the creature is seen, your body stays where you left it
       showShieldInOwnFps || !!player.ctlRocket ||
       !(isP1 && (state.cameraMode === 'fps' || player.sniperZoomActive) && (state.playerCount === 1 || state.localLayout === 'same'))
     );
@@ -13240,7 +13493,7 @@ window.GameplayEngine = (() => {
       syncPlayerDisguiseVisual(player);
     }
     if (isP1) {
-      fpsViewModel.visible = (state.cameraMode === 'fps' && !player.sniperZoomActive && !player.ctlRocket && state.screen !== 'menu');
+      fpsViewModel.visible = (state.cameraMode === 'fps' && !player.sniperZoomActive && !player.ctlRocket && state.screen !== 'menu' && !window.Camera15?.equipped(player));
     }
 
     if (player.drivingCarId) seatDriverInCar(player);
@@ -13252,6 +13505,7 @@ window.GameplayEngine = (() => {
     try {
       if (!window.BodyParts || !player.rig || !player.rig.bones) return;
       const car = driveableCars.find(c => c && (c.id === player.drivingCarId || c.driverId === player.id)); const g = car && (car.group || car.mesh); if (!g) return;
+      if (window.Vehicles?.pose(player, car)) return;
       const m = BodyParts.mounts(g); if (!m.pelvis.length) return;
       BodyParts.poseSeated(player.rig, m, player.yaw);
     } catch (e) { /* keep the normal pose */ }
@@ -13511,7 +13765,7 @@ window.GameplayEngine = (() => {
           }
         });
         if (!(player.teleportState?.phase === 'disappearing' && player.teleportState?.elapsed >= 1.92)) {
-          player.rig.root.visible = true;
+          player.rig.root.visible = !player.possessing;   // while possessing only the creature is seen
         }
       }
       return;
@@ -13827,6 +14081,7 @@ window.GameplayEngine = (() => {
   }
 
   function updateMovingBlocks(dt) {
+    const STAND = 0.5;   // a player is drawn half a block below pos.y (as on static ground)
     const movingList = WorldEngine?.movingBlocks;
     if (!movingList || movingList.length === 0) return;
 
@@ -13885,8 +14140,8 @@ window.GameplayEngine = (() => {
         if (mb.type === 'moving_lr' || mb.type === 'moving_ud') {
           const halfX = m.sizeX * 0.5 + 0.36;
           const halfZ = m.sizeZ * 0.5 + 0.36;
-          const prevTopY = m.prevY - 0.5 + m.sizeY;
-          const curTopY = m.curY - 0.5 + m.sizeY;
+          const prevTopY = m.prevY - 0.5 + m.sizeY + STAND;
+          const curTopY = m.curY - 0.5 + m.sizeY + STAND;
           const curBotY = m.curY - 0.5;
 
           const withinPrevXZ = Math.abs(p.pos.x - m.prevX) <= halfX && Math.abs(p.pos.z - m.prevZ) <= halfZ;
@@ -13938,7 +14193,7 @@ window.GameplayEngine = (() => {
           const armHalfLen = m.sizeX * 0.5;
           const armHalfThick = m.sizeZ * 0.5 + pRadius;
           const armBotY = m.curY - 0.5;
-          const armTopY = m.curY - 0.5 + m.sizeY;
+          const armTopY = m.curY - 0.5 + m.sizeY + STAND;
           const overlapY = (p.pos.y + pHalfH) > armBotY && p.pos.y < (armTopY + 0.08);
 
           const standingOnRotTop = Math.abs(p.pos.y - armTopY) <= 0.35 && p.vel.y <= 2.5;
@@ -14053,6 +14308,7 @@ window.GameplayEngine = (() => {
 
   function updateWorldEntities(dt) {
     window.LifeGame?.tick(dt);
+    try { window.Farm?.tick(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('farm', e); }
     try { const on = state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit); window.BattleGame?.tick(dt, on); window.StoryGame?.tick(dt, on); } catch (e) { console.warn('story / battle', e); }
     try { window.EnemyGame?.tick(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('enemies', e); }
     try { window.BossGame?.tick(dt, state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit)); } catch (e) { console.warn('boss', e); }
@@ -14094,7 +14350,8 @@ window.GameplayEngine = (() => {
       c.mesh.position.y = c.baseY + Math.sin(nowSec * 4.2 + c.phase) * 0.14;
 
       let collectedBy = null;
-      if (!isInActiveEditMode()) {
+      if (c.wait > 0) c.wait -= dt;
+      else if (!isInActiveEditMode()) {
         for (const p of players) {
           const pMid = p.pos.clone().add(new THREE.Vector3(0, p.crouching ? 0.45 : 0.85, 0));
           if (pMid.distanceTo(c.pos) < 1.25) {
@@ -14313,7 +14570,7 @@ window.GameplayEngine = (() => {
             if (proj.kind === 'rocket') {
               detonateAt(pos, proj.radius || GameConfig.EXPLOSION_RADIUS, proj.damage, proj.ownerId, 16, proj.label || 'Bazooka');
             } else {
-              if (a.boss) a.lastHitBy = getPlayerById(proj.ownerId);
+              if (a.boss) { a.lastHitBy = getPlayerById(proj.ownerId); a.hitElement = proj.element || ''; }
               a.hp -= partDamage(proj.damage, aHit).amount * (window.StoryGame ? StoryGame.mult(getPlayerById(proj.ownerId), 'str') : 1);
               if (isBullet) {
                 spawnBulletImpactEffect(pos.clone(), 'animal');
@@ -14446,6 +14703,7 @@ window.GameplayEngine = (() => {
     st.matchTimeRemainingSec = durationSec;
     st.matchEnded = false;
     st.matchSummaryOpen = false;
+    window.InventoryEngine?.roundStart?.();
     for (const p of players) { if (p && p.emote) window.CharRig?.stopEmote?.(p); }
     window.SoundEngine?.resetCountdownTracker?.();
 
@@ -14458,7 +14716,7 @@ window.GameplayEngine = (() => {
 
   function updateMatchTimer(dt) {
     const st = StateStore.state;
-    if (st.screen === 'menu' || st.matchEnded || st.matchSummaryOpen) return;
+    if (st.screen === 'menu' || st.matchEnded || st.matchSummaryOpen || window.Jobs?.active() || window.Minis?.active()) return;   // jobs keep their own clock
     if (st.screen === 'edit' || isInActiveEditMode()) {
       st.matchEnded = false;
       st.matchSummaryOpen = false;
@@ -14649,8 +14907,9 @@ window.GameplayEngine = (() => {
     if (!player || !pos) return false;
     setMapClearedFlag(false);
     const sel = player.editBlockType || state.editSelectedBlock;
-    if (sel === 'spawn_enemy') {
-      const id = window.EnemyGame?.placeId();
+    window.StudioPicker?.ensure(sel);
+    if (sel === 'spawn_enemy' || (sel && sel.startsWith('spawn_enemy_'))) {
+      const id = sel.slice(12) || window.EnemyGame?.placeId();
       const e = id && EnemyGame.spawn(id, [{ x: Math.round(pos.x), z: Math.round(pos.z) }], { square: true });
       triggerWeaponAnimation(player, 'swing', 0.22);
       window.UIEngine?.showPlayerToast?.(player.id, e ? `Placed ${EnemyGame.def(id).name} - L3 on its path point to pick another enemy` : 'No enemies are defined yet (Studio > Enemies)', 4000);
@@ -14682,6 +14941,11 @@ window.GameplayEngine = (() => {
     }
     if (sel && sel.startsWith('trap_')) {
       placeTrapInWorld(sel.replace('trap_', ''), pos.x, Math.max(0, pos.y - 1), pos.z, player.id);
+      triggerWeaponAnimation(player, 'swing', 0.22);
+      return true;
+    }
+    if (sel && sel.startsWith('spawn_vehicle_')) {
+      if (!spawnVehicleAt(sel.slice(14), pos, player.yaw)) return false;
       triggerWeaponAnimation(player, 'swing', 0.22);
       return true;
     }
@@ -15002,7 +15266,7 @@ window.GameplayEngine = (() => {
       scene: () => scene, levelScene: () => WorldEngine.levelScene, state: () => state, players: () => players, animals: () => animals, blocksMap: () => blocksMap,
       getBlock, isSolidAt, isLiquidAt, removeBlock: (x, y, z, f) => removeBlock(x, y, z, f),
       rumble: (pl, amt, ms) => triggerJoypadRumble(pl && pl.id != null ? pl.id : 0, amt, ms),
-      damagePlayer, hurtAnimal: swHurtAnimal, toast: swToast, look: swLookDir, eye: swEyePos, floorY: swFloorY,
+      damagePlayer, hurtAnimal: swHurtAnimal, toast: swToast, look: swLookDir, eye: swEyePos, floorY: swFloorY, muzzle: (p) => muzzlePoint(p), muzzleShot: (p, arrow) => muzzleShot(p, arrow),
       fireHeld: swFireHeld, circleHeld: swCircleHeld, pad: swPad, keys: swKeys, cameraMode: () => state.cameraMode, viewModeActive: () => { const a = window.ViewModes && ViewModes.active && ViewModes.active(); return !!a && a !== 'classic'; },
       detonate: (c, r, d, owner, label) => detonateAt(c, r, d, owner, 12, label || 'Beach ball'),
       equipped: getEquippedItemForPlayer, selectedTile: getSelectedTileBlock, flipSwitch: swFlipSwitch, anim: (p, t, d) => triggerWeaponAnimation(p, t, d),
@@ -15022,11 +15286,49 @@ window.GameplayEngine = (() => {
       removeBlock: (x, y, z) => removeBlock(x, y, z, false), setBlock: (x, y, z, type, meta) => WorldEngine.setBlock(x, y, z, type, false, null, meta), doorVisual: (b, open) => WorldEngine.setDoorOpenVisual?.(b, open),
       equipped: getEquippedItemForPlayer, hitText: spawnHitText, hurtAnimal: swHurtAnimal, swing: (p) => triggerWeaponAnimation(p, 'swing', 0.3), toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 2600) });
     window.BattleGame?.init({ scene: () => scene, players: () => players, isEdit: isInActiveEditMode, equipped: getEquippedItemForPlayer, toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 2600) });
-    window.EnemyGame?.init({ scene: () => scene, players: () => players, animals: () => animals, ground: (x, z) => findSurfaceY(x, z), damagePlayer,
+    window.EnemyGame?.init({ scene: () => scene, players: () => players, animals: () => animals, ground: (x, z) => findSurfaceY(x, z), damagePlayer: (p, ...rest) => (window.Moves?.evades(p, 'body') ? false : damagePlayer(p, ...rest)),
       drop: (item, x, y, z, qty) => spawnDroppedMaterial(item, x, y, z, qty), hitText: spawnHitText, tileModel: (id, size) => itemModelMesh(id, size), toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 2600) });
+    window.Moves?.init({ scene: () => scene, players: () => players, animals: () => animals, getBlock, isEdit: isInActiveEditMode, cameraMode: () => state.cameraMode,
+      floorY: (x, z) => findSurfaceY(x, z) - 0.47, toggleClimb: toggleClimbMode, hurtAnimal: swHurtAnimal, removeBlock: (x, y, z) => removeBlock(x, y, z, true),
+      breakable: (b) => !!window.TilesetEngine?.lookup?.(b.type)?.data?.metadata?.breakable, rumble: (p, k) => window.InputEngine?.rumble?.(p, k, 200),
+      toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 2400) });
+    window.Vehicles?.init({ scene: () => scene, players: () => players, animals: () => animals, cars: () => driveableCars, ctx: () => WorldEngine.getActiveContext(),
+      blocks: () => blocksMap, isSolidAt, isLiquidAt, controls: () => state.controls, keys: () => window.InputEngine?.keysDown || new Set(), pads: () => window.InputEngine?.currentPads?.() || [],
+      cameraMode: () => state.cameraMode, damagePlayer, hurtAnimal: (a, n, p) => swHurtAnimal(a, n, p), detonate: detonateAt,
+      loose: () => [].concat(collectibles || [], droppedItems || []),
+      ground: (car) => getCarGroundHeight(car.pos.x, car.pos.z, car.yaw, car.scale, car.dims),
+      poseClear: (car, x, z, y, yaw, dx, dz) => isCarPoseClear(x, y, z, yaw, car.scale || 1, dx, dz, car.dims),
+      moveDir: (p, nf, nr) => {
+        if (window.ViewModes?.active()) return window.ViewModes.mapMove(p, nf, nr);
+        if (state.cameraMode === 'overhead') return [nr, -nf];
+        if (state.cameraMode === 'fps') return [Math.sin(p.yaw) * nf - Math.cos(p.yaw) * nr, Math.cos(p.yaw) * nf + Math.sin(p.yaw) * nr];
+        const a = p.orbitYaw || 0;
+        return [-Math.sin(a) * nf + Math.cos(a) * nr, -Math.cos(a) * nf - Math.sin(a) * nr];
+      },
+      splash: (pos) => window.ParticleEngine?.burst('floor_splash', { x: pos.x, y: pos.y, z: pos.z }, { scene, scale: 0.8 }),
+      puff: (pos) => window.ParticleEngine?.burst('explosion_burst', new THREE.Vector3(pos.x, pos.y, pos.z), { scene, scale: 0.35 }) });
+    window.HoldItems?.init({ scene: () => scene, players: () => players, animals: () => animals, getBlock, isSolidAt, isEdit: isInActiveEditMode, itemMesh: (id, size) => itemModelMesh(id, size), flip: flipSwitchBlock,
+      carryingBlock: () => !!state.heldBlockType, animate: (p, a, t) => triggerWeaponAnimation(p, a, t), keys: () => window.InputEngine?.keysDown || new Set(), pads: () => window.InputEngine?.rawFramePads?.() || [],
+      aim: (p) => computeProjectileAimDirection(p, false, new THREE.Vector3(p.pos.x, p.pos.y + 0.7, p.pos.z)), addPickup: addItemPickup });
+    window.Fuel?.init({ scene: () => scene, players: () => players, cars: () => driveableCars, ctx: () => WorldEngine.getActiveContext(), blocks: () => blocksMap, getBlock,
+      setBlock: (x, y, z, type) => WorldEngine.setBlock(x, y, z, type, false), isLiquidAt, isEdit: isInActiveEditMode, equipped: getEquippedItemForPlayer, initCar: initCarVehicle, damageCar,
+      animate: (p, a, t) => triggerWeaponAnimation(p, a, t), controls: () => state.controls, keys: () => window.InputEngine?.keysDown || new Set(), pads: () => window.InputEngine?.currentPads?.() || [],
+      flameAt: (x, y, z) => !!window.Powers?.flameAt(x, y, z), igniteAt: (x, y, z) => !!window.Powers?.igniteAt(x, y, z) });
+    window.Finds?.init({ scene: () => scene, players: () => players, animals: () => animals, getBlock, isEdit: isInActiveEditMode, levelName: () => WorldEngine.getActiveContext().name,
+      collectibles: () => collectibles || [], dropped: () => droppedItems || [], itemMesh: (id, size) => itemModelMesh(id, size), swing: (p) => triggerWeaponAnimation(p, 'swing', 0.3),
+      puff: (c) => window.ParticleEngine?.burst('block_break', { x: c.x, y: c.y + 1, z: c.z }, { color: ['#a16207', '#78350f'], scene }), toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 2600) });
     window.BossGame?.init({ scene: () => scene, players: () => players, animals: () => animals, ground: (x, z) => findSurfaceY(x, z), damagePlayer, getBlock,
       removeBlock: (x, y, z) => removeBlock(x, y, z, true), hitText: spawnHitText, tileModel: (id, size) => itemModelMesh(id, size), explosion: (pos, r) => spawnExplosionEffect(new THREE.Vector3(pos.x, pos.y, pos.z), r),
       levelName: () => WorldEngine.getActiveContext().name, toast: (p, t) => window.UIEngine?.showPlayerToast?.(p.id, t, 3000) });
+    window.Farm?.init({
+      scene: () => scene, ctxName: () => WorldEngine.getActiveContext().name, players: () => players, blocks: () => blocksMap, cars: () => driveableCars, isEdit: isInActiveEditMode,
+      isPlaying: () => state.screen === 'play' || (state.screen === 'edit' && !!state.isPreviewingEdit),
+      getBlock, setBlock: (x, y, z, t) => WorldEngine.setBlock(x, y, z, t, false), removeBlock: (x, y, z) => WorldEngine.removeBlock(x, y, z, false), equipped: getEquippedItemForPlayer, nearCar: (p) => findNearbyCarForPlayer(p, 3.2),
+      toast: (p, m) => p && window.UIEngine?.showPlayerToast?.(p.id, m, 2800), swing: (p) => triggerWeaponAnimation(p, getEquippedItemForPlayer(p)?.id === 'hoe' ? 'chop' : 'swing', 0.34),
+      burst: (name, at) => window.ParticleEngine?.burst(name, at, { scene, scale: 0.7, color: ['#a16207', '#78350f'] }),
+      spawnVehicle: (kind, pos, yaw) => { const car = createVehicle(kind, pos.x, null, pos.z, yaw, { custom: true }); if (car) driveableCars.push(car); return car; },
+      moveCar: (car, pos, yaw) => { car.pos.set(pos.x, Math.max(1, getCarGroundHeight(pos.x, pos.z, yaw, car.scale, car.dims)), pos.z); car.yaw = yaw; car.speed = 0; car.vx = 0; car.vz = 0; if (car.group.parent !== scene) scene.add(car.group); car.group.position.copy(car.pos); car.group.rotation.y = yaw; }
+    });
     window.LifeGame?.init({
       scene: () => scene, ctxName: () => WorldEngine.getActiveContext().name, players: () => players, blocks: () => blocksMap, isEdit: isInActiveEditMode,
       getBlock, isLiquidAt, equipped: getEquippedItemForPlayer, itemModel: itemModelMesh, toast: (p, m) => window.UIEngine?.showPlayerToast?.(p.id, m, 3200)
@@ -15037,7 +15339,7 @@ window.GameplayEngine = (() => {
   setTimeout(initExtras15, 0);
   // ---- update 40 (js/powers/): what the new systems may see and do
   function powersEnv() {
-    const yawOf = (p) => { if (state.cameraMode === 'third' && typeof p.orbitYaw === 'number') { const c = window.WorldEngine?.playerCameras?.[p.id]; if (c) { const d = new THREE.Vector3(); c.getWorldDirection(d); d.y = 0; if (d.lengthSq() > 0.001) return d.normalize(); } } return new THREE.Vector3(Math.sin(p.yaw || 0), 0, Math.cos(p.yaw || 0)); };
+    const yawOf = (p) => { if (state.cameraMode === 'overhead' || state.cameraMode === 'mouse') return new THREE.Vector3(0, 0, -1); if (state.cameraMode !== 'fps' && typeof p.orbitYaw === 'number') return new THREE.Vector3(-Math.sin(p.orbitYaw), 0, -Math.cos(p.orbitYaw)); if (state.cameraMode === 'third' && typeof p.orbitYaw === 'number') { const c = window.WorldEngine?.playerCameras?.[p.id]; if (c) { const d = new THREE.Vector3(); c.getWorldDirection(d); d.y = 0; if (d.lengthSq() > 0.001) return d.normalize(); } } return new THREE.Vector3(Math.sin(p.yaw || 0), 0, Math.cos(p.yaw || 0)); };
     const stick = (p) => {
       const pad = swPad(p), keys = swKeys(), c = state.controls, k = p.id === 0 ? 'p1Key' : 'p2Key';
       const dead = (v) => (Math.abs(v || 0) > 0.16 ? v : 0);
@@ -15056,8 +15358,8 @@ window.GameplayEngine = (() => {
       toast: (p, m) => window.UIEngine?.showPlayerToast?.(p.id, m, 2600),
       burst: (name, at) => window.ParticleEngine?.burst(name === 'smoke' ? 'dust_run' : name, { x: at.x, y: at.y + 0.3, z: at.z }, { scene, scale: 1.6 }),
       sound: (k) => window.SoundEngine?.playTone?.({ freq: k === 'tick' ? 900 : k === 'turret' ? 260 : 520, duration: 0.07, type: 'square', gain: 0.05 }),
-      stick, cameraForward: yawOf, fireHeld: (p) => swFireHeld(p, swPad(p)), circleHeld: (p) => swCircleHeld(p, swPad(p)),
-      aimDir: (p, arrow) => computeProjectileAimDirection(p, arrow), aimPoint: (p) => { const t = resolveEditTargetBlock(p); return t ? { x: t.x, y: t.y, z: t.z } : null; },
+      stick, cameraForward: yawOf, walkForward: (p) => (state.cameraMode === 'mouse' && !window.ViewModes?.active() && typeof p.orbitYaw === 'number' ? new THREE.Vector3(-Math.sin(p.orbitYaw), 0, -Math.cos(p.orbitYaw)) : yawOf(p)), fireHeld: (p) => swFireHeld(p, swPad(p)), circleHeld: (p) => swCircleHeld(p, swPad(p)),
+      aimDir: (p, arrow) => computeProjectileAimDirection(p, arrow), muzzle: (p) => muzzlePoint(p), muzzleShot: (p, arrow) => muzzleShot(p, arrow), aimPoint: (p) => { const t = resolveEditTargetBlock(p); return t ? { x: t.x, y: t.y, z: t.z } : null; },
       itemDef: (id) => GameConfig.ITEM_DEFS[id], fireData: fireDataProjectile, animate: triggerWeaponAnimation,
       damagePlayer, hurtAnimal: (a, d, p) => { if (a.isBody) a.hp -= d; else swHurtAnimal(a, Math.round(d), p); },
       hitNear: (pos, p) => !!window.Extras15?.hitNear(pos, p),
@@ -15181,6 +15483,7 @@ window.GameplayEngine = (() => {
     gxAfterRender,
     performRemoveAction,
     removeBlockAtCoords,
+    settleProps,
     placeSelectedEditItemAt,
     updateMouseModeFrame,
     adjustMouseModeZoom,
@@ -15318,6 +15621,7 @@ window.GameplayEngine = (() => {
       return true;
     },
     syncPlayerRigsWithCharacter,
+    exitCarForPlayer,
     setBoomerangFireHeld,
     throwBoomerangForPlayer,
     cancelTripWireForPlayer,
@@ -15332,6 +15636,10 @@ window.GameplayEngine = (() => {
     swingProps,
     slideProps,
     createCarMesh,
+    createVehicle,
+    spawnVehicleAt,
+    enterCarForPlayer,
+    findNearbyCarForPlayer,
     createSwingSetMesh,
     createSlideMesh,
     createCollectiblePreviewMesh: (cType) => {

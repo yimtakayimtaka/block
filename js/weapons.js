@@ -28,7 +28,7 @@
 window.WeaponEngine = (() => {
   const FILE = 'weapons.json';
   const KINDS = ['weapon', 'gunSkin', 'bulletSkin', 'shieldSkin'];
-  const TYPES = ['gun', 'bow', 'sword', 'melee', 'bomb', 'tool', 'boomerang', 'shield', 'ball', 'grapple', 'controlrocket', 'wand', 'flute', 'ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net', 'matches', 'bucket', 'thrower', 'remote', 'possess', 'clone'];
+  const TYPES = ['fuelcan', 'gun', 'bow', 'sword', 'melee', 'bomb', 'tool', 'boomerang', 'shield', 'ball', 'grapple', 'controlrocket', 'wand', 'flute', 'ghost', 'invis', 'thermal', 'hands', 'slap', 'kick', 'map', 'tracker', 'signal', 'mug', 'cuffs', 'torch', 'xray', 'turtle', 'tennis', 'mop', 'towel', 'vacuum', 'beachball', 'fishing', 'blueprint', 'camera', 'net', 'matches', 'bucket', 'thrower', 'remote', 'possess', 'clone', 'sonar', 'spade'];
   const DEFAULT_ENERGY = { max: 100, regenPerSec: 14, regenDelay: 1.2, resumeAt: 0.2 };
   const hooks = { liveCount: null }; // gameplay sets liveCount(player, weaponId) -> number of that player's live projectiles / bombs
   const clone = (o) => (window.CharRig ? CharRig.clone(o) : JSON.parse(JSON.stringify(o)));
@@ -342,6 +342,8 @@ window.WeaponEngine = (() => {
     { key: 'camera.nightvision', label: 'Camera: night vision', type: 'choice', options: ['none', 'bw', 'green'], only: ['camera'] }, { key: 'camera.objectdetection', label: 'Camera: object detection (pictures list what is in them)', type: 'bool', only: ['camera'] },
     { key: 'camera.motiondetection', label: 'Camera: motion detection (auto-shoots moving animals)', type: 'bool', only: ['camera'] }, { key: 'camera.waterproof', label: 'Camera: waterproof (works under water)', type: 'bool', only: ['camera'] },
     num('net.length', 'Net: length (distance of the net head from you)', { min: 0.5, max: 6, step: 0.1, only: ['net'] }), num('net.netsize', 'Net: size (diameter; catches things smaller than this)', { min: 0.1, max: 4, step: 0.1, only: ['net'] }),
+    num('blueprint.coinPerBlock', 'Blueprint: coins per block for building at once (0 = 50)', { min: 0, max: 10000, only: ['blueprint'] }), num('blueprint.secPerBlock', 'Blueprint: seconds per block for free building (0 = 2)', { min: 0, max: 600, only: ['blueprint'] }),
+    { key: 'blueprint.needsMaterials', label: 'Blueprint: automatic building also uses up materials', type: 'choice', options: ['', 'yes'], only: ['blueprint'] },
     num('blueprint.rewardAmount', 'Blueprint: reward amount', { min: 1, max: 999, only: ['blueprint'] }), num('blueprint.rewardXp', 'Blueprint: reward experience', { min: 0, max: 99999, only: ['blueprint'] }),
     num('hands.reach', 'Hands: reach', { min: 1, max: 6, step: 0.1, only: ['hands'] }), num('hands.carryTime', 'Hands: carry time (s)', { min: 1, max: 30, only: ['hands'] }), num('hands.carryCooldown', 'Hands: pick-up cooldown (s)', { min: 0, max: 60, only: ['hands'] }),
     num('hands.pushSpeed', 'Hands: charged push speed', { min: 2, max: 60, only: ['hands'] }), num('hands.pushDamage', 'Hands: damage when a pushed thing hits', { min: 0, max: 200, only: ['hands'] }), num('hands.throwSpeed', 'Hands: throw speed', { min: 2, max: 60, only: ['hands'] }),
@@ -351,6 +353,7 @@ window.WeaponEngine = (() => {
     { key: 'signal.mode', label: 'Signal effect', type: 'choice', options: ['jam', 'mix', 'blind', 'glitch'], when: (w) => w.type === 'signal' },
     num('signal.range', 'Signal: range', { min: 5, max: 100, only: ['signal'] }), num('signal.max', 'Signal: meter size', { min: 1, max: 100, only: ['signal'] }), num('signal.tapTime', 'Signal: tap effect (s)', { min: 0.1, max: 10, step: 0.1, only: ['signal'] }), num('signal.tapCost', 'Signal: tap cost', { min: 0, max: 100, step: 0.5, only: ['signal'] }),
     num('signal.holdCostPerSec', 'Signal: hold cost per second', { min: 0, max: 100, step: 0.5, only: ['signal'] }), num('signal.cooldown', 'Signal: cooldown (s)', { min: 0, max: 60, step: 0.5, only: ['signal'] }), num('signal.rechargeTime', 'Signal: recharge when empty (s)', { min: 0, max: 60, step: 0.5, only: ['signal'] }), num('signal.regen', 'Signal: passive regen per second', { min: 0, max: 20, step: 0.1, only: ['signal'] }),
+    num('possess.range', 'Possess: how far from your body (blocks)', { min: 3, max: 300, only: ['possess'] }),
     num('mug.reach', 'Mug: reach', { min: 1, max: 6, step: 0.1, only: ['mug'] }), num('mug.cooldown', 'Mug: cooldown (s)', { min: 0, max: 60, only: ['mug'] }),
     num('cuffs.reach', 'Handcuffs: reach', { min: 1, max: 6, step: 0.1, only: ['cuffs'] }), num('cuffs.cooldown', 'Handcuffs: cooldown (s)', { min: 0, max: 60, only: ['cuffs'] }), num('cuffs.rounds', 'Handcuffs: correct rounds to break free', { min: 1, max: 12, only: ['cuffs'] }),
     num('torch.damage', 'Torch: melee damage', { min: 0, max: 200, only: ['torch'] }), num('torch.range', 'Torch: light range', { min: 3, max: 60, only: ['torch'] }), num('torch.intensity', 'Torch: brightness', { min: 0.2, max: 8, step: 0.1, only: ['torch'] }),

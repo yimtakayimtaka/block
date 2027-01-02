@@ -32,7 +32,6 @@ window.CharMenu15 = (() => {
       s._x = p.pos.x; s._z = p.pos.z;
       if (p.kills !== undefined && p._kills15 !== p.kills) { if (p._kills15 !== undefined) s.kills += p.kills - p._kills15; p._kills15 = p.kills; }
       if (p.points !== undefined && p._pts15 !== p.points) { if (p._pts15 !== undefined && p.points > p._pts15) s.exp += p.points - p._pts15; p._pts15 = p.points; }
-      if (p.pad15) padPoll(p);
     }
     if (window.GfxMenu15) GfxMenu15.tick(dt);
   }
@@ -52,14 +51,25 @@ window.CharMenu15 = (() => {
   const isFood = (id) => !!(GameConfig.ITEM_DEFS[id] && GameConfig.ITEM_DEFS[id].category === 'consumable');
   const isHeldFood = (p, id) => isFood(id) && (p.inventory || []).includes(id);
   const bagUnique = (p) => { const ids = new Set(Object.keys(p.bag || {}).filter(k => p.bag[k] > 0)); for (const id of (p.stash || [])) ids.add(id); return ids; };
+  // big items take more than one bag slot (data/vehicles.json itemSlots, or the item's own `slots`)
+  const sizeOf = (id) => (window.Vehicles ? Vehicles.itemSize(id) : 1);
+  const bagUsed = (p) => [...bagUnique(p)].reduce((a, id) => a + sizeOf(id), 0);
   function canAdd(p, id) {
     if (!p) return true;
     const info = infoOf(id); if (info && info.shared) return true;   // coins / materials live in the pool
     const d = GameConfig.ITEM_DEFS[id]; if (d && d.category !== 'consumable') return true;   // weapons go to a hold slot
     const u = bagUnique(p);
-    return u.has(id) || (p.inventory || []).includes(id) || u.size < caps(p).bag;
+    return u.has(id) || (p.inventory || []).includes(id) || bagUsed(p) + sizeOf(id) <= caps(p).bag;
+  }
+  // anything you carry can go in a hold slot (to hold, throw or give), not just food and weapons
+  function ensureDef(id) {
+    const defs = window.GameConfig && GameConfig.ITEM_DEFS; if (!defs || defs[id] || /^edit_/.test(id) || id === 'coin') return;
+    if (window.WeaponEngine && WeaponEngine.get(id)) return;
+    const i = infoOf(id) || {};
+    defs[id] = { id, name: i.name || id, icon: i.icon || '📦', description: i.description || '', category: 'consumable', pickupOnly: true, fromFoodData: true };
   }
   function moveToHold(p, id) {
+    ensureDef(id);
     if (holdIds(p).length >= caps(p).hold) return 'Hold slots are full - swap with one instead';
     if (isFood(id)) { if (!(IE().count(p, id) > 0)) return 'None left'; if (!p.inventory.includes(id)) insertBeforeShield(p, id); }
     else { if (!p.stash || !p.stash.has(id)) return 'Not in the bag'; p.stash.delete(id); insertBeforeShield(p, id); }
@@ -151,11 +161,11 @@ window.CharMenu15 = (() => {
     if (document.getElementById('cm15-css')) return;
     const s = document.createElement('style'); s.id = 'cm15-css';
     s.textContent = `#cm15{position:fixed;inset:0;z-index:70;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;font-family:ui-monospace,monospace;color:#e2e8f0}
-#cm15 .box{width:min(820px,96vw);max-height:92vh;background:#0f172a;border:1px solid #475569;border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
-#cm15 .tabs{display:flex;gap:4px;padding:8px;background:#111c33;overflow:auto}
+#cm15 .box{width:min(820px,96vw);height:min(640px,92vh);background:#0f172a;border:1px solid #475569;border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+#cm15 .tabs{display:flex;gap:4px;padding:8px;background:#111c33;overflow:auto;flex:0 0 auto}
 #cm15 .tab{padding:6px 12px;border-radius:8px;background:#1e293b;border:1px solid #334155;cursor:pointer;white-space:nowrap;font-size:12px}
 #cm15 .tab.on{background:#0ea5e9;color:#022;border-color:#38bdf8}
-#cm15 .body{padding:12px 14px;overflow:auto;font-size:12px}
+#cm15 .body{padding:12px 14px;overflow:auto;font-size:12px;flex:1 1 auto;min-height:0}
 #cm15 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 #cm15 .it{padding:6px 8px;border-radius:8px;background:#1e293b;border:1px solid #334155;cursor:pointer}
 #cm15 .it.sel{border-color:#facc15;background:#2b2a12}
@@ -164,7 +174,7 @@ window.CharMenu15 = (() => {
 #cm15 h4{margin:10px 0 6px;color:#7dd3fc;font-size:12px;letter-spacing:.08em}
 #cm15 button.b{padding:5px 10px;border-radius:8px;background:#334155;border:1px solid #475569;color:#e2e8f0;cursor:pointer;font:inherit}
 #cm15 button.b:hover{background:#475569}
-#cm15 .foot{padding:6px 12px;font-size:10px;opacity:.7;border-top:1px solid #1e293b}
+#cm15 .foot{flex:0 0 auto;padding:6px 12px;font-size:10px;opacity:.7;border-top:1px solid #1e293b}
 #cm15 .msg{color:#fde047;min-height:16px}
 #cm15 .bar{height:7px;background:#1e293b;border-radius:4px;overflow:hidden}#cm15 .bar b{display:block;height:100%}`;
     document.head.appendChild(s);
@@ -175,7 +185,9 @@ window.CharMenu15 = (() => {
     css();
     const root = document.createElement('div'); root.id = 'cm15'; document.body.appendChild(root);
     M = { p, root, tab: tab || 0, sel: 0, pick: null, msg: '', items: [], prev: {} };
+    const held = C.pad(p); if (held) held.buttons.forEach((b, i) => { M.prev[i] = !!(b && b.pressed); });   // the press that opened it does not act in it
     p.uiOpen = true;
+    document.activeElement?.blur?.();
     root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
     window.addEventListener('keydown', onKey, true);
     M.raf = requestAnimationFrame(pollPad);
@@ -184,7 +196,8 @@ window.CharMenu15 = (() => {
   function close() {
     if (!M) return;
     window.removeEventListener('keydown', onKey, true); cancelAnimationFrame(M.raf);
-    M.root.remove(); M.p.uiOpen = false; M = null;
+    M.root.remove(); M.p.uiOpen = false; M.p.uiSuppressUntil = performance.now() + 250; M = null;
+    document.activeElement?.blur?.();
   }
   const isOpen = () => !!M;
   function stepsText(n) { return Math.floor(n).toLocaleString(); }
@@ -221,7 +234,7 @@ window.CharMenu15 = (() => {
       const hold = holdIds(p), bag = bagIds(p);
       h += '<h4>HOLD SLOTS ' + hold.length + '/' + cp.hold + ' (the bar at the bottom - L1 / R1)</h4><div class="grid">';
       for (const id of hold) { const i = infoOf(id), idx = M.items.length; M.items.push({ id, act: 'hold' }); h += '<div class="it' + (idx === M.sel ? ' sel' : '') + (M.pick === id ? ' f' : '') + '" data-i="' + idx + '">' + (i.icon || '📦') + ' ' + esc(i.name) + (isFood(id) ? ' x' + IE().count(p, id) : '') + '</div>'; }
-      h += '</div><h4>BAG ' + bagUnique(p).size + '/' + cp.bag + ' different items</h4><div class="grid">';
+      h += '</div><h4>BAG ' + bagUsed(p) + '/' + cp.bag + ' slots (big items take more than one)</h4><div class="grid">';
       for (const id of bag) { const i = infoOf(id), idx = M.items.length; M.items.push({ id, act: 'bag' }); h += '<div class="it' + (idx === M.sel ? ' sel' : '') + '" data-i="' + idx + '">' + (i.icon || '📦') + ' ' + esc(i.name) + ' x' + IE().count(p, id) + '</div>'; }
       h += '</div><div class="foot" style="border:0;padding:8px 0">Cross / click: pick a hold item, then a bag item to swap • on a bag item alone: move to hold • on a hold item: move to bag • Square on food: eat</div>';
       const coin = Math.floor((window.StateStore && StateStore.matsOf(p).coin) || 0);
@@ -230,6 +243,8 @@ window.CharMenu15 = (() => {
       const eq = p.accessories || [];
       h += '<h4>EQUIPPED ' + eq.length + '/' + cp.acc + '</h4><div class="grid">';
       for (const id of eq) { const i = infoOf(id), idx = M.items.length; M.items.push({ id, act: 'unequip' }); h += '<div class="it' + (idx === M.sel ? ' sel' : '') + '" data-i="' + idx + '">' + (i.icon || '') + ' ' + esc(i.name) + '<div style="font-size:10px;opacity:.7">' + abilityText(i.abilities) + '</div></div>'; }
+      h += '</div><h4>MOVES</h4><div class="grid">';
+      { const idx = M.items.length, pre = window.Moves && MoveModel.PRESETS[Moves.cfg(p).preset]; M.items.push({ id: 'moves', act: 'moves' }); h += '<div class="it' + (idx === M.sel ? ' sel' : '') + '" data-i="' + idx + '">' + (pre ? pre.icon + ' ' + esc(pre.label) : 'Moves') + '<div style="font-size:10px;opacity:.7">animal preset, jumps, ground pound, dodge…</div></div>'; }
       h += '</div><h4>AVAILABLE</h4><div class="grid">';
       const have = IE().list(p).filter(e => infoOf(e.id).kind === 'accessory' && !eq.includes(e.id));
       for (const e of have) { const i = infoOf(e.id), idx = M.items.length; M.items.push({ id: e.id, act: 'equip' }); h += '<div class="it' + (idx === M.sel ? ' sel' : '') + '" data-i="' + idx + '">' + (i.icon || '') + ' ' + esc(i.name) + '<div style="font-size:10px;opacity:.7">' + abilityText(i.abilities) + '</div></div>'; }
@@ -244,7 +259,7 @@ window.CharMenu15 = (() => {
     } else {
       h += window.GfxMenu15 ? GfxMenu15.html() : 'Graphics menu not loaded';
     }
-    h += '</div><div class="foot"><span class="msg">' + esc(M.msg || '') + '</span> • ↑↓←→ move • Cross / Enter: select • L1/R1 or Q/E: tab • Circle / Esc / I: close</div></div>';
+    h += '</div><div class="foot"><span class="msg">' + esc(M.msg || '') + '</span> • ↑↓←→ move • Cross / Enter: select • L1/R1 or Q/E: tab • Circle / △ / Esc / I: close</div></div>';
     const scroll = M.tab === 6 && M.root.querySelector('.body') ? M.root.querySelector('.body').scrollTop : 0;
     M.root.innerHTML = h;
     if (M.tab === 6) { M.root.querySelector('.body').scrollTop = scroll; if (M.follow) { M.follow = false; M.root.querySelector('.it.sel')?.scrollIntoView({ block: 'nearest' }); } }
@@ -275,13 +290,18 @@ window.CharMenu15 = (() => {
     if (M.tab === 5 && window.Camera15) { if (square) Camera15.del(M, M.p); else Camera15.enter(M); return render(); }
     const it = M.items[M.sel]; if (!it) return;
     const p = M.p;
+    if (it.act === 'moves') { if (!square) { close(); window.Moves?.openSettings(p); } return; }
     if (M.tab === 6) { if (!square) { QuestUI.tabAction(p, it, M); if (M) render(); } return; }
     let err = null;
     if (square) {
       if (isConsumable(it.id)) { consume(p, it.id); M.msg = 'Consumed ' + infoOf(it.id).name + ': ' + effectText(it.id); return render(); }
       return;
     }
-    if (it.act === 'inv') { if (isConsumable(it.id)) M.msg = 'Square to consume: ' + effectText(it.id); else M.msg = infoOf(it.id).description || ''; }
+    if (it.act === 'inv') {
+      ensureDef(it.id);
+      const note = isConsumable(it.id) ? 'Square to consume: ' + effectText(it.id) : infoOf(it.id).description || '';
+      if (isFood(it.id) && !p.inventory.includes(it.id)) { err = moveToHold(p, it.id); M.msg = err || infoOf(it.id).name + ' is now in a hold slot (R2 holds it in your hands). ' + note; } else M.msg = note;
+    }
     else if (it.act === 'hold') { if (M.pick === it.id) { err = moveToBag(p, it.id); M.pick = null; M.msg = err || 'Moved to the bag'; } else { M.pick = it.id; M.msg = 'Now choose a bag item to swap with (or press again to move it to the bag)'; } }
     else if (it.act === 'bag') { if (M.pick) { err = swap(p, M.pick, it.id); M.pick = null; M.msg = err || 'Swapped'; } else { err = moveToHold(p, it.id); M.msg = err || 'Moved to a hold slot'; } }
     else if (it.act === 'equip') {
@@ -314,7 +334,7 @@ window.CharMenu15 = (() => {
     if (g) {
       if (M.tab === 5 && window.Camera15) Camera15.analog(M.p, M, g, dt);
       const b = (i) => !!(g.buttons[i] && g.buttons[i].pressed), edge = (i) => { const n = b(i), o = M.prev[i]; M.prev[i] = n; return n && !o; };
-      if (edge(1) || edge(8)) return close();
+      if (edge(1) || edge(8) || edge(3)) return close();
       if (edge(4)) { M.tab = (M.tab + TABS.length - 1) % TABS.length; M.sel = 0; render(); }
       if (edge(5)) { M.tab = (M.tab + 1) % TABS.length; M.sel = 0; render(); }
       if (edge(12)) move(0, -1); if (edge(13)) move(0, 1); if (edge(14)) move(-1, 0); if (edge(15)) move(1, 0);
@@ -322,14 +342,6 @@ window.CharMenu15 = (() => {
       if (edge(2)) activate(true);
     }
     M.raf = requestAnimationFrame(pollPad);
-  }
-  // Select / Back opens it for a pad player (called every frame from the game loop: edge detect here)
-  const padPrev = new Map();
-  function padPoll(p) {
-    const g = C.pad(p); if (!g) return;
-    const n = !!(g.buttons[8] && g.buttons[8].pressed), o = padPrev.get(p.id);
-    padPrev.set(p.id, n);
-    if (n && !o && !M) open(p);
   }
   function onGlobalKey(e) {
     if (e.code !== 'KeyI' || e.repeat || M) return;

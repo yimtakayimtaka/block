@@ -1277,11 +1277,11 @@ window.CharRig = (() => {
     for (const c of root.children.slice()) lift.add(c);
     root.add(lift); root.userData.lift = lift; return obj;
   }
-  // seats, swings, vehicles and ropes already place the body by eye: no drop there
+  // chairs, zip wires, ropes and poles place the body by eye: no drop there (vehicles, swings and slides are drawn down too)
   function settle(players) {
     for (const p of players || []) {
       const lift = p && p.rig && p.rig.root && p.rig.root.userData.lift; if (!lift) continue;
-      const held = p.sittingChair || p.swingId || p.slideState || p.zipState || p.ropeState || p.poleState || (p.drivingCarId !== null && p.drivingCarId !== undefined);
+      const held = p.sittingChair || p.zipState || p.ropeState || p.poleState;
       lift.position.y = held ? 0 : FOOT_DROP;
     }
   }

@@ -247,6 +247,12 @@ window.LevelEngine = (() => {
       const carData = carEntries[i];
       if (!carData) continue;
       const metaObj = (carData.meta ?? carData.metacode) ? JSON.parse(JSON.stringify(carData.meta ?? carData.metacode)) : null;
+      if (carData.kind && carData.kind !== 'car' && GameplayEngine.createVehicle) {
+        const v = GameplayEngine.createVehicle(carData.kind, Number(carData.x) || 0, Number.isFinite(Number(carData.y)) ? Number(carData.y) : null, Number(carData.z) || 0, Number(carData.yaw) || 0,
+          { scene: targetScene, scale: carData.scale, custom: true, meta: metaObj, luggage: carData.luggage });
+        if (v) { v._loadedTransformLock = true; carsList.push(v); }
+        continue;
+      }
       const isAmber = (carData.variant === 'amber') || (carData.slot === 1) || (metaObj?.carVariant === 'amber');
       const built = createCarFn(isAmber ? 0xf59e0b : 0xe11d48, isAmber ? 0xa78bfa : 0x38bdf8);
       const rawX = carData.x ?? carData.pos?.x ?? 0;
@@ -267,6 +273,8 @@ window.LevelEngine = (() => {
         id: (typeof nextCarId !== 'undefined' ? nextCarId++ : i + 1),
         slot: carData.slot ?? (isAmber ? 1 : 0),
         variant: isAmber ? 'amber' : 'red',
+        kind: 'car',
+        luggage: Object.assign({}, carData.luggage || {}),
         isCustomPlaced: true,
         _loadedTransformLock: true,
         spawnPos: new THREE.Vector3(cx, cy, cz),
@@ -855,6 +863,8 @@ window.LevelEngine = (() => {
       : (GameplayEngine.slideProps || []);
 
     const exportedCars = carsList.map(c => ({
+      kind: c.kind || 'car',
+      luggage: Object.assign({}, c.luggage || {}),
       slot: c.slot ?? 0,
       variant: c.variant || c.meta?.carVariant || ((c.slot === 1) ? 'amber' : 'red'),
       isCustomPlaced: true,
@@ -899,9 +909,9 @@ window.LevelEngine = (() => {
     for (const c of collectibles) {
       if (!c || !c.type) continue;
       allTileBlocks.push({
-        type: resolveTileEntryName(c.type),
+        type: resolveTileEntryName(c.tileName || c.type),
         x: Number(c.pos.x),
-        y: Number(c.baseY - 0.45),
+        y: Number((c.baseY - (c.tileName ? 0.55 : 0.45)).toFixed(3)),   // weapon / item pickups hover 0.1 higher than coins and apples
         z: Number(c.pos.z),
         ...(c.meta ? { meta: JSON.parse(JSON.stringify(c.meta)) } : {})
       });

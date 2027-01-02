@@ -128,7 +128,9 @@
     if (!host) return;
     host.innerHTML = `<h3 class="mt-4 text-sm font-black text-emerald-300">Analogue sticks</h3>
       <p class="text-[11px] text-slate-400">The graph shows stick push (across) against movement (up). Grey is the dead zone, the dashed line is a fast flick. Move a stick to see the white dot.</p>
-      <div class="mt-2 grid md:grid-cols-2 gap-3">${panelHtml('left', 'Left stick (move)')}${panelHtml('right', 'Right stick (look / aim)')}</div>`;
+      <div class="mt-2 grid md:grid-cols-2 gap-3">${panelHtml('left', 'Left stick (move)')}${panelHtml('right', 'Right stick (look / aim)')}</div>
+      <button data-padfix class="mt-2 px-3 py-1.5 rounded-lg bg-slate-700 text-xs text-white">🕹 A stick moves the wrong way, or only right and down? Set up this pad</button>`;
+    host.querySelector('[data-padfix]')?.addEventListener('click', () => window.PadFix?.wizard());
     host.querySelectorAll('input,select').forEach((el) => {
       const side = el.dataset.side || null, key = el.dataset.key;
       el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {

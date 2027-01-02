@@ -143,15 +143,15 @@
         if (x.kind === 'bud') { x.size = 0.2 + 0.4 * x.t / c.budDays; if (x.t >= c.budDays) { x.kind = 'flower'; x.t = 0; x.size = 0.7; } }
         else if (x.kind === 'flower') { if (x.t >= c.flowerDays) { x.kind = 'fruit'; x.t = 0; x.size = 0.15; } }
         else if (x.kind === 'fruit') { x.size = 0.15 + 0.85 * Math.min(1, x.t / c.fruitDays); if (x.t >= c.fruitDays) { x.kind = 'ripe'; x.q = clamp(this.vigor + 0.1, 0, 1); x.ripeT = 0; this.log('A ' + c.fruitName + ' is ripe!'); } }
-        else if (x.kind === 'ripe') { x.ripeT += dt; if (x.ripeT > c.harvestDays) { x.kind = 'rotten'; this.lost++; this.log('A ' + c.fruitName + ' rotted'); } }
+        else if (x.kind === 'ripe') { x.ripeT += dt; if (!this.keepRipe && x.ripeT > c.harvestDays) { x.kind = 'rotten'; this.lost++; this.log('A ' + c.fruitName + ' rotted'); } }
       }
       // bugs
       const infest = c.bugRate * (0.25 + this.water_) * Math.min(1, this.leaves.length / 25) * (e.temp > 16 ? 1 : 0.4) * (this.bio > c.leafBio ? 1 : 0);
       if (rng.next() < infest * dt && (this.leaves.length || this.stems.length)) { const pool = this.leaves.length ? this.leaves : this.stems, t = pool[Math.floor(rng.next() * pool.length)]; if (t.bugs === 0) { t.bugs = 0.15; this.log('Bugs on a ' + (t.stem != null ? 'leaf' : 'branch')); } }
       if (this.leaves.some(l => l.bugs > 0.4) && rng.next() < dt * 0.9) { const src = this.leaves.filter(l => l.bugs > 0.4)[Math.floor(rng.next() * this.leaves.filter(l => l.bugs > 0.4).length)], near = this.leaves.filter(l => l.bugs === 0 && (l.stem === src.stem || this.stem(l.stem).parent === src.stem || this.stem(src.stem).parent === l.stem)); if (near.length) near[Math.floor(rng.next() * near.length)].bugs = 0.1; }
       // the end
-      if (!this.over && this.sitesEver > 0 && !this.sites.some(x => x.kind !== 'rotten') && this.bio > c.budBio + 2) this.over = 'complete';
-      if (!this.over && this.sitesEver > 0 && this.sites.every(x => x.kind === 'rotten') && this.t > 0) this.over = 'complete';
+      if (!this.over && !this.keepRipe && this.sitesEver > 0 && !this.sites.some(x => x.kind !== 'rotten') && this.bio > c.budBio + 2) this.over = 'complete';
+      if (!this.over && !this.keepRipe && this.sitesEver > 0 && this.sites.every(x => x.kind === 'rotten') && this.t > 0) this.over = 'complete';
     }
     // ---- stage text
     get stage() {

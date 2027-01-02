@@ -11,7 +11,7 @@
   const BUILTIN = [
     { kind: 'cow', name: 'Cow', hp: 50, speed: 2.1, scale: 1.25, drops: ['leather', 'meat'], character: { name: 'Cow', skeleton: 'quadruped', parts: { body: 'cow_body', head: 'pig_head', legs: 'short_legs', tail: 'short_tail', back: null }, skinColor: '#f8fafc', shirtColor: '#f8fafc', pantsColor: '#1e293b', accentColor: '#1e293b', shoeColor: '#1e293b', anims: {} } },
     { kind: 'sheep', name: 'Sheep', hp: 35, speed: 2.5, scale: 1.05, drops: ['leather', 'meat'], character: { name: 'Sheep', skeleton: 'quadruped', parts: { body: 'pig_body', head: 'dog_head', legs: 'short_legs', tail: 'curly_tail', back: null }, skinColor: '#f1f5f9', shirtColor: '#f1f5f9', pantsColor: '#475569', accentColor: '#cbd5e1', shoeColor: '#475569', anims: {} } },
-    { kind: 'chicken', name: 'Chicken', hp: 20, speed: 3.2, scale: 0.6, drops: ['egg', 'fiber'], character: { name: 'Chicken', skeleton: 'quadruped', parts: { body: 'pig_body', head: 'cat_q_head', legs: 'short_legs', tail: 'short_tail', back: null }, skinColor: '#fef08a', shirtColor: '#fef08a', pantsColor: '#f59e0b', accentColor: '#ef4444', shoeColor: '#f59e0b', anims: {} } }
+    {"kind": "chicken", "name": "Chicken", "hp": 20, "speed": 2.4, "scale": 0.75, "drops": ["egg", "fiber"], "character": {"name": "Chicken", "skeleton": "bird", "parts": {"body": "hen_body", "head": "hen_head", "wings": "hen_wings", "legs": "hen_legs", "tail": "hen_tail", "back": null}, "skinColor": "#f8fafc", "shirtColor": "#d6d3d1", "pantsColor": "#f8fafc", "accentColor": "#dc2626", "shoeColor": "#f59e0b", "anims": {}}}
   ];
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -21,6 +21,9 @@
     defs = (Array.isArray(list) ? list : []).filter(d => d && d.kind);
     if (!defs.length) defs = clone(BUILTIN);
     if (window.Insects) defs = Insects.upgrade(defs);
+    // update 54: the old chicken was built from pig and cat parts - swap an untouched copy of it for the real bird
+    const hen = BUILTIN.find(b => b.kind === 'chicken');
+    for (const d of defs) if (d.kind === 'chicken' && d.character?.skeleton === 'quadruped' && d.character?.parts?.head === 'cat_q_head') { d.character = clone(hen.character); d.scale = hen.scale; }
     listeners.forEach(f => { try { f(); } catch (e) { } });
   }
   async function load() {

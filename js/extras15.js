@@ -71,6 +71,14 @@ window.Extras15 = (() => {
     }
     return C.look(p);
   }
+  // thrown things leave from the hand and head for the crosshair / selected tile
+  function launch(p) {
+    if (!C.muzzle) { const d = aimDir(p); return { pos: C.eye(p).clone().addScaledVector(d, 0.8), dir: d }; }
+    if (C.cameraMode() === 'fps') return C.muzzleShot(p, false);
+    const pos = C.muzzle(p), sel = C.selectedTile(p, 40);
+    if (sel) { const d = new THREE.Vector3(sel.x, sel.y + 0.8, sel.z).sub(pos); if (d.lengthSq() > 0.01) return { pos, dir: d.normalize() }; }
+    return C.muzzleShot(p, false);
+  }
   function spawnBall(kind, p, pos, vel, o) {
     while (balls.length >= MAX_BALLS) removeBall(0);
     const mesh = new THREE.Mesh(sphereGeo(o.r), new THREE.MeshLambertMaterial({ color: o.color }));
@@ -202,22 +210,21 @@ window.Extras15 = (() => {
   function throwTennis(p, wd, charge01) {
     const c = cfg(wd, 'tennis', { minSpeed: 8, maxSpeed: 30, bounce: 0.85, damage: 4, life: 14, gravity: 16 });
     const speed = c.minSpeed + (c.maxSpeed - c.minSpeed) * clamp(charge01, 0, 1);
-    const d = aimDir(p), eye = C.eye(p);
-    spawnBall('tennis', p, eye.clone().addScaledVector(d, 0.8), d.clone().multiplyScalar(speed), { r: 0.14, color: 0xd9f99d, bounce: c.bounce, fric: 0.95, gravity: c.gravity, damage: c.damage, life: c.life, roll: 1.4, maxPower: 1, kickPower: 0 });
+    const { pos, dir: d } = launch(p);
+    spawnBall('tennis', p, pos, d.clone().multiplyScalar(speed), { r: 0.14, color: 0xd9f99d, bounce: c.bounce, fric: 0.95, gravity: c.gravity, damage: c.damage, life: c.life, roll: 1.4, maxPower: 1, kickPower: 0 });
     C.anim(p, 'swing', 0.25); window.SoundEngine?.playUseWeapon?.();
   }
   function showThrow(p, wd, charge01) {
     if (!window.Powers?.ready()) return;
     const c = cfg(wd, 'tennis', { minSpeed: 8, maxSpeed: 30, gravity: 16 });
-    const d = aimDir(p), o = C.eye(p).clone().addScaledVector(d, 0.8), speed = c.minSpeed + (c.maxSpeed - c.minSpeed) * clamp(charge01, 0, 1);
+    const { pos: o, dir: d } = launch(p), speed = c.minSpeed + (c.maxSpeed - c.minSpeed) * clamp(charge01, 0, 1);
     const sim = Ballistics.path(o, { x: d.x * speed, y: d.y * speed, z: d.z * speed }, c.gravity, solidAt, { time: 2.5 });
     Powers.showAim('tennis' + p.id, sim.pts, sim.hit, '#d9f99d');   // marks the first bounce
   }
   function throwBeach(p, wd) {
     const c = cfg(wd, 'beachball', { throwSpeed: 11, damage: 6, kickPower: 0.35, maxPower: 3, radius: 0.6, life: 60 });
     const d = aimDir(p).clone(); d.y = Math.max(d.y, 0) + 0.25; d.normalize();
-    const eye = C.eye(p);
-    spawnBall('beach', p, eye.clone().addScaledVector(d, 0.9), d.multiplyScalar(c.throwSpeed), { r: c.radius, color: 0xf472b6, bounce: 0.62, fric: 0.9, gravity: 9, damage: c.damage, life: c.life, roll: 0.55, maxPower: c.maxPower, kickPower: c.kickPower });
+    spawnBall('beach', p, C.muzzle ? C.muzzle(p) : C.eye(p).clone().addScaledVector(d, 0.9), d.multiplyScalar(c.throwSpeed), { r: c.radius, color: 0xf472b6, bounce: 0.62, fric: 0.9, gravity: 9, damage: c.damage, life: c.life, roll: 0.55, maxPower: c.maxPower, kickPower: c.kickPower });
     C.anim(p, 'swing', 0.3); window.SoundEngine?.playUseWeapon?.();
   }
 
@@ -735,7 +742,8 @@ window.Extras15 = (() => {
   // state.requireAbilityGear (Character menu > Abilities) makes climbing and swimming depend on accessories.
   function abilities(p) {
     const st = C ? C.state() : {};
-    const a = { climb: !st.requireAbilityGear, swim: !st.requireAbilityGear, runSpeed: 1, jumpHeight: 1, luck: 0, maxHp: 0 };
+    const a = { climb: !st.requireAbilityGear, swim: !st.requireAbilityGear, runSpeed: 1, jumpHeight: 1, luck: 0, maxHp: 0, jump: true, doublejump: true, autoclimb: false, groundpound: true, dive: true, dodge: true };
+    if (window.Moves && p) Object.assign(a, Moves.presetFlags(p));   // the animal the player is set to
     const eq = p && p.accessories;
     if (eq && eq.length && window.InventoryEngine && InventoryEngine.item) {
       for (const id of eq) {
@@ -755,7 +763,7 @@ window.Extras15 = (() => {
     if (!c || now - c.t > 250 || c.v !== (p.accVersion || 0)) { c = { t: now, v: p.accVersion || 0, a: abilities(p) }; abCache.set(p, c); }
     return c.a;
   }
-  const can = (p, k) => ab(p)[k] !== false;
+  const can = (p, k) => !window.Moves?.sealed(k) && ab(p)[k] !== false;
   const mult = (p, k) => ab(p)[k] || 1;
 
   // ================================================================================================ per-frame entry points

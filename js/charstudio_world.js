@@ -126,7 +126,8 @@
         { kind: 'text', label: 'Name', get: () => draft.name, set: (v) => { draft.name = String(v); } },
         { kind: 'text', label: 'Description', get: () => draft.description || '', set: (v) => { draft.description = String(v); } },
         { kind: 'text', label: 'Icon (emoji)', get: () => draft.icon || '', set: (v) => { draft.icon = String(v); } },
-        { kind: 'num', label: 'Value (coins)', get: () => Number(draft.value) || 0, set: (v) => { draft.value = Math.max(0, Math.round(v)); }, min: 0, max: 99999, step: 1, dec: 0 }];
+        { kind: 'num', label: 'Value (coins)', get: () => Number(draft.value) || 0, set: (v) => { draft.value = Math.max(0, Math.round(v)); }, min: 0, max: 99999, step: 1, dec: 0 },
+        { kind: 'num', label: 'Slots it takes (bag and vehicle luggage)', get: () => Number(draft.slots) || 1, set: (v) => { draft.slots = Math.max(1, Math.min(24, Math.round(v))); }, min: 1, max: 24, step: 1, dec: 0 }];
       if (kind === 'food') it.push({ kind: 'num', label: 'Health restored', get: () => Number(draft.hp) || 0, set: (v) => { draft.hp = Math.round(v); }, min: -100, max: 100, step: 5, dec: 0 });
       else if (draft.shared) it.push({ kind: 'info', label: 'Material', get: () => 'counted in the material pool (HUD)' });
       if (kind === 'food') {
@@ -141,7 +142,7 @@
         if (draft.kind === 'accessory') {
           const ab = () => (draft.abilities = draft.abilities || {});
           const tri = (k, label) => ({ kind: 'choice', label, options: [{ v: 'none', l: 'no change' }, { v: 'on', l: 'enable' }, { v: 'off', l: 'disable' }], get: () => (ab()[k] === true ? 'on' : ab()[k] === false ? 'off' : 'none'), set: (v) => { if (v === 'none') delete ab()[k]; else ab()[k] = v === 'on'; } });
-          it.push(tri('climb', 'Climb walls'), tri('swim', 'Swim'),
+          it.push(tri('climb', 'Climb walls'), tri('swim', 'Swim'), ...Object.entries(window.MoveModel?.FLAGS || {}).map(([k, l]) => tri(k, l)),
             { kind: 'num', label: 'Run speed x', get: () => Number(ab().runSpeed) || 1, set: (v) => { if (v === 1) delete ab().runSpeed; else ab().runSpeed = v; }, min: 0.3, max: 3, step: 0.05, dec: 2 },
             { kind: 'num', label: 'Jump height x', get: () => Number(ab().jumpHeight) || 1, set: (v) => { if (v === 1) delete ab().jumpHeight; else ab().jumpHeight = v; }, min: 0.3, max: 3, step: 0.05, dec: 2 },
             { kind: 'num', label: 'Luck +', get: () => Number(ab().luck) || 0, set: (v) => { if (!v) delete ab().luck; else ab().luck = Math.round(v); }, min: -20, max: 50, step: 1, dec: 0 },
@@ -571,6 +572,7 @@
     const MATS = ['leather', 'meat', 'egg', 'fiber', 'wood', 'stone', 'scrap', 'coin', 'apple'].map(v => ({ v, l: v }));
     const creatureOpts = () => [{ v: '', l: '(its own built-in design)' }].concat(AE.modelChoices().filter(c => !AE.get(c.ref)).map(c => ({ v: c.ref, l: c.label, cfg: AE.resolve(c.ref).cfg, key: 'an' + c.ref })));
     const insect = (d) => !!(window.Insects && Insects.isInsect(d));
+    const bird = (d) => d.character?.skeleton === 'bird';
     const creatureTab = (tabId, label, mine, icon, newLabel, newSub, template) => A.registerTab(tabId, {
       label,
       cards() {
@@ -579,7 +581,7 @@
         return cards;
       },
       focus(card, scr, info) {
-        if (card.isNew) { A.clearPreview(); info.textContent = 'Create an animal; use it with the path gun model option'; return; }
+        if (card.isNew) { A.clearPreview(); info.textContent = 'Create a creature; use it with the path gun model option'; return; }
         const r = AE.resolve(card.id); if (r.cfg) A.setPreview(clone(r.cfg)); else A.clearPreview();
         info.textContent = card.label + ' — hp ' + card.data.hp + ', speed ' + card.data.speed + ', drops ' + (card.data.drops || []).join(', ');
       },
@@ -588,8 +590,9 @@
       copy(card, scr) { if (card.isNew) return; const c = clone(card.data); c.kind = IE.uniqueId(AE.list().map(x => x.kind), c.kind + '_copy'); c.name += ' copy'; if (c.character) c.character.name = c.name; AE.list().push(c); AE.save(AE.list()).then(() => { A.toast('Copied'); scr.refresh(); }); },
       del(card, scr) { if (card.isNew) return; A.confirmModal('Delete animal "' + card.label + '"? Levels that use it fall back to a plain box.', async () => { const l = AE.list().filter(x => x.kind !== card.id); await AE.save(l); A.toast('Deleted'); scr.refresh(); }); },
     });
-    creatureTab('animals', 'Animals', (d) => !insect(d), '🐄', '+ New animal', 'appears on the map, any creature or character as model', () => AE.BUILTIN()[0]);
+    creatureTab('animals', 'Animals', (d) => !insect(d) && !bird(d), '🐄', '+ New animal', 'appears on the map, any creature or character as model', () => AE.BUILTIN()[0]);
     creatureTab('insects', 'Insects', insect, '🦋', '+ New insect', 'starts as a butterfly; pick parts in the Parts tab (skeleton: Insect)', () => AE.BUILTIN().find(d => d.kind === 'blue_butterfly') || AE.BUILTIN()[0]);
+    creatureTab('birds', 'Birds', bird, '🐔', '+ New bird', 'starts as a hen; pick parts in the Parts tab (skeleton: Bird)', () => AE.BUILTIN().find(d => d.kind === 'chicken'));
     function create(scr, template) {
       A.prompt('New animal name', 'My Animal', async (n) => {
         if (!n) return;

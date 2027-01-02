@@ -40,6 +40,8 @@ window.GameConfig = (() => {
   const BLOCK_DEFS = {
     grass:      { id: 'grass',      label: 'Grass (Normal)',  color: 0x4ade80, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal', tool: 'scythe',  drop: 'fiber', hardness: 0.45 },
     dirt:       { id: 'dirt',       label: 'Dirt (Normal)',   color: 0x854d0e, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal', tool: null,      drop: 'fiber', hardness: 0.50 },
+    farm_soil:       { id: 'farm_soil',       label: 'Tilled Soil',   color: 0x7c4a1e, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal', tool: null,      drop: null, hardness: 0.50 },
+    farm_soil_wet:       { id: 'farm_soil_wet',       label: 'Watered Soil',   color: 0x4a2c14, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal', tool: null,      drop: null, hardness: 0.50 },
     ice:        { id: 'ice',        label: 'Ice Floor',       color: 0x7dd3fc, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'ice',    tool: 'pickaxe', drop: 'stone', hardness: 0.55 },
     mud:        { id: 'mud',        label: 'Mud Floor',       color: 0x451a03, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'mud',    tool: null,      drop: 'fiber', hardness: 0.55 },
     stone:      { id: 'stone',      label: 'Stone',           color: 0x64748b, solid: true,  climbable: false, liquid: false, pushable: false, bin: false, hazard: null,     surface: 'normal', tool: 'pickaxe', drop: 'stone', hardness: 1.15 },

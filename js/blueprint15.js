@@ -76,7 +76,23 @@
     return t;
   }
 
-  const pure = { plan, counts, progress, canPlace, remaining, shortfall, fmt, rows, inside, buildOrder, schedule };
+  // ---- the three ways to build: pay coins (at once), wait (free), or by hand (which pays you)
+  const COIN_PER_BLOCK = 50, SEC_PER_BLOCK = 2, REWARD_SHARE = 0.5, XP_PER_BLOCK = 10;
+  // price of building n blocks at once: n x multiplier, to the nearest 100 (nearest 1000 from 10,000)
+  function price(n, mult) {
+    if (!(n > 0)) return 0;
+    const v = n * (mult > 0 ? mult : COIN_PER_BLOCK), step = v >= 10000 ? 1000 : 100;
+    return Math.max(100, Math.round(v / step) * step);
+  }
+  // pro rata for the blocks still to go
+  const restPrice = (full, left, total) => (left > 0 && total > 0 ? Math.max(1, Math.ceil(full * Math.min(left, total) / total)) : 0);
+  // coins for the share built by hand: always less than paying for the same blocks
+  const handCoins = (full, byHand, total) => (byHand > 0 && total > 0 ? Math.floor(full * REWARD_SHARE * Math.min(byHand, total) / total) : 0);
+  const builderLevel = (exp) => Math.floor(Math.sqrt(Math.max(0, exp || 0) / 100));
+  const blockSeconds = (level, base) => (base > 0 ? base : SEC_PER_BLOCK) / (1 + 0.1 * Math.max(0, level));
+  const timeText = (s) => { s = Math.ceil(s); return s >= 60 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : s + 's'; };
+
+  const pure = { plan, counts, progress, canPlace, remaining, shortfall, fmt, rows, inside, buildOrder, schedule, price, restPrice, handCoins, builderLevel, blockSeconds, timeText, XP_PER_BLOCK };
   if (typeof window === 'undefined') { module.exports = pure; return; }
 
   // ------------------------------------------------------------------ runtime
@@ -94,6 +110,93 @@
   const have = (p, t) => (window.InventoryEngine ? InventoryEngine.count(p, t) : 0);
   const keyOf = (b) => b.x + ',' + b.y + ',' + b.z;
   function init(ctx) { C = ctx; }
+
+  // ---- builder experience (kept in this browser, per player)
+  const XPK = 'bf_builder_v1';
+  let xpStore = null;
+  const xpAll = () => { if (!xpStore) { try { xpStore = JSON.parse(localStorage.getItem(XPK) || '{}') || {}; } catch (e) { xpStore = {}; } } return xpStore; };
+  const builderExp = (p) => Number(xpAll()[p.id]) || 0;
+  function addBuilderExp(p, n) { xpAll()[p.id] = builderExp(p) + n; try { localStorage.setItem(XPK, JSON.stringify(xpStore)); } catch (e) { /* ignore */ } }
+
+  // ---- what a site costs and what is left
+  const payable = (s) => Math.max(0, s.blocks.length - (s.pre || []).length);
+  const todoOf = (s) => { const pr = progress(s.blocks, typeAt); return buildOrder(pr.missing.concat(pr.wrong)); };
+  const fullPrice = (s) => price(payable(s), s.coinPerBlock);
+  const priceNow = (s) => restPrice(fullPrice(s), todoOf(s).length, payable(s));
+  const secondsLeft = (p, s) => todoOf(s).length * blockSeconds(builderLevel(builderExp(p)), s.secPerBlock);
+  const byHandCount = (s) => { const skip = new Set((s.pre || []).concat(s.auto || [])); return s.blocks.filter(b => !skip.has(keyOf(b)) && typeAt(b.x, b.y, b.z) === b.type).length; };
+  // the game puts one block in (timed or paid building)
+  function autoBlock(s, b, p) {
+    const was = typeAt(b.x, b.y, b.z);
+    if (was && was !== b.type && p && mat(was) && window.InventoryEngine) InventoryEngine.add(p, mat(was), 1);   // a wrong block you put there comes back
+    C.setBlock(b.x, b.y, b.z, b.type);
+    const k = keyOf(b);
+    (s.auto || (s.auto = [])).includes(k) || s.auto.push(k);
+    if (!s.needsMaterials) (s.free || (s.free = [])).includes(k) || s.free.push(k);   // cost no materials: cannot be "taken back" for some
+  }
+  // if the materials rule is on for this blueprint, take them (all at once).  false = not enough
+  function takeMaterials(p, cells) {
+    const need = counts(cells, mat), sf = shortfall(need, (t) => have(p, t));
+    if (sf) { toast(p, '🧱 Still need ' + fmt(sf) + ' in your bag'); C.rumble(p, 0.4, 120); return false; }
+    for (const t in need) InventoryEngine.remove(p, t, need[t]);
+    return true;
+  }
+  function refundTimed(p, s) { if (s.timer && s.timer.paid && p) for (const t in s.timer.paid) InventoryEngine.add(p, t, s.timer.paid[t]); }
+
+  // ---- switching between the three
+  function setManual(p, s) {
+    if (s.timer) { refundTimed(p, s); s.timer = null; }
+    s.way = 'manual';
+    toast(p, '🧱 Building by hand: finish it to earn coins and builder experience');
+  }
+  function setTimed(p, s) {
+    if (anims.has(s.id) || s.timer) return true;
+    const todo = todoOf(s); if (!todo.length) return false;
+    let paid = null;
+    if (s.needsMaterials) { if (!takeMaterials(p, todo)) return false; paid = counts(todo, mat); }
+    const per = blockSeconds(builderLevel(builderExp(p)), s.secPerBlock);
+    s.way = 'timed'; s.timer = { per, acc: 0, owner: p.id, paid };
+    toast(p, '⏳ Builders started: ' + timeText(todo.length * per) + ', free');
+    return true;
+  }
+  function setInstant(p, s) {
+    if (anims.has(s.id)) return false;
+    const cost = priceNow(s), coins = have(p, 'coin');
+    if (coins < cost) { toast(p, '🪙 ' + cost + ' coins needed, you have ' + coins); C.rumble(p, 0.4, 120); return false; }
+    if (s.timer) { refundTimed(p, s); s.timer = null; }
+    if (s.needsMaterials && !takeMaterials(p, todoOf(s))) return false;
+    if (cost) InventoryEngine.remove(p, 'coin', cost);
+    s.way = 'instant';
+    startBuild(p, s);
+    return true;
+  }
+  function chooser(p, s) {
+    if (modeOfSite(s) === 'hard') { toast(p, '🧱 Hard mode - place every block yourself'); return false; }
+    if (anims.has(s.id) || !window.InventoryEngine) return false;
+    const pick = (fn) => () => { InventoryEngine.close(); if (sites().includes(s)) fn(p, s); };
+    return InventoryEngine.openProps(p, { title: 'Build "' + s.obj + '"', rows: () => {
+      const left = todoOf(s).length, total = payable(s), lvl = builderLevel(builderExp(p)), now = s.timer ? 'timed' : 'manual';
+      return [
+        { t: 'info', label: left + ' of ' + s.blocks.length + ' blocks to go  •  builder level ' + lvl + ' (' + builderExp(p) + ' xp)  •  you have ' + have(p, 'coin') + ' coins' },
+        { t: 'action', label: '⚡ Build now: ' + priceNow(s) + ' coins', run: pick(setInstant) },
+        { t: 'action', label: '⏳ Builders, free: ' + timeText(secondsLeft(p, s)) + (now === 'timed' ? '  ✓' : ''), run: pick(setTimed) },
+        { t: 'action', label: '🧱 By hand: earn up to ' + handCoins(fullPrice(s), Math.min(left + byHandCount(s), total), total) + ' coins + xp' + (now === 'manual' ? '  ✓' : ''), run: pick(setManual) },
+        { t: 'info', label: 'Change your mind at any time: walk in and press Square or Triangle.' }
+      ];
+    } });
+  }
+  function stepTimed(dt) {
+    for (const s of sites().slice()) {
+      const t = s.timer; if (!t || s.done || otherLevel(s)) continue;
+      t.acc += dt;
+      if (t.acc < t.per) continue;
+      let todo = todoOf(s), did = false;
+      const p = C.player(t.owner);
+      while (t.acc >= t.per && todo.length) { t.acc -= t.per; const b = todo.shift(); autoBlock(s, b, p); emit(b.x, b.y, b.z, BLUE, 4, 1.8, 1.2, 6); did = true; }
+      if (did) rebuildSite(s);
+      if (!todo.length) { s.timer = null; complete(s, p); }
+    }
+  }
 
   // ---- ghost boxes
   function ghost(cells, colors, opacity) {
@@ -216,23 +319,22 @@
     const bp = wd.blueprint;
     const pre = pv.cells.filter(b => typeAt(b.x, b.y, b.z) === b.type).map(keyOf);   // already there before: never taken back by "reclaim"
     const s = { id: 'bp_' + Date.now() + '_' + Math.floor(Math.random() * 1000), objName: pv.obj.name, level: here(), obj: pv.obj.name, objId: pv.obj.id || null, blocks: pv.cells.map(b => ({ x: b.x, y: b.y, z: b.z, type: b.type })), pre,
-      mode: bp.mode || '', rewardItem: bp.rewardItem || '', rewardAmount: bp.rewardAmount || 1, rewardXp: bp.rewardXp || 0, owner: p.id, pct: 0 };
+      mode: bp.mode || '', rewardItem: bp.rewardItem || '', rewardAmount: bp.rewardAmount || 1, rewardXp: bp.rewardXp || 0, owner: p.id, pct: 0,
+      coinPerBlock: Number(bp.coinPerBlock) || 0, secPerBlock: Number(bp.secPerBlock) || 0, needsMaterials: !!bp.needsMaterials, way: 'manual' };
     sites().push(s); clearPreview(ud(p));
     const pr = rebuildSite(s);
     pv.cells.forEach((b, i) => { if (i % 3 === 0) emit(b.x, b.y, b.z, BLUE, 2, 1.2, 1.5, 3); });
     toast(p, '📐 Blueprint "' + s.obj + '" placed - walk in to see what it needs');
     C.rumble(p, 0.35, 100);
     if (pr.pct >= 100) complete(s, p);
+    else if (modeOfSite(s) !== 'hard') chooser(p, s);   // how would you like it built?
   }
 
   function startBuild(p, s) {
     if (anims.has(s.id)) return;
     if (!vis.get(s.id)) rebuildSite(s);
-    const pr = vis.get(s.id).pr, todo = buildOrder(pr.missing.concat(pr.wrong));
+    const todo = todoOf(s);
     if (!todo.length) { complete(s, p); return; }
-    const need = counts(todo, mat), sf = shortfall(need, (t) => have(p, t));
-    if (sf) { toast(p, '🧱 Still need ' + fmt(sf) + ' in your bag'); C.rumble(p, 0.4, 120); return; }
-    for (const t in need) InventoryEngine.remove(p, t, need[t]);
     anims.set(s.id, { cells: todo, times: schedule(todo.length, 5, 0.25), i: 0, t: 0, owner: p.id });
     toast(p, '🏗️ Building ' + s.obj + '...');
   }
@@ -245,7 +347,7 @@
       while (a.i < a.cells.length && a.times[a.i] <= a.t) {
         const b = a.cells[a.i++];
         emit(b.x, b.y, b.z, BLUE, 5, 2.2, 1.5, 6);   // the blue block bursts away
-        C.setBlock(b.x, b.y, b.z, b.type); did = true;
+        autoBlock(s, b, C.player(a.owner)); did = true;
       }
       if (did) { const q = C.player(a.owner); if (q) C.rumble(q, 0.15, 40); }
       T.vis += dt;
@@ -257,8 +359,9 @@
   function cancelSite(p, s, reclaim) {
     const list = sites(), i = list.indexOf(s); if (i < 0) return;
     let back = 0;
+    refundTimed(p, s); s.timer = null;
     if (reclaim) {
-      const pre = new Set(s.pre || []);
+      const pre = new Set((s.pre || []).concat(s.free || []));
       for (const b of s.blocks) if (!pre.has(keyOf(b)) && typeAt(b.x, b.y, b.z) === b.type) { C.removeBlock(b.x, b.y, b.z, false); if (mat(b.type)) InventoryEngine.add(p, mat(b.type), 1); back++; emit(b.x, b.y, b.z, 0xe5e7eb, 2, 1.5, 1, 5); }
     }
     s.blocks.forEach((b, k) => { if (k % 2 === 0) emit(b.x, b.y, b.z, BLUE, 2, 1.5, 1, 5); });
@@ -289,6 +392,13 @@
     for (let k = 0; k < 4; k++) emit(cx + (Math.random() - 0.5) * 3, cy + 2, cz + (Math.random() - 0.5) * 3, CONFETTI, 60, 4, 5, 5);
     const who = (p && typeof p === 'object' && p) || C.player(s.owner); if (!who) return;
     const lines = [];
+    const hand = byHandCount(s), coins = handCoins(fullPrice(s), hand, payable(s));
+    if (hand > 0) {
+      const xp = hand * XP_PER_BLOCK, before = builderLevel(builderExp(who)); addBuilderExp(who, xp);
+      if (coins && window.InventoryEngine) InventoryEngine.add(who, 'coin', coins);
+      lines.push('🔨 ' + hand + ' by hand: +' + coins + ' coins, +' + xp + ' builder xp' + (builderLevel(builderExp(who)) > before ? ' (level ' + builderLevel(builderExp(who)) + '!)' : ''));
+    }
+    s.auto = s.blocks.map(keyOf);   // a quest blueprint that stays cannot pay twice
     if (s.rewardItem && window.InventoryEngine) { InventoryEngine.add(who, s.rewardItem, s.rewardAmount || 1); lines.push('🎁 ' + (s.rewardAmount || 1) + ' × ' + nice(s.rewardItem)); }
     if (s.rewardXp) { who.xp = (who.xp || 0) + s.rewardXp; lines.push('⭐ +' + s.rewardXp + ' XP'); }
     if (!lines.length) lines.push('Well built!');
@@ -303,7 +413,7 @@
     const u = ud(p);
     if (u.bpMenu > 0 && u.bpMenuSite) { const s = sites().find(x => x.id === u.bpMenuSite); if (s) cancelSite(p, s, false); return; }
     const s = siteAt(p);
-    if (s) { if (modeOfSite(s) === 'easy') startBuild(p, s); else toast(p, '🧱 Hard mode - place every block yourself'); return; }
+    if (s) { chooser(p, s); return; }
     place(p, wd);
   }
 
@@ -332,9 +442,10 @@
     }
     if (!s) return;
     if (bCircle) { u.bpMenu = 8; u.bpMenuSite = s.id; return; }
-    if (bBuild) { if (modeOfSite(s) === 'easy') startBuild(p, s); else toast(p, '🧱 Hard mode - place every block yourself'); }
+    if (bBuild) chooser(p, s);
   }
   function tick(dt) {
+    stepTimed(dt);
     stepAnims(dt);
     psStep(dt);
     const list = sites(); if (!list.length && !vis.size) return;
@@ -369,12 +480,13 @@
       const easy = modeOfSite(s) === 'easy', a = anims.get(s.id);
       h += '<div>🏗️ ' + s.obj + ' - ' + pr.pct + '% <span style="opacity:.7">(' + (easy ? 'easy' : 'hard') + ')</span></div><div class="gx-bar"><b style="width:' + pr.pct + '%"></b></div>';
       if (a) h += '<div style="font-size:12px">Building... ' + a.i + '/' + a.cells.length + '</div>';
+      else if (s.timer && !(u.bpMenu > 0)) h += '<div style="font-size:12px;color:#fde047">⏳ Builders working: ' + timeText(Math.max(0, (pr.missing.length + pr.wrong.length) * s.timer.per - s.timer.acc)) + ' left</div><div style="font-size:11px;opacity:.85">Square / Triangle / B: change - Circle / V: cancel</div>';
       else if (u.bpMenu > 0) h += '<div style="color:#fde047">Cancel this blueprint?</div><div style="font-size:12px">Square / 1: remove it, keep the blocks placed<br>Triangle / 2: remove it and take the placed blocks back<br>Circle / V: no</div>';
       else {
         h += rows(remaining(pr, mat), (t) => have(p, t)).map(r => rowHtml(r, 'in bag')).join('');
         if (pr.wrong.length) h += '<div style="font-size:12px;color:#ef4444">' + pr.wrong.length + ' wrong block(s) (red outline)</div>';
         const sf = shortfall(remaining(pr, mat), (t) => have(p, t));
-        h += '<div style="font-size:11px;opacity:.85">' + (easy ? (sf ? 'Collect the missing materials to build it' : '<b style="color:#22c55e">Press Square (blueprint equipped) or Triangle / B to Build</b>') : 'Hard mode: place the blocks yourself') + ' - Circle / V: cancel</div>';
+        h += '<div style="font-size:11px;opacity:.85">' + (easy ? 'By hand: ' + byHandCount(s) + ' placed. ' + (sf ? '' : 'You have all the materials. ') + '<b style="color:#22c55e">Square (blueprint equipped) or Triangle / B: build options</b>' : 'Hard mode: place the blocks yourself') + ' - Circle / V: cancel</div>';
       }
     }
     return h;
@@ -390,5 +502,5 @@
     card(who, title, lines || []); C.rumble(who, 0.8, 450);
     const S = window.SoundEngine; if (S && S.playTone) [523, 659, 784, 1047, 1319].forEach((f, k) => S.playTone({ freq: f, duration: 0.2, type: 'triangle', gain: 0.12, delay: k * 0.12 }));
   }
-  window.Blueprint15 = Object.assign({ builtAt, existsAt, placeAt, questSite, removeQuest, init, press, update, tick, hud, wantsOverlay, clear, info, celebrate, sites: () => (C ? sites() : []) }, pure);
+  window.Blueprint15 = Object.assign({ builtAt, existsAt, placeAt, questSite, removeQuest, init, press, update, tick, hud, wantsOverlay, clear, info, celebrate, chooser, builderExp, sites: () => (C ? sites() : []) }, pure);
 })();

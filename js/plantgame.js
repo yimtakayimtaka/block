@@ -46,7 +46,7 @@
       e = { b, sim: null, group: null, sig: '', editing: false, dirty: false, saveT: 0, rebuildT: 0 }; POTS.set(k, e);
       if (!(b.meta && b.meta.pot)) { const sv = potStore()[lvlName() + '|' + potKey(b)]; if (sv) { b.meta = b.meta || {}; b.meta.pot = sv; } }
       const j = b.meta && b.meta.pot && b.meta.pot.sim;
-      if (j && D && window.PlantSim) { try { e.sim = PlantSim.restore(D, j); } catch (err) { e.sim = null; } }
+      if (j && D && window.PlantSim) { try { e.sim = PlantSim.restore(D, j); e.sim.keepRipe = true; if (e.sim.over === 'complete') e.sim.over = null; } catch (err) { e.sim = null; } }
     }
     return e;
   }
@@ -58,6 +58,13 @@
     for (const e of POTS.values()) { disposePot(e); if (e.b.meta) delete e.b.meta.pot; }
     POTS.clear();
     try { localStorage.removeItem(LS_POTS); localStorage.removeItem(LS_SAVE); } catch (e) { /* blocked */ }
+  }
+  // a bucket emptied into a pot: water feeds the plant, anything else spoils it
+  function pour(b, liquid) {
+    const e = potEntry(b); if (!e || !e.sim) return liquid === 'water' ? '💧 The pot is empty, the water drains away' : 'The pot is empty';
+    if (liquid === 'water') { e.sim.water(250); persist(e); savePotStore(e); return '💧 Watered the ' + e.sim.cfg.name; }
+    e.sim.over = 'dead'; e.sim.cause = liquid; persist(e); savePotStore(e);
+    return '🥀 The ' + e.sim.cfg.name + ' died: never water a plant with ' + liquid;
   }
   function potLabel(b) {
     const e = b && potEntry(b), nm = (b && b.meta && b.meta.props && b.meta.props.label) || 'Plant pot';
@@ -114,7 +121,7 @@
   function potRowsL3(b) {
     const e = potEntry(b); if (!D) return [{ t: 'info', label: 'Plant data is still loading - try again in a moment.' }];
     let st = SETUPS.get(b); if (!st) { st = { pot: D.pots[0].id, soil: D.soils[0].id, area: D.areas[0].id }; SETUPS.set(b, st); }
-    const plant = (id) => { e.sim = id ? new PlantSim(D, { plant: id, pot: st.pot, soil: st.soil, area: st.area, depth: 0.4, seed: (Math.random() * 1e9) | 0 }) : null; e.sig = ''; persist(e); };
+    const plant = (id) => { e.sim = id ? new PlantSim(D, { plant: id, pot: st.pot, soil: st.soil, area: st.area, depth: 0.4, seed: (Math.random() * 1e9) | 0 }) : null; if (e.sim) e.sim.keepRipe = true; e.sig = ''; persist(e); };
     const pd = () => { if (!b.meta) b.meta = {}; if (!b.meta.pot) b.meta.pot = {}; return b.meta.pot; };
     return [{ t: 'header', label: 'Plant pot' },
       { t: 'choice', label: 'Planted', options: [{ v: '', l: '(empty pot)' }].concat(D.plants.map(p => ({ v: p.id, l: p.name }))), get: () => (e.sim ? e.sim.plantId : ''), set: (v) => plant(v) },
@@ -200,7 +207,7 @@
     }
     function startGame() {
       const st = S.setup; S.sim = new PlantSim(D, { plant: D.plants[st.plant].id, pot: D.pots[st.pot].id, soil: D.soils[st.soil].id, area: D.areas[st.area].id, depth: st.depth, seed: (Math.random() * 1e9) | 0 });
-      if (PB) { PB.sim = S.sim; PB.dirty = true; persist(PB); S.view = false; } S.screen = 'play'; S.speed = 1; say('Planted! Keep it watered.');
+      if (PB) { S.sim.keepRipe = true; PB.sim = S.sim; PB.dirty = true; persist(PB); S.view = false; } S.screen = 'play'; S.speed = 1; say('Planted! Keep it watered.');
     }
     function continueGame() { try { const o = JSON.parse(localStorage.getItem(LS_SAVE)); S.sim = PlantSim.restore(D, o.sim); S.speed = o.speed || 1; S.ml = o.ml || S.ml; S.screen = 'play'; say('Welcome back'); } catch (e) { say('Could not load the saved plant'); S.saved = null; setupRows(); } }
     function menuRows() {
@@ -217,6 +224,8 @@
       const sim = PB.sim; S.title = '🪴 ' + potLabel(PB.b); S.sim = sim; const r = [];
       if (!sim) r.push({ l: '🌱 Plant a seed', act: true, v: () => 'empty pot', a: (d) => { if (d === 0) { S.screen = 'setup'; S.sel = 0; setupRows(); } } });
       else {
+        const ripe = sim.sites.filter(x => x.kind === 'ripe');
+        r.push({ l: '🧺 Harvest', act: true, v: () => ripe.length ? ripe.length + ' ripe ' + sim.cfg.fruitName : 'nothing ripe yet', a: (d) => { if (d !== 0) return; if (!ripe.length) return say('Nothing is ripe yet'); let n = 0; for (const x of ripe.splice(0)) { const got = sim.pluck('site', x.id); if (!got || got.removed !== 'fruit') continue; n++; if (opts.onHarvest) opts.onHarvest(got.item, 1); else if (p && window.InventoryEngine) InventoryEngine.add(p, got.item, 1); } persist(PB); PB.sig = ''; potRows(); say('🧺 Harvested ' + n + ' × ' + sim.cfg.fruitName); } });
         r.push({ l: '🔧 Maintain', act: true, v: () => sim.cfg.name + ' - ' + sim.stage, a: (d) => { if (d === 0) { S.view = false; S.sim = sim; S.screen = 'play'; S.speed = 1; } } });
         r.push({ l: '👁 View', act: true, v: () => 'look only, no tools', a: (d) => { if (d === 0) { S.view = true; S.sim = sim; S.screen = 'play'; S.speed = 1; } } });
         r.push({ l: '🗑 Clear the pot', act: true, v: () => S.confirm ? 'press again to confirm' : 'removes the plant', a: (d) => { if (d !== 0) { S.confirm = false; return; } if (S.confirm) { clearPot(PB); S.confirm = false; S.sel = 0; S.sim = null; potRows(); say('Pot emptied'); } else S.confirm = true; } });
@@ -338,7 +347,7 @@
     function drawEnd(sim) {
       ctx.fillStyle = 'rgba(2,6,23,.9)'; ctx.fillRect(220, 110, 560, 380); const why = { complete: 'The plant has finished', dead: 'The plant died', failed: 'The seed never sprouted', ended: 'You ended the game' }[sim.over] || '';
       text(why, 500, 170, 34, '#fff', 'center'); text('🧺 ' + sim.harvested + ' × ' + sim.cfg.fruitName, 500, 250, 44, '#fde047', 'center'); text('Quality ' + Math.round(sim.quality * 100) + '%   -   lost ' + sim.lost + '   -   ' + Math.floor(sim.t) + ' days', 500, 305, 20, '#cbd5e1', 'center');
-      const rating = sim.harvested >= 20 ? 3 : sim.harvested >= 8 ? 2 : sim.harvested > 0 ? 1 : 0; text('★'.repeat(rating) + '☆'.repeat(3 - rating), 500, 365, 38, '#fde047', 'center'); text('X / Enter: new plant   -   Esc: leave', 500, 450, 17, '#94a3b8', 'center');
+      const rating = sim.harvested >= 20 ? 3 : sim.harvested >= 8 ? 2 : sim.harvested > 0 ? 1 : 0; text('★'.repeat(rating) + '☆'.repeat(3 - rating), 500, 365, 38, '#fde047', 'center'); text(PB ? 'X / Enter: back to the pot   -   Esc: leave' : 'X / Enter: new plant   -   Esc: leave', 500, 450, 17, '#94a3b8', 'center');
     }
     // ------------------------------------------------------------------ main loop
     try { const o = JSON.parse(localStorage.getItem(LS_SAVE) || 'null'); if (o && o.sim) S.saved = { name: o.name || 'saved plant' }; } catch (e) { S.saved = null; }
@@ -355,7 +364,7 @@
       else {
         const sim = S.sim; bg(sim);
         if (S.screen === 'menu') { if (inp.eBack || inp.eMenu) S.screen = 'play'; const keepSel = S.sel; listInput(inp, dt); if (S.screen === 'menu') { /* rows rebuild so labels stay live */ } }
-        else if (sim.over) { if (inp.eUse) { if (PB) { clearPot(PB); S.sim = null; S.screen = 'pot'; S.sel = 0; potRows(); raf = requestAnimationFrame(frame); return; } S.sim = null; S.screen = 'setup'; S.sel = 0; setupRows(); raf = requestAnimationFrame(frame); return; } if (inp.eMenu || inp.eBack) { finish(); return; } }
+        else if (sim.over) { if (inp.eUse) { if (PB) { if (sim.over === 'ended') sim.over = null; S.screen = 'pot'; S.sel = 0; potRows(); raf = requestAnimationFrame(frame); return; } S.sim = null; S.screen = 'setup'; S.sel = 0; setupRows(); raf = requestAnimationFrame(frame); return; } if (inp.eMenu || inp.eBack) { finish(); return; } }
         else {
           if (inp.eMenu || inp.eBack) { S.screen = 'menu'; S.sel = 0; menuRows(); }
           if (inp.eSlow || inp.eFast) { const l = [0, 1, 4, 16]; S.speed = l[clamp(l.indexOf(S.speed) + (inp.eFast ? 1 : -1), 0, 3)]; }
@@ -372,6 +381,6 @@
     raf = requestAnimationFrame(frame);
     return true;
   }
-  window.Plants = { close: () => { if (activeFlag && closeCurrent) closeCurrent(); }, forgetAll, potRowsL3, potTick, potLabel, potEntry, _state: () => curS, init: (c) => { CTX = c; }, open, load, active: () => activeFlag, data: () => D };
+  window.Plants = { close: () => { if (activeFlag && closeCurrent) closeCurrent(); }, forgetAll, potRowsL3, pour, potTick, potLabel, potEntry, _state: () => curS, init: (c) => { CTX = c; }, open, load, active: () => activeFlag, data: () => D };
   load();
 })();
