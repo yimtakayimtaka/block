@@ -6,7 +6,7 @@
       "id": "coin",
       "name": "Gold Coin",
       "description": "The common currency.",
-      "icon": "\ud83e\ude99",
+      "icon": "🪙",
       "value": 1,
       "kind": "material",
       "shared": true
@@ -15,7 +15,7 @@
       "id": "wood",
       "name": "Wood",
       "description": "Chopped logs. Used for tools and building.",
-      "icon": "\ud83e\udeb5",
+      "icon": "🪵",
       "value": 2,
       "kind": "material",
       "shared": true
@@ -24,7 +24,7 @@
       "id": "stone",
       "name": "Stone",
       "description": "Rough stone from rocks.",
-      "icon": "\ud83e\udea8",
+      "icon": "🪨",
       "value": 3,
       "kind": "material",
       "shared": true
@@ -33,7 +33,7 @@
       "id": "scrap",
       "name": "Scrap Metal",
       "description": "Bits of salvaged metal.",
-      "icon": "\ud83d\udd29",
+      "icon": "🔩",
       "value": 4,
       "kind": "material",
       "shared": true
@@ -42,7 +42,7 @@
       "id": "fiber",
       "name": "Plant Fiber",
       "description": "Tough fibres from grass.",
-      "icon": "\ud83c\udf3f",
+      "icon": "🌿",
       "value": 2,
       "kind": "material",
       "shared": true
@@ -51,7 +51,7 @@
       "id": "leather",
       "name": "Leather",
       "description": "Cured animal hide.",
-      "icon": "\ud83d\udfeb",
+      "icon": "🟫",
       "value": 5,
       "kind": "material",
       "shared": true
@@ -60,7 +60,7 @@
       "id": "meat",
       "name": "Raw Meat",
       "description": "Needs cooking.",
-      "icon": "\ud83e\udd69",
+      "icon": "🥩",
       "value": 6,
       "kind": "material",
       "shared": true
@@ -69,7 +69,7 @@
       "id": "egg",
       "name": "Egg",
       "description": "A fresh egg.",
-      "icon": "\ud83e\udd5a",
+      "icon": "🥚",
       "value": 3,
       "kind": "material",
       "shared": true
@@ -78,7 +78,7 @@
       "id": "milk",
       "name": "Milk",
       "description": "Fresh cow's milk.",
-      "icon": "\ud83e\udd5b",
+      "icon": "🥛",
       "value": 4,
       "kind": "material",
       "shared": true
@@ -87,7 +87,7 @@
       "id": "apple",
       "name": "Crisp Apple",
       "description": "Restores a little health when eaten.",
-      "icon": "\ud83c\udf4e",
+      "icon": "🍎",
       "value": 3,
       "kind": "material",
       "shared": true
@@ -96,7 +96,7 @@
       "id": "flour",
       "name": "Flour",
       "description": "Ground grain. A baker's staple.",
-      "icon": "\ud83c\udf3e",
+      "icon": "🌾",
       "value": 3,
       "kind": "item",
       "shared": false
@@ -105,7 +105,7 @@
       "id": "sugar",
       "name": "Sugar",
       "description": "Sweet crystals.",
-      "icon": "\ud83e\uddc2",
+      "icon": "🧂",
       "value": 4,
       "kind": "item",
       "shared": false
@@ -114,7 +114,7 @@
       "id": "water",
       "name": "Water Flask",
       "description": "Fresh water.",
-      "icon": "\ud83d\udca7",
+      "icon": "💧",
       "value": 1,
       "kind": "item",
       "shared": false
@@ -123,7 +123,7 @@
       "id": "fabric",
       "name": "Fabric",
       "description": "A roll of woven cloth.",
-      "icon": "\ud83e\uddf5",
+      "icon": "🧵",
       "value": 6,
       "kind": "item",
       "shared": false
@@ -132,7 +132,7 @@
       "id": "thread",
       "name": "Thread",
       "description": "Strong sewing thread.",
-      "icon": "\ud83e\udea1",
+      "icon": "🪡",
       "value": 2,
       "kind": "item",
       "shared": false
@@ -141,7 +141,7 @@
       "id": "scarf",
       "name": "Warm Scarf",
       "description": "A cosy scarf. Pure style.",
-      "icon": "\ud83e\udde3",
+      "icon": "🧣",
       "value": 18,
       "kind": "item",
       "shared": false
@@ -150,7 +150,7 @@
       "id": "cloth_bag",
       "name": "Cloth Bag",
       "description": "A sturdy bag.",
-      "icon": "\ud83d\udc5c",
+      "icon": "👜",
       "value": 22,
       "kind": "item",
       "shared": false
@@ -159,7 +159,7 @@
       "id": "gem",
       "name": "Red Gem",
       "description": "A sparkling gem, worth a fortune to the right buyer.",
-      "icon": "\ud83d\udc8e",
+      "icon": "💎",
       "value": 40,
       "kind": "item",
       "shared": false
@@ -168,7 +168,7 @@
       "id": "bottle",
       "name": "Empty Bottle",
       "description": "Rubbish. Recycle it or sell it.",
-      "icon": "\ud83c\udf7e",
+      "icon": "🍾",
       "value": 1,
       "kind": "item",
       "rubbish": true,
@@ -221,7 +221,7 @@
       "id": "can",
       "name": "Empty Can",
       "description": "Rubbish.",
-      "icon": "\ud83e\udd6b",
+      "icon": "🥫",
       "value": 1,
       "kind": "item",
       "rubbish": true,
@@ -253,7 +253,7 @@
       "id": "empty_box",
       "name": "Empty Box",
       "description": "Rubbish.",
-      "icon": "\ud83d\udce6",
+      "icon": "📦",
       "value": 1,
       "kind": "item",
       "rubbish": true,
@@ -279,7 +279,7 @@
       "id": "magic_key",
       "name": "Magic Key",
       "description": "Opens locked doors that need a magic key.",
-      "icon": "\ud83d\udddd\ufe0f",
+      "icon": "🗝️",
       "value": 40,
       "kind": "item",
       "key": true,
@@ -341,7 +341,7 @@
       "id": "worm",
       "name": "Worm (bait)",
       "description": "Bait that attracts small fish within 6 tiles.",
-      "icon": "\ud83e\udeb1",
+      "icon": "🪱",
       "value": 2,
       "kind": "item",
       "bait": true
@@ -350,7 +350,7 @@
       "id": "dough_ball",
       "name": "Dough Ball (bait)",
       "description": "Bait that attracts carp and koi within 9 tiles.",
-      "icon": "\ud83c\udf5e",
+      "icon": "🍞",
       "value": 3,
       "kind": "item",
       "bait": true
@@ -359,7 +359,7 @@
       "id": "shiny_lure",
       "name": "Shiny Lure (bait)",
       "description": "Bait for big fish within 12 tiles.",
-      "icon": "\u2728",
+      "icon": "✨",
       "value": 12,
       "kind": "item",
       "bait": true
@@ -368,7 +368,7 @@
       "id": "climb_gloves",
       "name": "Climbing Gloves",
       "description": "Accessory: lets you climb walls.",
-      "icon": "\ud83e\udde4",
+      "icon": "🧤",
       "value": 60,
       "kind": "accessory",
       "abilities": {
@@ -379,7 +379,7 @@
       "id": "swim_fins",
       "name": "Swim Fins",
       "description": "Accessory: lets you swim.",
-      "icon": "\ud83e\ude74",
+      "icon": "🩴",
       "value": 60,
       "kind": "accessory",
       "abilities": {
@@ -390,7 +390,7 @@
       "id": "running_shoes",
       "name": "Running Shoes",
       "description": "Accessory: run 30% faster.",
-      "icon": "\ud83d\udc5f",
+      "icon": "👟",
       "value": 80,
       "kind": "accessory",
       "abilities": {
@@ -401,7 +401,7 @@
       "id": "spring_boots",
       "name": "Spring Boots",
       "description": "Accessory: jump 40% higher.",
-      "icon": "\ud83e\udd7e",
+      "icon": "🥾",
       "value": 90,
       "kind": "accessory",
       "abilities": {
@@ -412,7 +412,7 @@
       "id": "lucky_charm",
       "name": "Lucky Charm",
       "description": "Accessory: +5 luck.",
-      "icon": "\ud83c\udf40",
+      "icon": "🍀",
       "value": 50,
       "kind": "accessory",
       "abilities": {
@@ -423,7 +423,7 @@
       "id": "iron_ring",
       "name": "Iron Ring",
       "description": "Accessory: +20 max health.",
-      "icon": "\ud83d\udc8d",
+      "icon": "💍",
       "value": 70,
       "kind": "accessory",
       "abilities": {
@@ -434,7 +434,7 @@
       "id": "tomato",
       "name": "Tomato",
       "description": "Home grown.",
-      "icon": "\ud83c\udf45",
+      "icon": "🍅",
       "value": 5,
       "kind": "material",
       "shared": true
@@ -443,7 +443,7 @@
       "id": "chilli",
       "name": "Chilli",
       "description": "Home grown.",
-      "icon": "\ud83c\udf36\ufe0f",
+      "icon": "🌶️",
       "value": 5,
       "kind": "material",
       "shared": true
@@ -452,7 +452,7 @@
       "id": "blueberry",
       "name": "Blueberry",
       "description": "Home grown.",
-      "icon": "\ud83e\uded0",
+      "icon": "🫐",
       "value": 6,
       "kind": "material",
       "shared": true
@@ -461,7 +461,7 @@
       "id": "wool",
       "name": "Wool",
       "description": "Soft wool from a sheep. Used for thread and cloth.",
-      "icon": "\ud83e\uddf6",
+      "icon": "🧶",
       "value": 4,
       "kind": "material",
       "shared": true
@@ -470,7 +470,7 @@
       "id": "caught_chicken",
       "name": "Caught Chicken",
       "description": "Caught with the net.",
-      "icon": "\ud83d\udc14",
+      "icon": "🐔",
       "value": 5,
       "kind": "item"
     },
@@ -478,7 +478,7 @@
       "id": "caught_blue_butterfly",
       "name": "Blue Butterfly",
       "description": "Caught with the net.",
-      "icon": "\ud83e\udd8b",
+      "icon": "🦋",
       "value": 5,
       "kind": "item"
     },
@@ -486,7 +486,7 @@
       "id": "caught_red_butterfly",
       "name": "Red Butterfly",
       "description": "Caught with the net.",
-      "icon": "\ud83e\udd8b",
+      "icon": "🦋",
       "value": 5,
       "kind": "item"
     },
@@ -494,7 +494,7 @@
       "id": "caught_yellow_butterfly",
       "name": "Yellow Butterfly",
       "description": "Caught with the net.",
-      "icon": "\ud83e\udd8b",
+      "icon": "🦋",
       "value": 5,
       "kind": "item"
     },
@@ -502,7 +502,7 @@
       "id": "caught_ladybird",
       "name": "Ladybird",
       "description": "Caught with the net.",
-      "icon": "\ud83d\udc1e",
+      "icon": "🐞",
       "value": 5,
       "kind": "item"
     },
@@ -510,7 +510,7 @@
       "id": "caught_rabbit",
       "name": "Caught Rabbit",
       "description": "Caught with the net.",
-      "icon": "\ud83d\udc07",
+      "icon": "🐇",
       "value": 5,
       "kind": "item"
     },
@@ -518,7 +518,7 @@
       "id": "caught_critter",
       "name": "Caught Critter",
       "description": "Caught with the net.",
-      "icon": "\ud83d\udc1b",
+      "icon": "🐛",
       "value": 5,
       "kind": "item"
     },
@@ -526,7 +526,7 @@
       "id": "antidote",
       "name": "Antidote",
       "description": "Cures poison.",
-      "icon": "\ud83e\uddea",
+      "icon": "🧪",
       "value": 15,
       "kind": "material",
       "consumable": true,
@@ -538,7 +538,7 @@
       "id": "wake_herb",
       "name": "Wake Herb",
       "description": "Cures sleep and confusion.",
-      "icon": "\ud83c\udf3f",
+      "icon": "🌿",
       "value": 15,
       "kind": "material",
       "consumable": true,
@@ -550,13 +550,112 @@
       "id": "holy_water",
       "name": "Holy Water",
       "description": "Lifts curses.",
-      "icon": "\ud83d\udca7",
+      "icon": "💧",
       "value": 15,
       "kind": "material",
       "consumable": true,
       "effects": {
         "remstatus": "curse,weaken,slow"
       }
+    },
+    {
+      "id": "wheat",
+      "name": "Wheat",
+      "description": "A sheaf of ripe wheat.",
+      "icon": "🌾",
+      "value": 4,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "carrot",
+      "name": "Carrot",
+      "description": "Home grown.",
+      "icon": "🥕",
+      "value": 4,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "pumpkin",
+      "name": "Pumpkin",
+      "description": "Home grown.",
+      "icon": "🎃",
+      "value": 18,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "cabbage",
+      "name": "Cabbage",
+      "description": "A winter crop.",
+      "icon": "🥬",
+      "value": 8,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "wheat_seeds",
+      "name": "Wheat Seeds",
+      "description": "Sow them in tilled soil with the seed bag.",
+      "icon": "🌰",
+      "value": 1,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "tomato_seeds",
+      "name": "Tomato Seeds",
+      "description": "Sow them in tilled soil with the seed bag.",
+      "icon": "🫘",
+      "value": 4,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "carrot_seeds",
+      "name": "Carrot Seeds",
+      "description": "Sow them in tilled soil with the seed bag.",
+      "icon": "🫘",
+      "value": 2,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "chilli_seeds",
+      "name": "Chilli Seeds",
+      "description": "Sow them in tilled soil with the seed bag.",
+      "icon": "🫘",
+      "value": 4,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "blueberry_seeds",
+      "name": "Blueberry Seeds",
+      "description": "Sow them in tilled soil with the seed bag.",
+      "icon": "🫘",
+      "value": 7,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "pumpkin_seeds",
+      "name": "Pumpkin Seeds",
+      "description": "Sow them in tilled soil with the seed bag.",
+      "icon": "🫘",
+      "value": 5,
+      "kind": "material",
+      "shared": true
+    },
+    {
+      "id": "cabbage_seeds",
+      "name": "Winter cabbage Seeds",
+      "description": "Sow them in tilled soil with the seed bag.",
+      "icon": "🫘",
+      "value": 3,
+      "kind": "material",
+      "shared": true
     }
   ]
 }

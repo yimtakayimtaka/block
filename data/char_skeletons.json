@@ -1644,6 +1644,298 @@
     }
    ],
    "legacy": {}
+  },
+  {
+   "id": "bird",
+   "name": "Bird (chicken, hen)",
+   "playable": false,
+   "rootBone": "body",
+   "view": {
+    "y": 0.5,
+    "d": 2.4
+   },
+   "bones": [
+    {
+     "id": "body",
+     "parent": null,
+     "pos": [
+      0,
+      0.44,
+      0
+     ],
+     "label": "Body",
+     "tag": "torso",
+     "hit": {
+      "a": [
+       0,
+       0,
+       -0.15
+      ],
+      "b": [
+       0,
+       0,
+       0.15
+      ],
+      "r": 0.2
+     }
+    },
+    {
+     "id": "neck",
+     "parent": "body",
+     "pos": [
+      0,
+      0.12,
+      0.18
+     ],
+     "label": "Neck",
+     "tag": "torso",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0,
+       0.14,
+       0.05
+      ],
+      "r": 0.09
+     }
+    },
+    {
+     "id": "head",
+     "parent": "neck",
+     "pos": [
+      0,
+      0.15,
+      0.055
+     ],
+     "label": "Head",
+     "tag": "head",
+     "hit": {
+      "a": [
+       0,
+       0.02,
+       0
+      ],
+      "b": [
+       0,
+       0.05,
+       0.12
+      ],
+      "r": 0.12
+     }
+    },
+    {
+     "id": "wingL",
+     "parent": "body",
+     "pos": [
+      -0.17,
+      0.06,
+      0.03
+     ],
+     "mirror": "wingR",
+     "label": "Left wing",
+     "tag": "larm",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0,
+       -0.05,
+       -0.2
+      ],
+      "r": 0.08
+     }
+    },
+    {
+     "id": "wingR",
+     "parent": "body",
+     "pos": [
+      0.17,
+      0.06,
+      0.03
+     ],
+     "mirror": "wingL",
+     "label": "Right wing",
+     "tag": "rarm",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0,
+       -0.05,
+       -0.2
+      ],
+      "r": 0.08
+     }
+    },
+    {
+     "id": "legL",
+     "parent": "body",
+     "pos": [
+      -0.09,
+      -0.14,
+      0.02
+     ],
+     "mirror": "legR",
+     "label": "Left leg",
+     "tag": "lleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0,
+       -0.28,
+       0
+      ],
+      "r": 0.06
+     }
+    },
+    {
+     "id": "legR",
+     "parent": "body",
+     "pos": [
+      0.09,
+      -0.14,
+      0.02
+     ],
+     "mirror": "legL",
+     "label": "Right leg",
+     "tag": "rleg",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0,
+       -0.28,
+       0
+      ],
+      "r": 0.06
+     }
+    },
+    {
+     "id": "tail",
+     "parent": "body",
+     "pos": [
+      0,
+      0.09,
+      -0.21
+     ],
+     "label": "Tail",
+     "tag": "tail",
+     "hit": {
+      "a": [
+       0,
+       0,
+       0
+      ],
+      "b": [
+       0,
+       0.15,
+       -0.2
+      ],
+      "r": 0.08
+     }
+    }
+   ],
+   "sockets": [
+    {
+     "id": "head_top",
+     "bone": "head",
+     "pos": [
+      0,
+      0.18,
+      0
+     ]
+    },
+    {
+     "id": "back",
+     "bone": "body",
+     "pos": [
+      0,
+      0.2,
+      0
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "id": "body",
+     "label": "Body",
+     "bone": "body",
+     "file": "char_b_bodies.json",
+     "zoom": {
+      "y": 0.5,
+      "d": 2.2
+     }
+    },
+    {
+     "id": "head",
+     "label": "Head and neck",
+     "bone": "head",
+     "file": "char_b_heads.json",
+     "zoom": {
+      "y": 0.8,
+      "d": 1.6
+     }
+    },
+    {
+     "id": "wings",
+     "label": "Wings",
+     "bone": "wingR",
+     "file": "char_b_wings.json",
+     "zoom": {
+      "y": 0.5,
+      "d": 2.0
+     }
+    },
+    {
+     "id": "legs",
+     "label": "Legs",
+     "bone": "legR",
+     "file": "char_b_legs.json",
+     "zoom": {
+      "y": 0.2,
+      "d": 1.8
+     }
+    },
+    {
+     "id": "tail",
+     "label": "Tail",
+     "bone": "tail",
+     "file": "char_b_tails.json",
+     "zoom": {
+      "y": 0.6,
+      "d": 1.8
+     }
+    },
+    {
+     "id": "back",
+     "label": "Back item",
+     "bone": "body",
+     "file": "char_backs.json",
+     "zoom": {
+      "y": 0.8,
+      "d": 2.2
+     },
+     "accessory": true
+    }
+   ],
+   "legacy": {}
   }
  ]
 }

@@ -1,0 +1,51 @@
+{
+ "version": 1,
+ "slot": "wings",
+ "parts": [
+  {
+   "id": "hen_wings",
+   "name": "Folded Wings",
+   "prims": [
+    {
+     "id": "wing",
+     "type": "sphere",
+     "pos": [
+      0.025,
+      -0.035,
+      -0.05
+     ],
+     "size": [
+      0.08,
+      0.21,
+      0.34
+     ],
+     "color": "@shirt",
+     "bone": "wingR",
+     "mirror": true
+    },
+    {
+     "id": "wing_tip",
+     "type": "box",
+     "pos": [
+      0.022,
+      -0.045,
+      -0.21
+     ],
+     "size": [
+      0.035,
+      0.085,
+      0.14
+     ],
+     "color": "@shirt",
+     "rot": [
+      14,
+      0,
+      0
+     ],
+     "bone": "wingR",
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

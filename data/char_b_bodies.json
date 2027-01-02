@@ -1,0 +1,57 @@
+{
+ "version": 1,
+ "slot": "body",
+ "parts": [
+  {
+   "id": "hen_body",
+   "name": "Hen Body",
+   "prims": [
+    {
+     "id": "breast",
+     "type": "sphere",
+     "pos": [
+      0,
+      -0.01,
+      0.05
+     ],
+     "size": [
+      0.38,
+      0.36,
+      0.44
+     ],
+     "color": "@skin"
+    },
+    {
+     "id": "back",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.04,
+      -0.09
+     ],
+     "size": [
+      0.34,
+      0.3,
+      0.38
+     ],
+     "color": "@skin"
+    },
+    {
+     "id": "rump",
+     "type": "sphere",
+     "pos": [
+      0,
+      0.09,
+      -0.19
+     ],
+     "size": [
+      0.22,
+      0.2,
+      0.2
+     ],
+     "color": "@skin"
+    }
+   ]
+  }
+ ]
+}

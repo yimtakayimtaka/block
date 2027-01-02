@@ -1,0 +1,468 @@
+{
+ "version": 1,
+ "plants": [
+  {
+   "id": "wheat",
+   "name": "Wheat",
+   "icon": "🌾",
+   "seed": "wheat_seeds",
+   "price": 3,
+   "seasons": [
+    "spring",
+    "summer",
+    "autumn"
+   ],
+   "temp": {
+    "min": 6,
+    "max": 32
+   },
+   "waterEvery": 1,
+   "light": 4,
+   "hardiness": 2,
+   "stages": [
+    {
+     "name": "Seed",
+     "days": 1,
+     "model": "farm:sprout",
+     "color": "#84cc16",
+     "scale": 0.6
+    },
+    {
+     "name": "Shoots",
+     "days": 2,
+     "model": "farm:leafy",
+     "color": "#65a30d",
+     "scale": 0.8
+    },
+    {
+     "name": "Green ears",
+     "days": 2,
+     "model": "farm:stalk",
+     "color": "#84cc16",
+     "scale": 1.0
+    },
+    {
+     "name": "Golden",
+     "days": 1,
+     "model": "farm:stalk",
+     "color": "#eab308",
+     "scale": 1.1
+    }
+   ],
+   "fruit": {
+    "model": "farm:ear",
+    "color": "#facc15",
+    "count": 4
+   },
+   "harvest": {
+    "tool": "scythe",
+    "gives": [
+     {
+      "item": "wheat",
+      "qty": 2
+     },
+     {
+      "item": "wheat_seeds",
+      "qty": 2
+     }
+    ],
+    "removes": true,
+    "regrowDays": 2,
+    "max": 0
+   }
+  },
+  {
+   "id": "tomato",
+   "name": "Tomato",
+   "icon": "🍅",
+   "seed": "tomato_seeds",
+   "price": 8,
+   "seasons": [
+    "spring",
+    "summer"
+   ],
+   "temp": {
+    "min": 10,
+    "max": 32
+   },
+   "waterEvery": 1,
+   "light": 5,
+   "hardiness": 2,
+   "stages": [
+    {
+     "name": "Seed",
+     "days": 1,
+     "model": "farm:sprout",
+     "color": "#4ade80",
+     "scale": 0.6
+    },
+    {
+     "name": "Young plant",
+     "days": 2,
+     "model": "farm:leafy",
+     "color": "#22c55e",
+     "scale": 1.0
+    },
+    {
+     "name": "Flowering",
+     "days": 2,
+     "model": "farm:bush",
+     "color": "#16a34a",
+     "scale": 1.0
+    },
+    {
+     "name": "Fruiting",
+     "days": 1,
+     "model": "farm:bush",
+     "color": "#15803d",
+     "scale": 1.1
+    }
+   ],
+   "fruit": {
+    "model": "farm:round",
+    "color": "#ef4444",
+    "count": 4
+   },
+   "harvest": {
+    "tool": "hand",
+    "gives": [
+     {
+      "item": "tomato",
+      "qty": 3
+     }
+    ],
+    "removes": false,
+    "regrowDays": 2,
+    "max": 4
+   }
+  },
+  {
+   "id": "carrot",
+   "name": "Carrot",
+   "icon": "🥕",
+   "seed": "carrot_seeds",
+   "price": 4,
+   "seasons": [
+    "spring",
+    "autumn",
+    "summer"
+   ],
+   "temp": {
+    "min": 3,
+    "max": 28
+   },
+   "waterEvery": 2,
+   "light": 3,
+   "hardiness": 3,
+   "stages": [
+    {
+     "name": "Seed",
+     "days": 1,
+     "model": "farm:sprout",
+     "color": "#4ade80",
+     "scale": 0.6
+    },
+    {
+     "name": "Leaves",
+     "days": 2,
+     "model": "farm:leafy",
+     "color": "#22c55e",
+     "scale": 0.9
+    },
+    {
+     "name": "Ready",
+     "days": 1,
+     "model": "farm:leafy",
+     "color": "#16a34a",
+     "scale": 1.1
+    }
+   ],
+   "fruit": {
+    "model": "farm:root",
+    "color": "#f97316",
+    "count": 1
+   },
+   "harvest": {
+    "tool": "hand",
+    "gives": [
+     {
+      "item": "carrot",
+      "qty": 2
+     },
+     {
+      "item": "carrot_seeds",
+      "qty": 1
+     }
+    ],
+    "removes": true,
+    "regrowDays": 2,
+    "max": 0
+   }
+  },
+  {
+   "id": "chilli",
+   "name": "Chilli",
+   "icon": "🌶️",
+   "seed": "chilli_seeds",
+   "price": 8,
+   "seasons": [
+    "summer"
+   ],
+   "temp": {
+    "min": 16,
+    "max": 40
+   },
+   "waterEvery": 2,
+   "light": 6,
+   "hardiness": 2,
+   "stages": [
+    {
+     "name": "Seed",
+     "days": 2,
+     "model": "farm:sprout",
+     "color": "#4ade80",
+     "scale": 0.6
+    },
+    {
+     "name": "Young plant",
+     "days": 2,
+     "model": "farm:leafy",
+     "color": "#22c55e",
+     "scale": 1.0
+    },
+    {
+     "name": "Flowering",
+     "days": 2,
+     "model": "farm:bush",
+     "color": "#16a34a",
+     "scale": 0.8
+    },
+    {
+     "name": "Fruiting",
+     "days": 1,
+     "model": "farm:bush",
+     "color": "#15803d",
+     "scale": 0.95
+    }
+   ],
+   "fruit": {
+    "model": "farm:pod",
+    "color": "#dc2626",
+    "count": 5
+   },
+   "harvest": {
+    "tool": "hand",
+    "gives": [
+     {
+      "item": "chilli",
+      "qty": 2
+     },
+     {
+      "item": "chilli_seeds",
+      "qty": 1
+     }
+    ],
+    "removes": false,
+    "regrowDays": 3,
+    "max": 3
+   }
+  },
+  {
+   "id": "blueberry",
+   "name": "Blueberry",
+   "icon": "🫐",
+   "seed": "blueberry_seeds",
+   "price": 14,
+   "seasons": [
+    "spring",
+    "summer",
+    "autumn"
+   ],
+   "temp": {
+    "min": 4,
+    "max": 30
+   },
+   "waterEvery": 2,
+   "light": 3,
+   "hardiness": 3,
+   "stages": [
+    {
+     "name": "Seed",
+     "days": 2,
+     "model": "farm:sprout",
+     "color": "#4ade80",
+     "scale": 0.6
+    },
+    {
+     "name": "Sapling",
+     "days": 3,
+     "model": "farm:leafy",
+     "color": "#22c55e",
+     "scale": 1.0
+    },
+    {
+     "name": "Bush",
+     "days": 3,
+     "model": "farm:bush",
+     "color": "#166534",
+     "scale": 1.0
+    },
+    {
+     "name": "Berries",
+     "days": 1,
+     "model": "farm:bush",
+     "color": "#14532d",
+     "scale": 1.2
+    }
+   ],
+   "fruit": {
+    "model": "farm:round",
+    "color": "#4f46e5",
+    "count": 7
+   },
+   "harvest": {
+    "tool": "hand",
+    "gives": [
+     {
+      "item": "blueberry",
+      "qty": 3
+     }
+    ],
+    "removes": false,
+    "regrowDays": 2,
+    "max": 0
+   }
+  },
+  {
+   "id": "pumpkin",
+   "name": "Pumpkin",
+   "icon": "🎃",
+   "seed": "pumpkin_seeds",
+   "price": 10,
+   "seasons": [
+    "summer",
+    "autumn"
+   ],
+   "temp": {
+    "min": 9,
+    "max": 32
+   },
+   "waterEvery": 1,
+   "light": 4,
+   "hardiness": 2,
+   "stages": [
+    {
+     "name": "Seed",
+     "days": 2,
+     "model": "farm:sprout",
+     "color": "#4ade80",
+     "scale": 0.7
+    },
+    {
+     "name": "Vine",
+     "days": 2,
+     "model": "farm:vine",
+     "color": "#22c55e",
+     "scale": 1.0
+    },
+    {
+     "name": "Flowering",
+     "days": 2,
+     "model": "farm:vine",
+     "color": "#16a34a",
+     "scale": 1.1
+    },
+    {
+     "name": "Ripe",
+     "days": 1,
+     "model": "farm:vine",
+     "color": "#4d7c0f",
+     "scale": 1.1
+    }
+   ],
+   "fruit": {
+    "model": "farm:gourd",
+    "color": "#f97316",
+    "count": 1
+   },
+   "harvest": {
+    "tool": "scythe",
+    "gives": [
+     {
+      "item": "pumpkin",
+      "qty": 1
+     },
+     {
+      "item": "pumpkin_seeds",
+      "qty": 2
+     }
+    ],
+    "removes": true,
+    "regrowDays": 2,
+    "max": 0
+   }
+  },
+  {
+   "id": "cabbage",
+   "name": "Winter cabbage",
+   "icon": "🥬",
+   "seed": "cabbage_seeds",
+   "price": 6,
+   "seasons": [
+    "autumn",
+    "winter"
+   ],
+   "temp": {
+    "min": -6,
+    "max": 18
+   },
+   "waterEvery": 3,
+   "light": 3,
+   "hardiness": 3,
+   "stages": [
+    {
+     "name": "Seed",
+     "days": 1,
+     "model": "farm:sprout",
+     "color": "#86efac",
+     "scale": 0.6
+    },
+    {
+     "name": "Leaves",
+     "days": 3,
+     "model": "farm:leafy",
+     "color": "#4ade80",
+     "scale": 1.0
+    },
+    {
+     "name": "Head",
+     "days": 1,
+     "model": "farm:leafy",
+     "color": "#22c55e",
+     "scale": 1.15
+    }
+   ],
+   "fruit": {
+    "model": "farm:gourd",
+    "color": "#86efac",
+    "count": 1
+   },
+   "harvest": {
+    "tool": "hand",
+    "gives": [
+     {
+      "item": "cabbage",
+      "qty": 1
+     },
+     {
+      "item": "cabbage_seeds",
+      "qty": 2
+     }
+    ],
+    "removes": true,
+    "regrowDays": 2,
+    "max": 0
+   }
+  }
+ ]
+}

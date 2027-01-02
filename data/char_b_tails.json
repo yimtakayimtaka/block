@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "slot": "tail",
+ "parts": [
+  {
+   "id": "hen_tail",
+   "name": "Fan Tail",
+   "prims": [
+    {
+     "id": "feather_mid",
+     "type": "box",
+     "pos": [
+      0,
+      0.075,
+      -0.09
+     ],
+     "size": [
+      0.05,
+      0.09,
+      0.25
+     ],
+     "color": "@skin",
+     "rot": [
+      40,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "feather_top",
+     "type": "box",
+     "pos": [
+      0,
+      0.12,
+      -0.05
+     ],
+     "size": [
+      0.04,
+      0.08,
+      0.21
+     ],
+     "color": "@shirt",
+     "rot": [
+      62,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "feather_side",
+     "type": "box",
+     "pos": [
+      0.055,
+      0.05,
+      -0.09
+     ],
+     "size": [
+      0.045,
+      0.08,
+      0.22
+     ],
+     "color": "@shirt",
+     "rot": [
+      32,
+      -14,
+      0
+     ],
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

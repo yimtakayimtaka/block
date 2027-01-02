@@ -1287,6 +1287,30 @@
           "color": "#fff3a0"
         }
       ]
+    },
+    {
+      "id": "omelette",
+      "name": "Garden Omelette",
+      "description": "Cooked in your kitchen. Restores 45 HP.",
+      "icon": "\ud83c\udf73",
+      "hp": 45,
+      "value": 26
+    },
+    {
+      "id": "salad",
+      "name": "Summer Salad",
+      "description": "Crisp and fresh. Restores 30 HP.",
+      "icon": "\ud83e\udd57",
+      "hp": 30,
+      "value": 18
+    },
+    {
+      "id": "porridge",
+      "name": "Berry Porridge",
+      "description": "Warm and filling. Restores 35 HP.",
+      "icon": "\ud83e\udd63",
+      "hp": 35,
+      "value": 16
     }
   ]
 }

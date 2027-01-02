@@ -1,0 +1,147 @@
+{
+ "version": 1,
+ "notes": "pattern uses the spell motion characters: 1 L-up, 2 L-right, 3 L-down, 4 L-left, 5 L clockwise, 6 L anticlockwise, 7 R-up, 8 R-right, 9 R-down, A R-left, B R clockwise, C R anticlockwise. [..] = do these together or in either order. Each motion removes one stain. time: par seconds = perItem x items + perMotion x motions. reward = coins for three stars.",
+ "input": {
+  "threshold": 0.6,
+  "neutral": 0.35,
+  "spinDegrees": 300
+ },
+ "time": {
+  "perItem": 1.6,
+  "perMotion": 0.55
+ },
+ "reward": {
+  "tidy": 6,
+  "lunch": 12,
+  "dinner": 25
+ },
+ "items": [
+  {
+   "id": "small_plate",
+   "name": "Small Plate",
+   "shape": "plate",
+   "pattern": "5",
+   "size": 105,
+   "colour": "#f1f5f9"
+  },
+  {
+   "id": "dinner_plate",
+   "name": "Dinner Plate",
+   "shape": "plate",
+   "pattern": "55",
+   "size": 150,
+   "colour": "#f1f5f9"
+  },
+  {
+   "id": "platter",
+   "name": "Large Dinner Platter",
+   "shape": "platter",
+   "pattern": "[5C]",
+   "size": 200,
+   "colour": "#f1f5f9"
+  },
+  {
+   "id": "soup_bowl",
+   "name": "Soup Bowl",
+   "shape": "bowl",
+   "pattern": "66",
+   "size": 130,
+   "colour": "#e0f2fe"
+  },
+  {
+   "id": "mug",
+   "name": "Mug",
+   "shape": "mug",
+   "pattern": "13B",
+   "size": 100,
+   "colour": "#fecaca"
+  },
+  {
+   "id": "glass",
+   "name": "Glass",
+   "shape": "glass",
+   "pattern": "131",
+   "size": 100,
+   "colour": "#bae6fd"
+  },
+  {
+   "id": "knife",
+   "name": "Knife",
+   "shape": "knife",
+   "pattern": "7979",
+   "size": 190,
+   "colour": "#cbd5e1"
+  },
+  {
+   "id": "fork",
+   "name": "Fork",
+   "shape": "fork",
+   "pattern": "A8A8",
+   "size": 190,
+   "colour": "#cbd5e1"
+  },
+  {
+   "id": "spoon",
+   "name": "Spoon",
+   "shape": "spoon",
+   "pattern": "79B",
+   "size": 190,
+   "colour": "#cbd5e1"
+  },
+  {
+   "id": "frying_pan",
+   "name": "Frying Pan",
+   "shape": "pan",
+   "pattern": "[5C]24",
+   "size": 160,
+   "colour": "#475569"
+  }
+ ],
+ "shifts": [
+  {
+   "id": "tidy",
+   "name": "Quick Tidy-up",
+   "description": "Eight things by the sink.",
+   "counts": {
+    "small_plate": 2,
+    "dinner_plate": 1,
+    "soup_bowl": 1,
+    "knife": 2,
+    "fork": 1,
+    "spoon": 1
+   }
+  },
+  {
+   "id": "lunch",
+   "name": "Lunch Rush",
+   "description": "The tables are turning over.",
+   "counts": {
+    "small_plate": 3,
+    "dinner_plate": 2,
+    "soup_bowl": 2,
+    "mug": 2,
+    "glass": 1,
+    "knife": 2,
+    "fork": 2,
+    "spoon": 2
+   }
+  },
+  {
+   "id": "dinner",
+   "name": "Dinner Service",
+   "description": "Everything the restaurant owns.",
+   "counts": {
+    "small_plate": 4,
+    "dinner_plate": 4,
+    "platter": 3,
+    "soup_bowl": 3,
+    "mug": 2,
+    "glass": 3,
+    "knife": 3,
+    "fork": 3,
+    "spoon": 3,
+    "frying_pan": 2
+   }
+  }
+ ]
+}

@@ -1,645 +1,646 @@
 {
-  "defaultCharacter": {
-    "name": "Ranger Vox",
-    "type": "ranger",
-    "face": "visor",
-    "headStyle": "helmet",
-    "armStyle": "blocky",
-    "skinColor": "#f59e0b",
-    "shirtColor": "#10b981",
-    "pantsColor": "#1e293b",
-    "accentColor": "#f97316",
-    "wearHat": true,
-    "wearTail": true
+ "defaultCharacter": {
+  "name": "Ranger Vox",
+  "type": "ranger",
+  "face": "visor",
+  "headStyle": "helmet",
+  "armStyle": "blocky",
+  "skinColor": "#f59e0b",
+  "shirtColor": "#10b981",
+  "pantsColor": "#1e293b",
+  "accentColor": "#f97316",
+  "wearHat": true,
+  "wearTail": true
+ },
+ "playerPalettes": [
+  {
+   "name": "Player 1",
+   "shirt": "#10b981",
+   "skin": "#f59e0b",
+   "pants": "#1e293b",
+   "accent": "#f97316",
+   "badgeClass": "bg-emerald-950/90 border-emerald-400/60 text-emerald-300",
+   "dividerColor": "rgba(16, 185, 129, 0.85)"
   },
-  "playerPalettes": [
-    {
-      "name": "Player 1",
-      "shirt": "#10b981",
-      "skin": "#f59e0b",
-      "pants": "#1e293b",
-      "accent": "#f97316",
-      "badgeClass": "bg-emerald-950/90 border-emerald-400/60 text-emerald-300",
-      "dividerColor": "rgba(16, 185, 129, 0.85)"
+  {
+   "name": "Player 2",
+   "shirt": "#38bdf8",
+   "skin": "#fbbf24",
+   "pants": "#1e293b",
+   "accent": "#f43f5e",
+   "badgeClass": "bg-sky-950/90 border-sky-400/60 text-sky-300",
+   "dividerColor": "rgba(56, 189, 248, 0.85)"
+  },
+  {
+   "name": "Player 3",
+   "shirt": "#a855f7",
+   "skin": "#fcd34d",
+   "pants": "#1e1b4b",
+   "accent": "#ec4899",
+   "badgeClass": "bg-purple-950/90 border-purple-400/60 text-purple-300",
+   "dividerColor": "rgba(168, 85, 247, 0.85)"
+  },
+  {
+   "name": "Player 4",
+   "shirt": "#f59e0b",
+   "skin": "#fdba74",
+   "pants": "#292524",
+   "accent": "#ef4444",
+   "badgeClass": "bg-amber-950/90 border-amber-400/60 text-amber-300",
+   "dividerColor": "rgba(245, 158, 11, 0.85)"
+  },
+  {
+   "name": "Player 5",
+   "shirt": "#ec4899",
+   "skin": "#fde68a",
+   "pants": "#1f2937",
+   "accent": "#22d3ee",
+   "badgeClass": "bg-pink-950/90 border-pink-400/60 text-pink-300",
+   "dividerColor": "rgba(236, 72, 153, 0.85)"
+  },
+  {
+   "name": "Player 6",
+   "shirt": "#14b8a6",
+   "skin": "#f59e0b",
+   "pants": "#0f172a",
+   "accent": "#facc15",
+   "badgeClass": "bg-teal-950/90 border-teal-400/60 text-teal-300",
+   "dividerColor": "rgba(20, 184, 166, 0.85)"
+  },
+  {
+   "name": "Player 7",
+   "shirt": "#f97316",
+   "skin": "#fed7aa",
+   "pants": "#18181b",
+   "accent": "#818cf8",
+   "badgeClass": "bg-orange-950/90 border-orange-400/60 text-orange-300",
+   "dividerColor": "rgba(249, 115, 22, 0.85)"
+  },
+  {
+   "name": "Player 8",
+   "shirt": "#6366f1",
+   "skin": "#fbbf24",
+   "pants": "#111827",
+   "accent": "#34d399",
+   "badgeClass": "bg-indigo-950/90 border-indigo-400/60 text-indigo-300",
+   "dividerColor": "rgba(99, 102, 241, 0.85)"
+  }
+ ],
+ "presets": [
+  {
+   "name": "Ranger Vox",
+   "type": "ranger",
+   "face": "visor",
+   "headStyle": "helmet",
+   "armStyle": "blocky",
+   "skinColor": "#f59e0b",
+   "shirtColor": "#10b981",
+   "pantsColor": "#1e293b",
+   "accentColor": "#f97316",
+   "wearHat": true,
+   "wearTail": true
+  },
+  {
+   "name": "Builder Brick",
+   "type": "builder",
+   "face": "determined",
+   "headStyle": "helmet",
+   "armStyle": "mechanical",
+   "skinColor": "#fbbf24",
+   "shirtColor": "#f59e0b",
+   "pantsColor": "#334155",
+   "accentColor": "#38bdf8",
+   "wearHat": false,
+   "wearTail": false
+  },
+  {
+   "name": "Shadow Fox",
+   "type": "explorer",
+   "face": "ninja",
+   "headStyle": "horned",
+   "armStyle": "slim",
+   "skinColor": "#fed7aa",
+   "shirtColor": "#6366f1",
+   "pantsColor": "#0f172a",
+   "accentColor": "#ec4899",
+   "wearHat": false,
+   "wearTail": true
+  }
+ ],
+ "animals": [
+  {
+   "kind": "cow",
+   "name": "Cow",
+   "hp": 50,
+   "speed": 2.1,
+   "scale": 1.25,
+   "drops": [
+    "leather",
+    "meat"
+   ],
+   "character": {
+    "name": "Cow",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "cow_body",
+     "head": "pig_head",
+     "legs": "short_legs",
+     "tail": "short_tail",
+     "back": null
     },
-    {
-      "name": "Player 2",
-      "shirt": "#38bdf8",
-      "skin": "#fbbf24",
-      "pants": "#1e293b",
-      "accent": "#f43f5e",
-      "badgeClass": "bg-sky-950/90 border-sky-400/60 text-sky-300",
-      "dividerColor": "rgba(56, 189, 248, 0.85)"
+    "skinColor": "#f8fafc",
+    "shirtColor": "#f8fafc",
+    "pantsColor": "#1e293b",
+    "accentColor": "#1e293b",
+    "shoeColor": "#1e293b",
+    "anims": {}
+   }
+  },
+  {
+   "kind": "sheep",
+   "name": "Sheep",
+   "hp": 35,
+   "speed": 2.5,
+   "scale": 1.05,
+   "drops": [
+    "leather",
+    "meat"
+   ],
+   "character": {
+    "name": "Sheep",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "pig_body",
+     "head": "dog_head",
+     "legs": "short_legs",
+     "tail": "curly_tail",
+     "back": null
     },
-    {
-      "name": "Player 3",
-      "shirt": "#a855f7",
-      "skin": "#fcd34d",
-      "pants": "#1e1b4b",
-      "accent": "#ec4899",
-      "badgeClass": "bg-purple-950/90 border-purple-400/60 text-purple-300",
-      "dividerColor": "rgba(168, 85, 247, 0.85)"
+    "skinColor": "#f1f5f9",
+    "shirtColor": "#f1f5f9",
+    "pantsColor": "#475569",
+    "accentColor": "#cbd5e1",
+    "shoeColor": "#475569",
+    "anims": {}
+   }
+  },
+  {
+   "kind": "chicken",
+   "name": "Chicken",
+   "hp": 20,
+   "speed": 2.4,
+   "scale": 0.75,
+   "drops": [
+    "egg",
+    "fiber"
+   ],
+   "character": {
+    "name": "Chicken",
+    "skeleton": "bird",
+    "parts": {
+     "body": "hen_body",
+     "head": "hen_head",
+     "wings": "hen_wings",
+     "legs": "hen_legs",
+     "tail": "hen_tail",
+     "back": null
     },
-    {
-      "name": "Player 4",
-      "shirt": "#f59e0b",
-      "skin": "#fdba74",
-      "pants": "#292524",
-      "accent": "#ef4444",
-      "badgeClass": "bg-amber-950/90 border-amber-400/60 text-amber-300",
-      "dividerColor": "rgba(245, 158, 11, 0.85)"
+    "skinColor": "#f8fafc",
+    "shirtColor": "#d6d3d1",
+    "pantsColor": "#f8fafc",
+    "accentColor": "#dc2626",
+    "shoeColor": "#f59e0b",
+    "anims": {}
+   }
+  },
+  {
+   "kind": "blue_butterfly",
+   "name": "Blue Butterfly",
+   "group": "insect",
+   "hp": 1,
+   "speed": 1.4,
+   "scale": 0.3,
+   "drops": [],
+   "size": 0.3,
+   "hover": 1.1,
+   "critter": true,
+   "character": {
+    "name": "Blue Butterfly",
+    "skeleton": "insect",
+    "parts": {
+     "body": "butterfly_body",
+     "head": "butterfly_head",
+     "abdomen": "butterfly_abdomen",
+     "wings": "butterfly_wings",
+     "legs": "insect_legs"
     },
-    {
-      "name": "Player 5",
-      "shirt": "#ec4899",
-      "skin": "#fde68a",
-      "pants": "#1f2937",
-      "accent": "#22d3ee",
-      "badgeClass": "bg-pink-950/90 border-pink-400/60 text-pink-300",
-      "dividerColor": "rgba(236, 72, 153, 0.85)"
-    },
-    {
-      "name": "Player 6",
-      "shirt": "#14b8a6",
-      "skin": "#f59e0b",
-      "pants": "#0f172a",
-      "accent": "#facc15",
-      "badgeClass": "bg-teal-950/90 border-teal-400/60 text-teal-300",
-      "dividerColor": "rgba(20, 184, 166, 0.85)"
-    },
-    {
-      "name": "Player 7",
-      "shirt": "#f97316",
-      "skin": "#fed7aa",
-      "pants": "#18181b",
-      "accent": "#818cf8",
-      "badgeClass": "bg-orange-950/90 border-orange-400/60 text-orange-300",
-      "dividerColor": "rgba(249, 115, 22, 0.85)"
-    },
-    {
-      "name": "Player 8",
-      "shirt": "#6366f1",
-      "skin": "#fbbf24",
-      "pants": "#111827",
-      "accent": "#34d399",
-      "badgeClass": "bg-indigo-950/90 border-indigo-400/60 text-indigo-300",
-      "dividerColor": "rgba(99, 102, 241, 0.85)"
+    "skinColor": "#38bdf8",
+    "shirtColor": "#38bdf8",
+    "pantsColor": "#1e293b",
+    "accentColor": "#f8fafc",
+    "shoeColor": "#1d4ed8",
+    "anims": {
+     "idle": "insect_sit",
+     "walk": "insect_fly"
     }
-  ],
-  "presets": [
-    {
-      "name": "Ranger Vox",
-      "type": "ranger",
-      "face": "visor",
-      "headStyle": "helmet",
-      "armStyle": "blocky",
-      "skinColor": "#f59e0b",
-      "shirtColor": "#10b981",
-      "pantsColor": "#1e293b",
-      "accentColor": "#f97316",
-      "wearHat": true,
-      "wearTail": true
+   }
+  },
+  {
+   "kind": "red_butterfly",
+   "name": "Red Butterfly",
+   "group": "insect",
+   "hp": 1,
+   "speed": 1.6,
+   "scale": 0.3,
+   "drops": [],
+   "size": 0.3,
+   "hover": 1.3,
+   "critter": true,
+   "character": {
+    "name": "Red Butterfly",
+    "skeleton": "insect",
+    "parts": {
+     "body": "butterfly_body",
+     "head": "butterfly_head",
+     "abdomen": "butterfly_abdomen",
+     "wings": "butterfly_wings",
+     "legs": "insect_legs"
     },
-    {
-      "name": "Builder Brick",
-      "type": "builder",
-      "face": "determined",
-      "headStyle": "helmet",
-      "armStyle": "mechanical",
-      "skinColor": "#fbbf24",
-      "shirtColor": "#f59e0b",
-      "pantsColor": "#334155",
-      "accentColor": "#38bdf8",
-      "wearHat": false,
-      "wearTail": false
-    },
-    {
-      "name": "Shadow Fox",
-      "type": "explorer",
-      "face": "ninja",
-      "headStyle": "horned",
-      "armStyle": "slim",
-      "skinColor": "#fed7aa",
-      "shirtColor": "#6366f1",
-      "pantsColor": "#0f172a",
-      "accentColor": "#ec4899",
-      "wearHat": false,
-      "wearTail": true
+    "skinColor": "#ef4444",
+    "shirtColor": "#ef4444",
+    "pantsColor": "#1f2937",
+    "accentColor": "#fde047",
+    "shoeColor": "#7f1d1d",
+    "anims": {
+     "idle": "insect_sit",
+     "walk": "insect_fly"
     }
-  ],
-  "animals": [
-    {
-      "kind": "cow",
-      "name": "Cow",
-      "hp": 50,
-      "speed": 2.1,
-      "scale": 1.25,
-      "drops": [
-        "leather",
-        "meat"
-      ],
-      "character": {
-        "name": "Cow",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "cow_body",
-          "head": "pig_head",
-          "legs": "short_legs",
-          "tail": "short_tail",
-          "back": null
-        },
-        "skinColor": "#f8fafc",
-        "shirtColor": "#f8fafc",
-        "pantsColor": "#1e293b",
-        "accentColor": "#1e293b",
-        "shoeColor": "#1e293b",
-        "anims": {}
-      }
+   }
+  },
+  {
+   "kind": "yellow_butterfly",
+   "name": "Yellow Butterfly",
+   "group": "insect",
+   "hp": 1,
+   "speed": 1.3,
+   "scale": 0.3,
+   "drops": [],
+   "size": 0.3,
+   "hover": 1.0,
+   "critter": true,
+   "character": {
+    "name": "Yellow Butterfly",
+    "skeleton": "insect",
+    "parts": {
+     "body": "butterfly_body",
+     "head": "butterfly_head",
+     "abdomen": "butterfly_abdomen",
+     "wings": "butterfly_wings",
+     "legs": "insect_legs"
     },
-    {
-      "kind": "sheep",
-      "name": "Sheep",
-      "hp": 35,
-      "speed": 2.5,
-      "scale": 1.05,
-      "drops": [
-        "leather",
-        "meat"
-      ],
-      "character": {
-        "name": "Sheep",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "pig_body",
-          "head": "dog_head",
-          "legs": "short_legs",
-          "tail": "curly_tail",
-          "back": null
-        },
-        "skinColor": "#f1f5f9",
-        "shirtColor": "#f1f5f9",
-        "pantsColor": "#475569",
-        "accentColor": "#cbd5e1",
-        "shoeColor": "#475569",
-        "anims": {}
-      }
-    },
-    {
-      "kind": "chicken",
-      "name": "Chicken",
-      "hp": 20,
-      "speed": 3.2,
-      "scale": 0.6,
-      "drops": [
-        "egg",
-        "fiber"
-      ],
-      "character": {
-        "name": "Chicken",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "pig_body",
-          "head": "cat_q_head",
-          "legs": "short_legs",
-          "tail": "short_tail",
-          "back": null
-        },
-        "skinColor": "#fef08a",
-        "shirtColor": "#fef08a",
-        "pantsColor": "#f59e0b",
-        "accentColor": "#ef4444",
-        "shoeColor": "#f59e0b",
-        "anims": {}
-      }
-    },
-    {
-      "kind": "blue_butterfly",
-      "name": "Blue Butterfly",
-      "group": "insect",
-      "hp": 1,
-      "speed": 1.4,
-      "scale": 0.3,
-      "drops": [],
-      "size": 0.3,
-      "hover": 1.1,
-      "critter": true,
-      "character": {
-        "name": "Blue Butterfly",
-        "skeleton": "insect",
-        "parts": {
-          "body": "butterfly_body",
-          "head": "butterfly_head",
-          "abdomen": "butterfly_abdomen",
-          "wings": "butterfly_wings",
-          "legs": "insect_legs"
-        },
-        "skinColor": "#38bdf8",
-        "shirtColor": "#38bdf8",
-        "pantsColor": "#1e293b",
-        "accentColor": "#f8fafc",
-        "shoeColor": "#1d4ed8",
-        "anims": {
-          "idle": "insect_sit",
-          "walk": "insect_fly"
-        }
-      }
-    },
-    {
-      "kind": "red_butterfly",
-      "name": "Red Butterfly",
-      "group": "insect",
-      "hp": 1,
-      "speed": 1.6,
-      "scale": 0.3,
-      "drops": [],
-      "size": 0.3,
-      "hover": 1.3,
-      "critter": true,
-      "character": {
-        "name": "Red Butterfly",
-        "skeleton": "insect",
-        "parts": {
-          "body": "butterfly_body",
-          "head": "butterfly_head",
-          "abdomen": "butterfly_abdomen",
-          "wings": "butterfly_wings",
-          "legs": "insect_legs"
-        },
-        "skinColor": "#ef4444",
-        "shirtColor": "#ef4444",
-        "pantsColor": "#1f2937",
-        "accentColor": "#fde047",
-        "shoeColor": "#7f1d1d",
-        "anims": {
-          "idle": "insect_sit",
-          "walk": "insect_fly"
-        }
-      }
-    },
-    {
-      "kind": "yellow_butterfly",
-      "name": "Yellow Butterfly",
-      "group": "insect",
-      "hp": 1,
-      "speed": 1.3,
-      "scale": 0.3,
-      "drops": [],
-      "size": 0.3,
-      "hover": 1.0,
-      "critter": true,
-      "character": {
-        "name": "Yellow Butterfly",
-        "skeleton": "insect",
-        "parts": {
-          "body": "butterfly_body",
-          "head": "butterfly_head",
-          "abdomen": "butterfly_abdomen",
-          "wings": "butterfly_wings",
-          "legs": "insect_legs"
-        },
-        "skinColor": "#fde047",
-        "shirtColor": "#fde047",
-        "pantsColor": "#422006",
-        "accentColor": "#f97316",
-        "shoeColor": "#f59e0b",
-        "anims": {
-          "idle": "insect_sit",
-          "walk": "insect_fly"
-        }
-      }
-    },
-    {
-      "kind": "ladybird",
-      "name": "Ladybird",
-      "group": "insect",
-      "hp": 1,
-      "speed": 0.7,
-      "scale": 0.22,
-      "drops": [],
-      "size": 0.15,
-      "hover": 0.0,
-      "critter": true,
-      "character": {
-        "name": "Ladybird",
-        "skeleton": "insect",
-        "parts": {
-          "body": "ladybird_body",
-          "head": "ladybird_head",
-          "abdomen": null,
-          "wings": "ladybird_shell",
-          "legs": "insect_legs"
-        },
-        "skinColor": "#dc2626",
-        "shirtColor": "#dc2626",
-        "pantsColor": "#111827",
-        "accentColor": "#f8fafc",
-        "shoeColor": "#111827",
-        "anims": {
-          "idle": "insect_rest",
-          "walk": "insect_crawl"
-        }
-      }
-    },
-    {
-      "kind": "spider",
-      "name": "Spider",
-      "group": "insect",
-      "hp": 8,
-      "speed": 1.6,
-      "scale": 0.6,
-      "drops": [
-        "fiber"
-      ],
-      "size": 0.5,
-      "hover": 0.0,
-      "critter": false,
-      "character": {
-        "name": "Spider",
-        "skeleton": "spider",
-        "parts": {
-          "body": "spider_body",
-          "head": "spider_head",
-          "abdomen": "spider_abdomen",
-          "legs": "spider_legs"
-        },
-        "skinColor": "#3f3f46",
-        "shirtColor": "#3f3f46",
-        "pantsColor": "#18181b",
-        "accentColor": "#ef4444",
-        "shoeColor": "#18181b",
-        "anims": {
-          "idle": "spider_idle",
-          "walk": "spider_walk"
-        }
-      }
-    },
-    {
-      "kind": "frog",
-      "name": "Frog",
-      "hp": 25,
-      "speed": 1.6,
-      "scale": 0.55,
-      "drops": [
-        "meat"
-      ],
-      "possess": {
-        "can": [
-          "walk",
-          "jump",
-          "swim",
-          "shoot"
-        ],
-        "speed": 0.8,
-        "jump": 2.2,
-        "shot": "fire"
-      },
-      "character": {
-        "name": "Frog",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "pig_body",
-          "head": "cat_q_head",
-          "legs": "short_legs",
-          "tail": "short_tail",
-          "back": null
-        },
-        "skinColor": "#22c55e",
-        "shirtColor": "#22c55e",
-        "pantsColor": "#166534",
-        "accentColor": "#166534",
-        "shoeColor": "#166534",
-        "anims": {}
-      }
-    },
-    {
-      "kind": "fish",
-      "name": "Fish",
-      "hp": 15,
-      "speed": 1.8,
-      "scale": 0.8,
-      "drops": [
-        "meat"
-      ],
-      "possess": {
-        "can": [
-          "swim",
-          "switch"
-        ],
-        "speed": 1.3,
-        "waterOnly": true
-      }
-    },
-    {
-      "kind": "monkey",
-      "name": "Monkey",
-      "hp": 40,
-      "speed": 2.8,
-      "scale": 0.75,
-      "drops": [
-        "meat"
-      ],
-      "possess": {
-        "can": [
-          "walk",
-          "jump",
-          "climb",
-          "switch",
-          "door",
-          "items"
-        ],
-        "speed": 1.35,
-        "jump": 1.4,
-        "jumps": 2
-      },
-      "character": {
-        "name": "Monkey",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "cow_body",
-          "head": "pig_head",
-          "legs": "short_legs",
-          "tail": "short_tail",
-          "back": null
-        },
-        "skinColor": "#92400e",
-        "shirtColor": "#92400e",
-        "pantsColor": "#d6a05a",
-        "accentColor": "#d6a05a",
-        "shoeColor": "#d6a05a",
-        "anims": {}
-      }
-    },
-    {
-      "kind": "elephant",
-      "name": "Elephant",
-      "hp": 160,
-      "speed": 1.2,
-      "scale": 2.2,
-      "drops": [
-        "meat"
-      ],
-      "possess": {
-        "can": [
-          "walk",
-          "push",
-          "switch",
-          "door"
-        ],
-        "speed": 0.6,
-        "strength": 3
-      },
-      "character": {
-        "name": "Elephant",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "cow_body",
-          "head": "pig_head",
-          "legs": "short_legs",
-          "tail": "short_tail",
-          "back": null
-        },
-        "skinColor": "#94a3b8",
-        "shirtColor": "#94a3b8",
-        "pantsColor": "#64748b",
-        "accentColor": "#64748b",
-        "shoeColor": "#64748b",
-        "anims": {}
-      }
-    },
-    {
-      "kind": "bear",
-      "name": "Bear",
-      "hp": 80,
-      "speed": 2.0,
-      "scale": 1.5,
-      "drops": [
-        "meat"
-      ],
-      "character": {
-        "name": "Bear",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "cow_body",
-          "head": "dog_head",
-          "legs": "short_legs",
-          "tail": "short_tail",
-          "back": null
-        },
-        "skinColor": "#8b5a2b",
-        "shirtColor": "#8b5a2b",
-        "pantsColor": "#5c3a1a",
-        "accentColor": "#3f2a14",
-        "shoeColor": "#3f2a14",
-        "anims": {}
-      }
-    },
-    {
-      "kind": "baby_bear",
-      "name": "Baby bear",
-      "hp": 30,
-      "speed": 2.0,
-      "scale": 0.8,
-      "drops": [
-        "meat"
-      ],
-      "character": {
-        "name": "Baby bear",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "cow_body",
-          "head": "dog_head",
-          "legs": "short_legs",
-          "tail": "short_tail",
-          "back": null
-        },
-        "skinColor": "#8b5a2b",
-        "shirtColor": "#8b5a2b",
-        "pantsColor": "#5c3a1a",
-        "accentColor": "#3f2a14",
-        "shoeColor": "#3f2a14",
-        "anims": {}
-      }
-    },
-    {
-      "kind": "dog",
-      "name": "Dog",
-      "hp": 40,
-      "speed": 2.4,
-      "scale": 0.9,
-      "drops": [
-        "meat"
-      ],
-      "character": {
-        "name": "Dog",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "dog_body",
-          "head": "dog_head",
-          "legs": "short_legs",
-          "tail": "short_tail",
-          "back": null
-        },
-        "skinColor": "#a16207",
-        "shirtColor": "#a16207",
-        "pantsColor": "#713f12",
-        "accentColor": "#713f12",
-        "shoeColor": "#713f12",
-        "anims": {}
-      }
-    },
-    {
-      "kind": "pig",
-      "name": "Pig",
-      "hp": 45,
-      "speed": 2.4,
-      "scale": 1.0,
-      "drops": [
-        "meat"
-      ],
-      "character": {
-        "name": "Pig",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "pig_body",
-          "head": "pig_head",
-          "legs": "short_legs",
-          "tail": "curly_tail",
-          "back": null
-        },
-        "skinColor": "#fda4af",
-        "shirtColor": "#fda4af",
-        "pantsColor": "#e11d48",
-        "accentColor": "#e11d48",
-        "shoeColor": "#e11d48",
-        "anims": {}
-      }
-    },
-    {
-      "kind": "rabbit",
-      "name": "Rabbit",
-      "hp": 20,
-      "speed": 2.4,
-      "scale": 0.55,
-      "drops": [
-        "meat"
-      ],
-      "character": {
-        "name": "Rabbit",
-        "skeleton": "quadruped",
-        "parts": {
-          "body": "pig_body",
-          "head": "cat_q_head",
-          "legs": "short_legs",
-          "tail": "bushy_tail",
-          "back": null
-        },
-        "skinColor": "#e2e8f0",
-        "shirtColor": "#e2e8f0",
-        "pantsColor": "#94a3b8",
-        "accentColor": "#94a3b8",
-        "shoeColor": "#94a3b8",
-        "anims": {}
-      }
+    "skinColor": "#fde047",
+    "shirtColor": "#fde047",
+    "pantsColor": "#422006",
+    "accentColor": "#f97316",
+    "shoeColor": "#f59e0b",
+    "anims": {
+     "idle": "insect_sit",
+     "walk": "insect_fly"
     }
-  ]
+   }
+  },
+  {
+   "kind": "ladybird",
+   "name": "Ladybird",
+   "group": "insect",
+   "hp": 1,
+   "speed": 0.7,
+   "scale": 0.22,
+   "drops": [],
+   "size": 0.15,
+   "hover": 0.0,
+   "critter": true,
+   "character": {
+    "name": "Ladybird",
+    "skeleton": "insect",
+    "parts": {
+     "body": "ladybird_body",
+     "head": "ladybird_head",
+     "abdomen": null,
+     "wings": "ladybird_shell",
+     "legs": "insect_legs"
+    },
+    "skinColor": "#dc2626",
+    "shirtColor": "#dc2626",
+    "pantsColor": "#111827",
+    "accentColor": "#f8fafc",
+    "shoeColor": "#111827",
+    "anims": {
+     "idle": "insect_rest",
+     "walk": "insect_crawl"
+    }
+   }
+  },
+  {
+   "kind": "spider",
+   "name": "Spider",
+   "group": "insect",
+   "hp": 8,
+   "speed": 1.6,
+   "scale": 0.6,
+   "drops": [
+    "fiber"
+   ],
+   "size": 0.5,
+   "hover": 0.0,
+   "critter": false,
+   "character": {
+    "name": "Spider",
+    "skeleton": "spider",
+    "parts": {
+     "body": "spider_body",
+     "head": "spider_head",
+     "abdomen": "spider_abdomen",
+     "legs": "spider_legs"
+    },
+    "skinColor": "#3f3f46",
+    "shirtColor": "#3f3f46",
+    "pantsColor": "#18181b",
+    "accentColor": "#ef4444",
+    "shoeColor": "#18181b",
+    "anims": {
+     "idle": "spider_idle",
+     "walk": "spider_walk"
+    }
+   }
+  },
+  {
+   "kind": "frog",
+   "name": "Frog",
+   "hp": 25,
+   "speed": 1.6,
+   "scale": 0.55,
+   "drops": [
+    "meat"
+   ],
+   "possess": {
+    "can": [
+     "walk",
+     "jump",
+     "swim",
+     "shoot"
+    ],
+    "speed": 0.8,
+    "jump": 2.2,
+    "shot": "fire"
+   },
+   "character": {
+    "name": "Frog",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "pig_body",
+     "head": "cat_q_head",
+     "legs": "short_legs",
+     "tail": "short_tail",
+     "back": null
+    },
+    "skinColor": "#22c55e",
+    "shirtColor": "#22c55e",
+    "pantsColor": "#166534",
+    "accentColor": "#166534",
+    "shoeColor": "#166534",
+    "anims": {}
+   }
+  },
+  {
+   "kind": "fish",
+   "name": "Fish",
+   "hp": 15,
+   "speed": 1.8,
+   "scale": 0.8,
+   "drops": [
+    "meat"
+   ],
+   "possess": {
+    "can": [
+     "swim",
+     "switch"
+    ],
+    "speed": 1.3,
+    "waterOnly": true
+   }
+  },
+  {
+   "kind": "monkey",
+   "name": "Monkey",
+   "hp": 40,
+   "speed": 2.8,
+   "scale": 0.75,
+   "drops": [
+    "meat"
+   ],
+   "possess": {
+    "can": [
+     "walk",
+     "jump",
+     "climb",
+     "switch",
+     "door",
+     "items"
+    ],
+    "speed": 1.35,
+    "jump": 1.4,
+    "jumps": 2
+   },
+   "character": {
+    "name": "Monkey",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "cow_body",
+     "head": "pig_head",
+     "legs": "short_legs",
+     "tail": "short_tail",
+     "back": null
+    },
+    "skinColor": "#92400e",
+    "shirtColor": "#92400e",
+    "pantsColor": "#d6a05a",
+    "accentColor": "#d6a05a",
+    "shoeColor": "#d6a05a",
+    "anims": {}
+   }
+  },
+  {
+   "kind": "elephant",
+   "name": "Elephant",
+   "hp": 160,
+   "speed": 1.2,
+   "scale": 2.2,
+   "drops": [
+    "meat"
+   ],
+   "possess": {
+    "can": [
+     "walk",
+     "push",
+     "switch",
+     "door"
+    ],
+    "speed": 0.6,
+    "strength": 3
+   },
+   "character": {
+    "name": "Elephant",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "cow_body",
+     "head": "pig_head",
+     "legs": "short_legs",
+     "tail": "short_tail",
+     "back": null
+    },
+    "skinColor": "#94a3b8",
+    "shirtColor": "#94a3b8",
+    "pantsColor": "#64748b",
+    "accentColor": "#64748b",
+    "shoeColor": "#64748b",
+    "anims": {}
+   }
+  },
+  {
+   "kind": "bear",
+   "name": "Bear",
+   "hp": 80,
+   "speed": 2.0,
+   "scale": 1.5,
+   "drops": [
+    "meat"
+   ],
+   "character": {
+    "name": "Bear",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "cow_body",
+     "head": "dog_head",
+     "legs": "short_legs",
+     "tail": "short_tail",
+     "back": null
+    },
+    "skinColor": "#8b5a2b",
+    "shirtColor": "#8b5a2b",
+    "pantsColor": "#5c3a1a",
+    "accentColor": "#3f2a14",
+    "shoeColor": "#3f2a14",
+    "anims": {}
+   }
+  },
+  {
+   "kind": "baby_bear",
+   "name": "Baby bear",
+   "hp": 30,
+   "speed": 2.0,
+   "scale": 0.8,
+   "drops": [
+    "meat"
+   ],
+   "character": {
+    "name": "Baby bear",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "cow_body",
+     "head": "dog_head",
+     "legs": "short_legs",
+     "tail": "short_tail",
+     "back": null
+    },
+    "skinColor": "#8b5a2b",
+    "shirtColor": "#8b5a2b",
+    "pantsColor": "#5c3a1a",
+    "accentColor": "#3f2a14",
+    "shoeColor": "#3f2a14",
+    "anims": {}
+   }
+  },
+  {
+   "kind": "dog",
+   "name": "Dog",
+   "hp": 40,
+   "speed": 2.4,
+   "scale": 0.9,
+   "drops": [
+    "meat"
+   ],
+   "character": {
+    "name": "Dog",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "dog_body",
+     "head": "dog_head",
+     "legs": "short_legs",
+     "tail": "short_tail",
+     "back": null
+    },
+    "skinColor": "#a16207",
+    "shirtColor": "#a16207",
+    "pantsColor": "#713f12",
+    "accentColor": "#713f12",
+    "shoeColor": "#713f12",
+    "anims": {}
+   }
+  },
+  {
+   "kind": "pig",
+   "name": "Pig",
+   "hp": 45,
+   "speed": 2.4,
+   "scale": 1.0,
+   "drops": [
+    "meat"
+   ],
+   "character": {
+    "name": "Pig",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "pig_body",
+     "head": "pig_head",
+     "legs": "short_legs",
+     "tail": "curly_tail",
+     "back": null
+    },
+    "skinColor": "#fda4af",
+    "shirtColor": "#fda4af",
+    "pantsColor": "#e11d48",
+    "accentColor": "#e11d48",
+    "shoeColor": "#e11d48",
+    "anims": {}
+   }
+  },
+  {
+   "kind": "rabbit",
+   "name": "Rabbit",
+   "hp": 20,
+   "speed": 2.4,
+   "scale": 0.55,
+   "drops": [
+    "meat"
+   ],
+   "character": {
+    "name": "Rabbit",
+    "skeleton": "quadruped",
+    "parts": {
+     "body": "pig_body",
+     "head": "cat_q_head",
+     "legs": "short_legs",
+     "tail": "bushy_tail",
+     "back": null
+    },
+    "skinColor": "#e2e8f0",
+    "shirtColor": "#e2e8f0",
+    "pantsColor": "#94a3b8",
+    "accentColor": "#94a3b8",
+    "shoeColor": "#94a3b8",
+    "anims": {}
+   }
+  }
+ ]
 }
