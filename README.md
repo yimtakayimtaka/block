@@ -552,3 +552,227 @@ They apply to walking, looking, aiming, car steering, the Level Painter cursor, 
 **Changed feel:** the controller used to be read several times per frame, so the right stick turned about four times faster than designed. That is fixed. For the old speed set right stick Sensitivity to 400%.
 
 Code: `js/vrview.js`. Test: `node tools/test-vr.js`.
+
+## Update 49 - Kitchen (cooking mini games)
+
+Open it with **KITCHEN** on the main menu or the **Kitchen** button in the top bar, choose a recipe and follow the card on the left. Each step is scored; the finished dish goes into player 1's bag. Ingredients are free. Change station with **L1 / R1** (Tab) or click the tabs.
+
+| Station | Controller | Keyboard / mouse |
+|---|---|---|
+| Chop | L stick moves the knife, R stick turns it, A or R2 chops, Y squares it, B undoes, X finishes | WASD, arrows / wheel, Space or click, V, C, Enter |
+| Measure | choose with stick / D-pad, A picks up, R2 tilts more, L2 tilts back, X when enough | J L, Space, E, Q, Enter |
+| Mix | circle the sticks as the card shows | WASD and arrows, or drag (left and right button) |
+| Hob | D-pad up/down gas, L stick moves the pan (wiggle to shake), R stick tilts, R3 or Y flips; move over the plate and tilt to serve, X takes it off | I K, WASD, arrows, F or V, Enter |
+| Oven / Microwave / Fridge | left/right setting, up/down shelf, A on/off, Y door, X in/out, L2 R2 timer | J L, I K, Space, V, Enter, Q E |
+| Blender | hold R2, X pours | E or hold the mouse button, Enter |
+| Plate / sauce | L stick + A to pick up and put down, R stick turns; hold R2 to squeeze sauce, Y wipes, X done | drag; hold the button to squeeze |
+
+Press Start / Esc twice to give up a recipe. Appliances keep running while you work elsewhere (1 second = 1 kitchen minute).
+
+Recipes and ingredients are in `data/cooking.json` (then run `node tools/sync-cooking-fallback.js`). Step types: `cut` (slice or dice, size in mm), `pour`, `mix` (stick turns), `fry`, `oven`, `microwave`, `chill`, `blend`, `plate`, `sauce` (spiral, zigzag or ring). A step follows the one before unless it lists `needs`. Code: `js/cooking/`; tests: `node tools/test-cooking.js`. Three dishes were added to `data/foods.json`.
+
+Also fixed: a keyboard error (`isRepeat`) that stopped arrow keys and Space working in menus.
+
+The kitchen is a flat screen and cannot be seen inside a VR headset.
+
+## Update 50 - Washing up
+
+A restaurant sink mini game. Open it with **Washing up** on the HUD or the main menu, or `Washing.open({ shift: 'lunch' })`.
+
+| Action | Controller | Keyboard |
+|---|---|---|
+| Pick up the next item (empty hands only) | R2 | E |
+| Put it away (clean or not) | L2 | Q |
+| Scrub | left / right stick patterns | WASD / arrows |
+| Give up, leave | B or Start (twice during a shift) | Esc or C |
+
+Each move in an item's pattern removes one stain. Moves in a boxed group can be done together or one after the other.
+Score is how much was cleaned, with up to 40% of it depending on time against the target, less one point per wrong move (15 at most).
+Three stars needs every item clean and 85 points. Coins are paid for two or three stars.
+
+Items, patterns, shifts, target times and pay are in `data/washing.json`. Patterns use the spell motion characters
+(`7979` = right stick up, down, up, down; `[5C]` = left clockwise with right anticlockwise).
+After editing it run `node tools/sync-washing-fallback.js`. Rules test: `node tools/test-washing.js`.
+
+## Update 51 - Jobs (tagged source to tagged target)
+
+One template for many games, played in the 3D world. Open with **Jobs** on the HUD or main menu, or `Jobs.start('postman')`.
+Your own world is put aside while you work and restored when you leave.
+
+| Venue | Games |
+|---|---|
+| Restaurant | Waiter, Food Delivery, Restaurant Clean-up, Washing Up |
+| Supermarket | Till, Shopping, Aisle Clean-up, Grocery Delivery |
+| Around Town | Postman, Taxi, Toy Tidy-up, Runaway Dogs |
+
+| Action | Controller | Keyboard |
+|---|---|---|
+| Pick up / hand over | R2 or Square | R or F |
+| Put down | L2 | K |
+| Get in / out of a car | Square / Circle | F / X |
+| Let a taxi passenger out | R2 | R |
+| Leave | hold L2 with empty hands, or **Leave job** | **Leave job** |
+
+Jobs are played by player 1.
+
+### Making your own
+Add an entry to `data/jobs.json`, then run `node tools/sync-jobs-fallback.js` and `node tools/test-jobs.js`.
+
+* `things` (sources): `tags`, `name`, `model`, `color`, `pos [x,z]` (or a random one from the job's `spots`), `after` (seconds before it appears),
+  `reusable` (a tool such as a mop), `required: false` (a distractor), `via` (a station it must pass), `ride` (gets into your car), `flee` (runs away).
+* `places` (targets): `tags`, `name`, `model`, `color`, `pos`, `after`, `need` (how many it takes), `must` (needed to finish, for tool jobs), `station`.
+* A thing is accepted by a place when they share any tag.
+* Job settings: `radius`, `grab`, `capacity`, `pay`, `tip`, `patience`, `penalty`, `time`, `showList`.
+* `level`: `floor` tile, `size [halfWidth, halfDepth]`, `spawn`, `rects` of tiles, `cars [x, z, yaw]`.
+
+Models are in `js/jobs/art.js`.
+
+## Update 52 - Sonar and spade, animal moves, bigger boss fights, three ways to build
+
+**Sonar Scanner and Spade** (both in the starting hold slots, Square to use)
+- Sonar pulses a 70 degree cone, 14 tiles, the way you face. Dots: yellow hidden item, orange chest, green pickup, blue creature, red enemy, pink boss. Angle, range and fade time are in `data/weapons.json` (`sonar`).
+- Spade digs the tile in front (or underfoot). A buried item pops out and is collected; the tile stays.
+- Any tile can hold an item: L3 / V on it in edit mode > Hidden item. Destroying it drops the item. Query code: `find hide coin 3 0 4 50`, or `find seed 8` to bury things round you.
+
+**Moves** (Character menu > Accessories > Moves, or `moves preset spider`)
+- Presets: human, monkey, ant, spider, fish, elephant. Adjustable: jumps in a row, each ability on / off, ground pound strength and radius, dodge style / speed / distance / wait.
+- R3 / Z: dive in water, ground pound in the air. Circle / X while moving: dodge (standing still, Circle does what it did before). L3 sprints until you stop.
+- Dodge styles: roll (protects against all but wall rings), leap (over ripples and charges), duck (under spins and throws), dash (far and fast, no protection).
+- R2 in a battle: lock-on / free. Flick the right stick to change target.
+- Accessories can grant or remove `jump`, `doublejump`, `autoclimb`, `groundpound`, `dive`, `dodge`.
+
+**Bosses** (try `boss start thorn_queen`, or the Boss Editor)
+- New moves: wall rings with openings, blow away / pull / send to a spot, go home, block abilities, command parts.
+- Parts: other bosses fighting beside the main one, each with its own moves and health. Beating the main boss ends the fight.
+- Reactions: on damage, element or ground pound (N times within a time) faint, run a pattern, or order the parts.
+- `say` lines are speech bubbles that close by themselves.
+
+**Blueprints**: after placing (or Square / Triangle inside one) choose:
+- Build now for coins (blocks x 50, to the nearest 100; only the unbuilt share is charged).
+- Builders, free, over time (2 s a block, shorter with builder level). They work while you are on that level.
+- By hand, with your own materials: coins (half price) and builder xp for the blocks you placed, paid on completion.
+Automatic building uses no materials unless the blueprint weapon's "also uses up materials" is set. Hard-mode blueprints are by hand only.
+
+## Update 53 - vehicles
+
+On the open map the new vehicles are parked near the two cars (the boat waits on water). They are also in the block
+picker for the level editor, and query logic has `vehicle <id>` and `vehicle list`.
+
+Square gets in (next free seat; seat 1 drives), Circle gets out, Triangle beside a vehicle with luggage opens it.
+
+| Vehicle | Seats | Luggage slots | Controls (seat 1) |
+|---|---|---|---|
+| Car | 1 | 8 | as before |
+| Family car | 3 | 16 | as the car |
+| Motorbike | 2 | 1 | as the car. A hard start lifts the front wheel; stick back holds it |
+| Skateboard | 1 (stand) | 0 | Square pushes (on the beat = bigger push), Cross ollies, Triangle drags |
+| Rolling ball | 1 (stand) | 0 | stick rolls, hold Square to charge, release to launch |
+| Boat | 3 | 10 | Square throttle, Triangle reverse, stick steers, L1 horn, R1 lights |
+| Tank | 2 | 6 | stick drives, L1/R1 turret, Square fires (3 s reload) |
+| Cargo cart | 0 | 24 | nobody rides it; other vehicles push it |
+
+Keyboard turret keys: N / M (player 1), numpad 4 / 6 (player 2).
+
+**Item sizes.** An item takes 1 slot unless `itemSlots` in data/vehicles.json or the item's own `slots` says
+otherwise (bazooka 3, heavy bazooka 4, coins 0). Sizes count in vehicle luggage and in the bag. Hold slots are unchanged.
+
+**Courier job** (Around Town): parcels of 1, 2 and 4 slots. Hands carry any one; Triangle loads it into a vehicle;
+getting in loads what you hold, or refuses if it does not fit.
+
+**Adding a vehicle.** Add an entry to data/vehicles.json, then run `node tools/sync-vehicles-fallback.js`:
+`motion` (car, bike, board, ball, boat, tank, none), `seats` (tags `drive` + `sit` or `stand`, `at` = where the rider
+goes), `luggage`, `parts` (boxes, cylinders, spheres; groups wheel, turret, ball, head, tail), `dims`, `radius`,
+`spec` (speed, mass, camera, sound) and an optional `park` spot. A new way of moving needs code in js/vehicles/.
+
+## Update 54 - export / import, the specification, birds, and fixes
+
+- **Export / import (.json)**: in the Character Studio press △ on anything: *Export (.json)…* writes it and everything it
+  refers to (parts, textures, skeletons, voxel models, items, tiles, talks, quests …); *Import (.json)…* reads a file,
+  adds what is missing and asks whether to overwrite what differs. Characters, creatures and animals can be exported as
+  model only, with skeleton, or with animations. The level window has *Export with everything*.
+  Import needs a click, tap or drag-and-drop to choose the file (a joypad cannot open the browser's file picker).
+  Vehicles and plant varieties are not included in packs.
+- **docs/SPECIFICATION.md** describes the files (for giving to an AI), with `docs/example-pack.blockforge.json`.
+- **R3 tile menu**: more tabs (birds, insects, fish, people and creatures, enemies, weapons, items, food, shops, quest
+  givers, talking NPCs, craft machines, models). A tile is made the first time one of these needs it. Lists with nothing
+  in them have no tab. `js/studiopicker.js`
+- **Birds**: a Birds tab in the studio, a `bird` skeleton, and a new chicken with its own parts and animations.
+- **L3 on a craft machine**: machine type, sewing manual / automatic, pattern, pass score, timed machines manual / automatic.
+- **Character menu / studio**: keys and joypad no longer reach the screens behind.
+- **Half-tile heights**: cars, swings, slides and their riders are drawn down to the floor, camera photos place creatures
+  correctly, pickups placed by any tool sit at one height, and weapon / item pickups are now saved with the level.
+- Tests: `node tools/test-pack.js`.
+
+## Update 55 - Mini games
+
+Open them from **Mini games** on the main menu or the top bar (also listed under Supermarket in Jobs). Each game builds its own level;
+your world is put aside and restored when you leave. Circle / Esc twice leaves, as does the **Leave game** button.
+Finishing pays 5 coins per star. Best results are kept in the browser.
+
+| Game | Controller | Keyboard |
+|---|---|---|
+| Till | R1 pick up, left stick turn, right stick aim, R2 scan, Square / Triangle quantity, L1 basket | E, WASD, arrows, Space, F / V, Q |
+| Shopping trip | walk as usual, Square take, Triangle put back, Square at the till to check out | WASD, F, V |
+| Returned items | walk as usual, Triangle put back, Square at the till to finish | WASD, V, F |
+| Save the fish | left stick | WASD |
+| Mole dig | left stick or d-pad | WASD |
+| Sheep herding | left stick run, right stick aim, R2 / Square bark | WASD, arrows, Space |
+| Tree climb | left / right | A / D |
+
+Rules worth knowing:
+- **Till:** a quantity higher than the number on the belt overcharges the customer; a lower one leaves packs on the belt; putting a pack
+  in the basket without the beep means it was never charged. Each wrongly charged or uncharged item adds 10 seconds.
+- **Shopping:** a wrong check-out adds 5 seconds and says what is missing or extra.
+- **Save the fish:** a follower that touches rock, the edge or a shark drops off. A shark that reaches you ends the game.
+- **Sheep herding:** one, two or three colours, each colour with its own pen.
+- **Tree climb:** the climber is your own character. Three knocks and you fall.
+
+Files: `js/minis/` (model.js = rules, art.js = models, game.js = shared framework, till.js, market.js, outdoor.js).
+Test: `node tools/test-minis.js`. Numbers such as times, speeds and penalties are at the top of each section of `model.js`.
+
+Also fixed: things in **Jobs** stood half a block above the floor, and job levels could get a stray swing and slide.
+
+## Update 56 - Farming
+Open **🌾 Farm** (top bar, while playing) and press **Get farm tools**: hoe, seed bag, watering can, scythe and some starter seeds.
+
+| Tool | □ on the outlined tiles |
+|---|---|
+| Hoe | grass / dirt → soil; on planted soil it pulls the plant out |
+| Seed bag | sows empty tilled soil |
+| Watering can | waters planted soil (rain, buckets and water arrows do too) |
+| Scythe | cuts a young plant, clears a dried one, harvests crops such as wheat |
+| Empty hands / punch | picks ripe crops such as tomatoes |
+
+* **△** changes the tool's area: 1 tile, 2, 3, T shape, all around you (upgrade each tool in the Farm panel). With the seed bag, △ after the last area changes the seed.
+* Plants are checked once a day at midnight: season, temperature, light and water. Unmet needs for too many days dry the plant out; only the scythe clears it.
+* **Sleep till morning** skips to the next day (a game day is otherwise 2.4 real hours at the default clock speed).
+* **Farm vehicles** (buy once with coins): tractor tills behind it, watering tractor waters, harvester stores ripe crops (△ beside it to unload).
+* Tilled tiles, plants, upgrades and vehicles are saved in your profile.
+* **Character Studio > Farm plants** edits or adds plants: needs, stages, days, 3D model (built in, voxel, item or tile), fruit and harvest. Data: `data/farmplants.json` (then `node tools/sync-farm-fallback.js`).
+* Rules tests: `node tools/test-farm.js`.
+* Not yet built: the drying machine that turns produce into seeds (buy seeds in the Farm panel for now).
+
+## Update 57 - fixes, pedal and oar boats, fuel, holding items
+
+**Menus**
+- The main menu scrolls with the keyboard or pad; Jobs, Kitchen and Washing up moved into Mini Games.
+- Select menu: Surgery, Jobs, Kitchen, Washing up and Plants are under Mini Games; Touch, Keys, Cam, VR, View, Level Painter, Craft, Settings, Scenes, Music and Talk are under **Game Edit**.
+- Triangle opens the player menu (it no longer places blocks). Tabs stay in place.
+
+**Fixes**
+- Players stand on top of moving platforms; riders sit in their own seats; boats stay in water.
+- Vehicle headlights have a visible beam (R1 / L switches them; they start on).
+- Rematch puts chest items back. Ripe fruit stays on a potted plant until harvested (pot menu > Harvest).
+- Washing up: dishes on the right, R2 picks up, L2 puts down, clean dishes on the left.
+- Smaller tool models. Cameras in FPS show only the viewfinder; Pro Camera: Triangle night vision, L3 motion detection.
+- Shots leave from the weapon and head for the crosshair.
+- Possess: the body you control is hidden, distance is shown (limit 30 blocks), with a transition effect.
+- VR: Quest stick movement. USB pad: full stick range; if a pad still reads wrongly use the set-up button in Controls > Analogue sticks.
+
+**Vehicles and fuel**
+- New pedal bike (timed Square, wheelies, 2-slot basket) and oar boat (timed Square). Faster boat with spray.
+- Studio has a Vehicles tab and one tab per tile group. L3 on a vehicle edits storage, lights, horn, limited fuel, tank size and mpg.
+- Limited fuel is on for the boat by default. Pumps with a hose (pick up, prompt to insert, R2 to fill, Square to remove). Cost is shown but no coins are taken. Fuel can and bucket (water, fuel or milk).
+
+**Items**
+- Move any item into a hold slot: R2 hold / put down, Square throw, Triangle give (within 3 blocks).

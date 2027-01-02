@@ -255,51 +255,21 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
-      <button type="button" class="btn-toggle-touch-controls glass-panel voxel-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-teal-200 hover:bg-slate-800" title="Toggle Touch Screen Controls">
-        &#128241; Touch: <span class="touch-status-label">OFF</span>
-      </button>
       <button id="btn-edit-toggle-special" type="button" class="hidden glass-panel voxel-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800" title="Toggle Special Objects (Wireframe / Normal in Edit Mode)">
         ✨ Special: <span id="hud-special-label">ON</span>
       </button>
       <span id="hud-view-info-group" class="hidden flex-wrap items-center gap-1.5">
-        <button id="btn-toggle-hints" class="glass-panel voxel-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800" title="Toggle Key Guide (H)">
-          &#9000; Keys: <span id="hud-hints-label">OFF</span>
-        </button>
         <button id="btn-toggle-perf" class="glass-panel voxel-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-200 hover:bg-slate-800" title="Toggle Performance Metrics (F3)">
           &#9889; Perf: <span id="hud-perf-label">OFF</span>
-        </button>
-        <button id="btn-cycle-cam" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-cyan-200 hover:bg-slate-800" title="Switch Camera View (V)">
-          Cam: <span id="hud-cam-label">3rd Person</span>
-        </button>
-        <button id="btn-enter-vr" type="button" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-orange-200 hover:bg-slate-800" title="VR view: look around with the headset" onclick="this.blur(); window.VRView &amp;&amp; VRView.enter()">&#129405; VR</button>
-        <button id="btn-cycle-view" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-pink-200 hover:bg-slate-800" title="Switch Screen Mode: Classic / Side Scroller / Bullet Shooter / Isometric (N)">
-          View: <span id="hud-view-label">Classic</span>
         </button>
         <button id="btn-toggle-local-view" class="hidden glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-purple-200 hover:bg-slate-800" title="Switch Same Screen vs Split Screen">
           Local View: <span id="hud-local-view-label">Same Screen</span>
         </button>
       </span>
       <span id="hud-right-f3-group" class="hidden flex-wrap items-center gap-1.5">
-        <button id="btn-open-levelpaint" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-lime-200 hover:bg-slate-800" title="Level Painter: top view, colour to tile, image import, terrain tools, scatter">
-          &#128506; Level Painter
-        </button>
-        <button id="btn-open-craft" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800">
-          &#128296; Craft (C)
-        </button>
-        <button id="btn-open-level-io" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-200 hover:bg-slate-800">
-          &#128101; Settings / Profiles
-        </button>
-        <button id="btn-open-surgery" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-200 hover:bg-slate-800" title="Animal ward: operate on injured animals" onclick="window.Surgery && Surgery.open()">
-          &#129658; Surgery
-        </button>
-        <button id="btn-open-plants" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-lime-200 hover:bg-slate-800" title="Plant pruner: grow, prune and harvest a potted plant" onclick="window.Plants && Plants.open()">
-          &#127793; Plants
-        </button>
-        <button id="btn-open-scenes" type="button" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-fuchsia-200 hover:bg-slate-800" title="Scene editor: cut scenes on a timeline" onclick="this.blur(); window.SceneEditor &amp;&amp; SceneEditor.open()">🎬 Scenes</button>
-        <button id="btn-open-music" type="button" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-violet-200 hover:bg-slate-800" title="Music composer: instruments, patterns and beats" onclick="this.blur(); window.MusicEditor &amp;&amp; MusicEditor.open()">🎼 Music</button>
-        <button id="btn-open-talkedit" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-200 hover:bg-slate-800" title="Talk &amp; Query editor: write, test and save talk files and query code" onclick="window.TalkEditor &amp;&amp; TalkEditor.open()">
-          &#128172; Talk &amp; Query
-        </button>
+        <button id="btn-open-gameedit" type="button" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800" onclick="this.blur(); window.UIEngine &amp;&amp; UIEngine.openModal('modal-gameedit')">&#128736; Game Edit</button>
+        <button id="btn-open-minis" type="button" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-lime-200 hover:bg-slate-800" title="Mini games: till, shopping, returns, fish, mole, sheep, tree climb" onclick="this.blur(); window.Minis &amp;&amp; Minis.open()">&#127922; Mini games</button>
+        <button id="btn-open-farm" type="button" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-lime-200 hover:bg-slate-800" title="Farm: tools, upgrades, seeds and farm vehicles" onclick="this.blur(); window.Farm &amp;&amp; Farm.open()">&#127806; Farm</button>
         <button id="btn-open-charmenu" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-200 hover:bg-slate-800" title="Character menu: bag, stats, food">
           &#129489; Character
         </button>
@@ -353,7 +323,7 @@
   </div>
 
   <!-- START MENU OVERLAY -->
-  <div id="start-menu" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-gradient-to-br from-slate-950/90 via-slate-900/80 to-emerald-950/75 backdrop-blur-sm">
+  <div id="start-menu" style="overflow-y:auto;align-items:safe center" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-gradient-to-br from-slate-950/90 via-slate-900/80 to-emerald-950/75 backdrop-blur-sm">
     <div class="glass-panel w-full max-w-3xl rounded-2xl p-6 sm:p-8 border border-emerald-400/25">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-700/80">
         <div>
@@ -411,67 +381,59 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-4">
         <div class="flex flex-col gap-1.5">
-                <button id="menu-btn-play" class="voxel-btn text-left p-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-950/60">
+                <button id="menu-btn-play" class="voxel-btn text-left p-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-950/60">
           <div class="text-lg font-black">&#9654; PLAY</div>
-          <div class="text-xs font-semibold opacity-90 mt-0.5">Load selected/typed level &amp; wield Punch, Sword, Simple Gun, Sniper Rifle, Bazooka, Sticky Bombs &amp; Target-Arc Explosives</div>
         </button>
         <label for="menu-mode-select" class="text-[10px] font-mono-code uppercase text-slate-400">Play mode</label>
         <select id="menu-mode-select" class="w-full px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-white font-mono-code text-xs"><option value="">Free play (current level &amp; settings)</option></select>
         <button id="menu-btn-vr" type="button" class="voxel-btn px-3 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold" onclick="window.VRView &amp;&amp; VRView.enter()">&#129405; PLAY IN VR</button>
         </div>
 
-        <button id="menu-btn-edit" class="voxel-btn text-left p-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-950/60">
+        <button id="menu-btn-edit" class="voxel-btn text-left p-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-950/60">
           <div class="text-lg font-black">&#9998; EDIT LEVEL</div>
-          <div class="text-xs font-semibold opacity-90 mt-0.5">Load selected/typed level &amp; place Spawns, Fire, Spikes, Arrow Traps, Tunnels, Ice, Mud, Coins &amp; Apples</div>
         </button>
 
-        <button id="menu-btn-character" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
+        <button id="menu-btn-character" class="voxel-btn text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
           <div class="text-base font-extrabold text-cyan-300">&#129505; CHARACTER CUSTOMISER</div>
-          <div class="text-xs text-slate-300 mt-0.5">Blocky style, colours, arms, head, face texture, hat &amp; tail</div>
         </button>
 
-        <button id="menu-btn-controls" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
+        <button id="menu-btn-minis" type="button" class="voxel-btn text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white" onclick="window.Minis &amp;&amp; Minis.open()">
+          <div class="text-base font-extrabold text-lime-300">&#127922; MINI GAMES</div>
+        </button>
+
+        <button id="menu-btn-controls" class="voxel-btn text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
           <div class="text-base font-extrabold text-amber-300">&#127918; CONTROLS (KEY / PAD)</div>
-          <div class="text-xs text-slate-300 mt-0.5">Customise &amp; save keyboard keys (Weapon Switch, Crawl, Climb) &amp; joypad buttons</div>
         </button>
 
-        <button id="menu-btn-modes" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
+        <button id="menu-btn-modes" class="voxel-btn text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
           <div class="text-base font-extrabold text-emerald-300">&#127942; MODES</div>
-          <div class="text-xs text-slate-300 mt-0.5">Pick a play mode (level, camera, rules, bots, teams, weapons) or open the mode editor</div>
         </button>
 
-        <button id="menu-btn-bench" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
+        <button id="menu-btn-bench" class="voxel-btn text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
           <div class="text-base font-extrabold text-fuchsia-300">&#9201; BENCHMARK</div>
-          <div class="text-xs text-slate-300 mt-0.5">Ramp up a fixed scene until it stops holding 30 / 60 fps &amp; save the results</div>
         </button>
 
-        <button id="menu-btn-gfx" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
+        <button id="menu-btn-gfx" class="voxel-btn text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white">
           <div class="text-base font-extrabold text-sky-300">&#127912; GRAPHICS</div>
-          <div class="text-xs text-slate-300 mt-0.5">Shadows, draw distance, resolution, particles, textures &amp; fog on/off for speed</div>
         </button>
 
-        <button id="menu-btn-scenes" type="button" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white" onclick="this.blur(); window.SceneEditor &amp;&amp; SceneEditor.open()">
+        <button id="menu-btn-scenes" type="button" class="voxel-btn text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white" onclick="this.blur(); window.SceneEditor &amp;&amp; SceneEditor.open()">
           <div class="font-extrabold">🎬 Scene Editor</div>
-          <div class="text-xs text-slate-400">Cut scenes on a timeline: cameras, characters, talk, effects</div>
         </button>
-        <button id="menu-btn-music" type="button" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white" onclick="this.blur(); window.MusicEditor &amp;&amp; MusicEditor.open()">
+        <button id="menu-btn-music" type="button" class="voxel-btn text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white" onclick="this.blur(); window.MusicEditor &amp;&amp; MusicEditor.open()">
           <div class="text-base font-black">🎼 Music</div>
-          <div class="text-xs text-slate-300">Compose music and beats for scenes and levels</div>
         </button>
-        <button id="menu-btn-boss" class="voxel-btn text-left p-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white sm:col-span-2 lg:col-span-2">
+        <button id="menu-btn-boss" class="voxel-btn text-left p-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white sm:col-span-2 lg:col-span-2">
           <div class="text-lg font-black">&#128050; BOSS EDITOR</div>
-          <div class="text-xs font-semibold opacity-90 mt-0.5">Build bosses from attack patterns and stages, then test-fight them</div>
         </button>
-        <button id="menu-btn-party" class="voxel-btn text-left p-4 rounded-xl bg-purple-500 hover:bg-purple-400 text-white sm:col-span-2 lg:col-span-2">
+        <button id="menu-btn-party" class="voxel-btn text-left p-3 rounded-xl bg-purple-500 hover:bg-purple-400 text-white sm:col-span-2 lg:col-span-2">
           <div class="text-lg font-black">&#127881; MULTIPLAYER PARTY</div>
-          <div class="text-xs font-semibold opacity-90 mt-0.5">Join with a controller or keyboard, make your player, pick teams and games, and find a winner</div>
         </button>
-        <button id="menu-btn-multiplayer" class="voxel-btn text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white sm:col-span-2 lg:col-span-2">
+        <button id="menu-btn-multiplayer" class="voxel-btn text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white sm:col-span-2 lg:col-span-2">
           <div class="flex items-center justify-between">
             <div class="text-base font-extrabold text-purple-300">&#128101; MULTIPLAYER, SAME-SCREEN &amp; UP TO 8P SPLIT-SCREEN</div>
             <span class="text-[11px] font-mono-code px-2 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-400/30">1–8 Players • Per-Window HUD</span>
           </div>
-          <div class="text-xs text-slate-300 mt-0.5">Each split-screen window displays its own HP, Points, and independent Weapon Selection bar</div>
         </button>
       </div>
 
@@ -484,6 +446,45 @@
           <button data-preset="squad8" class="preset-world-btn voxel-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-pink-500/40 text-pink-200 font-semibold">8P Split-Screen Royal</button>
           <button data-preset="obstacle" class="preset-world-btn voxel-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-200 font-semibold">Gauntlet: Crawl, Fire, Spikes &amp; Arrows</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME EDIT: touch, keys, camera, views and the editors -->
+  <div id="modal-gameedit" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80" style="overflow-y:auto;align-items:safe center">
+    <div class="glass-panel w-full max-w-2xl rounded-2xl p-5">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+        <h2 class="text-xl font-black text-amber-300">&#128736; Game Edit</h2>
+        <button data-close="modal-gameedit" type="button" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">✕ Close</button>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-4">
+        <button type="button" class="btn-toggle-touch-controls glass-panel voxel-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-teal-200 hover:bg-slate-800" title="Toggle Touch Screen Controls">
+        &#128241; Touch: <span class="touch-status-label">OFF</span>
+      </button>
+        <button id="btn-toggle-hints" class="glass-panel voxel-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800" title="Toggle Key Guide (H)">
+          &#9000; Keys: <span id="hud-hints-label">OFF</span>
+        </button>
+        <button id="btn-cycle-cam" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-cyan-200 hover:bg-slate-800" title="Switch Camera View (V)">
+          Cam: <span id="hud-cam-label">3rd Person</span>
+        </button>
+        <button id="btn-enter-vr" type="button" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-orange-200 hover:bg-slate-800" title="VR view: look around with the headset" onclick="this.blur(); window.VRView &amp;&amp; VRView.enter()">&#129405; VR</button>
+        <button id="btn-cycle-view" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-pink-200 hover:bg-slate-800" title="Switch Screen Mode: Classic / Side Scroller / Bullet Shooter / Isometric (N)">
+          View: <span id="hud-view-label">Classic</span>
+        </button>
+        <button id="btn-open-levelpaint" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-lime-200 hover:bg-slate-800" title="Level Painter: top view, colour to tile, image import, terrain tools, scatter">
+          &#128506; Level Painter
+        </button>
+        <button id="btn-open-craft" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800">
+          &#128296; Craft (C)
+        </button>
+        <button id="btn-open-level-io" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-200 hover:bg-slate-800">
+          &#128101; Settings / Profiles
+        </button>
+        <button id="btn-open-scenes" type="button" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-fuchsia-200 hover:bg-slate-800" title="Scene editor: cut scenes on a timeline" onclick="this.blur(); window.SceneEditor &amp;&amp; SceneEditor.open()">🎬 Scenes</button>
+        <button id="btn-open-music" type="button" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-violet-200 hover:bg-slate-800" title="Music composer: instruments, patterns and beats" onclick="this.blur(); window.MusicEditor &amp;&amp; MusicEditor.open()">🎼 Music</button>
+        <button id="btn-open-talkedit" class="glass-panel voxel-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-200 hover:bg-slate-800" title="Talk &amp; Query editor: write, test and save talk files and query code" onclick="window.TalkEditor &amp;&amp; TalkEditor.open()">
+          &#128172; Talk &amp; Query
+        </button>
       </div>
     </div>
   </div>
@@ -763,6 +764,7 @@
 
           <div class="flex flex-wrap gap-2 pt-1">
             <button id="btn-export-level-json" class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-semibold">Export JSON</button>
+            <button id="btn-export-level-pack" title="The level plus every tile, creature, shop, talk and model it uses - import it from the Character Studio" class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-semibold">Export with everything</button>
             <label class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-semibold cursor-pointer">
               Import JSON
               <input id="input-import-level" type="file" accept=".json,application/json" class="hidden" />
@@ -957,6 +959,7 @@
   <script src="js/viewmodes.js"></script>
   <script src="js/cgimode.js"></script>
   <script src="js/fightmode.js"></script>
+  <script src="js/padfix.js"></script>
   <script src="js/sticks.js"></script>
   <script src="js/state.js"></script>
   <script src="js/sound.js"></script>
@@ -993,6 +996,12 @@
   <script src="js/tilestore.js"></script>
   <script src="js/character.js"></script>
   <script src="js/fishing_fallback.js"></script>
+  <script src="js/vehicles/fallback.js"></script>
+  <script src="js/vehicles/model.js"></script>
+  <script src="js/vehicles/game.js"></script>
+  <script src="js/moves/model.js"></script>
+  <script src="js/moves/game.js"></script>
+  <script src="js/moves/finds.js"></script>
   <script src="js/extras15.js"></script>
   <script src="js/ringgame.js"></script>
   <script src="js/fishrig_fallback.js"></script>
@@ -1039,6 +1048,10 @@
   <script src="js/life/pets.js"></script>
   <script src="js/life/lifecycles_fallback.js"></script>
   <script src="js/life/life_game.js"></script>
+  <script src="js/farm/model.js"></script>
+  <script src="js/farm/fallback.js"></script>
+  <script src="js/farm/art.js"></script>
+  <script src="js/farm/game.js"></script>
   <script src="js/enemies/enemy_logic.js"></script>
   <script src="js/story/patterns.js"></script>
   <script src="js/story/path.js"></script>
@@ -1053,7 +1066,9 @@
   <script src="js/boss/model.js"></script>
   <script src="js/boss/fallback.js"></script>
   <script src="js/boss/engine.js"></script>
-  <script src="js/gameplay.js"></script>
+  <script src="js/fuel.js"></script>
+    <script src="js/holditems.js"></script>
+    <script src="js/gameplay.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/input.js"></script>
   <script src="js/charstudio.js"></script>
@@ -1065,6 +1080,7 @@
   <script src="js/partsources.js"></script>
   <script src="js/charstudio_world.js"></script>
   <script src="js/life/life_studio.js"></script>
+  <script src="js/farm/studio.js"></script>
   <script src="js/enemies/enemy_studio.js"></script>
   <script src="js/story/story_studio.js"></script>
   <script src="js/charstudio_particles.js"></script>
@@ -1072,6 +1088,11 @@
   <script src="js/charstudio_views.js"></script>
   <script src="js/charstudio_modes.js"></script>
   <script src="js/charstudio_fishing.js"></script>
+  <script src="js/charstudio_tiles.js"></script>
+  <script src="js/pack/model.js"></script>
+  <script src="js/pack/game.js"></script>
+  <script src="js/pack/studio.js"></script>
+  <script src="js/studiopicker.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/party/model.js"></script>
   <script src="js/party/party.js"></script>
@@ -1090,6 +1111,24 @@
   <script src="js/scenes/director.js"></script>
   <script src="js/scenes/editor.js"></script>
   <script src="js/boss/editor.js"></script>
+  <script src="js/cooking/model.js"></script>
+  <script src="js/cooking/fallback.js"></script>
+  <script src="js/cooking/art.js"></script>
+  <script src="js/cooking/ui.js"></script>
+  <script src="js/washing/model.js"></script>
+  <script src="js/washing/fallback.js"></script>
+  <script src="js/washing/art.js"></script>
+  <script src="js/washing/ui.js"></script>
+  <script src="js/jobs/model.js"></script>
+  <script src="js/jobs/fallback.js"></script>
+  <script src="js/jobs/art.js"></script>
+  <script src="js/jobs/game.js"></script>
+  <script src="js/minis/model.js"></script>
+  <script src="js/minis/art.js"></script>
+  <script src="js/minis/game.js"></script>
+  <script src="js/minis/till.js"></script>
+  <script src="js/minis/market.js"></script>
+  <script src="js/minis/outdoor.js"></script>
   <script src="js/vrview.js"></script>
   <script src="js/main.js"></script>
 </body>
